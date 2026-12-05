@@ -92,29 +92,32 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 1,
-      "changed": 25,
+      "added": 0,
+      "assigned": 0,
+      "changed": 34,
       "moved": 0,
-      "parts": 10,
-      "removed": 0
+      "parts": 11,
+      "removed": 0,
+      "unassigned": 0
     },
     "items": [
       {
-        "kind": "door",
-        "sentence": "Deploy site to GitHub Pages no longer starts when a release is published.",
+        "kind": "landing",
+        "sentence": "package.json is now also read by packages/schema/src/__tests__/stage-c-humanization-v44.test.ts.",
         "subjects": [
-          ".github/workflows/pages.yml"
+          "package.json",
+          "packages/schema/src/__tests__/stage-c-humanization-v44.test.ts"
         ]
       },
       {
         "kind": "counts",
-        "sentence": "1 file added and 25 changed content, across 10 parts.",
+        "sentence": "34 files changed content, across 11 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "e52a33ef1b6a41c927492da4e3f83cc3ff364680",
-      "generatedAt": "2026-11-23T10:09:34.300Z"
+      "commit": "d153a67cfcf3dec62e109ebfd6615a4e8f26443a",
+      "generatedAt": "2026-11-24T09:14:48.143Z"
     },
     "unchanged": false
   },
@@ -201,7 +204,7 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 10 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 3,
-  "commit": "d153a67cfcf3dec62e109ebfd6615a4e8f26443a",
+  "commit": "38ca0772f6f1985ac98e0ca4857bd9f149585daa",
   "defaultBranch": "main",
   "derived": "15 parts, mostly TypeScript (537 files), Astro (4), JavaScript (4), CSS (3), GDScript (1) and HTML (1). Work enters through 11 doors; the busiest is CI, which reaches 11 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-export, world-forge-export-godot and world-forge-export-unreal. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
@@ -961,7 +964,7 @@
       "to": "schema"
     }
   ],
-  "engine": "1.26.0",
+  "engine": "1.28.0",
   "generated": [
     {
       "block": true,
@@ -1001,7 +1004,7 @@
       ]
     }
   ],
-  "generatedAt": "2026-11-24T09:14:48.143Z",
+  "generatedAt": "2026-12-05T18:24:40.766Z",
   "limits": [
     "10 imports could not be resolved: `dogfood/__tests__/dogfood-runner-exit-codes.test.ts` loads `@ai-rpg-engine/content-schema` when it is installed, which is not declared; `dogfood/export-stage-fixture.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/godot-smoke/smoke_load_world.gd` imports `res://world.tscn`; and 7 more.",
     "16 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 13 more), so what they import is not known.",
