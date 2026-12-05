@@ -1,15 +1,25 @@
 name: CI
 
-# F-e2bd0af6: no paths filter. Branch protection on main requires
-# build-and-test (22), build-and-test (24), and site-build (strict: true).
-# A paths filter on the workflow `on:` block means a missed glob produces
-# ZERO of those contexts, which blocks the PR rather than failing it — the
-# same deadlock v4.6.0 paid for with dogfood/**. CI is ~3 min
-# (timeout-minutes: 20); running it on every PR is cheaper than another
-# glob-list hole. Spec-only PRs (e2e/**) still start this workflow
-# (F-2ed74a5c).
+# F-e2bd0af6: pull_request takes NO paths filter. Branch protection on main
+# requires build-and-test (22), build-and-test (24), and site-build (strict:
+# true). An allowlist paths filter on pull_request means a missed glob produces
+# ZERO of those contexts, which blocks the PR rather than failing it — the same
+# deadlock v4.6.0 paid for with dogfood/**. CI is ~3 min (timeout-minutes: 20);
+# running it on every PR is cheaper than another glob-list hole. Spec-only PRs
+# (e2e/**) still start this workflow (F-2ed74a5c).
+#
+# push uses paths-ignore (a denylist, NOT an allowlist) purely for CI-minute
+# discipline on direct pushes: an all-docs push skips the run, but any push
+# touching a non-ignored file still runs in full, so it cannot create the
+# allowlist "glob hole" the paragraph above exists to avoid. Required checks
+# are evaluated on pull_request (filter-free above), never on push, so this
+# denylist can never gate a PR.
 on:
   push:
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'LICENSE'
   pull_request:
   workflow_dispatch:
 
