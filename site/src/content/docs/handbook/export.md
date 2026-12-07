@@ -2,13 +2,13 @@
 title: AI RPG Export & Import Pipeline
 description: How WorldProject becomes an ai-rpg-engine ContentPack and back
 sidebar:
-  order: 5
+  order: 7
 ---
 
 The `@world-forge/export-ai-rpg` package converts a `WorldProject` into a set of JSON files that ai-rpg-engine can load directly.
 
 :::note[Other export targets]
-World Forge also exports to **[Unreal Engine 5](../export-unreal/)** and **[Godot 4](../export-godot/)**. This page covers the AI RPG Engine pipeline.
+World Forge also exports to **[Unreal Engine 5](/world-forge/handbook/export-unreal/)** and **[Godot 4](/world-forge/handbook/export-godot/)**. This page covers the AI RPG Engine pipeline.
 :::
 
 ## Pipeline Steps
@@ -92,6 +92,33 @@ npx world-forge-export --import ./my-pack --out ./round-trip
 # Import content-pack.json + pack-meta.json + manifest.json (and sidecars)
 npx world-forge-export --from-pack ./my-pack --out ./round-trip
 ```
+
+### Emitted Files (`--out`)
+
+When exporting (`world-forge-export <project.json> [--out <dir>]`, default `./export`), the CLI writes:
+
+| File | Emitted When | Contents |
+|------|--------------|----------|
+| `content-pack.json` | Always on export | Engine `ContentPack` (adds `_debug` with `--profile debug`; omits `schemaVersion` with `--no-emit-schema-version` or `WORLD_FORGE_EMIT_SCHEMA_VERSION=0`) |
+| `manifest.json` | Always on export | `GameManifest` (`engineVersion`, content-gated `modules`, `contentHash`) |
+| `pack-meta.json` | Always on export | `PackMetadata` (genres, tones, difficulty, narrator tone, `mode:<mode>` tag) |
+| `fidelity.json` | Always on export | `FidelityReport` (lossless / approximated / dropped entries) |
+| `assets.json` | `project.assets` is non-empty | `AssetEntry[]` sidecar for lossless round-trip import |
+| `asset-bindings.json` | Any zone, entity, item, or landmark binds an asset | Asset reference map preserved across round-trip import |
+| `asset-packs.json` | `project.assetPacks` is non-empty | `AssetPack[]` sidecar definitions |
+| `world-project.json` | `--import` or `--from-pack` with `--out <dir>` | Reconstructed `WorldProject` JSON (omitting `--out` prints `WorldProject` JSON to `stdout` and warnings/fidelity to `stderr`) |
+
+### `--import` vs `--from-pack` Input Contract
+
+- **`--import <file-or-dir>`** — accepts either a single JSON file (`WorldProject`, `ExportResult`, `ContentPack`, or `.wfproject.json` `ProjectBundle`, auto-detected via `detectImportFormat()`) **or** an exported pack directory.
+- **`--from-pack <dir>`** — forces pack-directory loading (`importFromExportResult`). `<dir>` **must** contain `content-pack.json`, `manifest.json`, and `pack-meta.json`. Optional sidecars (`assets.json`, `asset-bindings.json`, `asset-packs.json`) are loaded automatically when present; missing sidecars (`ENOENT`) are skipped cleanly, whereas malformed JSON or unreadable permissions in any required or sidecar file abort with exit `1`.
+
+### CLI Exit Codes & Failure Modes
+
+| Exit Code | Condition |
+|-----------|-----------|
+| `0` | Export, import, `--validate-only`, or `--dry-run` succeeded (and under `--strict`, `warnings.length === 0` with zero `dropped` or `approximated` fidelity entries) |
+| `1` | Conflicting flags (`--dry-run` with `--out`, `--validate-only` with `--out`, `--import` with `--from-pack`, or `<project.json>` combined with `--import`/`--from-pack`), unknown flags, invalid `--profile`, missing/unreadable input or required pack file (`content-pack.json`, `manifest.json`, `pack-meta.json`), invalid JSON (prints file name and parser offset on `stderr`), `validateProject()` errors, AI RPG blockers (unmapped custom encounter types or unresolved dialogue speakers), write failures, or `--strict` tripped by warnings / `dropped` / `approximated` fidelity entries |
 
 ## Programmatic Usage
 

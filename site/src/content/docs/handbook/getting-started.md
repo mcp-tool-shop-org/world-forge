@@ -2,12 +2,12 @@
 title: Getting Started
 description: Install, build, and launch the World Forge editor
 sidebar:
-  order: 1
+  order: 2
 ---
 
 ## Prerequisites
 
-- Node.js 22 or later (`engines.node` in the root package.json)
+- Node.js 22 or later (`engines.node >=22` in the root and `site/package.json`; building the `site/` docs workspace directly with Astro 7 requires Node 22.23.4+ or Node 24 LTS)
 - npm 10 or later
 
 ## Install

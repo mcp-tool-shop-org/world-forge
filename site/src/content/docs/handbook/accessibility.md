@@ -2,7 +2,7 @@
 title: Accessibility
 description: Keyboard, dialogs, canvas, and screen-reader support in the World Forge editor
 sidebar:
-  order: 11
+  order: 12
 ---
 
 World Forge is a spatial canvas editor. Pointer gestures still own placement, box-select, resize, connection drawing, and pan. Everything else — tools, inspectors, save, search, undo — is keyboard-reachable.

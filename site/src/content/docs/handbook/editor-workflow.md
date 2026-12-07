@@ -2,7 +2,7 @@
 title: Editor Workflow
 description: Step-by-step guide to authoring worlds in the editor
 sidebar:
-  order: 2
+  order: 4
 ---
 
 The World Forge editor is a React web app that provides a visual authoring surface for world projects. Here is the typical workflow from empty canvas to exported ContentPack.
@@ -25,7 +25,7 @@ How it is drawn, which is a different grid from the canvas:
 | `presentation.floor` | `long-quay` → `stone_wet` |
 | `presentation.zoneCells` | counting-house `[2,2]`, weighing-floor `[5,2]`, bonded-warehouse `[8,2]`, long-quay `[5,5]`, customs-shed `[8,5]`, crooked-stair `[5,8]` |
 
-Occupancy cells are copied onto `presentation.occupancy`. They are not computed from `entityPlacements` `gridX` / `gridY`. The full list, and which layer hears each knob, is [Authoring levers](../levers/).
+Occupancy cells are copied onto `presentation.occupancy`. They are not computed from `entityPlacements` `gridX` / `gridY`. The full list, and which layer hears each knob, is [Authoring levers](/world-forge/handbook/levers/).
 
 Export both lanes from a world-forge checkout:
 
@@ -83,6 +83,14 @@ Zone properties you can set:
 - **Hazards** — environmental dangers like `crumbling-floor` or `toxic-spores`
 - **Interactables** — objects players can inspect or use
 - **Exits** — labeled transitions to other zones
+
+### World-Level Strata, Hazards & Loot Tables (Map Tab)
+
+Project-wide **Vertical Strata** (`StrataPanel`), **Typed Hazards** (`HazardLibraryPanel`), and **Loot Tables** (`LootTablePanel`, nested inside `HazardLibraryPanel`) also live on the right sidebar's **Map** tab rather than in separate tabs. Because selecting any canvas object swaps the **Map** tab to that object's inspector (and the Entity tool shows `EntityProperties`), these three panels **only render when nothing is selected and the active tool is not `entity-place` (`E`)**:
+
+1. Open the **Map** tab in the right sidebar.
+2. Press **Escape** to clear any active zone, connection, entity, landmark, spawn, encounter, or multi-object selection.
+3. If the Entity tool (`E`) is active, press **V** (Select) so the deselected world-level panels appear.
 
 ## 2. Connect Zones
 
@@ -361,7 +369,7 @@ The Selection Actions panel also includes zone-specific batch operations when zo
 
 | Shortcut | Action |
 |----------|--------|
-| Escape | Deselect all |
+| Escape | Deselect all (reveals project-level Strata, Hazard Library, and Loot Tables on the **Map** tab when not using the Entity tool) |
 | Delete | Delete selected objects |
 | Ctrl+A | Select all objects |
 | Ctrl+C | Copy selection to clipboard |
@@ -397,7 +405,17 @@ Each undo entry carries a descriptive action label (e.g., "Move 3 zones", "Delet
 
 ### Auto-Save
 
-The editor auto-saves your project to localStorage every 30 seconds (throttled — only writes when changes exist). Up to 3 recovery versions are retained. On startup, if an auto-save is present, the editor restores it automatically and displays a toast notification (or leaves a corrupted auto-save in place and shows an error toast). An unsaved-changes guard (`beforeunload`) prevents accidental tab closure.
+The editor auto-saves your project to localStorage every 30 seconds (throttled — only writes when changes exist) and flushes on tab hide/unload. Up to 3 recovery versions are retained. On startup, if an auto-save is present, the editor restores it automatically and displays a toast notification (or leaves a corrupted auto-save in place and shows an error toast). An unsaved-changes guard (`beforeunload`) prevents accidental tab closure.
+
+### Storage, Save Fallback & Recovery
+
+- **Browser `localStorage` (~5 MB origin cap):** All client-side persistence shares one browser origin quota (~5 MB in most browsers; restricted or cleared on window close in private/incognito modes):
+  - Crash recovery: `wf-autosave` (latest dirty snapshot) and `wf-autosave-history` (rolling 3-snapshot ring), both cleared once **Save** (`Ctrl+S`) confirms a write
+  - Reusable libraries: `world-forge-kits` (custom starter kits embedding full `WorldProject` copies), `world-forge-templates`, and `world-forge-presets`
+  - UI & command state: `wf.speedPanel.v2`, `wf.speedPanel.options.v1`, `wf-hidden-ids`, `wf-recent-searches`, `wf-theme`, and `wf-show-elevation`
+- **Quota exhaustion & 4.5 MB oversize guard:** Tile-dense worlds or multiple custom kits can fill the ~5 MB origin cap. If a single serialized auto-save exceeds **4.5 MB**, auto-save suspends and displays a persistent banner (`Project too large for auto-save — Click Save in the top bar (Ctrl+S)`). If `localStorage.setItem` throws `QuotaExceededError`, the editor rolls `wf-autosave` and `wf-autosave-history` back transactionally and shows a red alert banner. **To back up immediately and free space:** press **Ctrl+S** (**Save**) or use **Export → Export Project Bundle** (`.wfproject.json`, no validation gate), then export custom kits to `.wfkit.json` files and delete unused custom kits from the Template Manager.
+- **Clearing a stuck corrupted auto-save:** `attemptCrashRecovery()` only deletes `wf-autosave` after `loadProject()` succeeds. If a snapshot is corrupted, it stays in `localStorage` for manual salvage and shows an error toast on every startup. After copying any needed JSON from browser DevTools (**Application / Storage → Local Storage**), delete `wf-autosave` and `wf-autosave-history` (or run `localStorage.removeItem('wf-autosave'); localStorage.removeItem('wf-autosave-history');` in the DevTools console) and reload.
+- **`Ctrl+S` File System Access vs Firefox / Safari downloads:** In Chromium browsers supporting `window.showSaveFilePicker`, the first **Save** (`Ctrl+S`) prompts for a file location and caches the file handle in tab memory so subsequent `Ctrl+S` presses overwrite that file in place (use **Save ▾ → Save As…** to choose a new file; reloading the tab clears the handle). In **Firefox, Safari**, or contexts without File System Access support, every **Save** / `Ctrl+S` falls back to a standard browser download (`<project-id>.json`), creating numbered files in your Downloads directory unless your browser is set to ask where to save each file.
 
 ### Copy & Paste
 

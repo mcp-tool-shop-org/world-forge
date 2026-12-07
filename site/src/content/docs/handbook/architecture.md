@@ -2,7 +2,7 @@
 title: Architecture
 description: Monorepo structure and package dependencies
 sidebar:
-  order: 3
+  order: 5
 ---
 
 World Forge is a monorepo with npm workspaces and TypeScript project references. Six packages form a clean dependency graph, each shipping today — including three real export lanes (AI RPG Engine, Unreal Engine 5, Godot 4).
@@ -65,7 +65,7 @@ Converts a `WorldProject` into a Godot 4 content pack with a single playable
 vertical strata (z-index banding), hazards as `Area2D` regions, and zone
 entry-gate metadata. Every node is a textureless, self-contained engine primitive,
 verified against the real Godot 4.7 engine via a headless dogfood smoke. See the
-[Godot Export Pipeline](../export-godot/) page for the full scene structure.
+[Godot Export Pipeline](/world-forge/handbook/export-godot/) page for the full scene structure.
 
 ## @world-forge/export-ai-rpg
 

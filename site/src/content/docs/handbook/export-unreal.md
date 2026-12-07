@@ -2,7 +2,7 @@
 title: Unreal Export Pipeline
 description: How WorldProject becomes a versioned, signed UnrealContentPack for a UE5 project
 sidebar:
-  order: 6
+  order: 8
 ---
 
 The `@world-forge/export-unreal` package converts a `WorldProject` into a directory of JSON files — an **UnrealContentPack** — that a UE5 project can load at runtime. Unlike the AI RPG exporter, which targets a single consumer's schema, the Unreal exporter targets a neutral 2.5D content contract that any UE5 project can implement against.
@@ -12,10 +12,10 @@ The `@world-forge/export-unreal` package converts a `WorldProject` into a direct
 1. **Validate** — `validateProject()` runs structural checks. Invalid projects fail loudly, with zone / entity / asset ids named in the error.
 2. **Convert zones** — Every `Zone` becomes an `UnrealZoneDataAsset` with elevation, sky / lighting metadata, collision channel, physics overrides, and parallax layer references.
 3. **Convert entities** — `EntityPlacement[]` becomes the actor spawn manifest. Placements in missing zones are NOT silently dropped — they land in `UnrealDroppedEntity[]` with zone-id context so the loader can surface the loss.
-4. **Convert districts, transitions, landmarks, encounters** — each becomes its own flat JSON file.
-5. **Convert strata, tiles, props, hazards, gates** — vertical strata and links, tile layers, prop placements, typed hazard refs, and zone `entryGate` land in the pack (not overlay-only).
-6. **Compose Meta** — `buildMeta` runs a chain of `MetaStep` functions. The last step optionally signs the result.
-7. **Write files** — zones, districts, and actor manifests write in parallel via `Promise.allSettled`. Any file that fails to write aggregates its reason; the CLI exits non-zero with a per-file breakdown.
+4. **Convert districts, transitions, connections, and World Partition hints** — districts write one JSON file each under `districts/`, transitions write `actors/transitions.json`, and connections/cells write `connections.json` and `world-partition.json`. (`landmarks` and `encounterAnchors` are classified in `KNOWN_DROPPED` and recorded in `fidelity.json` whenever authored.)
+5. **Convert strata, tiles, props, hazards, spawns, gates** — vertical strata and links, tile layers, prop placements, typed hazard refs, `PlayerStart` spawns, and zone `EntryGate` land in the pack (not overlay-only).
+6. **Compose Meta** — `buildMeta` produces `UnrealPackMeta`; Node-side `--sign` (or `composeSignedMeta`) attaches an optional SHA-256 `Signature`.
+7. **Write files** — root manifests and `actors/*.json` write sequentially, then `zones/*.json` and `districts/*.json` write concurrently via `Promise.allSettled`. Any write rejection aggregates every failed path on `stderr` and exits `1`, leaving a **partially written `--out` directory on disk** that UE5 must not load.
 
 ## CLI
 
@@ -55,6 +55,41 @@ npx world-forge-export-unreal --diff ./my-pack-v1 ./my-pack-v2 --detailed
 ```
 
 `--summary`, `--verify`, and `--diff` short-circuit before the export pipeline, so they don't need a `project.json` argument.
+
+### Emitted Files (`--out`)
+
+`--out <dir>` (default `./UnrealPack`, must not start with `-`) writes the following on-disk layout:
+
+| Path | Content |
+|------|---------|
+| `pack.json` | `UnrealPackMeta` manifest (`Id`, `Name`, `Version`, `SourceProjectId`, `TileSizeCm`, `SourceTileSizePx`, `FormatVersion` `1.3.0`, optional `Signature`) |
+| `zones/<id>.json` | One `UnrealZoneDataAsset` Primary Data Asset JSON per zone (`OriginCm`, `ExtentCm`, `ElevationCm`, sky/lighting, `CollisionChannel`, physics, `StratumId`/`ZBand`, `EntryGate`, `HazardRefs`) |
+| `districts/<id>.json` | One `UnrealDistrictDataAsset` JSON per district |
+| `actors/manifest.json` | `UnrealActorManifest` — entity placements grouped by zone with Blueprint class tags per role, plus `Incomplete` and `Dropped[]` |
+| `actors/spawns.json` | `UnrealPlayerStart[]` — `PlayerStart` spawn locations in cm, Z-up (`IsDefault` marks the primary player spawn; added in `FormatVersion` `1.3.0`) |
+| `actors/parallax-manifest.json` | `UnrealParallaxManifest` — one `UnrealParallaxActor` per `ParallaxLayer` across all zones (`SuggestedScale`, `ParentZoneOriginCm`) |
+| `actors/transitions.json` | `UnrealTransitionEntity[]` — placed elevators, warps, cargo lifts, transporters, and stairwells |
+| `actors/strata.json` | `UnrealStrataManifest` — discrete vertical strata and cross-level stratum links |
+| `actors/tiles.json` | `UnrealTileManifest` — per-layer tile cells, walkable collision, and HISM instance hints |
+| `actors/props.json` | `UnrealPropManifest` — placed props with walkable collision |
+| `actors/hazards.json` | `UnrealHazardManifest` — typed `HazardDefinition` entries and zone-covering volume actors |
+| `connections.json` | `UnrealLevelStreamingHint[]` — `ZoneConnection` level-streaming hints |
+| `world-partition.json` | `UnrealWorldPartitionHint` — grid cell dimensions (`CellsX`, `CellsY`, `CellSizeCm`) |
+| `fidelity.json` | `FidelityReport` — lossless / approximated / dropped breakdown (including any authored `KNOWN_DROPPED` fields such as `landmarks`, `encounterAnchors`, `dialogues`, `lootTables`, or town structures) |
+
+:::caution[Partial writes on disk I/O errors]
+Because `pack.json` and `actors/*.json` are written before concurrent `zones/*.json` and `districts/*.json` writes settle, a disk-full or permission failure exits `1` (`Pack incomplete: N file write(s) failed`) with a partially populated `--out` directory left on disk. In CI or release scripts, export to a clean temporary staging directory and delete it on non-zero exit before copying into your UE5 project.
+:::
+
+### CLI Exit Codes & Verification Behavior
+
+| Mode / Flag | Exit `0` | Exit `1` |
+|-------------|----------|----------|
+| `<project.json> [--out <dir>]` | Validation and all file writes succeeded (dropped entities/transitions emit `Warning:` diagnostics on `stderr` and set `Actors.Incomplete`, while still exiting `0`) | Unknown or leading flags, invalid `--tile-size-cm`, missing/unparseable `project.json`, `validateProject()` errors, or any file write failure |
+| `<project.json> --validate-only` | Structural validation and converter checks passed (prints advisory warnings to `stdout`, writes nothing) | Any schema validation error, invalid option, or unreadable/invalid `project.json` |
+| `--summary <dir>` | `pack.json` and pack directories were read and summarized | `<dir>` or `pack.json` is missing, unreadable, or invalid JSON |
+| `--verify <dir>` | `pack.json` is present, signed, and `verifyPackSignature(Meta)` matches (`Signature valid (sha256).`) | `<dir>` / `pack.json` is missing or unreadable, pack was exported without `--sign` (`pack is not signed`), or `Meta.Signature` digest mismatches (`pack signature is INVALID`). Note: `Signature` hashes `pack.json` `Meta` fields (including `FormatVersion`), not sibling `zones/*.json` or `actors/*.json` files |
+| `--diff <prev> <new> [--detailed]` | Both packs were read and the structural diff was printed (exits `0` whether packs are identical or changed) | Missing/flag-like directory arguments or either pack's `pack.json` is missing or invalid JSON |
 
 ## Pack Format Version (UE-FT-008)
 
@@ -112,13 +147,14 @@ Your UE5 loader can call `verifyPackSignature` at load time and refuse the pack 
 
 The **loader plugin lives in your UE5 project, not in world-forge.** `star-freight-ue5` will be the first consumer. The expected contract:
 
-1. **Read `pack.json`** — parse `Meta`, check `FormatVersion` against what the loader supports.
-2. **Optional: verify signature** — if `Signature` is present and verification is enabled for the build, fail fast on mismatch.
-3. **Scan zones/** — one `UnrealZoneDataAsset` per file, apply elevation / sky / collision / physics.
-4. **Scan entities/** — spawn actors per the manifest. If `Incomplete: true` or `UnrealDroppedEntity[]` is non-empty, log which actors the loader chose not to spawn (zone missing, etc.).
-5. **Scan transitions/** — wire elevators, warps, cargo lifts.
-6. **Apply meta** — source tile size, parallax layer hints, sky atmosphere asset ids.
-7. **Scan strata / tiles / props** — emit vertical layers, tile cells, and prop actors; evaluate `entryGate` and `hazardRefs` on zone entry.
+1. **Read `pack.json`** — parse `Meta`, check `FormatVersion` (`1.3.0`) against what the loader supports, and apply `TileSizeCm` / `SourceTileSizePx`.
+2. **Optional: verify signature** — if `Signature` is present (or required by build policy), run `verifyPackSignature(Meta)` and fail fast on mismatch.
+3. **Scan `zones/*.json` and `districts/*.json`** — load each `UnrealZoneDataAsset` and `UnrealDistrictDataAsset`, applying elevation, sky/lighting, `CollisionChannel`, physics overrides, `StratumId`/`ZBand`, `EntryGate`, and `HazardRefs`.
+4. **Read `actors/manifest.json` and `actors/spawns.json`** — spawn entity actors per role Blueprint tag and place `PlayerStart` transforms (`Spawns[]` in cm, Z-up, honoring `IsDefault`). If `Actors.Incomplete` is `true` or `Actors.Dropped[]` is non-empty, log which placements could not spawn.
+5. **Read `actors/parallax-manifest.json` and `actors/transitions.json`** — spawn depth-ordered `UnrealParallaxActor` backdrop layers (`SuggestedScale`, `ParentZoneOriginCm`) and wire elevators, warps, cargo lifts, and stairwells.
+6. **Read `connections.json` and `world-partition.json`** — configure level-streaming triggers and World Partition cell grid hints.
+7. **Read `actors/strata.json`, `actors/tiles.json`, `actors/props.json`, and `actors/hazards.json`** — build vertical layer bands, HISM tile cells + walkable collision, placed props, and typed hazard volume actors; evaluate zone `EntryGate` and `HazardRefs` on zone entry.
+8. **Inspect `fidelity.json` (tooling / CI)** — audit approximated entries and any authored `KNOWN_DROPPED` fields (`landmarks`, `encounterAnchors`, `dialogues`, `lootTables`, town structures) that your UE5 gameplay layer supplies separately.
 
 ## 2.5D Fields (from v4.3.0)
 

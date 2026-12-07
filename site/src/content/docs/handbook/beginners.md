@@ -2,7 +2,7 @@
 title: Beginner's Guide
 description: Your first world from blank canvas to exported ContentPack
 sidebar:
-  order: 99
+  order: 3
 ---
 
 This guide walks you through creating your first world in World Forge -- from installation to a playable ContentPack export. No prior experience with ai-rpg-engine is required.

@@ -1,4 +1,18 @@
 ---
+import type { NavItem } from '@mcptoolshop/site-theme';
+
+export interface Props {
+  title: string;
+  description: string;
+  logoBadge: string;
+  brandName: string;
+  nav?: NavItem[];
+  repoUrl?: string;
+  npmUrl?: string;
+  /** Static build-time footer HTML from site-config.ts only — never pass untrusted user input to set:html. */
+  footerText: string;
+}
+
 const {
   title,
   description,
@@ -12,6 +26,7 @@ const {
 
 const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : import.meta.env.BASE_URL + '/';
 const origin = Astro.site ? Astro.site.origin : 'https://mcp-tool-shop-org.github.io';
+const canonicalUrl = Astro.url ? new URL(Astro.url.pathname, origin).href : `${origin}${base}`;
 const ogImage = `${origin}${base}og-image.jpg`;
 const appleTouch = `${base}apple-touch-icon.png`;
 ---
@@ -22,10 +37,12 @@ const appleTouch = `${base}apple-touch-icon.png`;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
     <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
     <link rel="apple-touch-icon" href={appleTouch} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
     <meta property="og:image" content={ogImage} />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -44,7 +61,7 @@ const appleTouch = `${base}apple-touch-icon.png`;
         </a>
 
         <nav class="hidden items-center gap-6 text-sm text-muted md:flex">
-          {nav.map((item: { href: string; label: string }) => (
+          {nav.map((item) => (
             <a href={item.href} class="hover:text-heading">{item.label}</a>
           ))}
         </nav>
@@ -55,19 +72,21 @@ const appleTouch = `${base}apple-touch-icon.png`;
               class="hidden rounded-xl border border-edge px-4 py-2 text-sm text-body hover:bg-surface-raised md:inline-flex"
               href={npmUrl}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
             >
               npm
             </a>
           )}
-          <a
-            class="inline-flex rounded-xl bg-action px-4 py-2 text-sm font-medium text-action-text hover:bg-action-hover"
-            href={repoUrl}
-            target="_blank"
-            rel="noreferrer"
-          >
-            GitHub
-          </a>
+          {repoUrl && (
+            <a
+              class="inline-flex rounded-xl bg-action px-4 py-2 text-sm font-medium text-action-text hover:bg-action-hover"
+              href={repoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub
+            </a>
+          )}
         </div>
       </header>
 
@@ -80,10 +99,12 @@ const appleTouch = `${base}apple-touch-icon.png`;
           <p set:html={footerText} />
           <div class="flex gap-4">
             {npmUrl && (
-              <a class="hover:text-body" href={npmUrl} target="_blank" rel="noreferrer">npm</a>
+              <a class="hover:text-body" href={npmUrl} target="_blank" rel="noopener noreferrer">npm</a>
             )}
-            <a class="hover:text-body" href={repoUrl} target="_blank" rel="noreferrer">GitHub</a>
-            <a class="hover:text-body" href="https://opensource.org/license/mit/" target="_blank" rel="noreferrer">License</a>
+            {repoUrl && (
+              <a class="hover:text-body" href={repoUrl} target="_blank" rel="noopener noreferrer">GitHub</a>
+            )}
+            <a class="hover:text-body" href="https://opensource.org/license/mit/" target="_blank" rel="noopener noreferrer">License</a>
           </div>
         </div>
       </footer>

@@ -5,13 +5,15 @@ import type { SiteConfig } from '@mcptoolshop/site-theme';
 import rootPkg from '../../package.json' with { type: 'json' };
 
 const VERSION = rootPkg.version;
+const BASE = '/world-forge';
+const REPO_URL = 'https://github.com/mcp-tool-shop-org/world-forge';
 
 export const config: SiteConfig = {
   title: 'World Forge',
   description: '2D / 2.5D world authoring studio with peer export lanes for AI RPG Engine, Unreal Engine 5, and Godot 4.',
   logoBadge: 'WF',
   brandName: 'World Forge',
-  repoUrl: 'https://github.com/mcp-tool-shop-org/world-forge',
+  repoUrl: REPO_URL,
   npmUrl: 'https://www.npmjs.com/package/@world-forge/schema',
   footerText: 'MIT Licensed — built by <a href="https://mcp-tool-shop.github.io/" style="color:var(--color-muted);text-decoration:underline">MCP Tool Shop</a>',
 
@@ -21,7 +23,7 @@ export const config: SiteConfig = {
     headlineAccent: 'Author. Validate. Export.',
     description: 'Paint zones and tiles on a 2D canvas, define districts and factions, place entities, author towns (markets, buildings, hubs, strongholds), vertical strata, typed hazards, and party-gated zones — export a complete, engine-verified content pack for <a href="https://github.com/mcp-tool-shop-org/ai-rpg-engine" style="text-decoration:underline">ai-rpg-engine</a>, <a href="https://www.unrealengine.com/" style="text-decoration:underline">Unreal Engine 5</a>, or <a href="https://godotengine.org/" style="text-decoration:underline">Godot 4</a>.',
     primaryCta: { href: '#quickstart', label: 'Get Started' },
-    secondaryCta: { href: 'handbook/', label: 'Read the Handbook' },
+    secondaryCta: { href: `${BASE}/handbook/`, label: 'Read the Handbook' },
     previews: [
       { label: 'Install', code: 'npm install\nnpm run build' },
       { label: 'Editor', code: 'npm run dev --workspace=packages/editor\n# → http://localhost:5173' },
@@ -69,7 +71,7 @@ export const config: SiteConfig = {
       cards: [
         {
           title: 'Install',
-          code: '# Clone and install\ngit clone https://github.com/mcp-tool-shop-org/world-forge\ncd world-forge\nnpm install\nnpm run build',
+          code: `# Clone and install\ngit clone ${REPO_URL}\ncd world-forge\nnpm install\nnpm run build`,
         },
         {
           title: 'Launch Editor',

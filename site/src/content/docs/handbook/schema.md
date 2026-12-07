@@ -2,7 +2,7 @@
 title: Schema & Types
 description: WorldProject types and validation rules
 sidebar:
-  order: 4
+  order: 6
 ---
 
 The `@world-forge/schema` package defines every type in a world project. This page covers the key types and validation rules.

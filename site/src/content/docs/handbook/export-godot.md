@@ -2,7 +2,7 @@
 title: Godot Export Pipeline
 description: How WorldProject becomes a Godot 4 content pack with .tscn scenes
 sidebar:
-  order: 7
+  order: 9
 ---
 
 The `@world-forge/export-godot` package converts a `WorldProject` into a structured content pack with `.tscn` scene generation for Godot 4.

@@ -2,7 +2,7 @@
 title: Welcome to World Forge
 description: 2D world authoring studio for AI RPG Engine
 sidebar:
-  order: 0
+  order: 1
 ---
 
 World Forge is a 2D / 2.5D world authoring studio that produces complete content packs for [ai-rpg-engine](https://github.com/mcp-tool-shop-org/ai-rpg-engine), [Unreal Engine 5](https://www.unrealengine.com/), and [Godot 4](https://godotengine.org/). You paint zones on a canvas, define districts and factions, place entities with stats and AI profiles, author branching dialogue trees, then export everything as a validated content pack ready for your engine of choice.
@@ -19,7 +19,7 @@ World Forge is the authoring end of a three-layer authoring-to-play pipeline:
 | Runtime | **[ai-rpg-engine](https://github.com/mcp-tool-shop-org/ai-rpg-engine)** | Simulation truth — stats, combat, economy, faction pressure. Loads an exported ContentPack and runs it. |
 | Client | **[ai-rpg-stage](https://github.com/mcp-tool-shop-org/ai-rpg-stage)** | Godot 4 client that renders the running simulation and submits player intents |
 
-The knobs, and which layer hears each one, are on [Authoring levers](./levers/). Salt Road is the worked example.
+The knobs, and which layer hears each one, are on [Authoring levers](/world-forge/handbook/levers/). Salt Road is the worked example.
 
 ## What World Forge Does
 
