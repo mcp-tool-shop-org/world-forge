@@ -6,11 +6,22 @@ import type {
   WorldProject, Zone, EntityPlacement, Landmark, SpawnPoint, EncounterAnchor, ZoneConnection, ConnectionKind,
   ItemPlacement, PropPlacement, MarketNode, CraftingStation, Building, Hub, Stronghold, PressureHotspot,
 } from '@world-forge/schema';
-import { DEFAULT_VIEWPORT } from '../viewport.js';
+import { DEFAULT_VIEWPORT, sanitizeViewport } from '../viewport.js';
 import type { ViewportState } from '../viewport.js';
 import type { HitResult } from '../hit-testing.js';
 import { collectZoneAttached } from '../zone-attached.js';
 
+/** F-ffc2131f: parse `wf-hidden-ids` strictly as an array of strings (never split a JSON string into char IDs). */
+export function parseStoredHiddenIds(raw: string | null): Set<string> {
+  if (!raw) return new Set<string>();
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return new Set<string>();
+    return new Set<string>(parsed.filter((x): x is string => typeof x === 'string'));
+  } catch {
+    return new Set<string>();
+  }
+}
 /** Deep-cloned selection data for clipboard operations. */
 export interface ClipboardData {
   zones: Zone[];
@@ -490,7 +501,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     try { localStorage.setItem('wf-show-elevation', String(next)); } catch { /* ignore */ }
     return { showElevation: next };
   }),
-  setViewport: (vp) => set((s) => ({ viewport: { ...s.viewport, ...vp } })),
+  setViewport: (vp) => set((s) => ({ viewport: sanitizeViewport(vp, s.viewport) })),
   resetViewport: () => set({ viewport: { ...DEFAULT_VIEWPORT } }),
   dismissChecklist: () => set({ checklistDismissed: true }),
   markExported: () => set({ hasExported: true }),
@@ -532,11 +543,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   }),
   getClipboard: () => get().clipboard,
 
-  // FT-009: Per-object visibility (persisted to localStorage)
+  // FT-009 / F-ffc2131f: Per-object visibility (persisted to localStorage as string[])
   hiddenIds: (() => {
     try {
-      const raw = localStorage.getItem('wf-hidden-ids');
-      return raw ? new Set<string>(JSON.parse(raw)) : new Set<string>();
+      if (typeof localStorage === 'undefined') return new Set<string>();
+      return parseStoredHiddenIds(localStorage.getItem('wf-hidden-ids'));
     } catch { return new Set<string>(); }
   })(),
   toggleHidden: (id) => set((s) => {

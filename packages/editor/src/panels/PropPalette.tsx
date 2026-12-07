@@ -2,6 +2,8 @@ import { useState, type CSSProperties } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
 import { buttonBase, inputBase as inputStyle, labelText as labelStyle } from '../ui/styles.js';
+import { pushToast } from '../ui/Toast.js';
+import { checkInlineAssetPath } from '../file-load.js';
 import type { PropDefinition } from '@world-forge/schema';
 import { EmptyState } from './shared.js';
 
@@ -23,6 +25,7 @@ export function PropPalette() {
   const { project, addProp, updateProp } = useProjectStore();
   const { activeTool, activePropId, setActiveProp } = useEditorStore();
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [imageAlertById, setImageAlertById] = useState<Record<string, { tone: 'error' | 'warning'; text: string }>>({});
 
   if (activeTool !== 'prop-place') return null;
 
@@ -81,8 +84,40 @@ export function PropPalette() {
                 </label>
                 <label style={labelStyle}>Image path
                   <input style={inputStyle} data-testid="wf-prop-image" value={p.imagePath ?? ''}
-                    onChange={(e) => updateProp(p.id, { imagePath: e.target.value || undefined })} />
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      const check = checkInlineAssetPath(next);
+                      if (!check.ok) {
+                        setImageAlertById((prev) => ({ ...prev, [p.id]: { tone: 'error', text: check.error } }));
+                        pushToast(check.error, 'error', 5000);
+                        return;
+                      }
+                      if (check.warning) {
+                        setImageAlertById((prev) => ({ ...prev, [p.id]: { tone: 'warning', text: check.warning! } }));
+                        pushToast(check.warning, 'warning', 4000);
+                      } else if (imageAlertById[p.id]) {
+                        setImageAlertById((prev) => {
+                          const copy = { ...prev };
+                          delete copy[p.id];
+                          return copy;
+                        });
+                      }
+                      updateProp(p.id, { imagePath: next || undefined });
+                    }} />
                 </label>
+                {imageAlertById[p.id] && (
+                  <div
+                    role="alert"
+                    data-testid="wf-prop-image-alert"
+                    style={{
+                      fontSize: 11,
+                      marginBottom: 4,
+                      color: imageAlertById[p.id].tone === 'error' ? 'var(--wf-danger-text)' : 'var(--wf-warning)',
+                    }}
+                  >
+                    {imageAlertById[p.id].text}
+                  </div>
+                )}
                 <label style={labelStyle}>Width
                   <input style={inputStyle} data-testid="wf-prop-width" type="number" value={p.width}
                     onChange={(e) => updateProp(p.id, { width: Number(e.target.value) || 1 })} />

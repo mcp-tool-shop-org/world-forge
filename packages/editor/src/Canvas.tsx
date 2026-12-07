@@ -5,7 +5,7 @@ import { useProjectStore } from './store/project-store.js';
 import { useEditorStore, getSelectionCount, getSelectedZoneId, getSelectedConnection, isSelected as isSel, type SelectionKind } from './store/editor-store.js';
 import { useModalStore } from './store/modal-store.js';
 import { getConnectionEndpoints, findConnectionAt, getKindStyle, connectionMidpoint } from './connection-lines.js';
-import { centerOnZone, MIN_ZOOM, MAX_ZOOM } from './viewport.js';
+import { centerOnZone, zoomAtPoint, computeWheelZoomDelta, MIN_ZOOM, MAX_ZOOM } from './viewport.js';
 import { findAllHitsAt, findAllInRect, filterHiddenSelection, tileHitId, tileMatchesSelection, type HitResult } from './hit-testing.js';
 import { computeSnap, getNonSelectedEdges, computeResizeSnap, SNAP_GUIDE_COLOR, type SnapGuide } from './snap.js';
 import { getHandles, findHandleAt, applyResize, HANDLE_SCREEN_RADIUS, type HandleKind, type ResizeResult } from './resize-handles.js';
@@ -19,7 +19,15 @@ import {
   drawScopeTargetHighlight,
   scopeHighlightToScreenBox,
 } from './speed-panel-scope.js';
-import { fallbackTileColor, elevationDrawOffset, zoneElevationAt } from './tile-render.js';
+import {
+  fallbackTileColor,
+  elevationDrawOffset,
+  zoneElevationAt,
+  clearTileImageCache,
+  computeVisibleGridRange,
+  renderTileCellToContext,
+  type TileImageCacheEntry,
+} from './tile-render.js';
 import { nextId, generateZoneId } from './ids.js';
 import { pushToast } from './ui/Toast.js';
 import { readCssVar, resolveCssColor, colorToRgba } from './ui/css-var.js';
@@ -248,19 +256,58 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
   // B-2: tileset image cache for the tile render pass. Keyed by imagePath; an
   // entry stays loaded:false (→ colored-rect fallback) until the browser finishes
   // decoding, at which point we bump a tick to force exactly one redraw.
-  const tileImages = useRef<Map<string, { img: HTMLImageElement; loaded: boolean }>>(new Map());
+  const tileImages = useRef<Map<string, TileImageCacheEntry>>(new Map());
   const [tileImageTick, setTileImageTick] = useState(0);
+
+  // F-e88cd381: clear cached images on project load and unmount, and prune unused paths
+  useEffect(() => {
+    clearTileImageCache(tileImages.current);
+  }, [loadGeneration]);
+
+  useEffect(() => {
+    const activePaths = new Set<string>();
+    for (const ts of project.tilesets ?? []) {
+      if (ts.imagePath) activePaths.add(ts.imagePath);
+    }
+    for (const pr of project.props ?? []) {
+      if (pr.imagePath) activePaths.add(pr.imagePath);
+    }
+    clearTileImageCache(tileImages.current, activePaths);
+  }, [project.tilesets, project.props]);
+
+  useEffect(() => () => {
+    clearTileImageCache(tileImages.current);
+  }, []);
+
+  const markTileImageFailed = useCallback((path: string | undefined) => {
+    if (!path) return;
+    const entry = tileImages.current.get(path);
+    if (entry) {
+      entry.loaded = false;
+      entry.failed = true;
+    }
+  }, []);
+
   const getTileImage = useCallback((path: string): HTMLImageElement | null => {
     let entry = tileImages.current.get(path);
     if (!entry) {
       const img = new Image();
-      entry = { img, loaded: false };
+      entry = { img, loaded: false, failed: false };
       tileImages.current.set(path, entry);
-      img.onload = () => { entry!.loaded = true; setTileImageTick((t) => t + 1); };
-      img.onerror = () => { /* leave unloaded → colored-rect fallback */ };
+      img.onload = () => {
+        if (entry!.img.naturalWidth > 0 && entry!.img.naturalHeight > 0) {
+          entry!.loaded = true;
+          setTileImageTick((t) => t + 1);
+        } else {
+          entry!.failed = true;
+        }
+      };
+      img.onerror = () => {
+        entry!.failed = true;
+      };
       img.src = path;
     }
-    return entry.loaded ? entry.img : null;
+    return entry.loaded && !entry.failed ? entry.img : null;
   }, []);
 
   // B-2: tile brush stroke gesture. A drag accumulates cells, committed in ONE
@@ -352,20 +399,32 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     const resizeResult = resizeMove.current?.lastResult;
     const resizeZoneId = resizeMove.current?.zoneId;
 
-    // Grid
+    // Grid — F-e88cd381: cull grid lines to visible viewport indices
     if (showGrid) {
-      ctx.strokeStyle = readCssVar('--wf-grid-line', '#5c636b');
-      ctx.lineWidth = 1 / zoom;
-      for (let x = 0; x <= project.map.gridWidth; x++) {
+      const gridRange = computeVisibleGridRange(
+        project.map.gridWidth,
+        project.map.gridHeight,
+        tileSize,
+        vpLeft,
+        vpTop,
+        vpRight,
+        vpBottom,
+        zoom,
+      );
+      if (gridRange) {
+        ctx.strokeStyle = readCssVar('--wf-grid-line', '#5c636b');
+        ctx.lineWidth = 1 / zoom;
         ctx.beginPath();
-        ctx.moveTo(x * tileSize, 0);
-        ctx.lineTo(x * tileSize, project.map.gridHeight * tileSize);
-        ctx.stroke();
-      }
-      for (let y = 0; y <= project.map.gridHeight; y++) {
-        ctx.beginPath();
-        ctx.moveTo(0, y * tileSize);
-        ctx.lineTo(project.map.gridWidth * tileSize, y * tileSize);
+        for (let x = gridRange.startX; x <= gridRange.endX; x += gridRange.step) {
+          const wx = x * tileSize;
+          ctx.moveTo(wx, gridRange.minWorldY);
+          ctx.lineTo(wx, gridRange.maxWorldY);
+        }
+        for (let y = gridRange.startY; y <= gridRange.endY; y += gridRange.step) {
+          const wy = y * tileSize;
+          ctx.moveTo(gridRange.minWorldX, wy);
+          ctx.lineTo(gridRange.maxWorldX, wy);
+        }
         ctx.stroke();
       }
     }
@@ -386,18 +445,9 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       // Draw one tile cell — image-backed if available, colored-rect fallback otherwise.
       const drawTileCell = (def: TileDefinition, tileset: Tileset, dx: number, dy: number) => {
         const img = tileset.imagePath ? getTileImage(tileset.imagePath) : null;
-        ctx.globalAlpha = def.opacity;
-        if (img) {
-          ctx.drawImage(
-            img,
-            def.col * tileset.tileWidth, def.row * tileset.tileHeight, tileset.tileWidth, tileset.tileHeight,
-            dx, dy, tileSize, tileSize,
-          );
-        } else {
-          ctx.fillStyle = fallbackTileColor(def.tags);
-          ctx.fillRect(dx, dy, tileSize, tileSize);
-        }
-        ctx.globalAlpha = 1;
+        renderTileCellToContext(ctx, def, tileset, img, dx, dy, tileSize, () => {
+          markTileImageFailed(tileset.imagePath);
+        });
       };
 
       // Active brush stroke: hide committed cells being erased + preview painted ones.
@@ -722,9 +772,16 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         if (!inViewport(px, py, pw, ph)) continue;
         visibleCount++;
         const img = def.imagePath ? getTileImage(def.imagePath) : null;
-        if (img) {
-          ctx.drawImage(img, px, py, pw, ph);
-        } else {
+        let drewPropImg = false;
+        if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
+          try {
+            ctx.drawImage(img, px, py, pw, ph);
+            drewPropImg = true;
+          } catch {
+            markTileImageFailed(def.imagePath);
+          }
+        }
+        if (!drewPropImg) {
           ctx.fillStyle = def.interactable ? 'rgba(210,153,34,0.55)' : (!def.walkable ? 'rgba(110,118,129,0.55)' : 'rgba(63,185,80,0.4)');
           ctx.fillRect(px, py, pw, ph);
           ctx.strokeStyle = 'rgba(255,255,255,0.35)';
@@ -1815,7 +1872,10 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
   };
 
   // --- Wheel zoom ---
+  // F-fccce68a: ignore pure horizontal trackpad scroll (`deltaY === 0`) and
+  // non-finite deltaY; scale zoom delta proportionally via computeWheelZoomDelta.
   const handleWheel = useCallback((e: WheelEvent) => {
+    if (!Number.isFinite(e.deltaY) || e.deltaY === 0) return;
     e.preventDefault();
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -1823,16 +1883,11 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
 
-    const worldX = sx / viewport.zoom + viewport.panX;
-    const worldY = sy / viewport.zoom + viewport.panY;
-
-    const delta = e.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP;
-    const newZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, viewport.zoom + delta));
-    if (newZoom === viewport.zoom) return;
-
-    const newPanX = worldX - sx / newZoom;
-    const newPanY = worldY - sy / newZoom;
-    setViewport({ panX: newPanX, panY: newPanY, zoom: newZoom });
+    const delta = computeWheelZoomDelta(e.deltaY, e.deltaMode, ZOOM_STEP);
+    if (delta === 0) return;
+    const next = zoomAtPoint(viewport, sx, sy, delta, MIN_ZOOM, MAX_ZOOM);
+    if (next.zoom === viewport.zoom) return;
+    setViewport(next);
   }, [viewport, setViewport]);
 
   useEffect(() => {

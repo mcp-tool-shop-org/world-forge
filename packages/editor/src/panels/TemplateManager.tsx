@@ -93,7 +93,12 @@ export function TemplateManager({ onClose, initialTab }: Props) {
   // F-c28f6fa5: keep the kit-export object URL; revoke on unmount / replace only.
   const [kitFallback, setKitFallback] = useState<{ href: string; filename: string } | null>(null);
 
-  useEffect(() => { loadTemplates(); }, [loadTemplates]);
+  useEffect(() => {
+    const result = loadTemplates();
+    if (result?.reset) {
+      pushToast('Saved templates could not be read and were reset.', 'warning', 4000);
+    }
+  }, [loadTemplates]);
   useEffect(() => {
     const result = loadKits();
     if (result?.reset) {

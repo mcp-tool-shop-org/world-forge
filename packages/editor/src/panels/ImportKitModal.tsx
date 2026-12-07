@@ -8,6 +8,7 @@ import type { ImportKitResult } from '../kits/bundle.js';
 import { countContent } from './TemplateManager.js';
 import { ModalFrame } from '../ui/ModalFrame.js';
 import { buttonBase, buttonPrimary, modalFooter } from '../ui/styles.js';
+import { validateJsonUploadFile } from '../file-load.js';
 import { readerOutcomeMessage } from './import-kit-modal-helpers.js';
 import { jsonFileParseError } from './import-modal-helpers.js';
 
@@ -43,10 +44,17 @@ export function ImportKitModal({ onClose, initialResult = null }: Props) {
       activeReaderRef.current = null;
     }
     setFileName(file.name);
-    setReading(true);
     setError(null);
     setResult(null);
     setCollision(null);
+    const sizeErr = validateJsonUploadFile(file);
+    if (sizeErr) {
+      setReading(false);
+      setError(sizeErr);
+      pushToast(sizeErr, 'error', 5000);
+      return;
+    }
+    setReading(true);
 
     const reader = new FileReader();
     activeReaderRef.current = reader;
@@ -54,6 +62,7 @@ export function ImportKitModal({ onClose, initialResult = null }: Props) {
       if (activeReaderRef.current === reader) activeReaderRef.current = null;
     };
     reader.onload = () => {
+      if (activeReaderRef.current !== reader) return;
       clearActive();
       setReading(false);
       try {
@@ -76,6 +85,7 @@ export function ImportKitModal({ onClose, initialResult = null }: Props) {
     // F-005: surface read errors/aborts instead of leaving the modal looking
     // stuck (fileName updates but result/error never populate).
     reader.onerror = () => {
+      if (activeReaderRef.current !== reader) return;
       clearActive();
       setReading(false);
       setError(readerOutcomeMessage('error', false, reader.error?.message));

@@ -10,6 +10,8 @@ import { scanDependencies } from '@world-forge/schema';
 import { activeTabBg as ACTIVE_TAB_BG } from '../ui/styles.js';
 import { ModalFrame } from '../ui/ModalFrame.js';
 import { buttonBase, modalFooter } from '../ui/styles.js';
+import { pushToast } from '../ui/Toast.js';
+import { validateJsonUploadFile } from '../file-load.js';
 import { applyBundleImport, canConfirmImport, distinctBundleWarnings, jsonFileParseError, safeExtractDependencies } from './import-modal-helpers.js';
 
 interface Props { onClose: () => void }
@@ -63,12 +65,19 @@ export function ImportModal({ onClose }: Props) {
       activeReaderRef.current = null;
     }
     setFileName(file.name);
-    setReading(true);
     setParseError(null);
     setResult(null);
     setBundleResult(null);
     setImportError(null);
     setConfirmOverwrite(false);
+    const sizeErr = validateJsonUploadFile(file);
+    if (sizeErr) {
+      setReading(false);
+      setParseError(sizeErr);
+      pushToast(sizeErr, 'error', 5000);
+      return;
+    }
+    setReading(true);
 
     const reader = new FileReader();
     activeReaderRef.current = reader;
@@ -76,6 +85,7 @@ export function ImportModal({ onClose }: Props) {
       if (activeReaderRef.current === reader) activeReaderRef.current = null;
     };
     reader.onload = () => {
+      if (activeReaderRef.current !== reader) return;
       clearActive();
       setReading(false);
       try {
@@ -108,6 +118,7 @@ export function ImportModal({ onClose }: Props) {
     };
     // EU-003: Handle FileReader error and abort events
     reader.onerror = () => {
+      if (activeReaderRef.current !== reader) return;
       clearActive();
       setReading(false);
       setParseError(`Failed to read file: ${reader.error?.message ?? 'unknown error'}`);
@@ -256,19 +267,21 @@ export function ImportModal({ onClose }: Props) {
                   </div>
 
                   <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 12, color: 'var(--wf-text-muted)' }}>
-                    <span>Zones: {bundleResult.bundle.summary.zones}</span>
-                    <span>Districts: {bundleResult.bundle.summary.districts}</span>
-                    <span>Entities: {bundleResult.bundle.summary.entities}</span>
-                    <span>Items: {bundleResult.bundle.summary.items}</span>
-                    <span>Dialogues: {bundleResult.bundle.summary.dialogues}</span>
-                    <span>Spawns: {bundleResult.bundle.summary.spawns}</span>
+                    <span>Zones: {Number(bundleResult.bundle.summary.zones) || 0}</span>
+                    <span>Districts: {Number(bundleResult.bundle.summary.districts) || 0}</span>
+                    <span>Entities: {Number(bundleResult.bundle.summary.entities) || 0}</span>
+                    <span>Items: {Number(bundleResult.bundle.summary.items) || 0}</span>
+                    <span>Dialogues: {Number(bundleResult.bundle.summary.dialogues) || 0}</span>
+                    <span>Spawns: {Number(bundleResult.bundle.summary.spawns) || 0}</span>
                   </div>
                 </div>
 
-                {deps?.kitRef && (
+                {deps?.kitRef && typeof deps.kitRef.name === 'string' && (
                   <div style={{ marginTop: 8, fontSize: 11, color: 'var(--wf-accent)' }}>
                     Kit provenance: {deps.kitRef.name}
-                    {deps.kitRef.source && <span style={{ color: 'var(--wf-text-muted)' }}> ({deps.kitRef.source})</span>}
+                    {typeof deps.kitRef.source === 'string' && deps.kitRef.source && (
+                      <span style={{ color: 'var(--wf-text-muted)' }}> ({deps.kitRef.source})</span>
+                    )}
                   </div>
                 )}
 

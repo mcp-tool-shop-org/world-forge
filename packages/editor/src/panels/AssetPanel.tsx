@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import type { AssetKind } from '@world-forge/schema';
 import { sectionHeader as sectionTitle, inputBase as inputStyle, buttonFullWidth as addBtnStyle, buttonCompact as smallBtnStyle, labelText } from '../ui/styles.js';
+import { pushToast } from '../ui/Toast.js';
+import { checkInlineAssetPath } from '../file-load.js';
 import { EmptyState, KIND_TOKEN } from './shared.js';
 
 const KIND_COLORS: Record<AssetKind, string> = KIND_TOKEN as Record<AssetKind, string>;
@@ -27,6 +29,7 @@ export function AssetPanel() {
   const [groupByPack, setGroupByPack] = useState(false);
   // FT-027: track which asset is currently being dragged
   const [draggingAssetId, setDraggingAssetId] = useState<string | null>(null);
+  const [pathAlertById, setPathAlertById] = useState<Record<string, { tone: 'error' | 'warning'; text: string }>>({});
 
   const assets = project.assets.filter((a) => {
     if (filterKind && a.kind !== filterKind) return false;
@@ -144,8 +147,40 @@ export function AssetPanel() {
             <label style={labelStyle}>
               Path
               <input style={inputStyle} value={a.path}
-                onChange={(e) => updateAsset(a.id, { path: e.target.value })} />
+                onChange={(e) => {
+                  const next = e.target.value;
+                  const check = checkInlineAssetPath(next);
+                  if (!check.ok) {
+                    setPathAlertById((prev) => ({ ...prev, [a.id]: { tone: 'error', text: check.error } }));
+                    pushToast(check.error, 'error', 5000);
+                    return;
+                  }
+                  if (check.warning) {
+                    setPathAlertById((prev) => ({ ...prev, [a.id]: { tone: 'warning', text: check.warning! } }));
+                    pushToast(check.warning, 'warning', 4000);
+                  } else if (pathAlertById[a.id]) {
+                    setPathAlertById((prev) => {
+                      const copy = { ...prev };
+                      delete copy[a.id];
+                      return copy;
+                    });
+                  }
+                  updateAsset(a.id, { path: next });
+                }} />
             </label>
+            {pathAlertById[a.id] && (
+              <div
+                role="alert"
+                data-testid="wf-asset-path-alert"
+                style={{
+                  fontSize: 11,
+                  marginBottom: 4,
+                  color: pathAlertById[a.id].tone === 'error' ? 'var(--wf-danger-text)' : 'var(--wf-warning)',
+                }}
+              >
+                {pathAlertById[a.id].text}
+              </div>
+            )}
             <label style={labelStyle}>
               Version
               <input style={inputStyle} value={a.version ?? ''}

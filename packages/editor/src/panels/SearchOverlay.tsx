@@ -215,12 +215,21 @@ function navCategory(item: NavItem): string {
   return item.kind === 'recent' ? 'Recent' : TYPE_CATEGORY[item.result.type];
 }
 
-function downloadReviewMarkdown(project: WorldProject): string {
+export async function downloadReviewMarkdown(
+  project: WorldProject,
+  downloader: (content: string, filename: string, holdMs?: number, mimeType?: string) => Promise<boolean> = defaultDownloadViaAnchor,
+  toast: typeof pushToast = pushToast,
+): Promise<{ filename: string; ok: boolean }> {
   const snapshot = { ...buildReviewSnapshot(project), hasExported: useEditorStore.getState().hasExported };
   const markdown = reviewSnapshotToMarkdown(snapshot);
   const filename = summaryFilename(project.name, 'md');
-  void defaultDownloadViaAnchor(markdown, filename, 1000, 'text/markdown');
-  return filename;
+  const ok = await downloader(markdown, filename, 1000, 'text/markdown');
+  if (ok) {
+    toast(`Downloading ${filename}`, 'success', 3000);
+  } else {
+    toast('Download was blocked or aborted. Open the Review tab to try again.', 'error', 4000);
+  }
+  return { filename, ok };
 }
 
 export function SearchOverlay() {
@@ -392,8 +401,7 @@ export function SearchOverlay() {
       setRightTab('deps');
     } else if (result.type === 'review') {
       if (result.id === 'export-summary') {
-        const filename = downloadReviewMarkdown(project);
-        pushToast(`Downloading ${filename}`, 'success', 3000);
+        void downloadReviewMarkdown(project);
       } else {
         setRightTab('review');
       }

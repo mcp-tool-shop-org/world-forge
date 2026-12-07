@@ -92,6 +92,7 @@ export function buildExecuteStores(canvasSize?: { w: number; h: number }): Execu
     updateProject: proj.updateProject,
     regionPresets: usePresetStore.getState().regionPresets,
     encounterPresets: usePresetStore.getState().encounterPresets,
+    hasExported: editor.hasExported,
     project: proj.project,
   };
 }
