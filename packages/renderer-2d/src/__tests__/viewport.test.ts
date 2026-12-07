@@ -357,4 +357,59 @@ describe('WorldViewport', () => {
       }
     });
   });
+
+  describe('F-82b1d3b2 & F-f4d26037: zoom validation, pre-init centerOnTile, and async init guards', () => {
+    it('zoom ignores NaN, Infinity, 0, and negative factors without corrupting zoomLevel', () => {
+      const vp = new WorldViewport(defaultOpts);
+      vp.zoom(2);
+      expect(vp.zoomLevel).toBeCloseTo(2, 5);
+      for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, 0, -1]) {
+        vp.zoom(bad);
+        expect(vp.zoomLevel).toBeCloseTo(2, 5);
+      }
+    });
+
+    it('centerOnTile works safely before init() using opts dimensions', () => {
+      const vp = new WorldViewport(defaultOpts);
+      // Simulate PixiJS v8 getter throwing before init
+      Object.defineProperty(vp.app, 'screen', {
+        get() { throw new Error('Renderer not initialized'); },
+      });
+      expect(() => vp.centerOnTile(5, 5)).not.toThrow();
+      expect(vp.panX).toBe(400 - 5 * 32);
+      expect(vp.panY).toBe(300 - 5 * 32);
+    });
+
+    it('rejects concurrent init() calls while first init() is pending', async () => {
+      const vp = new WorldViewport(defaultOpts);
+      let resolveInit!: () => void;
+      (vp.app as unknown as { _initFn: () => Promise<void> })._initFn = () =>
+        new Promise<void>((res) => { resolveInit = res; });
+
+      const el = makeContainer();
+      const first = vp.init(el);
+      await expect(vp.init(el)).rejects.toThrow(/WorldViewport already initialized/);
+      resolveInit();
+      await expect(first).resolves.toBeUndefined();
+    });
+
+    it('aborts mount and tears down app if destroy() is called during in-flight init()', async () => {
+      const vp = new WorldViewport(defaultOpts);
+      let resolveInit!: () => void;
+      (vp.app as unknown as { _initFn: () => Promise<void> })._initFn = () =>
+        new Promise<void>((res) => { resolveInit = res; });
+
+      const el = makeContainer();
+      const destroySpy = vi.spyOn(vp.app, 'destroy');
+      const pending = vp.init(el);
+      vp.destroy();
+      resolveInit();
+
+      await expect(pending).rejects.toThrow(/WorldViewport has been destroyed/);
+      expect(el.appendChild).not.toHaveBeenCalled();
+      expect(vp.app.stage.children).toHaveLength(0);
+      expect(vp.isMounted()).toBe(false);
+      expect(destroySpy).toHaveBeenCalled();
+    });
+  });
 });

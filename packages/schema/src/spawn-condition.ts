@@ -207,10 +207,12 @@ export function formatSpawnCondition(node: SpawnConditionNode | null | undefined
   if (node === null || node === undefined) return null;
   const p = node.params ?? {};
 
-  /** A required string operand. Returns null (⇒ unformattable) when absent. */
+  /** A required non-whitespace string operand. Returns null (⇒ unformattable) when absent/blank. */
   const str = (key: string): string | null => {
     const v = p[key];
-    return typeof v === 'string' && v.length > 0 ? v : null;
+    if (typeof v !== 'string') return null;
+    const trimmed = v.trim();
+    return trimmed.length > 0 ? trimmed : null;
   };
   /** A comparator + numeric value pair, e.g. `>=10`. */
   const cmp = (): string | null => {

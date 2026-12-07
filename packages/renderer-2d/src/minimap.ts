@@ -55,9 +55,16 @@ export class MinimapRenderer {
     for (const child of removed) child.destroy({ children: true });
     const { size, gridWidth, gridHeight } = this.opts;
 
-    if (gridWidth === 0 || gridHeight === 0) {
+    if (
+      !Number.isFinite(gridWidth)
+      || !Number.isFinite(gridHeight)
+      || gridWidth <= 0
+      || gridHeight <= 0
+      || !Number.isFinite(size)
+      || size <= 0
+    ) {
       console.warn(
-        `MinimapRenderer.update: skipping render — gridWidth (${gridWidth}) or gridHeight (${gridHeight}) is zero, which would cause division by zero.`,
+        `MinimapRenderer.update: skipping render — gridWidth (${gridWidth}), gridHeight (${gridHeight}), and size (${size}) must be finite numbers > 0.`,
       );
       return;
     }

@@ -136,11 +136,20 @@ export class DiagnosticsOverlay {
     }
 
     const measured = Math.max(
-      textWidth(title, innerW),
-      ...rowTexts.map((t) => textWidth(t, innerW)),
+      unwrappedTextWidth(title),
+      ...rowTexts.map((t) => unwrappedTextWidth(t)),
     );
     const width = Math.max(this.opts.width, measured + 2 * pad);
-    const boxH = titleH + pad + (rowTexts.length * lineH) + pad;
+    const grownInnerW = Math.max(1, width - 2 * pad);
+    title.style.wordWrapWidth = grownInnerW;
+    for (const t of rowTexts) {
+      t.style.wordWrapWidth = grownInnerW;
+    }
+    const lineCount = rowTexts.reduce(
+      (sum, t) => sum + Math.max(1, Math.ceil(unwrappedTextWidth(t) / grownInnerW)),
+      0,
+    );
+    const boxH = titleH + pad + (lineCount * lineH) + pad;
 
     const bg = new Graphics();
     bg.rect(x, y, width, boxH).fill({ color: 0x000000, alpha: 0.75 });
@@ -161,9 +170,8 @@ function padRight(s: string, n: number): string {
   return s.length >= n ? `${s} ` : s + ' '.repeat(n - s.length);
 }
 
-function textWidth(t: Text, cap: number): number {
-  const measured = typeof t.width === 'number' && t.width > 0
-    ? t.width
-    : t.text.length * MONO_ADVANCE;
-  return Math.min(measured, cap);
+function unwrappedTextWidth(t: Text): number {
+  const charEstimate = t.text.length * MONO_ADVANCE;
+  const pixiWidth = typeof t.width === 'number' && t.width > 0 ? t.width : 0;
+  return Math.max(pixiWidth, charEstimate);
 }

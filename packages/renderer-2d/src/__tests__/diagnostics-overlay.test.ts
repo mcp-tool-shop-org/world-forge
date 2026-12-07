@@ -169,4 +169,16 @@ describe('DiagnosticsOverlay (INF-FT-003)', () => {
     expect(dead!.width + 16).toBeLessThanOrEqual(box.w);
     expect(box.w).toBeGreaterThanOrEqual(280);
   });
+
+  it('F-ee9a3389: box width grows beyond default when a row exceeds innerW and updates wordWrapWidth', () => {
+    const overlay = new DiagnosticsOverlay({ width: 280 });
+    overlay.setDiagnostics([
+      { className: 'ExtremelyLongCustomDiagnosticsRendererName', destroyed: true, childCount: 99 },
+    ]);
+    const box = rectCalls[0];
+    const row = createdTexts.find((t) => t.text.startsWith('ExtremelyLongCustomDiagnosticsRendererName'))!;
+    expect(box.w).toBeGreaterThan(280);
+    expect(row.style && (row.style as { wordWrapWidth?: number }).wordWrapWidth).toBe(box.w - 16);
+    expect(row.text.length * 6 + 16).toBeLessThanOrEqual(box.w);
+  });
 });

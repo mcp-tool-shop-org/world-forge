@@ -32,7 +32,7 @@ export const DIFFICULTY_ALIASES: Record<string, FlavorDifficulty> = {
 };
 
 export function isValidGenre(value: string): boolean {
-  return (VALID_GENRES as readonly string[]).includes(value) || value in GENRE_ALIASES;
+  return (VALID_GENRES as readonly string[]).includes(value) || Object.hasOwn(GENRE_ALIASES, value);
 }
 
 export function isValidTone(value: string): boolean {
@@ -40,5 +40,5 @@ export function isValidTone(value: string): boolean {
 }
 
 export function isValidDifficulty(value: string): boolean {
-  return (VALID_DIFFICULTIES as readonly string[]).includes(value) || value in DIFFICULTY_ALIASES;
+  return (VALID_DIFFICULTIES as readonly string[]).includes(value) || Object.hasOwn(DIFFICULTY_ALIASES, value);
 }

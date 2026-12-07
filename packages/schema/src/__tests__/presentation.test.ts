@@ -323,4 +323,13 @@ describe('validateProject — presentation STRUCTURAL errors only', () => {
     pres.occupancy[0] = { ...pres.occupancy[0], cell: [99, 99] };
     expect(presentationErrors(projectWith(pres))).toEqual([]);
   });
+
+  it('F-ec54a3b1: rejects non-object presentation.floor and non-string floor entries', () => {
+    for (const badFloor of ['bad', [], 42]) {
+      const pres = { ...validPresentation(), floor: badFloor as unknown as never };
+      expect(presentationErrors(projectWith(pres)).map((e) => e.path)).toContain('presentation.floor');
+    }
+    const badVal = { ...validPresentation(), floor: { 'zone-quay': 123 as unknown as string } };
+    expect(presentationErrors(projectWith(badVal)).map((e) => e.path)).toContain('presentation.floor.zone-quay');
+  });
 });
