@@ -48,7 +48,7 @@ import { resolve, dirname } from 'node:path';
 import type { WorldProject } from '@world-forge/schema';
 import { presentationAdvisories, PRESENTATION_ADVISORY_PREFIX } from '@world-forge/schema';
 import { ALLOWED_PACK_KEYS } from '@ai-rpg-engine/content-schema';
-import { exportToGodot, convertGates } from '../packages/export-godot/src/index.js';
+import { exportToGodot } from '../packages/export-godot/src/index.js';
 import { exportToEngine } from '../packages/export-ai-rpg/src/index.js';
 import { vocabularyCoverageProject } from '../packages/export-ai-rpg/src/__tests__/fixtures/vocabulary-coverage.js';
 import { proofProject } from './worlds/multi-target-proof.js';
@@ -213,17 +213,13 @@ if (!result.success) {
 
 const pack = result.contentPack;
 
-// ⚠ MEASURED, not assumed: `GodotContentPack` has NO gate channel, and
-// `GodotZoneResource` has no `entryGate` field. `convertGates` computes gates and
-// `exportToGodot` hands them straight to `buildWorldScene`, so the only place a
-// Godot consumer can read an entry gate is scene-node metadata
-// (`metadata/entry_gate*`, scene-builder.ts:176-181). This script's first draft
-// read `zone.entryGate` off the pack, got `undefined` for every zone, and printed
-// `gates 0` for a world that authors them — a field that does not exist looks
-// exactly like a field that is empty. `dogfood/` is in no tsconfig, so nothing
-// caught it. Hence: call the converter that actually produces gates, and ASSERT
-// below rather than trust a count.
-const zoneGates = convertGates(project).zoneGates;
+// `GodotZoneResource` has no `entryGate` field — reading `zone.entryGate` off
+// `pack.zones` yields `undefined` for every zone. Since Godot pack format `1.1.0`,
+// `GodotContentPack.zoneGates` (`GodotZoneGate[]`) carries the exported entry gates
+// on the JSON pack alongside the scene-node `metadata/entry_gate*` lines
+// (`scene-builder.ts`). Index `pack.zoneGates` by `zoneId` and verify against the
+// authored project gate count in the self-checks below.
+const zoneGates = Object.fromEntries(pack.zoneGates.map((g) => [g.zoneId, g]));
 
 // `timeOfDay` is authored on the PROJECT's zones and is not a field on
 // `GodotZoneResource`, so it is read from the source rather than from the pack — the

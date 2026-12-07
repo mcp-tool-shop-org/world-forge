@@ -126,12 +126,18 @@ describe('CLI: world-forge-export-unreal', () => {
     expect(stderr).toContain('Did you mean --sign?');
   });
 
-  it("F-c0271959: leading typo --verfiy is rejected with a --verify suggestion and flags-follow hint", async () => {
+  it("F-c0271959 & F-1b7897a7: leading typo --verfiy suggests --verify without misleading project.json hint, while export typo --sgin includes it", async () => {
     const { code, stderr } = await runCli(['--verfiy', './UnrealPack']);
     expect(code).not.toBe(0);
     expect(stderr).toContain("unknown option '--verfiy'");
     expect(stderr).toContain('Did you mean --verify?');
-    expect(stderr).toContain('project.json must be the first argument; flags follow.');
+    expect(stderr).not.toContain('project.json must be the first argument');
+
+    const exportTypo = await runCli(['--sgin', validJsonPath]);
+    expect(exportTypo.code).not.toBe(0);
+    expect(exportTypo.stderr).toContain("unknown option '--sgin'");
+    expect(exportTypo.stderr).toContain('Did you mean --sign?');
+    expect(exportTypo.stderr).toContain('project.json must be the first argument; flags follow.');
   });
 
   it('F-c0271959: flags-first --out <dir> project.json is rejected', async () => {
@@ -575,5 +581,184 @@ describe('CLI: world-forge-export-unreal', () => {
     if (imported.success) {
       expect(imported.project.spawnPoints).toEqual(minimalProject.spawnPoints);
     }
+  });
+
+  it('F-9a40d48a: rejects unknown/incompatible flags across --summary/--verify/--diff, duplicate options, orphan --detailed, and extra positional args, while standalone --warnings-only surfaces warnings', async () => {
+    const packA = join(tmpDir, 'strict-args-a');
+    const packB = join(tmpDir, 'strict-args-b');
+    await runCli([validJsonPath, '--out', packA, '--sign']);
+    await runCli([validJsonPath, '--out', packB]);
+
+    // Typoed flag after --diff
+    const diffTypo = await runCli(['--diff', packA, packB, '--detialed']);
+    expect(diffTypo.code).not.toBe(0);
+    expect(diffTypo.stderr).toContain("unknown option '--detialed'");
+    expect(diffTypo.stderr).toContain('Did you mean --detailed?');
+    expect(diffTypo.stderr).not.toContain('project.json must be the first argument');
+
+    // Unknown flag after --summary
+    const sumBogus = await runCli(['--summary', packA, '--bogus']);
+    expect(sumBogus.code).not.toBe(0);
+    expect(sumBogus.stderr).toContain("unknown option '--bogus'");
+    expect(sumBogus.stderr).not.toContain('Did you mean');
+
+    // Incompatible export flag with --summary / --verify
+    const sumIncompat = await runCli(['--summary', packA, '--verbose']);
+    expect(sumIncompat.code).not.toBe(0);
+    expect(sumIncompat.stderr).toContain("cannot be used with --summary");
+
+    const verIncompat = await runCli(['--verify', packA, '--sign']);
+    expect(verIncompat.code).not.toBe(0);
+    expect(verIncompat.stderr).toContain("cannot be used with --verify");
+
+    // Extra positional argument in export mode
+    const extraPos = await runCli([validJsonPath, join(tmpDir, 'ignored-positional')]);
+    expect(extraPos.code).not.toBe(0);
+    expect(extraPos.stderr).toContain('unexpected argument');
+    expect(extraPos.stderr).toContain('--out');
+
+    // Duplicate --out and --tile-size-cm
+    const dupOut = await runCli([validJsonPath, '--out', packA, '--out', packB]);
+    expect(dupOut.code).not.toBe(0);
+    expect(dupOut.stderr).toContain('duplicate --out');
+
+    const dupTile = await runCli([validJsonPath, '--tile-size-cm', '100', '--tile-size-cm', '200']);
+    expect(dupTile.code).not.toBe(0);
+    expect(dupTile.stderr).toContain('duplicate --tile-size-cm');
+
+    // Orphan --detailed in export mode
+    const orphanDetailed = await runCli([validJsonPath, '--validate-only', '--detailed']);
+    expect(orphanDetailed.code).not.toBe(0);
+    expect(orphanDetailed.stderr).toContain('--detailed is only valid with --diff');
+
+    // Standalone --warnings-only (without --verbose) prints filtered fidelity warnings
+    const warnOnly = await runCli([validJsonPath, '--validate-only', '--warnings-only']);
+    expect(warnOnly.code).toBe(0);
+    expect(warnOnly.stdout).toContain('Fidelity entries (warnings only:');
+    expect(warnOnly.stdout).not.toContain('[lossless/info]');
+  });
+
+  it('F-1b7897a7: supports -h, --version/-v/-V, --flag=value forms, and caps suggestFlag() edit distance', async () => {
+    const helpRes = await runCli(['-h']);
+    expect(helpRes.code).toBe(0);
+    expect(helpRes.stdout).toContain('Usage: world-forge-export-unreal');
+    expect(helpRes.stdout).toContain('Exit codes:');
+    expect(helpRes.stdout).toContain('See also: world-forge-export-godot');
+
+    for (const vFlag of ['--version', '-v', '-V']) {
+      const verRes = await runCli([vFlag]);
+      expect(verRes.code).toBe(0);
+      expect(verRes.stdout).toMatch(/world-forge-export-unreal v\d+\.\d+\.\d+/);
+      expect(verRes.stdout).toContain('1.3.0');
+    }
+
+    const eqDir = join(tmpDir, 'eq-export-out');
+    const eqExport = await runCli([validJsonPath, `--out=${eqDir}`, '--tile-size-cm=200', '--sign']);
+    expect(eqExport.code).toBe(0);
+    const eqPack = JSON.parse(await readFile(join(eqDir, 'pack.json'), 'utf-8'));
+    expect(eqPack.TileSizeCm).toBe(200);
+
+    const eqSummary = await runCli([`--summary=${eqDir}`]);
+    expect(eqSummary.code).toBe(0);
+    expect(eqSummary.stdout).toContain('Pack:');
+
+    const eqVerify = await runCli([`--verify=${eqDir}`]);
+    expect(eqVerify.code).toBe(0);
+
+    for (const distant of ['-x', '--bogus']) {
+      const bad = await runCli([distant]);
+      expect(bad.code).not.toBe(0);
+      expect(bad.stderr).toContain(`unknown option '${distant}'`);
+      expect(bad.stderr).not.toContain('Did you mean');
+      expect(bad.stderr).not.toContain('project.json must be the first argument');
+    }
+  });
+
+  it('F-3f844d8f: strips UTF-8 BOM (CLI + summary + diff), includes Hint lines on errors, and detects directory or exported pack.json inputs', async () => {
+    const bomProjectPath = join(tmpDir, 'bom-project.json');
+    await writeFile(bomProjectPath, '\uFEFF' + JSON.stringify(minimalProject, null, 2), 'utf-8');
+    const bomOutDir = join(tmpDir, 'bom-pack-out');
+    const bomExport = await runCli([bomProjectPath, '--out', bomOutDir]);
+    expect(bomExport.code).toBe(0);
+
+    // Prepend UTF-8 BOM onto pack.json and a zone file to exercise summary.ts + diff.ts BOM tolerance
+    const packJsonPath = join(bomOutDir, 'pack.json');
+    await writeFile(packJsonPath, '\uFEFF' + (await readFile(packJsonPath, 'utf-8')), 'utf-8');
+    const zonePath = join(bomOutDir, 'zones', 'zone-entrance.json');
+    await writeFile(zonePath, '\uFEFF' + (await readFile(zonePath, 'utf-8')), 'utf-8');
+
+    const bomSummary = await runCli(['--summary', bomOutDir]);
+    expect(bomSummary.code).toBe(0);
+    expect(bomSummary.stdout).toContain('Pack:');
+
+    const bomDiff = await runCli(['--diff', bomOutDir, bomOutDir]);
+    expect(bomDiff.code).toBe(0);
+    expect(bomDiff.stdout).toContain('0 added, 0 removed, 0 changed');
+
+    // Hint lines on missing read, malformed JSON, and validation failure
+    const missingRes = await runCli([join(tmpDir, 'does-not-exist.json')]);
+    expect(missingRes.stderr).toContain('Hint:');
+    const badJsonRes = await runCli([badJsonPath]);
+    expect(badJsonRes.stderr).toContain('Hint:');
+    const invalidProjRes = await runCli([invalidJsonPath]);
+    expect(invalidProjRes.stderr).toContain('Hint:');
+
+    // Directory passed as <project.json> suggests --summary / --verify instead of raw EISDIR
+    const dirAsProject = await runCli([bomOutDir]);
+    expect(dirAsProject.code).not.toBe(0);
+    expect(dirAsProject.stderr).not.toContain('EISDIR');
+    expect(dirAsProject.stderr).toContain('--summary');
+    expect(dirAsProject.stderr).toContain('--verify');
+
+    // Exported pack.json passed as <project.json> is identified cleanly
+    const packAsProject = await runCli([packJsonPath]);
+    expect(packAsProject.code).not.toBe(0);
+    expect(packAsProject.stderr).toContain('exported Unreal pack.json');
+    expect(packAsProject.stderr).toContain('Hint:');
+  });
+
+  it('F-b5c693a7: prints Fidelity summary under --validate-only and enforces --strict', async () => {
+    const valRes = await runCli([validJsonPath, '--validate-only']);
+    expect(valRes.code).toBe(0);
+    expect(valRes.stdout).toContain('Validation passed.');
+    expect(valRes.stdout).toMatch(/Fidelity:.*entries, \d+ dropped, \d+ approximated\); incomplete=/);
+
+    // --strict exits 1 when dropped > 0
+    const strictFail = await runCli([validJsonPath, '--validate-only', '--strict']);
+    expect(strictFail.code).toBe(1);
+    expect(strictFail.stderr).toContain('--strict failed');
+
+    // Clean UE5-only project with 0 dropped entries exits 0 under --strict
+    const cleanUeProject = {
+      ...minimalProject,
+      genre: '',
+      tones: [],
+      difficulty: '',
+      narratorTone: '',
+      zones: minimalProject.zones.map((z) => ({ ...z, interactables: [], hazards: [] })),
+      entityPlacements: [
+        { entityId: 'npc-keeper', zoneId: 'zone-entrance', role: 'npc' },
+      ],
+      landmarks: [],
+      factionPresences: [],
+      pressureHotspots: [],
+      playerTemplate: undefined,
+      progressionTrees: [],
+      dialogues: [],
+      itemPlacements: [],
+      encounterAnchors: [],
+      craftingStations: [],
+      marketNodes: [],
+      ambientLayers: [],
+      assets: [],
+      assetPacks: [],
+    };
+    const cleanUePath = join(tmpDir, 'clean-ue-strict.json');
+    await writeFile(cleanUePath, JSON.stringify(cleanUeProject, null, 2));
+    const strictOk = await runCli([cleanUePath, '--validate-only', '--strict', '--warnings-only']);
+    if (strictOk.code !== 0) {
+      throw new Error(`Expected clean UE project to pass --strict, got stdout:\n${strictOk.stdout}\nstderr:\n${strictOk.stderr}`);
+    }
+    expect(strictOk.code).toBe(0);
   });
 });

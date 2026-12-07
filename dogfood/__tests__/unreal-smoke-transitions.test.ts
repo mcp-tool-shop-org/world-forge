@@ -69,5 +69,8 @@ describe('run-unreal-smoke.ts required-fixture receipt (F-fb07f3a1)', () => {
         // F-c621e532: missing cellar is not painted as a success-shaped coord row.
         expect(receipt).not.toContain('| cellar | 0,4 | -3m | 0 | -400 | -300 |');
         expect(receipt).toContain('| cellar | 0,4 | -3m | n/a | n/a | n/a |');
+
+        // F-f94a16a2: receipt documents all 13 v1.3.0 UnrealContentPack top-level keys.
+        expect(receipt).toContain('Pack structure validation (13 top-level keys)');
     }, 60_000);
 });

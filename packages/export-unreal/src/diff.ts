@@ -39,9 +39,13 @@ export interface DiffError {
   hint?: string;
 }
 
+function stripUtf8Bom(raw: string): string {
+  return raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw;
+}
+
 async function readJson<T>(path: string): Promise<T> {
   const raw = await readFile(path, 'utf-8');
-  return JSON.parse(raw) as T;
+  return JSON.parse(stripUtf8Bom(raw)) as T;
 }
 
 async function readDirSafe(dir: string): Promise<Record<string, string>> {
@@ -53,7 +57,7 @@ async function readDirSafe(dir: string): Promise<Record<string, string>> {
       const full = join(dir, entry.name);
       try {
         const raw = await readFile(full, 'utf-8');
-        const parsed = JSON.parse(raw) as { Id?: string } | null;
+        const parsed = JSON.parse(stripUtf8Bom(raw)) as { Id?: string } | null;
         const id =
           parsed !== null && typeof parsed === 'object' && typeof parsed.Id === 'string'
             ? parsed.Id
