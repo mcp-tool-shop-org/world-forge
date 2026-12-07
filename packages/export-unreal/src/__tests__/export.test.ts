@@ -1120,4 +1120,61 @@ describe('backward compat: old Unreal pack shapes', () => {
       expect(imported.project.transitions).toEqual([]);
     }
   });
+
+  it('F-5e8cdf93: preserves recovered tileSizePx on imported tilesets instead of hardcoding 32', () => {
+    const project: WorldProject = {
+      ...minimalProject,
+      map: { ...minimalProject.map, tileSize: 48 },
+      tilesets: [{
+        id: 'ts-48',
+        name: 'Tiles 48',
+        tileWidth: 48,
+        tileHeight: 48,
+        tiles: [{ id: 'floor', tilesetId: 'ts-48', row: 0, col: 0, tags: ['floor'], walkable: true, opacity: 1 }],
+      }],
+      tileLayers: [{
+        id: 'ground',
+        name: 'Ground',
+        zIndex: 0,
+        tiles: [{ tileId: 'floor', gridX: 0, gridY: 0 }],
+      }],
+    };
+    const exported = exportToUnreal(project);
+    if (!exported.success) throw new Error('export failed');
+    const imported = importFromUnreal(exported.contentPack);
+    if (!imported.success) throw new Error('import failed');
+    expect(imported.project.tilesets).toHaveLength(1);
+    expect(imported.project.tilesets?.[0].tileWidth).toBe(48);
+    expect(imported.project.tilesets?.[0].tileHeight).toBe(48);
+  });
+
+  it('F-97f73f49: guards missing LocationCm on Spawns entries via readCmVec instead of throwing', () => {
+    const exported = exportToUnreal(minimalProject);
+    if (!exported.success) throw new Error('export failed');
+    const badPack = {
+      ...exported.contentPack,
+      Spawns: [{ Id: 'sp-broken', ZoneId: 'zone-entrance', IsDefault: true }] as unknown as typeof exported.contentPack.Spawns,
+    };
+    const imported = importFromUnreal(badPack);
+    expect(imported.success).toBe(true);
+    if (!imported.success) return;
+    expect(imported.project.spawnPoints).toHaveLength(1);
+    expect(imported.project.spawnPoints[0].gridX).toBe(0);
+    expect(imported.fidelity.entries.some((e) => e.fieldPath === 'spawnPoints.sp-broken.LocationCm')).toBe(true);
+  });
+
+  it('F-e5c7b4df: recomputes fidelity.summary when forward-compat migration warnings are appended', () => {
+    const exported = exportToUnreal(minimalProject);
+    if (!exported.success) throw new Error('export failed');
+    const newerMinorPack = {
+      ...exported.contentPack,
+      Meta: { ...exported.contentPack.Meta, FormatVersion: '1.99.0' },
+    };
+    const imported = importFromUnreal(newerMinorPack);
+    expect(imported.success).toBe(true);
+    if (!imported.success) return;
+    expect(imported.fidelity.summary.total).toBe(imported.fidelity.entries.length);
+    const actualDropped = imported.fidelity.entries.filter((e) => e.level === 'dropped').length;
+    expect(imported.fidelity.summary.dropped).toBe(actualDropped);
+  });
 });

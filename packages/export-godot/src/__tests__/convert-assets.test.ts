@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { convertAssets, FALLBACK_ASSET_DIR } from '../convert-assets.js';
+import { convertAssets, deriveGodotFilename, FALLBACK_ASSET_DIR } from '../convert-assets.js';
 import type { WorldProject, AssetEntry, AssetKind } from '@world-forge/schema';
 
 function proj(assets: AssetEntry[]): WorldProject {
@@ -65,5 +65,19 @@ describe('convertAssets', () => {
             tags: [],
         }]));
         expect(assets[0].godotPath).toBe('res://assets/portraits/portrait-1.png');
+    });
+
+    it('F-79ca0cff: rejects ., .., and invalid filename characters and disambiguates colliding basenames', () => {
+        expect(deriveGodotFilename('a1', 'dir/..')).toBe('a1.png');
+        expect(deriveGodotFilename('a2', 'dir/.')).toBe('a2.png');
+        expect(deriveGodotFilename('a3', 'dir/bad?name.png')).toBe('a3.png');
+
+        const { assets } = convertAssets(proj([
+            { id: 'npc-guard', kind: 'sprite', label: 'N', path: 'npc/guard.png', tags: [] },
+            { id: 'boss-guard', kind: 'sprite', label: 'B', path: 'boss/guard.png', tags: [] },
+        ]));
+        expect(assets[0].godotPath).toBe('res://assets/sprites/guard.png');
+        expect(assets[1].godotPath).not.toBe('res://assets/sprites/guard.png');
+        expect(assets[1].godotPath).toContain('guard_boss-guard.png');
     });
 });

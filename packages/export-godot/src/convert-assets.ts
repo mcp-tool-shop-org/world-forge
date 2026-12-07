@@ -52,30 +52,79 @@ export interface ConvertAssetsResult {
     fidelity: FidelityEntry[];
 }
 
+const INVALID_FILENAME_RE = /[<>:"/\\|?*\x00-\x1f]/;
+
+function sanitizeFallbackId(id: string): string {
+    const cleaned = id.replace(/[^a-zA-Z0-9._-]/g, '_');
+    if (!cleaned || cleaned === '.' || cleaned === '..' || /^\.+$/.test(cleaned)) {
+        return 'asset';
+    }
+    return cleaned;
+}
+
 /**
  * Derive a Godot filename from a source path's basename, falling back to
- * `${id}.png` when the path has no extension. Shared with convert-tile-layers
- * so atlas ExtResource paths and asset-manifest godotPath agree.
+ * `${id}.png` when the path has no extension or is unsafe ('.', '..', invalid chars).
+ * Shared with convert-tile-layers and convert-props so ExtResource paths and
+ * asset-manifest godotPath agree.
  */
 export function deriveGodotFilename(id: string, sourcePath: string): string {
     const parts = sourcePath.replace(/\\/g, '/').split('/');
-    const lastPart = parts[parts.length - 1];
-    if (lastPart && lastPart.includes('.')) {
+    const lastPart = parts[parts.length - 1] ?? '';
+    if (
+        lastPart
+        && lastPart !== '.'
+        && lastPart !== '..'
+        && !lastPart.endsWith('.')
+        && !INVALID_FILENAME_RE.test(lastPart)
+        && lastPart.includes('.')
+        && !(lastPart.startsWith('.') && lastPart.indexOf('.', 1) === -1)
+    ) {
         return lastPart;
     }
-    return `${id}.png`;
+    return `${sanitizeFallbackId(id)}.png`;
+}
+
+/**
+ * Derive a `res://...` asset path under `dir`, disambiguating when a distinct
+ * `sourcePath` collides on the same basename.
+ */
+export function disambiguateAssetPath(
+    dir: string,
+    id: string,
+    sourcePath: string,
+    claimedByDest: Map<string, string>,
+): string {
+    const filename = deriveGodotFilename(id, sourcePath);
+    const basePath = `${dir}/${filename}`;
+    const existingSource = claimedByDest.get(basePath);
+    if (existingSource === undefined || existingSource === sourcePath) {
+        claimedByDest.set(basePath, sourcePath);
+        return basePath;
+    }
+    const dot = filename.lastIndexOf('.');
+    const stem = dot > 0 ? filename.slice(0, dot) : filename;
+    const ext = dot > 0 ? filename.slice(dot) : '';
+    const safeId = sanitizeFallbackId(id);
+    let candidate = `${dir}/${stem}_${safeId}${ext}`;
+    let suffix = 2;
+    while (claimedByDest.has(candidate) && claimedByDest.get(candidate) !== sourcePath) {
+        candidate = `${dir}/${stem}_${safeId}_${suffix++}${ext}`;
+    }
+    claimedByDest.set(candidate, sourcePath);
+    return candidate;
 }
 
 export function convertAssets(project: WorldProject): ConvertAssetsResult {
     const fidelity: FidelityEntry[] = [];
     const assets: GodotAssetBinding[] = [];
+    const claimedPaths = new Map<string, string>();
 
     for (const entry of project.assets) {
         const knownDir = KIND_TO_DIR[entry.kind];
         const unknownKind = knownDir === undefined;
         const dir = knownDir ?? FALLBACK_ASSET_DIR;
-        const filename = deriveGodotFilename(entry.id, entry.path);
-        const godotPath = `${dir}/${filename}`;
+        const godotPath = disambiguateAssetPath(dir, entry.id, entry.path, claimedPaths);
 
         const binding: GodotAssetBinding = {
             id: entry.id,

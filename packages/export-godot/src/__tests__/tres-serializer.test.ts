@@ -46,3 +46,17 @@ describe('objectToTresFields', () => {
         expect(fields.map((f) => f.key)).toEqual(['a', 'c']);
     });
 });
+
+describe('tres-serializer safety (F-8dc522a0)', () => {
+    it('escapes carriage returns in strings', () => {
+        const body = serializeTres('GodotZoneResource', [
+            { key: 'description', value: 'line1\r\nline2' },
+        ]);
+        expect(body).toContain('description = "line1\\r\\nline2"');
+    });
+
+    it('refuses non-finite numbers (NaN / Infinity) instead of emitting invalid .tres tokens', () => {
+        expect(() => serializeTres('GodotZoneResource', [{ key: 'light', value: Number.NaN }])).toThrow(/non-finite/i);
+        expect(() => serializeTres('GodotZoneResource', [{ key: 'light', value: Infinity }])).toThrow(/non-finite/i);
+    });
+});

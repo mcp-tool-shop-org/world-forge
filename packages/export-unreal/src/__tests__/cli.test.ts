@@ -1,12 +1,13 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { execFile } from 'node:child_process';
-import { writeFile, readFile, rm, mkdtemp, access } from 'node:fs/promises';
+import { writeFile, readFile, rm, mkdtemp, access, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { minimalProject } from '../../../schema/src/__tests__/fixtures/minimal.js';
 import { invalidOrphanProject } from '../../../schema/src/__tests__/fixtures/invalid-orphan.js';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { assignUniqueFilenames } from '../cli.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -446,5 +447,58 @@ describe('CLI: world-forge-export-unreal', () => {
     const outDir = join(tmpDir, 'ghost-target-out');
     const { stderr } = await runCli([ghostPath, '--out', outDir]);
     expect(stderr).toContain('t-ghost-target');
+  });
+
+  it('F-9fa6a7e5: deduplicates colliding sanitized zone/district filenames and rejects single-dash --diff args', async () => {
+    expect(assignUniqueFilenames(['zone/1', 'zone:1', 'zone_1'])).toEqual(['zone_1', 'zone_1_2', 'zone_1_3']);
+
+    const project = {
+      ...minimalProject,
+      zones: [
+        {
+          ...minimalProject.zones[0],
+          id: 'zone/1',
+          neighbors: [],
+          exits: [],
+          parentDistrictId: 'dist/1',
+        },
+        {
+          ...minimalProject.zones[1],
+          id: 'zone:1',
+          name: 'Zone Colon',
+          neighbors: [],
+          exits: [],
+          parentDistrictId: 'dist:1',
+        },
+      ],
+      connections: [],
+      entityPlacements: [],
+      itemPlacements: [],
+      spawnPoints: [{ ...minimalProject.spawnPoints[0], zoneId: 'zone/1' }],
+      landmarks: [],
+      dialogues: [],
+      playerTemplate: undefined,
+      districts: [
+        { ...minimalProject.districts[0], id: 'dist/1', zoneIds: ['zone/1'] },
+        { ...minimalProject.districts[0], id: 'dist:1', zoneIds: ['zone:1'] },
+      ],
+      factionPresences: [],
+      pressureHotspots: [],
+      encounterAnchors: [],
+      transitions: [],
+    };
+    const colPath = join(tmpDir, 'collide.json');
+    const outDir = join(tmpDir, 'collide-out');
+    await writeFile(colPath, JSON.stringify(project, null, 2));
+    const { code } = await runCli([colPath, '--out', outDir]);
+    expect(code).toBe(0);
+    const zoneFiles = await readdir(join(outDir, 'zones'));
+    const districtFiles = await readdir(join(outDir, 'districts'));
+    expect(zoneFiles).toHaveLength(2);
+    expect(districtFiles).toHaveLength(2);
+
+    const diffRes = await runCli(['--diff', '-a', '-b']);
+    expect(diffRes.code).not.toBe(0);
+    expect(diffRes.stderr).toContain('--diff requires two');
   });
 });

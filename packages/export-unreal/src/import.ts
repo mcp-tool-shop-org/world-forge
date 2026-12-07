@@ -153,6 +153,7 @@ export function importFromUnreal(pack: UnrealContentPack): UnrealImportResult | 
         reason: `Pack at ${w.fromVersion}, loader at ${w.toVersion} — forward-compat load.`,
       });
     }
+    result.fidelity = buildFidelityReport(result.fidelity.entries);
   }
 
   return result;
@@ -332,12 +333,12 @@ function deserializeV1Unchecked(pack: UnrealContentPack): UnrealImportResult | U
     entityPlacements,
     itemPlacements: [],
     encounterAnchors: [],
-    spawnPoints: spawnPointsFromUnreal(pack.Spawns ?? [], tileSizeCm),
+    spawnPoints: spawnPointsFromUnreal(Array.isArray(pack.Spawns) ? pack.Spawns : [], tileSizeCm, fidelity),
     craftingStations: [],
     marketNodes: [],
     transitions,
 
-    tilesets: tilesetsFromUnreal(tilesManifest),
+    tilesets: tilesetsFromUnreal(tilesManifest, tileSizePx),
     tileLayers: tileLayersFromUnreal(tilesManifest),
     props: propsFromUnreal(propsManifest),
     propPlacements: propPlacementsFromUnreal(propsManifest, tileSizeCm),
@@ -599,7 +600,7 @@ function colorToTags(color: string | undefined): string[] {
   return [];
 }
 
-function tilesetsFromUnreal(manifest: UnrealTileManifest): Tileset[] {
+function tilesetsFromUnreal(manifest: UnrealTileManifest, tileSizePx: number = 32): Tileset[] {
   const layers = Array.isArray(manifest.Layers) ? manifest.Layers : [];
   const byTileset = new Map<string, Map<string, TileDefinition>>();
   for (const layer of layers as UnrealTileLayer[]) {
@@ -627,8 +628,8 @@ function tilesetsFromUnreal(manifest: UnrealTileManifest): Tileset[] {
   return [...byTileset.entries()].map(([id, tiles]) => ({
     id,
     name: id,
-    tileWidth: 32,
-    tileHeight: 32,
+    tileWidth: tileSizePx,
+    tileHeight: tileSizePx,
     tiles: [...tiles.values()],
   }));
 }
@@ -737,9 +738,10 @@ function isPhysicsMode(value: string): value is NonNullable<Zone['physicsMode']>
   return value === 'normal' || value === 'platformer' || value === 'zero-g' || value === 'aquatic';
 }
 
-function spawnPointsFromUnreal(spawns: UnrealPlayerStart[], tileSizeCm: number): SpawnPoint[] {
+function spawnPointsFromUnreal(spawns: UnrealPlayerStart[], tileSizeCm: number, fidelity: FidelityEntry[]): SpawnPoint[] {
   return spawns.map((s) => {
-    const grid = unrealAxisToGrid(s.LocationCm.X, s.LocationCm.Y, tileSizeCm);
+    const location = readCmVec(s.LocationCm, s.Id, `spawnPoints.${s.Id}.LocationCm`, fidelity);
+    const grid = unrealAxisToGrid(location.X, location.Y, tileSizeCm);
     return {
       id: s.Id,
       zoneId: s.ZoneId,

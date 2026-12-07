@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // cli.ts — world-forge-export-unreal CLI
 
+import { realpathSync } from 'node:fs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { exportToUnreal, applyPackSigning, UNREAL_PACK_FORMAT_VERSION } from './export.js';
 import { summarizePack, formatSummary } from './summary.js';
 import { diffPacks, formatDiff } from './diff.js';
@@ -103,7 +105,7 @@ async function main(): Promise<void> {
   if (diffIdx !== -1) {
     const prev = args[diffIdx + 1];
     const next = args[diffIdx + 2];
-    if (!prev || !next || prev.startsWith('--') || next.startsWith('--')) {
+    if (!prev || !next || prev.startsWith('-') || next.startsWith('-')) {
       console.error('Error: --diff requires two pack directory paths (e.g., --diff ./prev ./new)');
       process.exit(1);
     }
@@ -240,15 +242,18 @@ async function main(): Promise<void> {
   // a failure. `Promise.allSettled` lets us aggregate per-file failures so the
   // user sees every broken path at once, not just the first one. Partial
   // success still exits non-zero because the pack on disk is incomplete.
+  const zoneFiles = assignUniqueFilenames(result.contentPack.Zones.map((z) => z.Id));
+  const districtFiles = assignUniqueFilenames(result.contentPack.Districts.map((d) => d.Id));
+
   const zoneWrites = await Promise.allSettled(
-    result.contentPack.Zones.map((zone) => {
-      const path = join(resolvedOut, 'zones', `${safeFile(zone.Id)}.json`);
+    result.contentPack.Zones.map((zone, i) => {
+      const path = join(resolvedOut, 'zones', `${zoneFiles[i]}.json`);
       return writeFile(path, JSON.stringify(zone, null, 2)).then(() => ({ path, id: zone.Id }));
     }),
   );
   const districtWrites = await Promise.allSettled(
-    result.contentPack.Districts.map((district) => {
-      const path = join(resolvedOut, 'districts', `${safeFile(district.Id)}.json`);
+    result.contentPack.Districts.map((district, i) => {
+      const path = join(resolvedOut, 'districts', `${districtFiles[i]}.json`);
       return writeFile(path, JSON.stringify(district, null, 2)).then(() => ({ path, id: district.Id }));
     }),
   );
@@ -256,16 +261,14 @@ async function main(): Promise<void> {
   const writeFailures: Array<{ kind: 'zone' | 'district'; index: number; message: string }> = [];
   zoneWrites.forEach((r, i) => {
     if (r.status === 'rejected') {
-      const zoneId = result.contentPack.Zones[i]?.Id ?? `#${i}`;
       const msg = r.reason instanceof Error ? r.reason.message : String(r.reason);
-      writeFailures.push({ kind: 'zone', index: i, message: `zones/${zoneId}.json: ${msg}` });
+      writeFailures.push({ kind: 'zone', index: i, message: `zones/${zoneFiles[i]}.json: ${msg}` });
     }
   });
   districtWrites.forEach((r, i) => {
     if (r.status === 'rejected') {
-      const dId = result.contentPack.Districts[i]?.Id ?? `#${i}`;
       const msg = r.reason instanceof Error ? r.reason.message : String(r.reason);
-      writeFailures.push({ kind: 'district', index: i, message: `districts/${dId}.json: ${msg}` });
+      writeFailures.push({ kind: 'district', index: i, message: `districts/${districtFiles[i]}.json: ${msg}` });
     }
   });
 
@@ -350,7 +353,25 @@ async function main(): Promise<void> {
 }
 
 function safeFile(id: string): string {
-  return id.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const cleaned = id.replace(/[^a-zA-Z0-9._-]/g, '_');
+  if (!cleaned || cleaned === '.' || cleaned === '..' || /^\.+$/.test(cleaned)) {
+    return 'entry';
+  }
+  return cleaned;
+}
+
+export function assignUniqueFilenames(ids: string[]): string[] {
+  const used = new Set<string>();
+  return ids.map((id) => {
+    const base = safeFile(id);
+    let candidate = base;
+    let suffix = 2;
+    while (used.has(candidate)) {
+      candidate = `${base}_${suffix++}`;
+    }
+    used.add(candidate);
+    return candidate;
+  });
 }
 
 /** F-42820520: a following token that starts with '-' is another flag, not a path. */
@@ -440,10 +461,24 @@ function rejectUnknownOrLeadingFlags(args: string[]): void {
   }
 }
 
-main().catch((err: Error) => {
-  console.error(`Fatal: ${err.message}`);
-  if (process.argv.includes('--verbose') && err.stack) {
-    console.error(err.stack);
+function invokedAsCli(): boolean {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    const selfPath = realpathSync(fileURLToPath(import.meta.url));
+    const entryPath = realpathSync(resolve(entry));
+    return pathToFileURL(selfPath).href === pathToFileURL(entryPath).href;
+  } catch {
+    return false;
   }
-  process.exit(1);
-});
+}
+
+if (invokedAsCli()) {
+  main().catch((err: Error) => {
+    console.error(`Fatal: ${err.message}`);
+    if (process.argv.includes('--verbose') && err.stack) {
+      console.error(err.stack);
+    }
+    process.exit(1);
+  });
+}

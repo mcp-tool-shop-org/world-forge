@@ -41,7 +41,12 @@ export function serializeTres(className: string, fields: TresField[]): string {
 function formatValue(value: TresValue | undefined): string {
     if (value === null || value === undefined) return 'null';
     if (typeof value === 'string') return `"${escapeString(value)}"`;
-    if (typeof value === 'number') return Number.isInteger(value) ? String(value) : value.toFixed(6);
+    if (typeof value === 'number') {
+        if (!Number.isFinite(value)) {
+            throw new Error(`Cannot serialize non-finite number (${value}) to .tres`);
+        }
+        return Number.isInteger(value) ? String(value) : value.toFixed(6);
+    }
     if (typeof value === 'boolean') return value ? 'true' : 'false';
     if (Array.isArray(value)) {
         if (value.length === 0) return '[]';
@@ -57,7 +62,12 @@ function formatValue(value: TresValue | undefined): string {
 }
 
 function escapeString(s: string): string {
-    return s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\t/g, '\\t');
+    return s
+        .replace(/\\/g, '\\\\')
+        .replace(/"/g, '\\"')
+        .replace(/\r/g, '\\r')
+        .replace(/\n/g, '\\n')
+        .replace(/\t/g, '\\t');
 }
 
 /**

@@ -26,7 +26,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
-import { exportToGodot } from '../packages/export-godot/src/index.js';
+import { exportToGodot, resourcePathToRel } from '../packages/export-godot/src/index.js';
 import { SCHEMA_VERSION } from '../packages/schema/src/index.js';
 import { proofProject } from './worlds/multi-target-proof.js';
 import {
@@ -123,11 +123,20 @@ console.log(`    Zones: ${result.contentPack.zones.length}`);
 console.log(`    Entities: ${result.contentPack.entities.all.length}`);
 console.log(`    Scene lines: ${result.contentPack.worldSceneTscn.split('\n').length}`);
 
-// Step 2: Copy .tscn into smoke project
+// Step 2: Copy .tscn + contentPack.files (scripts/*.gd, world_data/*.tres) into smoke project
 console.log('\n── 2. Deploy scene to smoke project ──');
 const sceneTarget = resolve(smokeDir, 'world.tscn');
 writeFileSync(sceneTarget, result.contentPack.worldSceneTscn, 'utf-8');
-console.log(`  ✓ Copied world.tscn → ${sceneTarget}`);
+let deployedFiles = 0;
+for (const [resourcePath, body] of Object.entries(result.contentPack.files)) {
+    const rel = resourcePathToRel(resourcePath);
+    if (!rel) continue;
+    const dest = resolve(smokeDir, rel);
+    mkdirSync(dirname(dest), { recursive: true });
+    writeFileSync(dest, body, 'utf-8');
+    deployedFiles++;
+}
+console.log(`  ✓ Copied world.tscn + ${deployedFiles} pack file(s) → ${smokeDir}`);
 
 // Step 3: Find and run Godot
 console.log('\n── 3. Run Godot 4 headless ──');
@@ -239,13 +248,15 @@ if (kvPairs.zone_ids) console.log(`  Zone IDs: ${kvPairs.zone_ids}`);
 // F-a6ef9bdd: GDScript EXPECTED_* constants are the in-engine check, not the
 // only check. Compare printed counts + zone_ids against proofProject.
 const kvFailStart = fails.length;
+const defaultSpawn = proofProject.spawnPoints.find((s) => s.isDefault) ?? proofProject.spawnPoints[0];
+const nonDefaultSpawnCount = proofProject.spawnPoints.filter((s) => s.id !== defaultSpawn?.id).length;
 assertKvAgainstProof(
     kvPairs,
     {
         zoneCount: proofProject.zones.length,
         entityCount: proofProject.entityPlacements.length,
         itemCount: proofProject.itemPlacements.length,
-        spawnPointCount: proofProject.spawnPoints.length,
+        spawnPointCount: nonDefaultSpawnCount,
         transitionCount: (proofProject.transitions ?? []).length,
         navLinkCount: proofProject.connections.length,
         zoneIds: proofProject.zones.map((z) => z.id),

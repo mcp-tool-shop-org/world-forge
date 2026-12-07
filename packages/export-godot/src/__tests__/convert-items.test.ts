@@ -91,3 +91,24 @@ describe('convertItems — orphan zone', () => {
         expect(dropped!.message).toContain('ghost');
     });
 });
+
+describe('convertItems — resourcePath sanitization & duplicate itemId disambiguation (F-b41481aa)', () => {
+    it('sanitizes traversal / slash characters in itemId resourcePath', () => {
+        const { items } = convertItems(proj([zone('z1')], [
+            placement('../evil'),
+            placement('..'),
+        ]));
+        expect(items[0].resourcePath).toBe('res://world_data/items/.._evil.tres');
+        expect(items[0].resourcePath).not.toContain('/../');
+        expect(items[1].resourcePath).toBe('res://world_data/items/item.tres');
+    });
+
+    it('disambiguates multiple placements sharing the same itemId', () => {
+        const { items } = convertItems(proj([zone('z1')], [
+            placement('potion', { gridX: 1, gridY: 1, container: 'chest-a' }),
+            placement('potion', { gridX: 2, gridY: 2, container: 'chest-b' }),
+        ]));
+        expect(items[0].resourcePath).toBe('res://world_data/items/potion.tres');
+        expect(items[1].resourcePath).toBe('res://world_data/items/potion_2.tres');
+    });
+});

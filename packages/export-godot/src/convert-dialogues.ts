@@ -8,6 +8,7 @@
 
 import type { WorldProject, DialogueDefinition, DialogueNode, DialogueChoice } from '@world-forge/schema';
 import type { FidelityEntry } from './fidelity.js';
+import { uniqueResourcePath } from './node-naming.js';
 
 export interface GodotDialogueChoice {
     id: string;
@@ -45,16 +46,21 @@ export interface ConvertDialoguesResult {
 export function convertDialogues(project: WorldProject): ConvertDialoguesResult {
     const fidelity: FidelityEntry[] = [];
     const dialogues: GodotDialogueResource[] = [];
+    const seenResourcePaths = new Set<string>();
 
     for (const dlg of project.dialogues) {
-        const converted = convertDialogue(dlg, fidelity);
+        const converted = convertDialogue(dlg, fidelity, seenResourcePaths);
         if (converted) dialogues.push(converted);
     }
 
     return { dialogues, fidelity };
 }
 
-function convertDialogue(dlg: DialogueDefinition, fidelity: FidelityEntry[]): GodotDialogueResource | null {
+function convertDialogue(
+    dlg: DialogueDefinition,
+    fidelity: FidelityEntry[],
+    seenResourcePaths: Set<string>,
+): GodotDialogueResource | null {
     // Fail closed: a missing entry node makes the tree unreachable. Do not
     // emit the resource (and therefore do not stamp files[resourcePath]) —
     // callers that treat success:true as "dialogues can start" must not load
@@ -88,7 +94,7 @@ function convertDialogue(dlg: DialogueDefinition, fidelity: FidelityEntry[]): Go
     });
 
     return {
-        resourcePath: `res://world_data/dialogues/${dlg.id}.tres`,
+        resourcePath: uniqueResourcePath(seenResourcePaths, 'res://world_data/dialogues', dlg.id, 'dialogue'),
         id: dlg.id,
         speakers: dlg.speakers.slice(),
         entryNodeId: dlg.entryNodeId,

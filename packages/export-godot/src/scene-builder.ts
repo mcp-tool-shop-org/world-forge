@@ -160,6 +160,8 @@ export function buildWorldScene(input: SceneBuildInput): string {
     const buildingShapes = collectBuildingShapes(input.buildings ?? []);
     // Hazard region collision shapes (one RectangleShape2D per hazard placement).
     const hazardShapes = collectHazardShapes(input.hazards ?? []);
+    // Zone gravity override Area2D shapes (one RectangleShape2D per gravity zone).
+    const gravityShapes = collectGravityShapes(input.zones);
     // Shared Area2D trigger shape so fallback transitions fire body_entered.
     const transitionShapes = collectTransitionShapes(
         input.transitions,
@@ -175,7 +177,7 @@ export function buildWorldScene(input: SceneBuildInput): string {
     const loadSteps = tileResources.textures.length
         + pawnSteps
         + subResources.blocks.length + tileResources.subBlocks.length
-        + buildingShapes.blocks.length + hazardShapes.length
+        + buildingShapes.blocks.length + hazardShapes.length + gravityShapes.blocks.length
         + transitionShapes.length
         + 1;
     lines.push(`[gd_scene load_steps=${loadSteps} format=3${sceneUidAttribute(input.projectId, input.sceneUidPrefix)}]`);
@@ -212,6 +214,10 @@ export function buildWorldScene(input: SceneBuildInput): string {
         lines.push(block);
         lines.push('');
     }
+    for (const block of gravityShapes.blocks) {
+        lines.push(block);
+        lines.push('');
+    }
     for (const block of transitionShapes) {
         lines.push(block);
         lines.push('');
@@ -243,7 +249,9 @@ export function buildWorldScene(input: SceneBuildInput): string {
         const ids = subResources.idsByZone.get(zone.id);
         const { w, h } = zoneExtent(zone);
 
-        lines.push(`[node name="${zone.nodeName}" type="Node2D" parent="."]`);
+        const gate = input.zoneGates?.[zone.id];
+        const zoneGroupAttr = gate ? ' groups=["wf_gated_zones"]' : '';
+        lines.push(`[node name="${zone.nodeName}" type="Node2D" parent="."${zoneGroupAttr}]`);
         lines.push(`position = Vector2(${zone.position.x}, ${zone.position.y})`);
         lines.push('y_sort_enabled = true');
         // z_index: a stratum (if any) sets the coarse absolute band so cross-level
@@ -279,14 +287,13 @@ export function buildWorldScene(input: SceneBuildInput): string {
         // Gate metadata belongs on THIS node. emitZoneVisualRuntime opens a
         // Light child; a property line after that header sticks to the light,
         // and the stage then reads an empty reason off the zone.
-        const gate = input.zoneGates?.[zone.id];
         if (gate) {
             lines.push(`metadata/entry_gate = ${quoted(gate.conditions.join(';'))}`);
             lines.push(`metadata/entry_gate_mode = ${quoted(gate.mode)}`);
             if (gate.reason) lines.push(`metadata/entry_gate_reason = ${quoted(gate.reason)}`);
         }
         lines.push('');
-        emitZoneVisualRuntime(lines, zone, w, h);
+        emitZoneVisualRuntime(lines, zone, w, h, gravityShapes.shapeIdByZone.get(zone.id));
 
         // Collision — top-down walkable interiors must NOT get a filled AABB
         // StaticBody2D (default layer/mask 1 blocked CharacterBody2D from the
@@ -351,7 +358,7 @@ export function buildWorldScene(input: SceneBuildInput): string {
                 lines.push(`[node name="${item.nodeName}" type="Marker2D" parent="${zone.nodeName}/Items"]`);
                 lines.push(`position = Vector2(${item.localPosition.x}, ${item.localPosition.y})`);
                 lines.push(`metadata/item_id = ${quoted(item.itemId)}`);
-                const itemResId = dataResources.itemId.get(item.itemId);
+                const itemResId = item.resourcePath ? dataResources.itemByPath.get(item.resourcePath) : undefined;
                 if (itemResId) lines.push(`metadata/item_resource = ExtResource("${itemResId}")`);
                 if (item.displayName) lines.push(`metadata/display_name = ${quoted(item.displayName)}`);
                 lines.push(`metadata/hidden = ${item.hidden}`);
@@ -582,7 +589,7 @@ export function buildWorldScene(input: SceneBuildInput): string {
         lines.push('');
         for (let i = 0; i < hazards.length; i++) {
             const hz = hazards[i];
-            lines.push(`[node name="${hz.nodeName}" type="Area2D" parent="Hazards"]`);
+            lines.push(`[node name="${hz.nodeName}" type="Area2D" parent="Hazards" groups=["wf_hazards"]]`);
             lines.push(`position = Vector2(${hz.position.x}, ${hz.position.y})`);
             lines.push(`metadata/hazard_id = ${quoted(hz.hazardId)}`);
             lines.push(`metadata/zone_id = ${quoted(hz.zoneId)}`);
@@ -649,7 +656,7 @@ export function buildWorldScene(input: SceneBuildInput): string {
  * only `"Big_"`), the remaining `Boss"_Tony" type="Node2D" parent="."`
  * cannot tokenize as further ` key="value"` attributes followed by `]`.
  */
-const NODE_HEADER_RE = /^\[node(?: [A-Za-z_][A-Za-z0-9_]*=(?:"(?:[^"\\]|\\.)*"|[A-Za-z_][A-Za-z0-9_]*\([^()]*\)))+\]$/;
+const NODE_HEADER_RE = /^\[node(?: [A-Za-z_][A-Za-z0-9_]*=(?:"(?:[^"\\]|\\.)*"|[A-Za-z_][A-Za-z0-9_]*\([^()]*\)|\[(?:"(?:[^"\\]|\\.)*"(?:,\s*"(?:[^"\\]|\\.)*")*)?\]))+\]$/;
 
 /**
  * Matches one `key="value"` attribute inside a `[node ...]` header line. Used
@@ -717,7 +724,10 @@ function assertParseable(scene: string): string {
         const line = lines[i];
         // Only the VALUE side: the words are legal inside a quoted string, and a zone
         // legitimately named "The Undefined Berth" must not trip this.
-        if (/=\s*(undefined|null|NaN|-?Infinity)\s*$/.test(line)) {
+        if (
+            /=\s*(undefined|null|NaN|-?Infinity)\s*$/.test(line)
+            || /=\s*(?:Vector2i?|Color|Packed(?:Vector2|Int32|Byte)Array)\([^)]*\b(?:undefined|null|NaN|-?Infinity)\b/.test(line)
+        ) {
             bareTokenOffenders.push(`line ${i + 1}: ${line}`);
             continue;
         }
@@ -939,12 +949,15 @@ function emitZoneVisualRuntime(
     zone: GodotZoneResource,
     w: number,
     h: number,
+    gravityShapeId?: string,
 ): void {
     if (zone.parallaxLayers && zone.parallaxLayers.length > 0) {
         lines.push(`[node name="Parallax" type="ParallaxBackground" parent="${zone.nodeName}"]`);
         lines.push('');
+        const seenParallax = new Map<string, number>();
         for (const layer of zone.parallaxLayers) {
-            const layerName = `Layer_${sanitizeNodeName(layer.id) || 'layer'}`;
+            const baseName = `Layer_${sanitizeNodeName(layer.id) || 'layer'}`;
+            const layerName = uniqueSiblingName(seenParallax, baseName, 'Layer');
             const scale = Number.isFinite(layer.scrollFactor) ? layer.scrollFactor : 1;
             lines.push(`[node name="${layerName}" type="ParallaxLayer" parent="${zone.nodeName}/Parallax"]`);
             lines.push(`motion_scale = Vector2(${scale}, ${scale})`);
@@ -964,17 +977,43 @@ function emitZoneVisualRuntime(
     lines.push(`texture_scale = ${Math.max(w, h) / 64}`);
     lines.push('');
 
-    const needsGravity = (zone.physicsMode && zone.physicsMode !== 'normal') || zone.gravityOverride !== undefined;
-    if (needsGravity) {
-        const g = zone.gravityOverride ?? 980;
+    if (zoneNeedsGravity(zone)) {
+        const g = zone.gravityDirection === 'none' ? 0 : (zone.gravityOverride ?? 980);
         lines.push(`[node name="Gravity" type="Area2D" parent="${zone.nodeName}"]`);
         lines.push('gravity_space_override = 3');
         lines.push(`gravity = ${g}`);
         if (zone.gravityDirection === 'up') lines.push('gravity_direction = Vector2(0, -1)');
-        else if (zone.gravityDirection === 'none') lines.push('gravity = 0');
         lines.push(`metadata/physics_mode = ${quoted(zone.physicsMode ?? 'normal')}`);
         lines.push('');
+        if (gravityShapeId) {
+            lines.push(`[node name="Region" type="CollisionShape2D" parent="${zone.nodeName}/Gravity"]`);
+            lines.push(`position = Vector2(${w / 2}, ${h / 2})`);
+            lines.push(`shape = SubResource("${gravityShapeId}")`);
+            lines.push('');
+        }
     }
+}
+
+function zoneNeedsGravity(zone: GodotZoneResource): boolean {
+    return (zone.physicsMode !== undefined && zone.physicsMode !== 'normal')
+        || zone.gravityOverride !== undefined;
+}
+
+function collectGravityShapes(zones: GodotZoneResource[]): { blocks: string[]; shapeIdByZone: Map<string, string> } {
+    const blocks: string[] = [];
+    const shapeIdByZone = new Map<string, string>();
+    for (let i = 0; i < zones.length; i++) {
+        const zone = zones[i];
+        if (!zoneNeedsGravity(zone)) continue;
+        const { w, h } = zoneExtent(zone);
+        const id = `GravityShape_${i}`;
+        blocks.push(
+            `[sub_resource type="RectangleShape2D" id="${id}"]\n` +
+            `size = Vector2(${w}, ${h})`,
+        );
+        shapeIdByZone.set(zone.id, id);
+    }
+    return { blocks, shapeIdByZone };
 }
 
 interface BuildingShapeSet {
@@ -1096,7 +1135,7 @@ function zoneExtent(zone: GodotZoneResource): { w: number; h: number } {
 interface DataExtResourceSet {
     ext: { path: string; id: string }[];
     zoneId: Map<string, string>;
-    itemId: Map<string, string>;
+    itemByPath: Map<string, string>;
     dialogueId: Map<string, string>;
     lootId: Map<string, string>;
 }
@@ -1110,7 +1149,7 @@ function emptyDataExtResources(): DataExtResourceSet {
     return {
         ext: [],
         zoneId: new Map(),
-        itemId: new Map(),
+        itemByPath: new Map(),
         dialogueId: new Map(),
         lootId: new Map(),
     };
@@ -1132,9 +1171,9 @@ function collectDataExtResources(input: SceneBuildInput): DataExtResourceSet {
     for (const z of input.zones) {
         if (z.resourcePath) zoneId.set(z.id, take(z.resourcePath));
     }
-    const itemId = new Map<string, string>();
+    const itemByPath = new Map<string, string>();
     for (const i of input.items) {
-        if (i.resourcePath) itemId.set(i.itemId, take(i.resourcePath));
+        if (i.resourcePath) itemByPath.set(i.resourcePath, take(i.resourcePath));
     }
     const dialogueById = new Map((input.dialogues ?? []).map((d) => [d.id, d.resourcePath]));
     const dialogueId = new Map<string, string>();
@@ -1152,7 +1191,7 @@ function collectDataExtResources(input: SceneBuildInput): DataExtResourceSet {
         if (!path) continue;
         lootId.set(i.lootTableId, take(path));
     }
-    return { ext, zoneId, itemId, dialogueId, lootId };
+    return { ext, zoneId, itemByPath, dialogueId, lootId };
 }
 
 function pickDefaultSpawn(markers: GodotSpawnMarker[]): GodotSpawnMarker | undefined {
@@ -1273,7 +1312,7 @@ function emitEntityPlaceholder(
 }
 
 function escapeGodot(s: string): string {
-    return s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n');
+    return s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r/g, '\\r').replace(/\n/g, '\\n');
 }
 
 /** Quoted Godot string literal; every property interpolation must go through this. */

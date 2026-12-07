@@ -15,7 +15,7 @@ const SCENE_PATH := "res://world.tscn"
 const EXPECTED_ZONES := 5
 const EXPECTED_ENTITIES := 4
 const EXPECTED_ITEMS := 3
-const EXPECTED_SPAWN_POINTS := 2
+const EXPECTED_SPAWN_POINTS := 1
 const EXPECTED_TRANSITIONS := 1
 const EXPECTED_NAV_LINKS := 4
 const EXPECTED_TILE_LAYERS := 1
@@ -181,20 +181,32 @@ func _init() -> void:
 	_assert(entities_with_id == EXPECTED_ENTITIES, "entity_metadata_preserved",
 		"expected %d with entity_id, got %d" % [EXPECTED_ENTITIES, entities_with_id])
 
-	# 12. Playable scaffold — every zone has a StaticBody2D collision hull
-	#     with a shape, so characters collide instead of falling through.
-	var zones_with_collision := 0
+	# 12. Playable scaffold — void/hazard zones get a StaticBody2D collision hull
+	#     with a shape; walkable zones omit the zone-filling hull so interior
+	#     tile collision owns walls.
+	var solid_count := 0
+	var solid_with_collision := 0
+	var walkable_count := 0
+	var walkable_without_collision := 0
 	for zone in zones:
+		var ct := str(zone.get_meta("collision_type", ""))
+		var is_solid := ct == "void" or ct == "hazard"
 		var body := zone.get_node_or_null("Collision") as StaticBody2D
-		if body != null:
-			var cs := body.get_node_or_null("CollisionShape2D") as CollisionShape2D
-			if cs != null and cs.shape != null:
-				zones_with_collision += 1
-	print("zones_with_collision=" + str(zones_with_collision))
-	_assert(zones_with_collision == EXPECTED_ZONES, "all_zones_have_collision",
-		"expected %d, got %d" % [EXPECTED_ZONES, zones_with_collision])
+		var cs := body.get_node_or_null("CollisionShape2D") as CollisionShape2D if body != null else null
+		var has_hull := cs != null and cs.shape != null
+		if is_solid:
+			solid_count += 1
+			if has_hull:
+				solid_with_collision += 1
+		else:
+			walkable_count += 1
+			if not has_hull:
+				walkable_without_collision += 1
+	print("zones_with_collision=" + str(solid_with_collision))
+	_assert(solid_with_collision == solid_count and walkable_without_collision == walkable_count, "void_hazard_only_zone_collision",
+		"solid %d/%d, walkable-open %d/%d" % [solid_with_collision, solid_count, walkable_without_collision, walkable_count])
 
-	# 13. Playable scaffold — every zone has a NavigationRegion2D with a
+	# 13. Playable scaffold — every walkable zone has a NavigationRegion2D with a
 	#     navigation polygon, so NPCs/the player can path within the zone.
 	var zones_with_nav := 0
 	for zone in zones:
@@ -202,12 +214,14 @@ func _init() -> void:
 		if nav_region != null and nav_region.navigation_polygon != null:
 			zones_with_nav += 1
 	print("zones_with_nav=" + str(zones_with_nav))
-	_assert(zones_with_nav == EXPECTED_ZONES, "all_zones_have_navmesh",
-		"expected %d, got %d" % [EXPECTED_ZONES, zones_with_nav])
+	_assert(zones_with_nav == walkable_count, "all_walkable_zones_have_navmesh",
+		"expected %d, got %d" % [walkable_count, zones_with_nav])
 
-	# 14. Playable scaffold — the world has a framed Camera2D so the scene is
-	#     visible the moment it opens (no black screen).
-	var cam := root_node.get_node_or_null("Camera2D") as Camera2D
+	# 14. Playable scaffold — Player CharacterBody2D pawn carries a framed Camera2D
+	#     so the scene is visible and playable the moment it opens.
+	var player := root_node.get_node_or_null("Player") as CharacterBody2D
+	_assert(player != null, "world_has_player")
+	var cam := root_node.get_node_or_null("Player/Camera2D") as Camera2D
 	_assert(cam != null, "world_has_camera")
 
 	# 15. Wave B-2 — tile layers export as TileMapLayer nodes, each with a TileSet
