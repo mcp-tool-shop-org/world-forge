@@ -115,7 +115,7 @@ jobs:
       # replace the artifact its earlier attempt saved.
       - name: Save coverage for Codecov
         if: ${{ env.COVERAGE_LEG == 'true' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: codecov-coverage
           path: coverage/coverage-final.json
@@ -124,7 +124,7 @@ jobs:
           overwrite: true
       - name: Save test results for Codecov
         if: ${{ !cancelled() && env.COVERAGE_LEG == 'true' && steps.coverage.outcome != 'skipped' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: codecov-test-results
           path: junit.xml
@@ -140,7 +140,7 @@ jobs:
       # if-no-files-found: error for the Coverage-ran-but-wrote-nothing case.
       - name: Upload coverage artifacts
         if: always() && steps.coverage.conclusion != 'skipped'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-node-${{ matrix.node-version }}
           path: coverage/
@@ -251,7 +251,7 @@ jobs:
           fi
       - name: Upload Playwright artifacts
         if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-e2e
           path: |
