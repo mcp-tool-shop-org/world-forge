@@ -91,7 +91,7 @@ Because `pack.json` and `actors/*.json` are written before concurrent `zones/*.j
 | `--verify <dir>` | `pack.json` is present, signed, and `verifyPackSignature(Meta)` matches (`Signature valid (sha256).`) | `<dir>` / `pack.json` is missing or unreadable, pack was exported without `--sign` (`pack is not signed`), or `Meta.Signature` digest mismatches (`pack signature is INVALID`). Note: `Signature` hashes `pack.json` `Meta` fields (including `FormatVersion`), not sibling `zones/*.json` or `actors/*.json` files |
 | `--diff <prev> <new> [--detailed]` | Both packs were read and the structural diff was printed (exits `0` whether packs are identical or changed) | Missing/flag-like directory arguments or either pack's `pack.json` is missing or invalid JSON |
 
-## Pack Format Version (UE-FT-008)
+## Pack Format Version
 
 Every pack records its format version in `pack.Meta.FormatVersion`. The current format version is **`1.3.0`**.
 
@@ -103,12 +103,12 @@ Every pack records its format version in `pack.Meta.FormatVersion`. The current 
 **Import behavior** — `importFromUnreal(pack)` runs `migratePack` before the major-keyed dispatcher:
 - **Unknown major** — hard error, names the version. The loader in your UE5 project should handle this error by refusing to load the pack and surfacing a message to the operator.
 - **Older minor** — the migration chain runs pure per-version steps to bring `Meta` up to the current version:
-  - `1.0.0 → 1.1.0` — additive optional `Signature` (`UE-FT-007`)
+  - `1.0.0 → 1.1.0` — additive optional SHA-256 `Signature` field on `Meta`
   - `1.1.0 → 1.2.0` — additive `Strata`, `Tiles`, `Props`, `Hazards` pack arrays
   - `1.2.0 → 1.3.0` — additive `Spawns[]` `PlayerStart` locations
 - **Newer minor** — the pack loads; a forward-compat warning lands in the fidelity report naming the version, so the UE5 loader can tell the operator "this pack is newer than your loader supports, some fields may be ignored."
 
-## Pack Signing (UE-FT-007)
+## Pack Signing
 
 As of v4.4.0, packs can carry an optional SHA-256 integrity hash. This is **not** a MAC — there's no shared key. It's a "did this pack change between export and load?" check, useful when shipping an UnrealContentPack as a release asset.
 

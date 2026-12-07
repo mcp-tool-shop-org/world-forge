@@ -1,6 +1,6 @@
 ---
 title: Welcome to World Forge
-description: 2D world authoring studio for AI RPG Engine
+description: 2D / 2.5D world authoring studio for Godot 4, AI RPG Engine, and Unreal Engine 5
 sidebar:
   order: 1
 ---
@@ -9,17 +9,17 @@ World Forge is a 2D / 2.5D world authoring studio that produces complete content
 
 ![World Forge editor with the Chapel Threshold sample open and the Speed Panel showing actions for a zone](/world-forge/screenshots/editor-canvas.jpg)
 
-## The Ecosystem
+## Three Peer Export Lanes
 
-World Forge is the authoring end of a three-layer authoring-to-play pipeline:
+World Forge exports authored worlds to three independent runtime pipelines — pick the lane that matches your engine:
 
-| Layer | Project | Role |
-|-------|---------|------|
-| Authoring | **World Forge** | Creates worlds and exports them for all three engines |
-| Runtime | **[ai-rpg-engine](https://github.com/mcp-tool-shop-org/ai-rpg-engine)** | Simulation truth — stats, combat, economy, faction pressure. Loads an exported ContentPack and runs it. |
-| Client | **[ai-rpg-stage](https://github.com/mcp-tool-shop-org/ai-rpg-stage)** | Godot 4 client that renders the running simulation and submits player intents |
+| Export Lane | Output Artifact | How It Runs |
+|-------------|-----------------|-------------|
+| **Godot 4** (`@world-forge/export-godot`) | Turnkey Godot 4 project directory (`project.godot`, playable `world.tscn` with collision, navmesh, `Camera2D`, `TileMapLayer`, vertical strata, hazards, and `scripts/player.gd`) | Open `project.godot` directly in [Godot 4](https://godotengine.org/) (**File → Open Project**) and press **Run**. Guide: [Godot Export Pipeline](/world-forge/handbook/export-godot/). |
+| **AI RPG Engine 4.x** (`@world-forge/export-ai-rpg`) | Simulation `ContentPack` + `GameManifest` (`engineVersion >=4.0.0 <5.0.0`) covering zones, districts, entities, items, encounters, dialogues, builds, and progression | Load in **[ai-rpg-engine](https://github.com/mcp-tool-shop-org/ai-rpg-engine)** 4.x for headless or CLI turn-based simulation, or pair with the optional **[ai-rpg-stage](https://github.com/mcp-tool-shop-org/ai-rpg-stage)** dimetric Godot 4 client (advanced multi-repo contract on [Authoring levers](/world-forge/handbook/levers/)). Guide: [AI RPG Export & Import](/world-forge/handbook/export/). |
+| **Unreal Engine 5** (`@world-forge/export-unreal`) | Versioned, optionally SHA-256-signed 2.5D `UnrealContentPack` JSON directory (Z-up cm zone/district DataAsset JSON, actor/spawn/parallax/tile/prop/hazard/strata manifests, streaming & World Partition hints) | Parse in your [Unreal Engine 5](https://www.unrealengine.com/) project using your own C++ or Blueprint JSON loader (no UE5 plugin is bundled in this repo). Guide: [Unreal Export Pipeline](/world-forge/handbook/export-unreal/). |
 
-The knobs, and which layer hears each one, are on [Authoring levers](/world-forge/handbook/levers/). Salt Road is the worked example.
+New to World Forge? Start with [Getting Started](/world-forge/handbook/getting-started/) and the [Beginner's Guide](/world-forge/handbook/beginners/).
 
 ## What World Forge Does
 
@@ -27,7 +27,7 @@ The knobs, and which layer hears each one, are on [Authoring levers](/world-forg
 - **Paint zones** on a 2D spatial grid with neighbors, exits, light, noise, hazards
 - **Connect zones** with bidirectional or one-way links using 12 connection kinds (passage, door, stairs, road, portal, secret, hazard, channel, route, docking, warp, trail)
 - **Define districts** with faction control, economy profiles, base metrics
-- **Place entities** — NPCs, enemies, merchants, companions, bosses — with stats, resources, AI profiles
+- **Place entities** — NPCs, enemies, merchants, quest givers, companions, bosses — with stats, resources, AI profiles
 - **Author dialogues** — branching conversation trees with conditions and effects
 - **Place items** with slot, rarity, stat modifiers, and granted verbs
 - **Manage assets** — portraits, sprites, backgrounds, icons, and tilesets in a typed manifest with kind-specific bindings to zones, entities, and items
@@ -49,7 +49,7 @@ The knobs, and which layer hears each one, are on [Authoring levers](/world-forg
 - **Manage dependencies** — Deps tab scans broken, mismatched, and orphaned references with one-click repair
 - **Starter kits** — 7 built-in mode-specific kits, custom kit authoring, kit import/export (.wfkit.json)
 - **Project bundles** — portable .wfproject.json files for sharing whole projects with dependency metadata
-- **Speed Panel** — double-right-click command palette with pinned favorites, macros, and mode-suggested actions
+- **Speed Panel** — floating command palette (`Q` or double-right-click) with a fixed four-band layout (context deck + Quick Fix row, pinned favorites & macros, toggleable recent frecency strip, and canonical catalogue with mode suggestions), scope chips, and tiered RPG search
 
 ## Packages
 

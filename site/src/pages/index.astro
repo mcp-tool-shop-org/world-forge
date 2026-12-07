@@ -18,7 +18,13 @@ import { config } from '../site-config';
   repoUrl={config.repoUrl}
   npmUrl={config.npmUrl}
   footerText={config.footerText}
-  nav={config.sections.map(s => ({ href: `#${s.id}`, label: s.title }))}
+  nav={[
+    ...config.sections.map((s) => ({
+      href: `#${s.id}`,
+      label: s.id === 'targets' ? 'Export Targets' : s.title,
+    })),
+    { href: '/world-forge/handbook/', label: 'Handbook' },
+  ]}
 >
   <Hero {...config.hero} />
 

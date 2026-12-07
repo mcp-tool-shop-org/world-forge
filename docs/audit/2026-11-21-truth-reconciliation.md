@@ -1,5 +1,8 @@
 # World Forge Truth-Reconciliation Audit
 
+> **Status: Historical snapshot (superseded by v5.0.0).**
+> This audit was measured at commit `70d4403` (`SCHEMA_VERSION = '4.9.1'`) on `2026-11-21`. Most `WRONG` / `FAIL` items below — including the `Q`-key / Four-Band Speed Panel, the top-bar `Options` modal, AI RPG encounter-type translation (`boss`/`pirate`/`beast`/`haunt`/`caravan-raid`/`boarding`/`brawl`), dialogue speaker validation, `UnrealContentPack` `FormatVersion` `1.3.0`, and handbook reconciliation — were subsequently resolved in v4.10.0 and v5.0.0. See [`docs/README.md`](../README.md) and [`site/src/content/docs/handbook/`](../../site/src/content/docs/handbook/) for live behavior.
+
 **Baseline:** `70d4403` (`SCHEMA_VERSION = '4.9.1'`, `packages/schema/src/validate.ts:73`)  
 **Status note:** Measured at `70d4403`; only the encounter-type checks in the AI RPG and preset rows (not claiming those rows pass other engine checks), the readiness-box finding, and the readiness docs row (`:153`) are superseded by PR #56.  
 **Scope:** Code inventory, documentation diff (`README.md` and `site/src/content/docs/handbook/*.md`), and headless validation/export-lane audit across built-in samples, starter kits, templates, and presets. Audit report only — no behavioral or content changes are included here.

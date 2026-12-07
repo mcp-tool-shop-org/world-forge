@@ -49,7 +49,7 @@ The type authority. Defines every structure in a `WorldProject`:
 
 ## @world-forge/export-unreal
 
-Peer export lane that converts a `WorldProject` into an Unreal Engine 5 content pack tuned for 2.5D games. Emits `pack.json`, per-zone and per-district Primary Data Asset JSON, a grouped actor spawn manifest, level-streaming hints per connection, World Partition cell hints, and a structured fidelity report. The `world-forge-export-unreal` CLI wraps the pipeline with `--out`, `--tile-size-cm`, `--validate-only`, and `--verbose` flags.
+Peer export lane that converts a `WorldProject` into an Unreal Engine 5 content pack tuned for 2.5D games. Emits `pack.json`, per-zone and per-district Primary Data Asset JSON, a grouped actor spawn manifest, level-streaming hints per connection, World Partition cell hints, and a structured fidelity report. The `world-forge-export-unreal` CLI wraps the pipeline with export flags (`--out`, `--tile-size-cm`, `--sign`, `--validate-only`, `--verbose`, `--warnings-only`) and standalone pack-inspection subcommands (`--summary`, `--verify`, and `--diff [--detailed]`).
 
 **2.5D fields** — `Zone.elevation`, `elevationRange`, `parallaxLayers`, and `skylineRef` are preserved and converted into UE cm / Z-up coordinates.
 
@@ -113,10 +113,10 @@ Key editor modules:
 - **presets/** — preset type definitions (`RegionPreset`, `EncounterPreset` with `modes?: AuthoringMode[]`), built-in presets (9 region, 10 encounter: 3 universal + 7 mode-specific), `filterPresetsByMode()`, Zustand + localStorage preset store
 - **kits/** — `StarterKit` type with multi-mode support, preset refs, guide hints, tags; 7 built-in kits wrapping mode starters; `useKitStore` (Zustand + localStorage CRUD with built-in protection); `filterKitsByMode()`; `validateKit()` with errors + warnings; barrel export via `index.ts`
 - **templates/** — genre starters, mode starter templates (7 hand-built projects, one per mode, derived from `BUILTIN_KITS`), sample worlds (9 total: 1 minimal, 7 intermediate, 1 rich), `ModeStarter` interface, `MODE_STARTERS` array, `createProjectFromModeStarter()` factory
-- **SpeedPanel** — double-right-click floating command palette with context-aware actions, pinnable favorites (reorder), recent actions, custom groups, lightweight macros, edit mode for CRUD, search filtering
-- **speed-panel-actions.ts** — action registry with `SpeedPanelAction` interface (including `macroSafe` and `modeSuggested`), group/macro types, and `filterActions()` returning 6-section `FilteredActions` (pinned, groups, recents, macros, modeSuggested, contextual)
-- **speed-panel-execute.ts** — extracted `executeAction()` and `executeMacro()` pure functions with `ExecuteStores` interface for testability
-- **speed-panel-store.ts** — Zustand + localStorage store for pins (with reorder), recents, groups CRUD, macros CRUD, step management
+- **SpeedPanel (`panels/SpeedPanel.tsx`)** — pointer- or selection-anchored floating command palette triggered by **`Q`** (configurable in top-bar **Options**) or upgrading the right-click context menu on double-right-click (`speed-panel-gesture.ts`), using a fixed **Four-Band Ordering Contract** (Band 1: optional Quick Fix row + fixed 4–5 slot context deck `Alt+1`–`Alt+5`; Band 2: copied reorderable pinned favorites & pinned macros; Band 3: toggleable exponential-decay recent frecency strip; Band 4: mode-suggested actions, custom groups, and canonical `Author → Connect → Populate → Inspect → View → Export` catalogue), overlapping-object scope chips (`speed-panel-scope.ts`), inline multi-step pickers (`speed-panel-steps.ts`), and tiered RPG synonym search (`speed-panel-search.ts`)
+- **command-registry.ts & speed-panel-layout.ts** — central `EditorCommand` registry, fixed per-target `CONTEXT_DECKS`, `CATALOGUE_GROUPS`, and four-band `UnsearchedSpeedPanelView` / searched view builders (alongside `speed-panel-actions.ts` action/group/macro adapters and `speed-panel-quick-fix.ts` problem-to-repair matching)
+- **speed-panel-execute.ts & speed-panel-macros.ts** — `executeAction()`, atomic parameterized `executeMacro()`, and recent-action macro promotion with `ExecuteStores` dependency injection for testability
+- **store/speed-panel-store.ts & store/speed-panel-options-store.ts** — Zustand + `localStorage` stores (`wf.speedPanel.v2`, `wf.speedPanel.options.v1`) for pins (with reorder), frecency history, custom groups CRUD, macros CRUD, trigger keybindings, gesture thresholds, and Band 3 visibility
 
 ## Design System
 

@@ -97,7 +97,7 @@ The `mode` field on `WorldProject` is optional — projects without it default t
 - **Preset filtering** — presets with `modes` arrays are hidden when incompatible with the current mode
 - **Guide text** — the checklist adapts step labels per mode (e.g., "Add a chamber" vs "Add a sea zone")
 - **Advisory validation** — mode-specific suggestions (e.g., "Consider adding secret connections" for dungeons)
-- **Speed Panel suggestions** — mode-specific quick actions appear in a dedicated MODE section (e.g., "Add Secret Connection" for dungeons)
+- **Speed Panel suggestions** — mode-specific quick actions appear in Band 4 (**Mode Suggested**, above the canonical catalogue groups) inside the Speed Panel (`Q` or double-right-click), keeping Band 1 context-deck slots fixed (e.g., "Draw Secret Connection" for dungeons)
 
 | Mode | Grid | Tile | Key Connections |
 |------|------|------|-----------------|
@@ -125,7 +125,7 @@ A distinct area in the world with spatial coordinates, neighbors, and environmen
 
 Places an entity in a zone with optional authored data:
 
-- `entityId`, `zoneId`, `role` — identity, location, and role (npc/enemy/merchant/boss/companion)
+- `entityId`, `zoneId`, `role` — identity, location, and role (`npc` / `enemy` / `merchant` / `quest-giver` / `companion` / `boss`)
 - `name` — display name (defaults to entityId)
 - `stats` — authored stat block (e.g., `{ vigor: 4, instinct: 3, will: 1 }`)
 - `resources` — resource pools (e.g., `{ hp: 12, stamina: 4 }`)

@@ -60,18 +60,32 @@ If you want to use World Forge types or the export pipeline in your own project:
 npm install @world-forge/schema @world-forge/export-ai-rpg @world-forge/export-unreal @world-forge/export-godot
 ```
 
+Pass a `WorldProject` JSON file saved from the editor (`Ctrl+S`, e.g. `my-world.json`) — or, inside a `world-forge` clone, test immediately with the checked-in sample `dogfood/worlds/multi-target-proof.worldforge.json`:
+
 ```bash
-npx world-forge-export project.json --out ./pack
+npx world-forge-export my-world.json --out ./pack
 npx world-forge-export --import ./pack --out ./round-trip
-npx world-forge-export-unreal project.json --out ./UnrealPack
-npx world-forge-export-godot project.json --out ./GodotPack
+npx world-forge-export-unreal my-world.json --out ./UnrealPack
+npx world-forge-export-godot my-world.json --out ./GodotPack
+```
+
+To invoke an exporter CLI outside the monorepo without installing dependencies into the current project, pass the scoped package name via `--package`:
+
+```bash
+npx --package=@world-forge/export-godot world-forge-export-godot my-world.json --out ./GodotPack
 ```
 
 ```typescript
 import type { WorldProject } from '@world-forge/schema';
-import { validateProject } from '@world-forge/schema';
+import { validateProject, buildReviewSnapshot } from '@world-forge/schema';
 import { exportToEngine } from '@world-forge/export-ai-rpg';
-import { buildReviewSnapshot } from '@world-forge/schema';
 ```
 
 The `buildReviewSnapshot()` function generates a complete project health summary including validation, dependency health, content counts, and region/encounter/connection breakdowns — useful for CI checks or pre-export verification.
+
+## Troubleshooting First Run
+
+- **`Cannot find module '@world-forge/schema'` (or missing `dist/`) when launching the editor:** `packages/editor` imports compiled workspace packages via TypeScript project references. Run `npm run build` from the repository root before starting `npm run dev --workspace=packages/editor`.
+- **Port `5173` is already in use:** If another Vite server is bound to `5173`, check the terminal output for the fallback port Vite picked (such as `http://localhost:5174`), or choose an explicit port with `npm run dev --workspace=packages/editor -- --port 5180`.
+- **`ENOENT: no such file or directory, open 'project.json'` when running an export CLI:** A fresh repository clone has no `project.json` in the root directory until you save a project from the editor (`Ctrl+S`). To verify the CLIs right away in a clone, run against `dogfood/worlds/multi-target-proof.worldforge.json` (or run `npm run dogfood` first).
+- **`npm error could not determine executable to run` with standalone `npx world-forge-export*`:** Outside a workspace where `@world-forge/export-*` is installed, `npx` cannot infer the `@world-forge` scope from the unscoped binary name. Pass `npx --package=@world-forge/export-godot world-forge-export-godot ...` (or `@world-forge/export-ai-rpg` / `@world-forge/export-unreal`).

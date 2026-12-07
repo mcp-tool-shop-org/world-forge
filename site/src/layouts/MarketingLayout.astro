@@ -67,6 +67,12 @@ const appleTouch = `${base}apple-touch-icon.png`;
         </nav>
 
         <div class="flex items-center gap-3">
+          <a
+            class="inline-flex rounded-xl border border-edge px-4 py-2 text-sm text-body hover:bg-surface-raised md:hidden"
+            href={`${base}handbook/`}
+          >
+            Handbook
+          </a>
           {npmUrl && (
             <a
               class="hidden rounded-xl border border-edge px-4 py-2 text-sm text-body hover:bg-surface-raised md:inline-flex"
@@ -98,6 +104,7 @@ const appleTouch = `${base}apple-touch-icon.png`;
         <div class="flex flex-col justify-between gap-4 md:flex-row">
           <p set:html={footerText} />
           <div class="flex gap-4">
+            <a class="hover:text-body" href={`${base}handbook/`}>Handbook</a>
             {npmUrl && (
               <a class="hover:text-body" href={npmUrl} target="_blank" rel="noopener noreferrer">npm</a>
             )}

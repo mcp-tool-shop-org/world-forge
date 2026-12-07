@@ -217,11 +217,7 @@ difference measurable instead of assumed.
 
 ### The alignment audit
 
-`docs/c0-alignment/` holds a generated, checked-in **export table**: a leaf-path
-differ walks every authored field in a fixture project, exports it, and records
-which fields actually arrive in the ContentPack — lossless, approximated, or
-dropped. It is regenerated and verified on every test run, so a converter that
-silently stops carrying a field fails a test rather than going unnoticed.
+`docs/c0-alignment/` holds a generated, checked-in **export table** (see `docs/c0-alignment/README.md` in the repository for the column legend and historical row notes): a field-by-field differ walks every authored path in a full-coverage fixture project, exports it, and records which fields actually arrive in the ContentPack — lossless, approximated, or lacking an export channel. It is regenerated and verified on every test run, so a converter that silently stops carrying a field fails a test rather than going unnoticed.
 
 This exists because the alternative had already happened. Two required fields —
 `craftingStations` and `marketNodes` — were dropped by the exporter with no warning

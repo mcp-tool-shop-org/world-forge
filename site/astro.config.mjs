@@ -19,7 +19,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'World Forge',
-      description: '2D world authoring studio handbook',
+      description: '2D / 2.5D world authoring studio handbook for Godot 4, AI RPG Engine, and Unreal Engine 5',
       favicon: '/favicon.svg',
       logo: {
         src: './src/assets/logo.png',

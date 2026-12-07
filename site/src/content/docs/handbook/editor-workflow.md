@@ -5,42 +5,7 @@ sidebar:
   order: 4
 ---
 
-The World Forge editor is a React web app that provides a visual authoring surface for world projects. Here is the typical workflow from empty canvas to exported ContentPack.
-
-## The harbour you can already play
-
-Salt Road, the felt harbour, is the worked example for this whole studio. It is **not** a project you paint in the editor. It lives at `dogfood/worlds/salt-road.ts`. The sections below are how you author a world of the same shape. The harbour you can walk today is produced by one export of that file.
-
-Six zones, one continuous town: `counting-house`, `weighing-floor`, `bonded-warehouse`, `long-quay`, `customs-shed`, `crooked-stair`.
-
-One door that explains itself. `bonded-warehouse` has a hard `entryGate` whose condition is `item:guild-seal`. The reason is a person's sentence. The stage displays that sentence. The engine decides whether the door opens. Do not teach the client to evaluate the condition.
-
-How it is drawn, which is a different grid from the canvas:
-
-| Field | Salt Road |
-|---|---|
-| `presentation.view` | `dimetric-2:1` |
-| `presentation.tile` | `[256, 128]` |
-| `presentation.span` | `3` (each zone is a 3×3 of diamonds) |
-| `presentation.floor` | `long-quay` → `stone_wet` |
-| `presentation.zoneCells` | counting-house `[2,2]`, weighing-floor `[5,2]`, bonded-warehouse `[8,2]`, long-quay `[5,5]`, customs-shed `[8,5]`, crooked-stair `[5,8]` |
-
-Occupancy cells are copied onto `presentation.occupancy`. They are not computed from `entityPlacements` `gridX` / `gridY`. The full list, and which layer hears each knob, is [Authoring levers](/world-forge/handbook/levers/).
-
-Export both lanes from a world-forge checkout:
-
-```bash
-npx tsx dogfood/export-stage-fixture.ts \
-  --world=salt-road \
-  --out=<ai-rpg-stage>/fixtures \
-  --doctor \
-  --strict \
-  --engine-out=dogfood/output/salt-road/pack.json
-```
-
-`--strict` refuses to write if a presentation advisory fires. The scene is a join graph: zone nodes and gate text, no play pawn. The **Export Godot 4** button in the editor (§16) is the other file — a full Godot project that includes a pawn. The stage cannot instance that pawn. Play the harbour from the stage checkout with `node tools/play.mjs`.
-
-To make your own world, follow §0 onward, then add a `presentation` block of this same shape before you export for the stage. Change one lever, export again, and look. The lever page says which repo is allowed to hear it.
+The World Forge editor is a React web app that provides a visual authoring surface for 2D and 2.5D world projects. Follow the steps below to go from a blank canvas or starter kit to a validated export for Godot 4, AI RPG Engine, or Unreal Engine 5.
 
 ## 0. Choose an Authoring Mode
 
@@ -732,7 +697,7 @@ Three target-specific buttons download the appropriate pack:
 
 - **Export JSON** — AI RPG Engine content pack
 - **Export Unreal Engine 5** — 2.5D-aware UE5 content pack
-- **Export Godot 4** — a full Godot project (`.tscn`, pawn, `world_data`). The stage does not instance this file. The harbour the stage plays is the join-graph command in [the worked example](#the-harbour-you-can-already-play).
+- **Export Godot 4** — downloads a standalone Godot 4 content pack JSON bundle (`<id>-godot-pack.json`, embedding `worldSceneTscn` and stamped `world_data` resources). To write an unpacked Godot 4 project folder (`project.godot`, `world.tscn`, `scripts/player.gd`, and `world_data/*.tres`) ready for **File → Open Project**, save your project (`Ctrl+S`) and run `npx world-forge-export-godot <project.json> --out ./GodotPack`. *(For the optional pawn-less join-graph fixture consumed by the external `ai-rpg-stage` dimetric client, see [§23 Advanced: External `ai-rpg-stage` Fixture Workflow](#23-advanced-external-ai-rpg-stage-fixture-workflow).)*
 
 A **Validate** button runs the validation pipeline without downloading.
 
@@ -935,3 +900,37 @@ World Forge supports keyboard-driven navigation, tool switching, object-tree sel
 - Unsaved-changes indicator has `role="status"` and `aria-label="Unsaved changes"`
 - Toast notifications use `role="status"`
 - Canvas has `role="img"` with `aria-label="World map canvas"`
+
+## §23 Advanced: External `ai-rpg-stage` Fixture Workflow
+
+:::note[Optional multi-repo workflow]
+You only need this section if you are pairing **[ai-rpg-engine](https://github.com/mcp-tool-shop-org/ai-rpg-engine)** with the external **[ai-rpg-stage](https://github.com/mcp-tool-shop-org/ai-rpg-stage)** dimetric (`2:1` isometric) Godot 4 visual client. Standalone Godot 4 projects (`world-forge-export-godot`), Unreal Engine 5 projects (`world-forge-export-unreal`), and headless `ai-rpg-engine` simulations do **not** use `WorldProject.presentation` or `dogfood/export-stage-fixture.ts`.
+:::
+
+The visual editor does not expose a form for `WorldProject.presentation`; it is an optional hand-authored JSON/TypeScript block that maps zone IDs and entity placements onto a `2:1` dimetric diamond grid for `ai-rpg-stage`.
+
+The reference world for this contract is **Salt Road: The Long Quay** (`dogfood/worlds/salt-road.ts`) — a code-authored six-zone harbour town (`counting-house`, `weighing-floor`, `bonded-warehouse`, `long-quay`, `customs-shed`, `crooked-stair`). In Salt Road, `bonded-warehouse` carries a hard `entryGate` (`item:guild-seal`) with an in-character refusal line: `ai-rpg-engine` evaluates whether the gate opens, while `ai-rpg-stage` only displays the authored reason.
+
+| `presentation` Field | Salt Road Value | Purpose |
+|---|---|---|
+| `presentation.view` | `'dimetric-2:1'` | Declares a 2:1 isometric diamond projection |
+| `presentation.tile` | `[256, 128]` | Pixel footprint of one diamond cell |
+| `presentation.span` | `3` | Each zone spans a `3×3` block of diamond cells from its anchor |
+| `presentation.floor` | `{ 'long-quay': 'stone_wet', ... }` | Maps zone IDs to floor texture plate IDs in `ai-rpg-stage` |
+| `presentation.zoneCells` | `counting-house: [2,2]`, `weighing-floor: [5,2]`, `bonded-warehouse: [8,2]`, `long-quay: [5,5]`, `customs-shed: [8,5]`, `crooked-stair: [5,8]` | Anchor cell for each zone on the dimetric map |
+| `presentation.occupancy` | Explicit `{ id, character, zone, cell, facing }` rows | Standing diamond cells for the player and NPCs (never auto-computed from 2D `gridX` / `gridY`) |
+
+If you have both `world-forge` and a local checkout of [`ai-rpg-stage`](https://github.com/mcp-tool-shop-org/ai-rpg-stage), you can export both the stage join-graph fixture and the engine `ContentPack` in one command from `world-forge`:
+
+```bash
+npx tsx dogfood/export-stage-fixture.ts \
+  --world=salt-road \
+  --out=<path-to-ai-rpg-stage>/fixtures \
+  --doctor \
+  --strict \
+  --engine-out=dogfood/output/salt-road/pack.json
+```
+
+Unlike **Export Godot 4** in §16 (which emits a standalone playable Godot project with a `CharacterBody2D` player pawn and `res://world_data/` resources), `export-stage-fixture.ts` writes a **join-graph** `world.tscn` containing only zone `Node2D` anchors and entry-gate metadata so `ai-rpg-stage` can render its own actors driven by the `ai-rpg-engine` simulation (`node tools/play.mjs` inside the `ai-rpg-stage` checkout). `--strict` aborts if any `presentationAdvisories()` rule fires.
+
+To add `ai-rpg-stage` support to your own world, author and save the world normally in the editor (`Ctrl+S`), attach a `presentation` block matching your zone and entity IDs, and see [Authoring levers](/world-forge/handbook/levers/) for which repository owns each field.
