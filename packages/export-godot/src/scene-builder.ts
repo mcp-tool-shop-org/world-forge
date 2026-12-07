@@ -1255,6 +1255,7 @@ function emitPlayerPawn(
     lines.push('');
 
     lines.push(`[node name="CollisionShape2D" type="CollisionShape2D" parent="Player"]`);
+    lines.push(`position = Vector2(${half}, ${half})`);
     lines.push(`shape = SubResource("${shapeId}")`);
     lines.push('');
 
@@ -1262,9 +1263,11 @@ function emitPlayerPawn(
     lines.push('enabled = true');
     lines.push('');
 
+    // Grid-aligned within [0, size] so the visual body matches CollisionShape2D and
+    // TileMapLayer cells; warm ivory clearly distinguishes Player from NPC #4a90d9.
     lines.push(`[node name="Body" type="Polygon2D" parent="Player"]`);
-    lines.push(`polygon = PackedVector2Array(${-half}, ${-half}, ${half}, ${-half}, ${half}, ${half}, ${-half}, ${half})`);
-    lines.push('color = Color(0.2, 0.6, 1, 1)');
+    lines.push(`polygon = PackedVector2Array(0, 0, ${size}, 0, ${size}, ${size}, 0, ${size})`);
+    lines.push('color = Color(1, 0.96, 0.84, 1)');
     lines.push('');
 }
 
@@ -1317,7 +1320,15 @@ function emitEntityPlaceholder(
     lines.push('');
     if (displayName) {
         lines.push(`[node name="Label" type="Label" parent="${parentPath}"]`);
+        lines.push(`offset_left = ${-size}`);
         lines.push(`offset_top = ${size}`);
+        lines.push(`offset_right = ${size * 2}`);
+        lines.push('horizontal_alignment = 1');
+        lines.push('z_index = 1');
+        lines.push('mouse_filter = 2');
+        lines.push('theme_override_colors/font_color = Color(1, 1, 1, 1)');
+        lines.push('theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)');
+        lines.push('theme_override_constants/outline_size = 3');
         lines.push(`text = ${quoted(displayName)}`);
         lines.push('');
     }
