@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // cli.ts — world-forge export CLI
 
-import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, stat, rename, rm } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { exportToEngine, splitExportFailureErrors, type ExportProfile, type ExportResult } from './export.js';
 import {
@@ -30,7 +30,7 @@ Options:
                             Mutually exclusive with <project.json> export.
   --from-pack <dir>         Import a pack directory as importFromExportResult
                             (content-pack.json + pack-meta.json + manifest.json).
-                            Reads sidecar fidelity.json / assets.json /
+                            Reads sidecar assets.json /
                             asset-bindings.json / asset-packs.json when present.
   --validate-only           Validate without writing files
                             (mutually exclusive with --out)
@@ -84,6 +84,117 @@ const FLAGS_NO_VALUE = new Set([
 ]);
 const FLAGS_WITH_VALUE = new Set(['--out', '--profile', '--import', '--from-pack']);
 
+/** F-cdc8dd23: Guard against accidentally buffering multi-hundred-MB binary inputs as JSON. */
+const MAX_JSON_INPUT_BYTES = 50 * 1024 * 1024;
+const OPTIONAL_EXPORT_SIDECARS = ['assets.json', 'asset-bindings.json', 'asset-packs.json'] as const;
+
+// F-36ef8817: Exit cleanly when a downstream pipe reader (head, jq, Select-Object -First) closes early.
+process.stdout.on('error', (err: NodeJS.ErrnoException) => {
+  if (err.code === 'EPIPE' || err.code === 'EOF') {
+    process.exit(0);
+  }
+  throw err;
+});
+
+function stripUtf8Bom(raw: string): string {
+  return raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw;
+}
+
+function describeJsonType(value: unknown): string {
+  if (value === null) return 'null';
+  if (Array.isArray(value)) return 'array';
+  return typeof value;
+}
+
+async function readBoundedJsonText(
+  filePath: string,
+  displayLabel: string,
+  opts?: { hintImportOnDir?: boolean },
+): Promise<string> {
+  let st;
+  try {
+    st = await stat(filePath);
+  } catch (err) {
+    throw new Error(`cannot read "${displayLabel}": ${(err as Error).message}`);
+  }
+  if (st.isDirectory()) {
+    if (opts?.hintImportOnDir) {
+      throw new Error(
+        `"${displayLabel}" is a directory, not a WorldProject JSON file. To import an exported pack directory, use '--import "${displayLabel}"' or '--from-pack "${displayLabel}"'.`,
+      );
+    }
+    throw new Error(`cannot read "${displayLabel}": path is a directory, expected a JSON file`);
+  }
+  if (st.size > MAX_JSON_INPUT_BYTES) {
+    throw new Error(
+      `cannot read "${displayLabel}": file size (${st.size} bytes) exceeds the ${MAX_JSON_INPUT_BYTES}-byte JSON limit`,
+    );
+  }
+  try {
+    const raw = await readFile(filePath, 'utf-8');
+    return stripUtf8Bom(raw);
+  } catch (err) {
+    throw new Error(`cannot read "${displayLabel}": ${(err as Error).message}`);
+  }
+}
+
+async function ensureOutputDirectory(resolvedOut: string, displayOut: string): Promise<boolean> {
+  try {
+    const st = await stat(resolvedOut);
+    if (!st.isDirectory()) {
+      console.error(
+        `Error: --out path "${displayOut}" already exists and is a file, not a directory. Pass a directory path to --out (e.g., --out ./my-export).`,
+      );
+      process.exitCode = 1;
+      return false;
+    }
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code !== 'ENOENT') {
+      console.error(`Error: cannot access --out path "${displayOut}": ${(err as Error).message}`);
+      process.exitCode = 1;
+      return false;
+    }
+  }
+  try {
+    await mkdir(resolvedOut, { recursive: true });
+  } catch (err) {
+    console.error(`Error: cannot create --out directory "${displayOut}": ${(err as Error).message}`);
+    process.exitCode = 1;
+    return false;
+  }
+  return true;
+}
+
+async function writeFilesAtomically(
+  dir: string,
+  files: Array<{ name: string; json: string }>,
+): Promise<void> {
+  const nonce = `.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+  // Commit manifest.json last so manifest + contentHash never precede updated content-pack.json.
+  const ordered = [
+    ...files.filter((f) => f.name !== 'manifest.json'),
+    ...files.filter((f) => f.name === 'manifest.json'),
+  ];
+  const staged: Array<{ tmpPath: string; finalPath: string }> = [];
+  try {
+    for (const f of ordered) {
+      const tmpPath = join(dir, `.${f.name}${nonce}`);
+      const finalPath = join(dir, f.name);
+      await writeFile(tmpPath, f.json);
+      staged.push({ tmpPath, finalPath });
+    }
+    for (const s of staged) {
+      await rename(s.tmpPath, s.finalPath);
+    }
+  } catch (err) {
+    for (const s of staged) {
+      await rm(s.tmpPath, { force: true }).catch(() => {});
+    }
+    throw err;
+  }
+}
+
 /** F-4ac43db0: --emit-schema-version wins over --no-emit-schema-version and over env. */
 function resolveEmitSchemaVersion(args: string[]): boolean {
   if (args.includes('--emit-schema-version')) return true;
@@ -122,14 +233,53 @@ function printWarningsAndFidelity(exportResult: ExportResult): void {
 
 function parsePackJson(raw: string, filename: string, dir: string): unknown {
   try {
-    return JSON.parse(raw);
+    return JSON.parse(stripUtf8Bom(raw));
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     throw new Error(`invalid JSON in ${filename} in "${dir}": ${detail}`);
   }
 }
 
+async function readPackFileText(filePath: string, filename: string, dir: string): Promise<string> {
+  let st;
+  try {
+    st = await stat(filePath);
+  } catch (err) {
+    throw new Error(`cannot read ${filename} in "${dir}": ${(err as Error).message}`);
+  }
+  if (st.isDirectory()) {
+    throw new Error(`cannot read ${filename} in "${dir}": expected a JSON file, found a directory`);
+  }
+  if (st.size > MAX_JSON_INPUT_BYTES) {
+    throw new Error(
+      `cannot read ${filename} in "${dir}": file size (${st.size} bytes) exceeds the ${MAX_JSON_INPUT_BYTES}-byte JSON limit`,
+    );
+  }
+  try {
+    const raw = await readFile(filePath, 'utf-8');
+    return stripUtf8Bom(raw);
+  } catch (err) {
+    throw new Error(`cannot read ${filename} in "${dir}": ${(err as Error).message}`);
+  }
+}
+
 async function readJsonIfExists(path: string, filename: string, dir: string): Promise<unknown | undefined> {
+  let st;
+  try {
+    st = await stat(path);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT') return undefined;
+    throw new Error(`cannot read ${filename} in "${dir}": ${(err as Error).message}`);
+  }
+  if (st.isDirectory()) {
+    throw new Error(`invalid sidecar ${filename} in "${dir}": expected a JSON file, found a directory`);
+  }
+  if (st.size > MAX_JSON_INPUT_BYTES) {
+    throw new Error(
+      `cannot read ${filename} in "${dir}": file size (${st.size} bytes) exceeds the ${MAX_JSON_INPUT_BYTES}-byte JSON limit`,
+    );
+  }
   let raw: string;
   try {
     raw = await readFile(path, 'utf-8');
@@ -151,21 +301,44 @@ async function isDirectory(path: string): Promise<boolean> {
 }
 
 async function loadPackDirectory(dir: string): Promise<ExportResult> {
-  const contentPackRaw = await readFile(join(dir, 'content-pack.json'), 'utf-8').catch((err: Error) => {
-    throw new Error(`cannot read content-pack.json in "${dir}": ${err.message}`);
-  });
-  const manifestRaw = await readFile(join(dir, 'manifest.json'), 'utf-8').catch((err: Error) => {
-    throw new Error(`cannot read manifest.json in "${dir}": ${err.message}`);
-  });
-  const packMetaRaw = await readFile(join(dir, 'pack-meta.json'), 'utf-8').catch((err: Error) => {
-    throw new Error(`cannot read pack-meta.json in "${dir}": ${err.message}`);
-  });
+  let dirStat;
+  try {
+    dirStat = await stat(dir);
+  } catch (err) {
+    throw new Error(`cannot read pack directory "${dir}": ${(err as Error).message}`);
+  }
+  if (!dirStat.isDirectory()) {
+    throw new Error(`"${dir}" is not a directory (use --import "${dir}" to import a single JSON file)`);
+  }
+  const contentPackRaw = await readPackFileText(join(dir, 'content-pack.json'), 'content-pack.json', dir);
+  const manifestRaw = await readPackFileText(join(dir, 'manifest.json'), 'manifest.json', dir);
+  const packMetaRaw = await readPackFileText(join(dir, 'pack-meta.json'), 'pack-meta.json', dir);
   const contentPack = parsePackJson(contentPackRaw, 'content-pack.json', dir);
   const manifest = parsePackJson(manifestRaw, 'manifest.json', dir);
   const packMeta = parsePackJson(packMetaRaw, 'pack-meta.json', dir);
   const assets = await readJsonIfExists(join(dir, 'assets.json'), 'assets.json', dir);
   const assetBindings = await readJsonIfExists(join(dir, 'asset-bindings.json'), 'asset-bindings.json', dir);
   const assetPacks = await readJsonIfExists(join(dir, 'asset-packs.json'), 'asset-packs.json', dir);
+
+  if (assets !== undefined && !Array.isArray(assets)) {
+    throw new Error(
+      `invalid sidecar assets.json in "${dir}": expected a JSON array, got ${describeJsonType(assets)}`,
+    );
+  }
+  if (
+    assetBindings !== undefined &&
+    (assetBindings === null || typeof assetBindings !== 'object' || Array.isArray(assetBindings))
+  ) {
+    throw new Error(
+      `invalid sidecar asset-bindings.json in "${dir}": expected a JSON object, got ${describeJsonType(assetBindings)}`,
+    );
+  }
+  if (assetPacks !== undefined && !Array.isArray(assetPacks)) {
+    throw new Error(
+      `invalid sidecar asset-packs.json in "${dir}": expected a JSON array, got ${describeJsonType(assetPacks)}`,
+    );
+  }
+
   return {
     success: true,
     contentPack: contentPack as ExportResult['contentPack'],
@@ -173,11 +346,9 @@ async function loadPackDirectory(dir: string): Promise<ExportResult> {
     packMeta: packMeta as ExportResult['packMeta'],
     warnings: [],
     fidelity: buildFidelityReport([]),
-    assets: Array.isArray(assets) ? assets as ExportResult['assets'] : undefined,
-    assetBindings: assetBindings && typeof assetBindings === 'object' && !Array.isArray(assetBindings)
-      ? assetBindings as ExportResult['assetBindings']
-      : undefined,
-    assetPacks: Array.isArray(assetPacks) ? assetPacks as ExportResult['assetPacks'] : undefined,
+    assets: assets as ExportResult['assets'] | undefined,
+    assetBindings: assetBindings as ExportResult['assetBindings'] | undefined,
+    assetPacks: assetPacks as ExportResult['assetPacks'] | undefined,
   };
 }
 
@@ -224,8 +395,16 @@ function printVerboseSuccess(
 function writeStdout(text: string): Promise<void> {
   return new Promise((resolvePromise, rejectPromise) => {
     process.stdout.write(text, (err) => {
-      if (err) rejectPromise(err);
-      else resolvePromise();
+      if (err) {
+        const code = (err as NodeJS.ErrnoException).code;
+        if (code === 'EPIPE' || code === 'EOF') {
+          resolvePromise();
+          return;
+        }
+        rejectPromise(err);
+      } else {
+        resolvePromise();
+      }
     });
   });
 }
@@ -250,10 +429,10 @@ async function runImport(opts: {
     } else {
       let raw: string;
       try {
-        raw = await readFile(importPath, 'utf-8');
+        raw = await readBoundedJsonText(importPath, importPath);
       } catch (err) {
-        console.error(`Error: cannot read "${importPath}": ${(err as Error).message}`);
-        process.exit(1);
+        console.error(`Error: ${(err as Error).message}`);
+        process.exitCode = 1;
         return;
       }
       let data: unknown;
@@ -264,22 +443,21 @@ async function runImport(opts: {
         console.error(
           `Error: "${importPath}" is not valid JSON — ${detail}. Fix the syntax at that location and re-run.`,
         );
-        process.exit(1);
-        return;
-      }
-      const format = detectImportFormat(data);
-      if (format === null) {
-        console.error(
-          `Error: "${importPath}" is not a recognized import format. Expected a WorldProject, ContentPack, ExportResult, ProjectBundle, or a pack directory.`,
-        );
-        process.exit(1);
+        process.exitCode = 1;
         return;
       }
       imported = importProject(data);
+      if (!imported.success && detectImportFormat(data) === null && !(data && typeof data === 'object' && !Array.isArray(data) && (('bundleVersion' in data && 'project' in data) || ('contentPack' in data && 'manifest' in data)))) {
+        console.error(
+          `Error: "${importPath}" is not a recognized import format. Expected a WorldProject, ContentPack, ExportResult, ProjectBundle, or a pack directory.`,
+        );
+        process.exitCode = 1;
+        return;
+      }
     }
   } catch (err) {
     console.error(`Error: import failed: ${(err as Error).message}`);
-    process.exit(1);
+    process.exitCode = 1;
     return;
   }
 
@@ -288,14 +466,18 @@ async function runImport(opts: {
     for (const e of imported.errors) {
       console.error(`  [${e.path}] ${e.message}`);
     }
-    process.exit(1);
+    process.exitCode = 1;
     return;
   }
 
   const projectJson = JSON.stringify(imported.project, null, 2);
 
   if (validateOnly) {
-    console.log(`Validation passed. (${imported.format})`);
+    if (imported.isValid) {
+      console.log(`Validation passed. (${imported.format})`);
+    } else {
+      console.log(`Import completed with ${imported.validationErrors.length} schema validation warning(s). (${imported.format})`);
+    }
     printWarningsAndFidelityList(imported.warnings, imported.fidelityReport);
     if (verbose) {
       console.log('\n--- Verbose Diagnostics ---');
@@ -327,8 +509,10 @@ async function runImport(opts: {
   }
 
   const resolvedOut = resolve(outDir);
-  await mkdir(resolvedOut, { recursive: true });
-  await writeFile(join(resolvedOut, 'world-project.json'), projectJson);
+  if (!(await ensureOutputDirectory(resolvedOut, outDir))) {
+    return;
+  }
+  await writeFilesAtomically(resolvedOut, [{ name: 'world-project.json', json: projectJson }]);
   console.log(`Imported to ${resolvedOut}/`);
   console.log(`  world-project.json (${imported.project.zones.length} zones, ${imported.project.entityPlacements.length} entities, format ${imported.format})`);
   printWarningsAndFidelityList(imported.warnings, imported.fidelityReport);
@@ -372,13 +556,16 @@ async function main(): Promise<void> {
 
   if (args.includes('--help') || args.length === 0) {
     console.log(USAGE);
-    process.exit(0);
+    process.exitCode = 0;
+    return;
   }
 
   // Walk argv: known flags, their values, first non-option as the project path.
   // F-08ce4899: any leftover token that starts with '-' is an unknown option.
   // F-b2103ece: flag-first invocations take the first non-option as <project.json>.
+  // F-cdc8dd23: reject extra positional tokens instead of silently discarding them.
   let projectPath: string | undefined;
+  const extraPositionals: string[] = [];
   let leadingFlag: string | undefined;
   const present = new Set<string>();
   const values = new Map<string, string>();
@@ -410,7 +597,8 @@ async function main(): Promise<void> {
                 (val?.startsWith('-') ? ` — '${val}' looks like a swallowed flag, not a profile` : ''),
             );
           }
-          process.exit(1);
+          process.exitCode = 1;
+          return;
         }
         present.add(tok);
         values.set(tok, val);
@@ -418,10 +606,21 @@ async function main(): Promise<void> {
         continue;
       }
       console.error(`Error: unknown option '${tok}'. See --help.`);
-      process.exit(1);
+      process.exitCode = 1;
+      return;
     } else if (projectPath === undefined) {
       projectPath = tok;
+    } else {
+      extraPositionals.push(tok);
     }
+  }
+
+  if (extraPositionals.length > 0) {
+    console.error(
+      `Error: unexpected extra positional argument '${extraPositionals[0]}' after '${projectPath}'. Did you mean '--out ${extraPositionals[0]}'?`,
+    );
+    process.exitCode = 1;
+    return;
   }
 
   const validateOnly = present.has('--validate-only');
@@ -434,25 +633,29 @@ async function main(): Promise<void> {
 
   if (hasImport && hasFromPack) {
     console.error('Error: --import and --from-pack are mutually exclusive');
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   if (!projectPath && !hasImport && !hasFromPack) {
     console.error(
       `Error: Usage: world-forge-export <project.json> [options] — put the project path first; got '${leadingFlag ?? '(missing)'}'`,
     );
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   if (projectPath && (hasImport || hasFromPack)) {
     console.error('Error: --import / --from-pack do not take a <project.json> argument');
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   // AIR-FT-005: --dry-run is mutually exclusive with --out
   if (dryRun && hasOut) {
     console.error('Error: --dry-run and --out are mutually exclusive (dry-run never writes files)');
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   // F-608e5fc5: --validate-only is the other no-write mode — same exclusivity.
@@ -460,7 +663,8 @@ async function main(): Promise<void> {
     console.error(
       'Error: --validate-only and --out are mutually exclusive (validate-only never writes files)',
     );
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   const outDir = hasOut ? values.get('--out')! : './export';
@@ -468,7 +672,8 @@ async function main(): Promise<void> {
   const profileRaw = values.get('--profile') ?? 'release';
   if (profileRaw !== 'release' && profileRaw !== 'debug') {
     console.error(`Error: --profile must be 'release' or 'debug' (got '${profileRaw}')`);
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
   const profile: ExportProfile = profileRaw;
 
@@ -498,14 +703,16 @@ async function main(): Promise<void> {
     console.error(
       `Error: Usage: world-forge-export <project.json> [options] — put the project path first; got '${leadingFlag ?? '(missing)'}'`,
     );
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
   let raw: string;
   try {
-    raw = await readFile(resolve(projectPath), 'utf-8');
+    raw = await readBoundedJsonText(resolve(projectPath), projectPath, { hintImportOnDir: true });
   } catch (err) {
-    console.error(`Error: cannot read "${projectPath}": ${(err as Error).message}`);
-    process.exit(1);
+    console.error(`Error: ${(err as Error).message}`);
+    process.exitCode = 1;
+    return;
   }
 
   let project: WorldProject;
@@ -520,7 +727,8 @@ async function main(): Promise<void> {
     if (verbose && err instanceof Error && err.stack) {
       console.error(err.stack);
     }
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   // Export (single source of truth for schema validation plus encounter & speaker blockers)
@@ -552,7 +760,8 @@ async function main(): Promise<void> {
           console.error(`  [${e.path}] ${e.message}`);
         }
       }
-      process.exit(1);
+      process.exitCode = 1;
+      return;
     }
 
     printAiRpgBlockers(validateOnly, encounterBlockers, speakerBlockers);
@@ -564,7 +773,8 @@ async function main(): Promise<void> {
         `  AI RPG readiness blocked by ${encounterBlockers.length} encounter anchor(s), ${unresolvedSpeakerCount} unresolved speaker entry/entries, and ${emptyNodeSpeakerCount} empty node speaker(s).`,
       );
     }
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   const exportResult = result; // narrowed to ExportResult
@@ -580,6 +790,7 @@ async function main(): Promise<void> {
     printWarningsAndFidelity(exportResult);
     if (verbose) printVerboseSuccess(exportResult, profile, emitSchemaVersion);
     exitAfterExport(exportResult, strict);
+    return;
   }
 
   // AIR-FT-005: --dry-run — report sizes, never touch disk
@@ -608,15 +819,23 @@ async function main(): Promise<void> {
     printWarningsAndFidelity(exportResult);
     if (verbose) printVerboseSuccess(exportResult, profile, emitSchemaVersion);
     exitAfterExport(exportResult, strict);
+    return;
   }
 
-  // Write output files
+  // Write output files (F-7b6d5f1f: preflight directory check, atomic stage+rename, purge stale sidecars)
   const resolvedOut = resolve(outDir);
-  await mkdir(resolvedOut, { recursive: true });
+  if (!(await ensureOutputDirectory(resolvedOut, outDir))) {
+    return;
+  }
 
   const files = collectExportFiles(exportResult);
-  for (const f of files) {
-    await writeFile(join(resolvedOut, f.name), f.json);
+  await writeFilesAtomically(resolvedOut, files);
+
+  const emittedNames = new Set(files.map((f) => f.name));
+  for (const sidecar of OPTIONAL_EXPORT_SIDECARS) {
+    if (!emittedNames.has(sidecar)) {
+      await rm(join(resolvedOut, sidecar), { force: true });
+    }
   }
 
   console.log(`Exported to ${resolvedOut}/`);
@@ -665,7 +884,7 @@ function strictFailureExitCode(warnings: string[], fidelity: FidelityReport, str
 }
 
 function exitAfterExport(exportResult: ExportResult, strict: boolean): void {
-  process.exit(strictFailureExitCode(exportResult.warnings, exportResult.fidelity, strict));
+  process.exitCode = strictFailureExitCode(exportResult.warnings, exportResult.fidelity, strict);
 }
 
 main().catch((err: Error) => {
@@ -675,5 +894,5 @@ main().catch((err: Error) => {
   if (process.argv.includes('--verbose') && err.stack) {
     console.error(err.stack);
   }
-  process.exit(1);
+  process.exitCode = 1;
 });

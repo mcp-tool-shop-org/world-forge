@@ -2,6 +2,7 @@
 
 import type { WorldProject } from '@world-forge/schema';
 import type { ProgressionTreeDefinition } from '@ai-rpg-engine/content-schema';
+import { sortRecord } from './json-clone.js';
 
 /**
  * Convert project progression trees → engine `ProgressionTreeDefinition[]`.
@@ -20,11 +21,11 @@ export function convertProgressionTrees(project: WorldProject): ProgressionTreeD
       name: node.name,
       description: node.description,
       cost: node.cost,
-      requires: node.requires,
+      requires: node.requires ? [...node.requires] : undefined,
       effects: node.effects.map((e) => ({
         type: e.type,
         target: e.target,
-        params: e.params,
+        params: sortRecord(e.params ?? {}),
       })),
     })),
   }));

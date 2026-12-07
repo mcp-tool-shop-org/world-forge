@@ -10,6 +10,7 @@ import {
 } from '@world-forge/schema';
 import type { GameManifest } from '@ai-rpg-engine/core';
 import type { PackMetadata, PackGenre, PackDifficulty, PackTone } from '@ai-rpg-engine/pack-registry';
+import type { FidelityEntry } from './fidelity.js';
 import { safeLookup } from './safe-lookup.js';
 
 // F-1fbf61d2: schema owns the flavor lists. map-drift.test.ts still imports
@@ -162,7 +163,11 @@ export function convertManifest(project: WorldProject): GameManifest {
  * still written to `console.warn` but will be invisible to programmatic
  * consumers.
  */
-export function convertPackMeta(project: WorldProject, warnings?: string[]): PackMetadata {
+export function convertPackMeta(
+  project: WorldProject,
+  warnings?: string[],
+  fidelity?: FidelityEntry[],
+): PackMetadata {
   // F-3dab95a4 (swarm wave-2): safeLookup only resolves OWN keys, so a
   // prototype-name value ('__proto__', 'constructor', 'toString', ...) misses
   // exactly like any other unrecognized string, instead of silently resolving
@@ -171,11 +176,22 @@ export function convertPackMeta(project: WorldProject, warnings?: string[]): Pac
   // F-0fdda22c: unmapped genre/difficulty now warn the same way tones already
   // do (AIR-B-008) — name the authored value and the fallback. Identity
   // targets come from VALID_GENRES so mercantile/pursuit cannot stay silent.
+  // F-1ccde3cd: emit console.warn only when no warnings/fidelity collector was passed,
+  // and record approximations on fidelity.
+  const emitConsoleWarn = !warnings && !fidelity;
   const mappedGenre = safeLookup(GENRE_MAP, project.genre);
   if (!mappedGenre) {
     const msg = `Unrecognized genre '${project.genre}' — falling back to 'fantasy'. Mapped genres: ${Object.keys(GENRE_MAP).join(', ')}`;
-    console.warn(`[convert-pack] ${msg}`);
+    if (emitConsoleWarn) console.warn(`[convert-pack] ${msg}`);
     warnings?.push(msg);
+    fidelity?.push({
+      level: 'approximated',
+      domain: 'world',
+      severity: 'warning',
+      fieldPath: 'genre',
+      message: msg,
+      reason: 'genre-unrecognized-fallback',
+    });
   }
   const genre = mappedGenre ?? 'fantasy';
   const invalidTones: string[] = [];
@@ -188,21 +204,56 @@ export function convertPackMeta(project: WorldProject, warnings?: string[]): Pac
     .filter((t): t is PackTone => t !== undefined);
   if (invalidTones.length > 0) {
     const msg = `Unrecognized tone values skipped: ${invalidTones.map((t) => `'${t}'`).join(', ')}. Valid tones: ${Object.keys(TONE_MAP).join(', ')}`;
-    console.warn(`[convert-pack] ${msg}`);
+    if (emitConsoleWarn) console.warn(`[convert-pack] ${msg}`);
     warnings?.push(msg);
+    fidelity?.push({
+      level: 'approximated',
+      domain: 'world',
+      severity: 'warning',
+      fieldPath: 'tones',
+      message: msg,
+      reason: 'tones-unrecognized-skipped',
+    });
   }
   if (tones.length === 0) {
     const msg = `No valid tones mapped from project tones [${project.tones.join(', ')}] — falling back to 'atmospheric'`;
-    console.warn(`[convert-pack] ${msg}`);
+    if (emitConsoleWarn) console.warn(`[convert-pack] ${msg}`);
     warnings?.push(msg);
+    fidelity?.push({
+      level: 'approximated',
+      domain: 'world',
+      severity: 'warning',
+      fieldPath: 'tones',
+      message: msg,
+      reason: 'tones-fallback-default',
+    });
   }
   const mappedDifficulty = safeLookup(DIFFICULTY_MAP, project.difficulty);
   if (!mappedDifficulty) {
     const msg = `Unrecognized difficulty '${project.difficulty}' — falling back to 'intermediate'. Mapped difficulties: ${Object.keys(DIFFICULTY_MAP).join(', ')}`;
-    console.warn(`[convert-pack] ${msg}`);
+    if (emitConsoleWarn) console.warn(`[convert-pack] ${msg}`);
     warnings?.push(msg);
+    fidelity?.push({
+      level: 'approximated',
+      domain: 'world',
+      severity: 'warning',
+      fieldPath: 'difficulty',
+      message: msg,
+      reason: 'difficulty-unrecognized-fallback',
+    });
   }
   const difficulty = mappedDifficulty ?? 'intermediate';
+
+  if (project.description.length > 100) {
+    fidelity?.push({
+      level: 'approximated',
+      domain: 'world',
+      severity: 'info',
+      fieldPath: 'tagline',
+      message: `PackMetadata.tagline truncated from ${project.description.length} characters to 100 characters (full text preserved in PackMetadata.description).`,
+      reason: 'tagline-truncated',
+    });
+  }
 
   const tags: string[] = [];
   if (project.mode) tags.push(`mode:${project.mode}`);

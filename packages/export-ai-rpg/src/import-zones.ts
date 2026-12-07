@@ -12,6 +12,10 @@ export interface ZoneLayoutOptions {
   spacing?: number;
 }
 
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
 export function importZones(
   // `ExportedZone`, not `ZoneDefinition`: the C3 `entryGate` field lives on
   // engine `main` and is not in the published 3.8.0 type. See ExportedEntryGate.
@@ -23,8 +27,24 @@ export function importZones(
   const sp = options?.spacing ?? 4;
   const fidelity: FidelityEntry[] = [];
 
-  const cols = Math.max(1, Math.ceil(Math.sqrt(engineZones.length)));
-  const rows = Math.ceil(engineZones.length / cols);
+  const validZones: Array<ZoneDefinition | ExportedZone> = [];
+  const rawZones = Array.isArray(engineZones) ? engineZones : [];
+  for (let idx = 0; idx < rawZones.length; idx++) {
+    const entry = rawZones[idx];
+    if (isPlainObject(entry)) {
+      validZones.push(entry as ZoneDefinition | ExportedZone);
+    } else {
+      fidelity.push({
+        level: 'dropped', domain: 'zones', severity: 'warning',
+        fieldPath: `zones[${idx}]`,
+        message: `Malformed non-object entry at zones[${idx}] dropped on import.`,
+        reason: 'malformed-entry-dropped',
+      });
+    }
+  }
+
+  const cols = Math.max(1, Math.ceil(Math.sqrt(validZones.length)));
+  const rows = Math.ceil(validZones.length / cols);
 
   if (cols > 20 || rows > 20) {
     fidelity.push({
@@ -35,38 +55,77 @@ export function importZones(
     });
   }
 
-  const zones = engineZones.map((ez, i) => {
+  const zones = validZones.map((ez, i) => {
+    const ezId = typeof ez.id === 'string' ? ez.id : ez.id !== undefined && ez.id !== null ? String(ez.id) : '';
+    const ezName = typeof ez.name === 'string' ? ez.name : ez.name !== undefined && ez.name !== null ? String(ez.name) : ezId;
     const col = i % cols;
     const row = Math.floor(i / cols);
 
     // Grid positions are auto-generated — always approximated
     fidelity.push({
       level: 'approximated', domain: 'zones', severity: 'warning',
-      entityId: ez.id, fieldPath: 'gridX,gridY',
-      message: `Zone '${ez.name}' grid position auto-generated`,
+      entityId: ezId, fieldPath: 'gridX,gridY',
+      message: `Zone '${ezName}' grid position auto-generated`,
       reason: 'grid-auto-generated',
     });
 
-    // Reconstruct description from TextBlock[] or string
+    // Reconstruct description from TextBlock[] or string (F-06e3c29b: guard non-object blocks)
     let description = '';
-    if (ez.description) {
+    if (ez.description !== undefined && ez.description !== null) {
       if (Array.isArray(ez.description)) {
-        description = ez.description.map((b: { text: string }) => b.text).join(' ');
+        const parts: string[] = [];
+        let malformedBlocks = 0;
+        for (const b of ez.description) {
+          if (isPlainObject(b) && typeof b.text === 'string') {
+            parts.push(b.text);
+          } else {
+            malformedBlocks++;
+          }
+        }
+        if (malformedBlocks > 0) {
+          fidelity.push({
+            level: 'dropped', domain: 'zones', severity: 'warning',
+            entityId: ezId, fieldPath: 'description',
+            message: `Zone '${ezName}' had ${malformedBlocks} malformed TextBlock entr${malformedBlocks === 1 ? 'y' : 'ies'} in description — dropped on import.`,
+            reason: 'malformed-description-block-dropped',
+          });
+        }
+        description = parts.join(' ');
+      } else if (typeof ez.description === 'string') {
+        description = ez.description;
       } else {
-        description = ez.description as string;
+        fidelity.push({
+          level: 'dropped', domain: 'zones', severity: 'warning',
+          entityId: ezId, fieldPath: 'description',
+          message: `Zone '${ezName}' has non-string/non-array description — defaulted to empty string.`,
+          reason: 'malformed-description-dropped',
+        });
       }
     }
 
     // Reconstruct interactables — engine only preserves names
-    const interactables = (ez.interactables ?? []).map((name: string) => {
-      fidelity.push({
-        level: 'approximated', domain: 'zones', severity: 'info',
-        entityId: ez.id, fieldPath: `interactables.${name}`,
-        message: `Interactable '${name}' type defaulted to 'inspect'`,
-        reason: 'interactable-type-defaulted',
-      });
-      return { name, type: 'inspect' as const };
-    });
+    const interactables: Zone['interactables'] = [];
+    if (Array.isArray(ez.interactables)) {
+      for (let idx = 0; idx < ez.interactables.length; idx++) {
+        const rawItem = ez.interactables[idx];
+        if (typeof rawItem === 'string') {
+          fidelity.push({
+            level: 'approximated', domain: 'zones', severity: 'info',
+            entityId: ezId, fieldPath: `interactables.${rawItem}`,
+            message: `Interactable '${rawItem}' type defaulted to 'inspect'`,
+            reason: 'interactable-type-defaulted',
+          });
+          interactables.push({ name: rawItem, type: 'inspect' as const });
+        } else {
+          fidelity.push({
+            level: 'dropped', domain: 'zones', severity: 'warning',
+            entityId: ezId, fieldPath: `interactables[${idx}]`,
+            message: `Zone '${ezName}' interactable at interactables[${idx}] is not a string — dropped on import.`,
+            reason: 'malformed-entry-dropped',
+          });
+        }
+      }
+    }
 
     // Reconstruct exits.
     //
@@ -87,28 +146,47 @@ export function importZones(
     // a fidelity entry rather than an invalid grammar string: an unparseable
     // condition that reaches a project is worse than an absent one, because
     // validateProject rejects the whole project for it.
-    const exits = (ez.exits ?? []).map((e) => {
-      if (e.condition === undefined) {
-        return { targetZoneId: e.targetZoneId, label: e.label ?? '', condition: undefined };
-      }
-      const condition = formatConditionSpec(e.condition);
-      if (condition === null) {
-        fidelity.push({
-          level: 'approximated', domain: 'zones', severity: 'warning',
-          entityId: ez.id, fieldPath: `exits.${e.targetZoneId}.condition`,
-          message:
-            `Zone '${ez.name}' exit to '${e.targetZoneId}' carries a condition ` +
-            `(type '${String((e.condition as { type?: unknown }).type)}') that the SpawnCondition ` +
-            `grammar cannot express — the exit is imported without a condition.`,
-          reason: 'condition-not-expressible-in-grammar',
+    const exits: Zone['exits'] = [];
+    if (Array.isArray(ez.exits)) {
+      for (let idx = 0; idx < ez.exits.length; idx++) {
+        const e = ez.exits[idx];
+        if (!isPlainObject(e)) {
+          fidelity.push({
+            level: 'dropped', domain: 'zones', severity: 'warning',
+            entityId: ezId, fieldPath: `exits[${idx}]`,
+            message: `Zone '${ezName}' exit at exits[${idx}] is not an object — dropped on import.`,
+            reason: 'malformed-entry-dropped',
+          });
+          continue;
+        }
+        const targetZoneId = typeof e.targetZoneId === 'string' ? e.targetZoneId : String(e.targetZoneId ?? '');
+        const label = typeof e.label === 'string' ? e.label : '';
+        if (e.condition === undefined || e.condition === null) {
+          exits.push({ targetZoneId, label, condition: undefined });
+          continue;
+        }
+        const condition = isPlainObject(e.condition)
+          ? formatConditionSpec(e.condition as { type?: unknown; params?: unknown })
+          : null;
+        if (condition === null) {
+          const condType = isPlainObject(e.condition) ? String(e.condition.type) : String(e.condition);
+          fidelity.push({
+            level: 'approximated', domain: 'zones', severity: 'warning',
+            entityId: ezId, fieldPath: `exits.${targetZoneId}.condition`,
+            message:
+              `Zone '${ezName}' exit to '${targetZoneId}' carries a condition ` +
+              `(type '${condType}') that the SpawnCondition ` +
+              `grammar cannot express — the exit is imported without a condition.`,
+            reason: 'condition-not-expressible-in-grammar',
+          });
+        }
+        exits.push({
+          targetZoneId,
+          label,
+          condition: condition ?? undefined,
         });
       }
-      return {
-        targetZoneId: e.targetZoneId,
-        label: e.label ?? '',
-        condition: condition ?? undefined,
-      };
-    });
+    }
 
     // C3/P2 — decompile the entry gate back to authored grammar, using the same
     // codec as the exits above. A condition the grammar cannot express is
@@ -117,16 +195,20 @@ export function importZones(
     // vacuously true, so an empty gate silently unlocks the zone.
     let entryGate: Zone['entryGate'];
     const sourceGate = (ez as ExportedZone).entryGate;
-    if (sourceGate) {
+    if (isPlainObject(sourceGate)) {
       const conditions: string[] = [];
-      for (const spec of sourceGate.conditions ?? []) {
-        const authored = formatConditionSpec(spec);
+      const rawGateConditions = Array.isArray(sourceGate.conditions) ? sourceGate.conditions : [];
+      for (const spec of rawGateConditions) {
+        const authored = isPlainObject(spec)
+          ? formatConditionSpec(spec as { type?: unknown; params?: unknown })
+          : null;
         if (authored === null) {
+          const specType = isPlainObject(spec) ? String(spec.type) : String(spec);
           fidelity.push({
             level: 'approximated', domain: 'zones', severity: 'warning',
-            entityId: ez.id, fieldPath: 'entryGate.conditions',
+            entityId: ezId, fieldPath: 'entryGate.conditions',
             message:
-              `Zone '${ez.name}' entryGate carries a condition (type '${String((spec as { type?: unknown }).type)}') ` +
+              `Zone '${ezName}' entryGate carries a condition (type '${specType}') ` +
               `that the SpawnCondition grammar cannot express — it was dropped from the imported gate.`,
             reason: 'condition-not-expressible-in-grammar',
           });
@@ -137,15 +219,15 @@ export function importZones(
       if (conditions.length > 0) {
         entryGate = {
           conditions,
-          mode: sourceGate.mode,
-          ...(sourceGate.reason !== undefined ? { reason: sourceGate.reason } : {}),
+          mode: sourceGate.mode === 'hard' || sourceGate.mode === 'soft' ? sourceGate.mode : 'hard',
+          ...(typeof sourceGate.reason === 'string' ? { reason: sourceGate.reason } : {}),
         };
       } else {
         fidelity.push({
           level: 'approximated', domain: 'zones', severity: 'warning',
-          entityId: ez.id, fieldPath: 'entryGate',
+          entityId: ezId, fieldPath: 'entryGate',
           message:
-            `Zone '${ez.name}' entryGate had no expressible conditions, so the GATE was dropped rather than ` +
+            `Zone '${ezName}' entryGate had no expressible conditions, so the GATE was dropped rather than ` +
             `imported empty — an empty condition list reads as "no requirements" and would unlock the zone.`,
           reason: 'entry-gate-dropped-no-expressible-conditions',
         });
@@ -162,53 +244,47 @@ export function importZones(
     // decompile. Cast needed for the same reason `entryGate` below is cast —
     // `hazardRefs` lives on `ExportedZone`, not the plain engine `ZoneDefinition`.
     const ezHazardRefs = (ez as ExportedZone).hazardRefs;
-    const hazardRefs = ezHazardRefs && ezHazardRefs.length > 0 ? [...ezHazardRefs] : undefined;
+    const filteredHazardRefs = Array.isArray(ezHazardRefs)
+      ? ezHazardRefs.filter((r): r is string => typeof r === 'string')
+      : [];
+    const hazardRefs = filteredHazardRefs.length > 0 ? filteredHazardRefs : undefined;
 
     // scene.timeOfDay is the ONLY channel `Zone.timeOfDay` has on export
     // (convert-zones.ts never puts it at the zone's top level, only inside
     // `scene`) — so restoring it here is not redundant with anything else.
-    const timeOfDay = (ez as ExportedZone).scene?.timeOfDay;
+    const rawScene = isPlainObject((ez as ExportedZone).scene) ? (ez as ExportedZone).scene : undefined;
+    const timeOfDay = typeof rawScene?.timeOfDay === 'string' ? rawScene.timeOfDay : undefined;
 
-    // scene.biome is NOT restored as a separate field: Zone has no `biome`
-    // property. It is derived on export from a `biome:`-prefixed tag
-    // (buildScene in convert-zones.ts), and that same tag already survives
-    // unmodified via the `tags` pass-through above — restoring it a second
-    // time here would either duplicate the tag or invent a field the schema
-    // does not have.
-    //
-    // scene.dressingDensity IS lossy and genuinely cannot be un-derived: it
-    // is a coarse 3-bucket ('sparse'/'normal'/'dense') function of
-    // `interactables.length` at export time, and Zone has no field to receive
-    // it even if it could be inverted exactly. Reported via fidelity instead
-    // of silently dropped.
-    if ((ez as ExportedZone).scene?.dressingDensity !== undefined) {
+    if (rawScene?.dressingDensity !== undefined) {
       fidelity.push({
         level: 'approximated', domain: 'zones', severity: 'info',
-        entityId: ez.id, fieldPath: 'scene.dressingDensity',
-        message: `Zone '${ez.name}' scene.dressingDensity ('${(ez as ExportedZone).scene!.dressingDensity}') cannot be un-derived back into an exact interactables count — dropped on import.`,
+        entityId: ezId, fieldPath: 'scene.dressingDensity',
+        message: `Zone '${ezName}' scene.dressingDensity ('${String(rawScene.dressingDensity)}') cannot be un-derived back into an exact interactables count — dropped on import.`,
         reason: 'dressing-density-not-derivable',
       });
     }
 
     return {
-      id: ez.id,
-      name: ez.name,
-      tags: [...(ez.tags ?? [])],
+      id: ezId,
+      name: ezName,
+      tags: Array.isArray(ez.tags) ? ez.tags.filter((t): t is string => typeof t === 'string') : [],
       description,
       gridX: col * (w + sp),
       gridY: row * (h + sp),
       gridWidth: w,
       gridHeight: h,
-      neighbors: [...(ez.neighbors ?? [])],
+      neighbors: Array.isArray(ez.neighbors) ? ez.neighbors.filter((n): n is string => typeof n === 'string') : [],
       exits,
-      light: ez.light ?? 5,
-      noise: ez.noise ?? 3,
-      hazards: [...(ez.hazards ?? [])],
+      light: typeof ez.light === 'number' && Number.isFinite(ez.light) ? ez.light : 5,
+      noise: typeof ez.noise === 'number' && Number.isFinite(ez.noise) ? ez.noise : 3,
+      hazards: Array.isArray(ez.hazards) ? ez.hazards.filter((hz): hz is string => typeof hz === 'string') : [],
       interactables,
       ...(entryGate !== undefined ? { entryGate } : {}),
       ...(hazardRefs !== undefined ? { hazardRefs } : {}),
       ...(timeOfDay !== undefined ? { timeOfDay } : {}),
-      ...((ez as ExportedZone).stratumId ? { stratumId: (ez as ExportedZone).stratumId } : {}),
+      ...(typeof (ez as ExportedZone).stratumId === 'string' && (ez as ExportedZone).stratumId
+        ? { stratumId: (ez as ExportedZone).stratumId }
+        : {}),
     };
   });
 

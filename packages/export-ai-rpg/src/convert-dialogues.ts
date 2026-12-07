@@ -2,6 +2,7 @@
 
 import type { WorldProject } from '@world-forge/schema';
 import type { DialogueDefinition } from '@ai-rpg-engine/content-schema';
+import { sortRecord } from './json-clone.js';
 
 export interface AiRpgDialogueSpeakerBlocker {
   dialogueId: string;
@@ -123,7 +124,8 @@ export function convertDialogues(project: WorldProject): DialogueDefinition[] {
         : undefined;
     const nodes: Record<string, DialogueDefinition['nodes'][string]> = {};
 
-    for (const [nodeId, node] of Object.entries(dlg.nodes)) {
+    for (const nodeId of Object.keys(dlg.nodes).sort()) {
+      const node = dlg.nodes[nodeId];
       nodes[nodeId] = {
         id: node.id,
         speaker: node.speaker === '' && fallbackSpeaker !== undefined ? fallbackSpeaker : node.speaker,
@@ -133,16 +135,26 @@ export function convertDialogues(project: WorldProject): DialogueDefinition[] {
           id: ch.id,
           text: ch.text,
           nextNodeId: ch.nextNodeId,
-          condition: ch.condition ? { type: ch.condition.type, params: ch.condition.params } : undefined,
-          effects: ch.effects?.map((e) => ({ type: e.type, target: e.target, params: e.params })),
+          condition: ch.condition
+            ? { type: ch.condition.type, params: sortRecord(ch.condition.params ?? {}) }
+            : undefined,
+          effects: ch.effects?.map((e) => ({
+            type: e.type,
+            target: e.target,
+            params: sortRecord(e.params ?? {}),
+          })),
         })),
-        effects: node.effects?.map((e) => ({ type: e.type, target: e.target, params: e.params })),
+        effects: node.effects?.map((e) => ({
+          type: e.type,
+          target: e.target,
+          params: sortRecord(e.params ?? {}),
+        })),
       };
     }
 
     return {
       id: dlg.id,
-      speakers: dlg.speakers,
+      speakers: [...dlg.speakers],
       entryNodeId: dlg.entryNodeId,
       nodes,
     };

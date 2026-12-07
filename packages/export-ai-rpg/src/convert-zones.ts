@@ -4,6 +4,7 @@ import type { WorldProject } from '@world-forge/schema';
 import { parseSpawnCondition } from '@world-forge/schema';
 import type { ZoneDefinition } from '@ai-rpg-engine/content-schema';
 import type { FidelityEntry } from './fidelity.js';
+import { sortRecord } from './json-clone.js';
 
 /**
  * A compiled entry gate, as the engine's `EntryGateDefinition` shape.
@@ -131,7 +132,7 @@ function compileExitCondition(
     );
     return undefined;
   }
-  return { type: parsed.type, params: parsed.params ?? {} };
+  return { type: parsed.type, params: sortRecord(parsed.params ?? {}) };
 }
 
 /**
@@ -169,7 +170,7 @@ function compileEntryGate(
       failed.push(raw);
       continue;
     }
-    compiled.push({ type: parsed.type, params: parsed.params ?? {} });
+    compiled.push({ type: parsed.type, params: sortRecord(parsed.params ?? {}) });
   }
 
   if (compiled.length === 0) {
@@ -262,12 +263,12 @@ export function convertZones(
     return {
       id: z.id,
       name: z.name,
-      tags: z.tags,
+      tags: [...z.tags],
       description: z.description ? [{ text: z.description }] : undefined,
-      neighbors: z.neighbors,
+      neighbors: [...z.neighbors],
       light: z.light,
       noise: z.noise,
-      hazards: z.hazards.length > 0 ? z.hazards : undefined,
+      hazards: z.hazards.length > 0 ? [...z.hazards] : undefined,
       interactables: z.interactables.length > 0
         ? z.interactables.map((i) => i.name)
         : undefined,

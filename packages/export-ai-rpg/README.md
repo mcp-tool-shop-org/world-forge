@@ -46,7 +46,7 @@ Put `<project.json>` first, or as the first non-option token (`world-forge-expor
 |--------|---------|
 | `--out <dir>` | Output directory (default: `./export`; created if missing). Mutually exclusive with `--validate-only` and `--dry-run`. `<dir>` must not start with `-`. |
 | `--import <file>` | Import a WorldProject, ContentPack, ExportResult, ProjectBundle JSON, or a pack directory. Writes `world-project.json` to `--out`, or stdout if `--out` is omitted. |
-| `--from-pack <dir>` | Import a pack directory (`content-pack.json` + `pack-meta.json` + `manifest.json`) via `importFromExportResult`. Reads sidecar `fidelity.json` / `assets.json` / `asset-bindings.json` / `asset-packs.json` when present. |
+| `--from-pack <dir>` | Import a pack directory (`content-pack.json` + `pack-meta.json` + `manifest.json`) via `importFromExportResult`. Reads sidecar `assets.json` / `asset-bindings.json` / `asset-packs.json` when present. |
 | `--validate-only` | Validate without writing files. Mutually exclusive with `--out`. |
 | `--profile release\|debug` | Export profile. `debug` adds a `_debug` block (timestamp, schemaVersion, sourceProjectId, fidelityVerbose). Default: `release`. |
 | `--dry-run` | Validate and report sizes without writing files. Mutually exclusive with `--out`. |
