@@ -98,11 +98,32 @@ describe('ConnectionRenderer', () => {
     const lineToCount = g.commands.filter((c) => c.op === 'lineTo').length;
     const strokeCount = g.commands.filter((c) => c.op === 'stroke').length;
     // A solid line would be 1 moveTo + 1 lineTo + 1 stroke. Dashed path
-    // emits one moveTo/lineTo/stroke triple per dash along the segment.
+    // accumulates multiple moveTo/lineTo segments and issues 1 batched stroke (F-52c90207).
     expect(moveToCount).toBeGreaterThan(1);
     expect(lineToCount).toBeGreaterThan(1);
-    expect(strokeCount).toBeGreaterThan(1);
+    expect(strokeCount).toBe(1);
     expect(moveToCount).toBe(lineToCount);
+  });
+
+  it('F-52c90207: bounds dashed connection segments on extreme/non-finite endpoints without hanging', () => {
+    const extremeZones: Zone[] = [
+      zone('origin', 0, 0),
+      zone('far', 1_000_000, 1_000_000),
+      zone('inf', Number.POSITIVE_INFINITY, 0),
+    ];
+    const conns: ZoneConnection[] = [
+      { fromZoneId: 'origin', toZoneId: 'far', bidirectional: true, condition: 'flag:open' } as unknown as ZoneConnection,
+      { fromZoneId: 'origin', toZoneId: 'inf', bidirectional: true, condition: 'flag:open' } as unknown as ZoneConnection,
+    ];
+    renderer.update(extremeZones, conns);
+    const farG = renderer.container.children[0] as unknown as { commands: Array<{ op: string }> };
+    const farMoves = farG.commands.filter((c) => c.op === 'moveTo').length;
+    expect(farMoves).toBeGreaterThan(0);
+    expect(farMoves).toBeLessThanOrEqual(4096);
+    expect(farG.commands.filter((c) => c.op === 'stroke').length).toBe(1);
+
+    const infG = renderer.container.children[1] as unknown as { commands: Array<{ op: string }> };
+    expect(infG.commands).toHaveLength(0);
   });
 
   it('destroys previous Graphics on re-update to prevent leaks (INF-A-003)', () => {

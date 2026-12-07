@@ -259,6 +259,7 @@ function classifyValidationDomain(path: string, suppressUnknownPrefixWarnings = 
       'props', 'propPlacements', 'ambientLayers',
       'lootTables', 'transitions', 'strata', 'stratumLinks', 'hazardDefinitions',
       'buildings', 'hubs', 'strongholds', 'projectTags', 'schemaVersion',
+      'presentation', 'project',
       // Top-level metadata fields
       'id', 'name', 'description', 'version', 'genre', 'tones', 'difficulty',
       'narratorTone', 'mode', 'author', 'license', 'category',
@@ -291,8 +292,16 @@ export function __classifyValidationDomain(
   return classifyValidationDomain(path, suppressUnknownPrefixWarnings);
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 function asArray<T>(value: T[] | undefined | null): T[] {
   return Array.isArray(value) ? value : [];
+}
+
+function asObjectArray<T>(value: T[] | undefined | null): T[] {
+  return Array.isArray(value) ? value.filter((item): item is T => isPlainObject(item)) : [];
 }
 
 // ── Build snapshot ─────────────────────────────────────────
@@ -303,42 +312,47 @@ export function buildReviewSnapshot(
 ): ReviewSnapshot {
   const validation = validateProject(project);
   const advisory = advisoryValidation(project);
-  // SCH-B-006: build lookup maps once and share with scanDependencies so we
-  // don't rebuild four maps inside scan when the snapshot already has them
-  // available. Future passes (validate, advisory) can adopt the same shape.
-  // asArray matches scanDependencies' `?? []` / Array.isArray so omitted or
-  // corrupt nested arrays produce health:'blocked' instead of throwing.
-  const zones = asArray(project.zones);
-  const districts = asArray(project.districts);
-  const entityPlacements = asArray(project.entityPlacements);
-  const itemPlacements = asArray(project.itemPlacements);
-  const dialogues = asArray(project.dialogues);
-  const progressionTrees = asArray(project.progressionTrees);
-  const spawnPoints = asArray(project.spawnPoints);
-  const connections = asArray(project.connections);
-  const encounterAnchors = asArray(project.encounterAnchors);
-  const landmarks = asArray(project.landmarks);
-  const assets = asArray(project.assets);
-  const assetPacks = asArray(project.assetPacks);
-  const factionPresences = asArray(project.factionPresences);
-  const pressureHotspots = asArray(project.pressureHotspots);
-  const lootTables = asArray(project.lootTables);
-  const transitions = asArray(project.transitions);
-  const buildings = asArray(project.buildings);
-  const hubs = asArray(project.hubs);
-  const strongholds = asArray(project.strongholds);
-  const strata = asArray(project.strata);
-  const hazards = asArray(project.hazardDefinitions);
-  const tileLayers = asArray(project.tileLayers);
+  const root: Partial<WorldProject> = isPlainObject(project) ? project : {};
+  // SCH-B-006 / F-69aa8401: build lookup maps once and filter non-object array
+  // entries so corrupted or null-containing documents classify as 'blocked'
+  // rather than throwing TypeError.
+  const zones = asObjectArray(root.zones);
+  const districts = asObjectArray(root.districts);
+  const entityPlacements = asObjectArray(root.entityPlacements);
+  const itemPlacements = asObjectArray(root.itemPlacements);
+  const dialogues = asObjectArray(root.dialogues);
+  const progressionTrees = asObjectArray(root.progressionTrees);
+  const spawnPoints = asObjectArray(root.spawnPoints);
+  const connections = asObjectArray(root.connections);
+  const encounterAnchors = asObjectArray(root.encounterAnchors);
+  const landmarks = asObjectArray(root.landmarks);
+  const assets = asObjectArray(root.assets);
+  const assetPacks = asObjectArray(root.assetPacks);
+  const factionPresences = asObjectArray(root.factionPresences);
+  const pressureHotspots = asObjectArray(root.pressureHotspots);
+  const lootTables = asObjectArray(root.lootTables);
+  const transitions = asObjectArray(root.transitions);
+  const buildings = asObjectArray(root.buildings);
+  const hubs = asObjectArray(root.hubs);
+  const strongholds = asObjectArray(root.strongholds);
+  const strata = asObjectArray(root.strata);
+  const hazards = asObjectArray(root.hazardDefinitions);
+  const tileLayers = asObjectArray(root.tileLayers);
 
   const sharedLookups = {
-    assetMap: new Map(assets.map((a) => [a.id, { kind: a.kind, label: a.label }])),
-    packIds: new Set(assetPacks.map((p) => p.id)),
-    zoneIds: new Set(zones.map((z) => z.id)),
-    dialogueIds: new Set(dialogues.map((d) => d.id)),
+    assetMap: new Map(
+      assets
+        .filter((a) => typeof a.id === 'string')
+        .map((a) => [a.id, { kind: a.kind, label: a.label }]),
+    ),
+    packIds: new Set(assetPacks.filter((p) => typeof p.id === 'string').map((p) => p.id)),
+    zoneIds: new Set(zones.filter((z) => typeof z.id === 'string').map((z) => z.id)),
+    dialogueIds: new Set(dialogues.filter((d) => typeof d.id === 'string').map((d) => d.id)),
   };
   const depReport = scanDependencies(project, sharedLookups);
-  const mode: AuthoringMode = project.mode ?? DEFAULT_MODE;
+  const mode: AuthoringMode = typeof root.mode === 'string'
+    ? (root.mode as AuthoringMode)
+    : DEFAULT_MODE;
   const suppressUnknownPrefixWarnings = options?.suppressUnknownPrefixWarnings ?? false;
 
   // Health
@@ -371,16 +385,18 @@ export function buildReviewSnapshot(
   };
 
   // System completeness
+  const hasPlayerTemplate = isPlainObject(root.playerTemplate);
+  const hasBuildCatalog = isPlainObject(root.buildCatalog);
   const missingLabels: string[] = [];
-  if (!project.playerTemplate) missingLabels.push('No player template');
-  if (!project.buildCatalog) missingLabels.push('No build catalog');
+  if (!hasPlayerTemplate) missingLabels.push('No player template');
+  if (!hasBuildCatalog) missingLabels.push('No build catalog');
   if (progressionTrees.length === 0) missingLabels.push('No progression trees');
   if (dialogues.length === 0) missingLabels.push('No dialogues');
   if (spawnPoints.length === 0) missingLabels.push('No spawn points');
 
   const systems: SystemCompleteness = {
-    hasPlayerTemplate: !!project.playerTemplate,
-    hasBuildCatalog: !!project.buildCatalog,
+    hasPlayerTemplate,
+    hasBuildCatalog,
     hasProgressionTrees: progressionTrees.length > 0,
     hasDialogues: dialogues.length > 0,
     hasSpawnPoints: spawnPoints.length > 0,
@@ -400,12 +416,15 @@ export function buildReviewSnapshot(
       .map((zid) => zoneMap.get(zid)?.name)
       .filter((n): n is string => !!n);
 
-    // Entities in this district's zones
+    // Entities in this district's zones (F-69aa8401: Map prevents prototype-key coercion)
     const districtEntities = entityPlacements.filter((ep) => districtZoneIds.has(ep.zoneId));
-    const entityRoles: Record<string, number> = {};
+    const entityRoleCounts = new Map<string, number>();
     for (const ep of districtEntities) {
-      entityRoles[ep.role] = (entityRoles[ep.role] || 0) + 1;
+      if (typeof ep.role === 'string') {
+        entityRoleCounts.set(ep.role, (entityRoleCounts.get(ep.role) ?? 0) + 1);
+      }
     }
+    const entityRoles: Record<string, number> = Object.fromEntries(entityRoleCounts);
 
     // Encounters in this district's zones
     const encounterCount = encounterAnchors.filter((ea) => districtZoneIds.has(ea.zoneId)).length;
@@ -415,7 +434,9 @@ export function buildReviewSnapshot(
 
     // Safely access baseMetrics — if missing (e.g. draft district), default all to 0.
     // This avoids a runtime crash and surfaces the gap in the review output.
-    const metrics = d.baseMetrics ?? { commerce: 0, morale: 0, safety: 0, stability: 0 };
+    const rawMetrics: Record<string, unknown> = isPlainObject(d.baseMetrics)
+      ? (d.baseMetrics as unknown as Record<string, unknown>)
+      : {};
 
     return {
       id: d.id,
@@ -425,10 +446,10 @@ export function buildReviewSnapshot(
       controllingFaction: d.controllingFaction,
       tags: asArray(d.tags),
       metrics: {
-        commerce: metrics.commerce ?? 0,
-        morale: metrics.morale ?? 0,
-        safety: metrics.safety ?? 0,
-        stability: metrics.stability ?? 0,
+        commerce: typeof rawMetrics.commerce === 'number' && Number.isFinite(rawMetrics.commerce) ? rawMetrics.commerce : 0,
+        morale: typeof rawMetrics.morale === 'number' && Number.isFinite(rawMetrics.morale) ? rawMetrics.morale : 0,
+        safety: typeof rawMetrics.safety === 'number' && Number.isFinite(rawMetrics.safety) ? rawMetrics.safety : 0,
+        stability: typeof rawMetrics.stability === 'number' && Number.isFinite(rawMetrics.stability) ? rawMetrics.stability : 0,
       },
       entityCount: districtEntities.length,
       entityRoles,
@@ -440,20 +461,28 @@ export function buildReviewSnapshot(
   // Encounter summary
   const byTypeCounts = new Map<string, number>();
   let totalProbability = 0;
+  let finiteProbabilityCount = 0;
   const zonesWithEncounters = new Set<string>();
   let bossEncounters = 0;
   for (const ea of encounterAnchors) {
-    byTypeCounts.set(ea.encounterType, (byTypeCounts.get(ea.encounterType) ?? 0) + 1);
-    totalProbability += ea.probability;
-    zonesWithEncounters.add(ea.zoneId);
+    if (typeof ea.encounterType === 'string') {
+      byTypeCounts.set(ea.encounterType, (byTypeCounts.get(ea.encounterType) ?? 0) + 1);
+    }
+    if (typeof ea.probability === 'number' && Number.isFinite(ea.probability)) {
+      totalProbability += ea.probability;
+      finiteProbabilityCount++;
+    }
+    if (typeof ea.zoneId === 'string') {
+      zonesWithEncounters.add(ea.zoneId);
+    }
     if (asArray(ea.tags).includes('boss')) bossEncounters++;
   }
   const byType: Record<string, number> = Object.fromEntries(byTypeCounts);
   const encounters: EncounterSummary = {
     byType,
     totalCount: encounterAnchors.length,
-    avgProbability: encounterAnchors.length > 0
-      ? totalProbability / encounterAnchors.length
+    avgProbability: finiteProbabilityCount > 0
+      ? totalProbability / finiteProbabilityCount
       : 0,
     zonesWithEncounters: zonesWithEncounters.size,
     bossEncounters,
@@ -465,7 +494,7 @@ export function buildReviewSnapshot(
   let oneWayCount = 0;
   let bidirectionalCount = 0;
   for (const c of connections) {
-    const kind = c.kind || 'passage';
+    const kind = typeof c.kind === 'string' && c.kind.length > 0 ? c.kind : 'passage';
     byKindCounts.set(kind, (byKindCounts.get(kind) ?? 0) + 1);
     if (c.condition) conditionalCount++;
     if (c.bidirectional) bidirectionalCount++;
@@ -509,13 +538,13 @@ export function buildReviewSnapshot(
   };
 
   return {
-    projectName: project.name,
-    projectId: project.id,
-    version: project.version,
-    genre: project.genre,
+    projectName: typeof root.name === 'string' ? root.name : '',
+    projectId: typeof root.id === 'string' ? root.id : '',
+    version: typeof root.version === 'string' ? root.version : '',
+    genre: typeof root.genre === 'string' ? root.genre : '',
     mode,
     modeLabel: Object.hasOwn(MODE_LABELS, mode) ? MODE_LABELS[mode] : mode,
-    description: project.description,
+    description: typeof root.description === 'string' ? root.description : '',
     generatedAt: new Date().toISOString(),
     schemaVersion: validation.schemaVersion,
 

@@ -57,10 +57,12 @@ vi.mock('pixi.js', () => {
   }
   return {
     Application: MockApplication,
+    Assets: { cache: new Map() },
     Container: MockContainer,
     Graphics: MockGraphics,
     Text: MockText,
     Sprite: MockSprite,
+    Texture: { EMPTY: {} },
   };
 });
 

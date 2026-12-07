@@ -4,6 +4,9 @@ import { Container, Graphics } from 'pixi.js';
 import type { Zone, ZoneConnection } from '@world-forge/schema';
 import type { DiagnosticInfo } from './diagnostics.js';
 
+/** F-52c90207: upper bound on dash segments per connection line. */
+const MAX_DASH_SEGMENTS = 4096;
+
 export class ConnectionRenderer {
   container: Container;
   private tileSize: number;
@@ -134,22 +137,39 @@ export class ConnectionRenderer {
     gapLen: number,
     style: { width: number; color: number; alpha: number },
   ): void {
+    if (
+      !Number.isFinite(x1) || !Number.isFinite(y1)
+      || !Number.isFinite(x2) || !Number.isFinite(y2)
+      || !Number.isFinite(dashLen) || dashLen <= 0
+      || !Number.isFinite(gapLen) || gapLen < 0
+    ) {
+      return;
+    }
     const dx = x2 - x1;
     const dy = y2 - y1;
     const len = Math.hypot(dx, dy);
-    if (len === 0) return;
+    if (!Number.isFinite(len) || len <= 0) return;
+    const stride = dashLen + gapLen;
+    if (!Number.isFinite(stride) || stride <= 0) return;
     const ux = dx / len;
     const uy = dy / len;
-    const stride = dashLen + gapLen;
-    let d = 0;
-    while (d < len) {
-      const segLen = Math.min(dashLen, len - d);
+    const scale = len / stride > MAX_DASH_SEGMENTS
+      ? (len / MAX_DASH_SEGMENTS) / stride
+      : 1;
+    const effDash = dashLen * scale;
+    const effStride = stride * scale;
+    let drew = false;
+    for (let i = 0, d = 0; d < len && i < MAX_DASH_SEGMENTS; i++, d += effStride) {
+      const segLen = Math.min(effDash, len - d);
       const sx = x1 + ux * d;
       const sy = y1 + uy * d;
       const ex = x1 + ux * (d + segLen);
       const ey = y1 + uy * (d + segLen);
-      g.moveTo(sx, sy).lineTo(ex, ey).stroke(style);
-      d += stride;
+      g.moveTo(sx, sy).lineTo(ex, ey);
+      drew = true;
+    }
+    if (drew) {
+      g.stroke(style);
     }
   }
 }

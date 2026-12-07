@@ -96,7 +96,9 @@ export class EntityRenderer {
       }
 
       const x = (ep.gridX ?? zonePos.x + 2) * this.tileSize;
-      const elev = zonePos.elevation ?? 0;
+      const elev = typeof zonePos.elevation === 'number' && Number.isFinite(zonePos.elevation)
+        ? zonePos.elevation
+        : 0;
       const y = (ep.gridY ?? zonePos.y + 2) * this.tileSize - Math.min(Math.max(elev, -10), 10) * 0.8;
       const color = ROLE_COLORS[ep.role] ?? 0xcccccc;
       const shape = ROLE_SHAPES[ep.role] ?? 'circle';

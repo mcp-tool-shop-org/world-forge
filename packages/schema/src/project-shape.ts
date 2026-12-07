@@ -49,7 +49,7 @@ export function createEmptyProject(mode?: AuthoringMode): WorldProject {
     genre: 'fantasy',
     difficulty: 'beginner',
     narratorTone: '',
-    mode: mode ?? DEFAULT_MODE,
+    mode: gridMode,
     map: {
       id: 'map-1',
       name: 'Map',
@@ -74,10 +74,14 @@ export function createEmptyProject(mode?: AuthoringMode): WorldProject {
  *
  * Returns null when `raw` is not a plausible project object.
  */
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
 export function normalizeProjectShape(raw: unknown): WorldProject | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const r = raw as Record<string, unknown>;
-  const mode = typeof r.mode === 'string' ? (r.mode as AuthoringMode) : undefined;
+  if (!isPlainObject(raw)) return null;
+  const r = raw;
+  const mode = typeof r.mode === 'string' && isValidMode(r.mode) ? r.mode : undefined;
   const empty = createEmptyProject(mode);
 
   function arr<T>(v: unknown, fallback: T[]): T[] {
@@ -90,14 +94,17 @@ export function normalizeProjectShape(raw: unknown): WorldProject | null {
     return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
   }
   function normalizeMap(rawMap: unknown): WorldProject['map'] {
-    if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return empty.map;
-    const m = rawMap as Record<string, unknown>;
+    if (!isPlainObject(rawMap)) return empty.map;
+    const m = rawMap;
     const tileSize = finitePositive(m.tileSize) ?? empty.map.tileSize;
     const gridWidth = finitePositive(m.gridWidth) ?? empty.map.gridWidth;
     const gridHeight = finitePositive(m.gridHeight) ?? empty.map.gridHeight;
     return {
       ...empty.map,
       ...(m as unknown as WorldProject['map']),
+      id: str(m.id, empty.map.id),
+      name: str(m.name, empty.map.name),
+      description: str(m.description, empty.map.description),
       tileSize,
       gridWidth,
       gridHeight,
@@ -107,6 +114,7 @@ export function normalizeProjectShape(raw: unknown): WorldProject | null {
   const next: WorldProject = {
     ...empty,
     ...(r as unknown as WorldProject),
+    mode: mode ?? empty.mode,
     id: str(r.id, empty.id),
     name: str(r.name, empty.name),
     description: str(r.description, empty.description),
@@ -116,6 +124,11 @@ export function normalizeProjectShape(raw: unknown): WorldProject | null {
     narratorTone: str(r.narratorTone, empty.narratorTone),
     map: normalizeMap(r.map),
   };
+  for (const optObj of ['playerTemplate', 'buildCatalog', 'presentation'] as const) {
+    if (r[optObj] !== undefined && !isPlainObject(r[optObj])) {
+      delete next[optObj];
+    }
+  }
   for (const field of WORLD_PROJECT_REQUIRED_ARRAY_FIELDS) {
     (next as unknown as Record<string, unknown>)[field] = arr(
       r[field],
@@ -123,8 +136,11 @@ export function normalizeProjectShape(raw: unknown): WorldProject | null {
     );
   }
   for (const field of WORLD_PROJECT_OPTIONAL_ARRAY_FIELDS) {
-    (next as unknown as Record<string, unknown>)[field] =
-      r[field] === undefined ? undefined : arr(r[field], []);
+    if (r[field] === undefined) {
+      delete (next as unknown as Record<string, unknown>)[field];
+    } else {
+      (next as unknown as Record<string, unknown>)[field] = arr(r[field], []);
+    }
   }
   return next;
 }

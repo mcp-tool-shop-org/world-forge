@@ -8,6 +8,8 @@ export const DEFAULT_GRID_COLOR = 0x6e7681;
 export const DEFAULT_GRID_ALPHA = 0.9;
 /** Major grid line every N cells. */
 export const GRID_MAJOR_EVERY = 8;
+/** F-52c90207: cap rendered grid lines per axis so extreme dimensions stay bounded. */
+const MAX_GRID_LINES = 4096;
 
 export interface ViewportOptions {
   width: number;
@@ -35,6 +37,7 @@ export class WorldViewport {
   private _initializing = false;
   private _destroyed = false;
   private _destroyedWarned = false;
+  private _worldDestroyed = false;
 
   constructor(opts: ViewportOptions) {
     this.opts = opts;
@@ -95,6 +98,7 @@ export class WorldViewport {
       }
       if (this._destroyed) {
         this.app.destroy(true, { children: true, texture: true, textureSource: true });
+        this.destroyUnparentedWorld();
         throw new Error(
           'WorldViewport has been destroyed — construct a new WorldViewport to continue.',
         );
@@ -119,6 +123,7 @@ export class WorldViewport {
           container.removeChild(canvasEl);
         }
         this.app.destroy(true, { children: true, texture: true, textureSource: true });
+        this.destroyUnparentedWorld();
         throw new Error(
           'WorldViewport has been destroyed — construct a new WorldViewport to continue.',
         );
@@ -147,7 +152,7 @@ export class WorldViewport {
     return {
       className: 'WorldViewport',
       destroyed: this._destroyed,
-      childCount: this.world.children.length,
+      childCount: Array.isArray(this.world.children) ? this.world.children.length : 0,
     };
   }
 
@@ -159,40 +164,77 @@ export class WorldViewport {
     }
     if (!this._showGrid) return;
 
-    const g = new Graphics();
     const { gridWidth, gridHeight, tileSize } = this.opts;
+    // F-52c90207: skip grid rendering on non-finite or non-positive dimensions.
+    if (
+      !Number.isFinite(gridWidth) || gridWidth <= 0
+      || !Number.isFinite(gridHeight) || gridHeight <= 0
+      || !Number.isFinite(tileSize) || tileSize <= 0
+    ) {
+      return;
+    }
+
+    const g = new Graphics();
     const color = this.opts.gridColor ?? DEFAULT_GRID_COLOR;
-    const alpha = this.opts.gridAlpha ?? DEFAULT_GRID_ALPHA;
+    const rawAlpha = this.opts.gridAlpha;
+    const alpha = typeof rawAlpha === 'number' && Number.isFinite(rawAlpha)
+      ? Math.max(0, Math.min(1, rawAlpha))
+      : DEFAULT_GRID_ALPHA;
     // F-87de2dd9: screen-space hairline so zoom does not hide or fatten lines.
     const hairline = 1 / this._zoom;
     const majorAlpha = Math.min(1, alpha + 0.1);
 
+    const stepX = Math.max(1, Math.ceil(gridWidth / MAX_GRID_LINES));
+    const stepY = Math.max(1, Math.ceil(gridHeight / MAX_GRID_LINES));
+    const maxW = gridWidth * tileSize;
+    const maxH = gridHeight * tileSize;
+
     const isMajor = (i: number, max: number): boolean =>
       i === 0 || i === max || i % GRID_MAJOR_EVERY === 0;
 
-    for (let x = 0; x <= gridWidth; x++) {
+    let drewMinor = false;
+    for (let x = 0; x <= gridWidth; x += stepX) {
       if (isMajor(x, gridWidth)) continue;
       g.moveTo(x * tileSize, 0);
-      g.lineTo(x * tileSize, gridHeight * tileSize);
+      g.lineTo(x * tileSize, maxH);
+      drewMinor = true;
     }
-    for (let y = 0; y <= gridHeight; y++) {
+    for (let y = 0; y <= gridHeight; y += stepY) {
       if (isMajor(y, gridHeight)) continue;
       g.moveTo(0, y * tileSize);
-      g.lineTo(gridWidth * tileSize, y * tileSize);
+      g.lineTo(maxW, y * tileSize);
+      drewMinor = true;
     }
-    g.stroke({ width: hairline, color, alpha });
+    if (drewMinor) {
+      g.stroke({ width: hairline, color, alpha });
+    }
 
-    for (let x = 0; x <= gridWidth; x++) {
+    let drewMajor = false;
+    for (let x = 0; x <= gridWidth; x += stepX) {
       if (!isMajor(x, gridWidth)) continue;
       g.moveTo(x * tileSize, 0);
-      g.lineTo(x * tileSize, gridHeight * tileSize);
+      g.lineTo(x * tileSize, maxH);
+      drewMajor = true;
     }
-    for (let y = 0; y <= gridHeight; y++) {
+    if ((gridWidth % stepX) !== 0) {
+      g.moveTo(maxW, 0);
+      g.lineTo(maxW, maxH);
+      drewMajor = true;
+    }
+    for (let y = 0; y <= gridHeight; y += stepY) {
       if (!isMajor(y, gridHeight)) continue;
       g.moveTo(0, y * tileSize);
-      g.lineTo(gridWidth * tileSize, y * tileSize);
+      g.lineTo(maxW, y * tileSize);
+      drewMajor = true;
     }
-    g.stroke({ width: hairline, color, alpha: majorAlpha });
+    if ((gridHeight % stepY) !== 0) {
+      g.moveTo(0, maxH);
+      g.lineTo(maxW, maxH);
+      drewMajor = true;
+    }
+    if (drewMajor) {
+      g.stroke({ width: hairline, color, alpha: majorAlpha });
+    }
 
     this.gridOverlay = g;
     this.world.addChildAt(g, 0);
@@ -200,6 +242,7 @@ export class WorldViewport {
 
   pan(dx: number, dy: number): void {
     if (this.warnIfDestroyed('pan')) return;
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
     this._panX += dx;
     this._panY += dy;
     this.world.position.set(this._panX, this._panY);
@@ -226,9 +269,12 @@ export class WorldViewport {
 
   centerOnTile(gridX: number, gridY: number): void {
     if (this.warnIfDestroyed('centerOnTile')) return;
+    if (!Number.isFinite(gridX) || !Number.isFinite(gridY)) return;
     const { tileSize } = this.opts;
+    if (!Number.isFinite(tileSize) || tileSize <= 0) return;
     const screenW = this._initialized ? this.app.screen.width : this.opts.width;
     const screenH = this._initialized ? this.app.screen.height : this.opts.height;
+    if (!Number.isFinite(screenW) || !Number.isFinite(screenH)) return;
     const cx = screenW / 2;
     const cy = screenH / 2;
     this._panX = cx - gridX * tileSize * this._zoom;
@@ -259,12 +305,14 @@ export class WorldViewport {
 
   set gridAlpha(v: number) {
     if (this.warnIfDestroyed('gridAlpha')) return;
-    this.opts.gridAlpha = v;
+    if (!Number.isFinite(v)) return;
+    this.opts.gridAlpha = Math.max(0, Math.min(1, v));
     this.drawGrid();
   }
 
   get gridAlpha(): number {
-    return this.opts.gridAlpha ?? DEFAULT_GRID_ALPHA;
+    const raw = this.opts.gridAlpha;
+    return typeof raw === 'number' && Number.isFinite(raw) ? raw : DEFAULT_GRID_ALPHA;
   }
 
   get zoomLevel(): number {
@@ -285,9 +333,31 @@ export class WorldViewport {
    * `this.container.destroy({ children: true })` — this is the equivalent
    * for the Application-level destroy.
    */
+  private destroyUnparentedWorld(): void {
+    if (this._worldDestroyed) return;
+    if (!this.world.parent) {
+      this._worldDestroyed = true;
+      this.world.destroy({ children: true });
+    }
+  }
+
   destroy(): void {
     if (this._destroyed) return;
     this._destroyed = true;
-    this.app.destroy(true, { children: true, texture: true, textureSource: true });
+    // F-41e182c6: PixiJS v8 Application.destroy() throws TypeError (_cancelResize)
+    // when called before app.init() completes. Only destroy `this.app` once
+    // initialized (in-flight init() tears down `this.app` in its post-await
+    // `if (this._destroyed)` guard), and always release `this.world` when it
+    // was never parented onto `this.app.stage`.
+    if (this._initialized) {
+      const worldDetached = this.world.parent === null;
+      this._worldDestroyed = true;
+      this.app.destroy(true, { children: true, texture: true, textureSource: true });
+      if (worldDetached) {
+        this.world.destroy({ children: true });
+      }
+    } else {
+      this.destroyUnparentedWorld();
+    }
   }
 }

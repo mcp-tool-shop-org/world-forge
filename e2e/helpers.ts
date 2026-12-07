@@ -115,7 +115,13 @@ export function computeFittedChapelZoneAnchor(
   const panX = minX - (canvasBox.width / zoom - bw) / 2;
   const panY = minY - (canvasBox.height / zoom - bh) / 2;
 
-  const zone = chapel.zones.find((z) => z.id === zoneId)!;
+  const zone = chapel.zones.find((z) => z.id === zoneId);
+  if (!zone) {
+    const known = chapel.zones.map((z) => z.id).join(', ');
+    throw new Error(
+      `computeFittedChapelZoneAnchor: zone "${zoneId}" not found in ${CHAPEL_PROJECT} (available zones: ${known}).`,
+    );
+  }
   const rx = offsetRatio.rx ?? 0.5;
   const ry = offsetRatio.ry ?? 0.5;
   const rawSX = ((zone.gridX + zone.gridWidth * rx) * tileSize - panX) * zoom;
@@ -144,20 +150,41 @@ export async function clickExportAndDownload(page: Page, buttonText: string): Pr
   await expect(button).toBeEnabled({ timeout: 5000 });
   const fallback = page.getByTestId('wf-export-fallback-link');
 
+  let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+  let settled = false;
+
   const downloadPromise = page.waitForEvent('download', { timeout: 25_000 });
   downloadPromise.catch(() => undefined);
 
-  const fallbackReady = fallback
-    .waitFor({ state: 'visible', timeout: 20_000 })
-    .then(() => new Promise<'fallback'>((resolve) => setTimeout(() => resolve('fallback'), 1500)))
-    .catch(() => 'timeout' as const);
+  // F-e68e5638: Keep fallbackReady pending if fallback.waitFor times out so it
+  // never preempts the 25s downloadPromise, and clear the 1500ms settle timer on exit.
+  const fallbackReady = new Promise<{ kind: 'fallback' }>((resolve) => {
+    fallback
+      .waitFor({ state: 'visible', timeout: 20_000 })
+      .then(() => {
+        if (settled) return;
+        fallbackTimer = setTimeout(() => {
+          if (!settled) resolve({ kind: 'fallback' });
+        }, 1500);
+      })
+      .catch(() => {
+        // Fallback anchor did not appear — let downloadPromise settle the race.
+      });
+  });
 
-  await button.click();
-
-  const winner = await Promise.race([
-    downloadPromise.then((download) => ({ kind: 'download' as const, download })),
-    fallbackReady.then(() => ({ kind: 'fallback' as const })),
-  ]);
+  let winner: { kind: 'download'; download: Download } | { kind: 'fallback' };
+  try {
+    await button.click();
+    winner = await Promise.race([
+      downloadPromise.then((download) => ({ kind: 'download' as const, download })),
+      fallbackReady,
+    ]);
+  } finally {
+    settled = true;
+    if (fallbackTimer !== undefined) {
+      clearTimeout(fallbackTimer);
+    }
+  }
 
   if (winner.kind === 'download') {
     return winner.download;

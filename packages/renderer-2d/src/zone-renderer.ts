@@ -22,6 +22,8 @@ const CHIP_PAD_Y = 1;
 const MAX_ELEVATION_SHADOW_PX = 8;
 /** INF-FT-002: elevation (meters) that maps to the max shadow offset. */
 const ELEVATION_SHADOW_RANGE_M = 10;
+/** F-52c90207: upper bound on dash segments per rect side to prevent unbounded loops. */
+const MAX_DASH_SEGMENTS_PER_SIDE = 2048;
 
 export class ZoneOverlayRenderer {
   container: Container;
@@ -97,30 +99,49 @@ export class ZoneOverlayRenderer {
     gapLen: number,
     style: { width: number; color: number; alpha: number },
   ): void {
+    if (
+      !Number.isFinite(x) || !Number.isFinite(y)
+      || !Number.isFinite(w) || !Number.isFinite(h)
+      || w <= 0 || h <= 0
+      || !Number.isFinite(dashLen) || dashLen <= 0
+      || !Number.isFinite(gapLen) || gapLen < 0
+    ) {
+      return;
+    }
     const stride = dashLen + gapLen;
-    // Helper: draw dashes along a horizontal or vertical segment.
+    if (!Number.isFinite(stride) || stride <= 0) return;
+
+    let drew = false;
+    // Helper: accumulate dashes along a horizontal or vertical segment, stroked once at end.
     const drawSide = (x1: number, y1: number, x2: number, y2: number) => {
       const dx = x2 - x1;
       const dy = y2 - y1;
       const len = Math.hypot(dx, dy);
-      if (len === 0) return;
+      if (!Number.isFinite(len) || len <= 0) return;
       const ux = dx / len;
       const uy = dy / len;
-      let d = 0;
-      while (d < len) {
-        const segLen = Math.min(dashLen, len - d);
+      const scale = len / stride > MAX_DASH_SEGMENTS_PER_SIDE
+        ? (len / MAX_DASH_SEGMENTS_PER_SIDE) / stride
+        : 1;
+      const effDash = dashLen * scale;
+      const effStride = stride * scale;
+      for (let i = 0, d = 0; d < len && i < MAX_DASH_SEGMENTS_PER_SIDE; i++, d += effStride) {
+        const segLen = Math.min(effDash, len - d);
         const sx = x1 + ux * d;
         const sy = y1 + uy * d;
         const ex = x1 + ux * (d + segLen);
         const ey = y1 + uy * (d + segLen);
-        g.moveTo(sx, sy).lineTo(ex, ey).stroke(style);
-        d += stride;
+        g.moveTo(sx, sy).lineTo(ex, ey);
+        drew = true;
       }
     };
     drawSide(x, y, x + w, y);           // top
     drawSide(x + w, y, x + w, y + h);   // right
     drawSide(x + w, y + h, x, y + h);   // bottom
     drawSide(x, y + h, x, y);           // left
+    if (drew) {
+      g.stroke(style);
+    }
   }
 
   private getDistrictColor(zone: Zone): number {
@@ -148,7 +169,9 @@ export class ZoneOverlayRenderer {
       // INF-FT-002: 2.5D elevation cues. Drawn BEFORE the zone's own fill so the
       // shadow sits behind and the sunken tint overlays cleanly. Skipped entirely
       // when showElevation is false.
-      const elevation = zone.elevation ?? 0;
+      const elevation = typeof zone.elevation === 'number' && Number.isFinite(zone.elevation)
+        ? zone.elevation
+        : 0;
       const range = zone.elevationRange;
       const isMultiLevel = !!range && range.floor !== range.ceiling;
 
