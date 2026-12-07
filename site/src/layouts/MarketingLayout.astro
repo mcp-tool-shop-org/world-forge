@@ -29,6 +29,7 @@ const origin = Astro.site ? Astro.site.origin : 'https://mcp-tool-shop-org.githu
 const canonicalUrl = Astro.url ? new URL(Astro.url.pathname, origin).href : `${origin}${base}`;
 const ogImage = `${origin}${base}og-image.jpg`;
 const appleTouch = `${base}apple-touch-icon.png`;
+const hasMobileMenu = nav.length > 0 || Boolean(npmUrl) || Boolean(repoUrl);
 ---
 
 <!doctype html>
@@ -51,70 +52,178 @@ const appleTouch = `${base}apple-touch-icon.png`;
   </head>
 
   <body class="min-h-screen bg-surface text-heading antialiased">
+    <a
+      href="#main-content"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-action focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-action-text"
+    >
+      Skip to content
+    </a>
+
     <div class="mx-auto max-w-6xl px-4">
-      <header class="flex items-center justify-between py-6">
-        <a href={base} class="flex items-center gap-2 font-semibold tracking-tight">
-          <span class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-surface-strong">
-            {logoBadge}
-          </span>
-          <span>{brandName}</span>
-        </a>
-
-        <nav class="hidden items-center gap-6 text-sm text-muted md:flex">
-          {nav.map((item) => (
-            <a href={item.href} class="hover:text-heading">{item.label}</a>
-          ))}
-        </nav>
-
-        <div class="flex items-center gap-3">
-          <a
-            class="inline-flex rounded-xl border border-edge px-4 py-2 text-sm text-body hover:bg-surface-raised md:hidden"
-            href={`${base}handbook/`}
-          >
-            Handbook
+      <header class="py-6">
+        <div class="flex items-center justify-between gap-3">
+          <a href={base} class="flex items-center gap-2 rounded-md font-semibold tracking-tight hover:text-heading">
+            <span class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-surface-strong">
+              {logoBadge}
+            </span>
+            <span>{brandName}</span>
           </a>
-          {npmUrl && (
-            <a
-              class="hidden rounded-xl border border-edge px-4 py-2 text-sm text-body hover:bg-surface-raised md:inline-flex"
-              href={npmUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              npm
-            </a>
-          )}
-          {repoUrl && (
-            <a
-              class="inline-flex rounded-xl bg-action px-4 py-2 text-sm font-medium text-action-text hover:bg-action-hover"
-              href={repoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              GitHub
-            </a>
-          )}
+
+          <nav aria-label="Primary" class="hidden items-center gap-6 text-sm text-muted md:flex">
+            {nav.map((item) => (
+              <a href={item.href} class="rounded-sm hover:text-heading">{item.label}</a>
+            ))}
+          </nav>
+
+          <div class="flex items-center gap-2 sm:gap-3">
+            {hasMobileMenu && (
+              <button
+                id="mobile-nav-toggle"
+                type="button"
+                aria-expanded="false"
+                aria-controls="mobile-nav"
+                aria-label="Toggle navigation menu"
+                class="inline-flex items-center justify-center rounded-xl border border-edge p-2 text-body hover:bg-surface-raised md:hidden"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="h-5 w-5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <line x1="3" y1="6" x2="21" y2="6" />
+                  <line x1="3" y1="12" x2="21" y2="12" />
+                  <line x1="3" y1="18" x2="21" y2="18" />
+                </svg>
+              </button>
+            )}
+            {npmUrl && (
+              <a
+                class="hidden rounded-xl border border-edge px-4 py-2 text-sm text-body hover:bg-surface-raised md:inline-flex"
+                href={npmUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                npm
+              </a>
+            )}
+            {repoUrl && (
+              <a
+                class="inline-flex rounded-xl bg-action px-4 py-2 text-sm font-medium text-action-text hover:bg-action-hover"
+                href={repoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                GitHub
+              </a>
+            )}
+          </div>
         </div>
+
+        {hasMobileMenu && (
+          <nav
+            id="mobile-nav"
+            aria-label="Mobile navigation"
+            hidden
+            class="mt-4 flex flex-col gap-1 rounded-2xl border border-edge bg-surface-raised p-3 md:hidden"
+          >
+            {nav.map((item) => (
+              <a
+                href={item.href}
+                class="rounded-xl px-3 py-2 text-sm text-muted hover:bg-surface hover:text-heading"
+              >
+                {item.label}
+              </a>
+            ))}
+            {npmUrl && (
+              <a
+                href={npmUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="rounded-xl px-3 py-2 text-sm text-muted hover:bg-surface hover:text-heading"
+              >
+                npm
+              </a>
+            )}
+            {repoUrl && (
+              <a
+                href={repoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="rounded-xl px-3 py-2 text-sm text-muted hover:bg-surface hover:text-heading"
+              >
+                GitHub
+              </a>
+            )}
+          </nav>
+        )}
       </header>
 
-      <main class="pb-24">
+      <main id="main-content" tabindex="-1" class="pb-24 focus:outline-none">
         <slot />
       </main>
 
       <footer class="border-t border-edge-subtle py-10 text-sm text-dim">
-        <div class="flex flex-col justify-between gap-4 md:flex-row">
+        <div class="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <p set:html={footerText} />
-          <div class="flex gap-4">
-            <a class="hover:text-body" href={`${base}handbook/`}>Handbook</a>
+          <nav aria-label="Footer" class="flex flex-wrap gap-4">
+            <a class="rounded-sm hover:text-body" href={`${base}handbook/`}>Handbook</a>
             {npmUrl && (
-              <a class="hover:text-body" href={npmUrl} target="_blank" rel="noopener noreferrer">npm</a>
+              <a class="rounded-sm hover:text-body" href={npmUrl} target="_blank" rel="noopener noreferrer">npm</a>
             )}
             {repoUrl && (
-              <a class="hover:text-body" href={repoUrl} target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a class="rounded-sm hover:text-body" href={repoUrl} target="_blank" rel="noopener noreferrer">GitHub</a>
             )}
-            <a class="hover:text-body" href="https://opensource.org/license/mit/" target="_blank" rel="noopener noreferrer">License</a>
-          </div>
+            <a class="rounded-sm hover:text-body" href="https://opensource.org/license/mit/" target="_blank" rel="noopener noreferrer">License</a>
+          </nav>
         </div>
       </footer>
     </div>
+
+    <script is:inline>
+      (() => {
+        const toggle = document.getElementById('mobile-nav-toggle');
+        const menu = document.getElementById('mobile-nav');
+        if (!toggle || !menu) return;
+
+        const setOpen = (open, returnFocus = false) => {
+          menu.hidden = !open;
+          toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+          if (!open && returnFocus) toggle.focus();
+        };
+
+        toggle.addEventListener('click', () => {
+          const isOpen = toggle.getAttribute('aria-expanded') === 'true';
+          setOpen(!isOpen);
+        });
+
+        menu.querySelectorAll('a').forEach((link) => {
+          link.addEventListener('click', () => setOpen(false));
+        });
+
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+            setOpen(false, true);
+          }
+        });
+
+        document.addEventListener('click', (event) => {
+          if (toggle.getAttribute('aria-expanded') !== 'true') return;
+          const target = event.target;
+          if (target instanceof Node && !menu.contains(target) && !toggle.contains(target)) {
+            setOpen(false);
+          }
+        });
+
+        const mq = window.matchMedia('(min-width: 768px)');
+        mq.addEventListener('change', (event) => {
+          if (event.matches) setOpen(false);
+        });
+      })();
+    </script>
   </body>
 </html>
