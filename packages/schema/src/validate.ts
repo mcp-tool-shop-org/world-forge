@@ -84,6 +84,7 @@ export const SCHEMA_VERSION = '5.0.0';
  * producing schema on ValidationResult.
  */
 export function stampProjectSchemaVersion(project: WorldProject): WorldProject {
+  if (!isPlainObjectValue(project)) return project;
   const filled = backfillOmittedRequiredArrays(project);
   if (typeof filled.schemaVersion === 'string' && filled.schemaVersion.trim().length > 0) {
     return filled;
@@ -213,7 +214,10 @@ const DISTRICT_METRIC_KEYS = ['commerce', 'morale', 'safety', 'stability'] as co
 const SEMVER_PATTERN = /^\d+\.\d+\.\d+$/;
 
 function expectedArrayMessage(field: string, value: unknown): string {
-  return `Expected "${field}" to be an array but got ${value === null ? 'null' : typeof value}. The project file may be corrupted or truncated.`;
+  if (value === undefined) {
+    return `Expected "${field}" to be an array but got undefined. Initialize "${field}" to [] (or run stampProjectSchemaVersion() or normalizeProjectShape() to backfill omitted v4.x arrays).`;
+  }
+  return `Expected "${field}" to be an array but got ${describeValue(value)}. Provide an array (e.g. []); the project file may be corrupted or truncated.`;
 }
 
 /** Guard a required nested array: report and skip iteration instead of throwing. */
@@ -573,12 +577,18 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
 
   // 1. At least one spawn point
   if (project.spawnPoints.length === 0) {
-    errors.push({ path: 'spawnPoints', message: 'At least one spawn point is required' });
+    errors.push({
+      path: 'spawnPoints',
+      message: 'At least one spawn point is required — add an entry to spawnPoints[] with isDefault: true.',
+    });
   }
 
   // 2. At least one default spawn point
   if (project.spawnPoints.length > 0 && !project.spawnPoints.some((sp) => sp.isDefault)) {
-    errors.push({ path: 'spawnPoints', message: 'At least one spawn point must be marked as default' });
+    errors.push({
+      path: 'spawnPoints',
+      message: 'At least one spawn point must be marked as default — set isDefault: true on one entry in spawnPoints[].',
+    });
   }
 
   // 3. ID uniqueness — zones; parentDistrictId, elevation, interactable types
@@ -696,7 +706,7 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
       if (!neighborSet.has(z.id)) {
         errors.push({
           path: `zones.${z.id}.neighbors`,
-          message: `Zone "${z.id}" lists "${nid}" as neighbor, but "${nid}" does not list "${z.id}" back`,
+          message: `Zone "${z.id}" lists "${nid}" as neighbor, but "${nid}" does not list "${z.id}" back. Add "${z.id}" to zones["${nid}"].neighbors[], or remove "${nid}" from zones["${z.id}"].neighbors[].`,
         });
       }
     }
@@ -1333,7 +1343,7 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
     if (roots.length === 0 && treeNodes.length > 0) {
       errors.push({
         path: `progressionTrees.${tree.id}`,
-        message: `Progression tree "${tree.id}" has no root nodes (all nodes have requirements)`,
+        message: `Progression tree "${tree.id}" has no root nodes (all nodes have requirements). Omit requires or set requires: [] on at least one root node in progressionTrees["${tree.id}"].nodes[].`,
       });
     } else {
       const reachable = new Set<string>(roots.map((n) => n.id));
@@ -1469,7 +1479,10 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
   }
   for (const a of project.assets) {
     if (!referencedAssetIds.has(a.id)) {
-      errors.push({ path: `assets.${a.id}`, message: `Asset "${a.id}" (${a.kind}) is not referenced by any zone, entity, item, or landmark` });
+      errors.push({
+        path: `assets.${a.id}`,
+        message: `Asset "${a.id}" (${a.kind}) is not referenced by any zone, entity, item, or landmark (including 2.5D zone bindings skylineRef, skyAtmosphereRef, and parallaxLayers[].assetRef). Bind it to a placement or zone field, or remove the unused entry from assets[].`,
+      });
     }
   }
 
@@ -1513,7 +1526,10 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
   }
   for (const pack of project.assetPacks) {
     if (!usedPackIds.has(pack.id)) {
-      errors.push({ path: `assetPacks.${pack.id}`, message: `Asset pack "${pack.id}" has no assets assigned to it` });
+      errors.push({
+        path: `assetPacks.${pack.id}`,
+        message: `Asset pack "${pack.id}" has no assets assigned to it. Set packId: "${pack.id}" on at least one entry in assets[], or remove the unused pack from assetPacks[].`,
+      });
     }
   }
 

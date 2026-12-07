@@ -148,7 +148,7 @@ export function advisoryValidation(project: WorldProject): AdvisoryResult {
     if (isGeneric) {
       items.push({
         path: `assets[${asset.id}].label`,
-        message: `Asset '${label}' has a generic name — consider something descriptive like 'npc-merchant-portrait'`,
+        message: `Asset '${label}' has a generic name (id "${asset.id}") — consider something descriptive like 'npc-merchant-portrait'`,
         severity: 'suggestion',
       });
     }
