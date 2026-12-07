@@ -1,37 +1,35 @@
-# Accessibility audit — World Forge editor
+# Accessibility Audit — World Forge
 
-Living list. Handbook page: `site/src/content/docs/handbook/accessibility.md`.
+Living engineering audit summary at the repository root.
 
-Last reviewed: 2026-08-27 (v4.8.0 leftover pass, F-375df619).
+- **Full engineering audit:** [`docs/a11y-audit.md`](./docs/a11y-audit.md)
+- **Published user contract:** [`site/src/content/docs/handbook/accessibility.md`](./site/src/content/docs/handbook/accessibility.md) (`/world-forge/handbook/accessibility/`)
+- **Last reviewed:** 2026-12-07 (Stage D visual & accessibility polish pass)
 
-## Shipped
+## Shipped Surfaces
 
 | Surface | Support |
 |---------|---------|
-| Modal dialogs | `role="dialog"`, `aria-modal`, labelled, focus trap, Escape |
-| Icon-only toolbar buttons | `aria-label` |
-| Unsaved-changes indicator | `role="status"` |
-| Toasts | `role="status"` |
-| Canvas | `role="img"`, `aria-label="World map canvas"`, `tabIndex={0}` |
-| Object List rows | keyboard select (Tab / Enter / Space) |
-| Tool switching | V Z C E L S T O N I |
-| Save | Ctrl+S (plus click) |
-| Search | Ctrl+K |
-| Undo / redo | Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y |
+| Modal dialogs (8 `ModalFrame` dialogs + `SearchOverlay` + `SpeedPanel`) | `role="dialog"`, `aria-modal="true"`, accessible labels, `Tab`/`Shift+Tab` focus trap, `Escape` dismissal, opener focus restoration |
+| WAI-ARIA tab bars (`App.tsx`, `BuildCatalogPanel`, `TemplateManager`, `PresetBrowser`) | `role="tablist"`, `role="tab"`, `aria-selected`, roving `tabIndex`, `ArrowLeft`/`ArrowRight`/`Home`/`End`, `role="tabpanel"` |
+| Menus (`Shift+F10` / `ContextMenu` canvas menu & top-bar `wf-save-menu`) | `role="menu"`, `role="menuitem"`, `ArrowDown`/`ArrowUp`/`Home`/`End` navigation, `Escape` dismissal, focus restoration |
+| Dual Toast & banner live regions (`Toast.tsx`, `App.tsx`, `ErrorBoundary.tsx`) | `role="status"` (`aria-live="polite"`) for info/success/reading; `role="alert"` (`aria-live="assertive"`, sticky on error) for warnings, errors, crash/autosave/file banners, and `ScopedErrorBoundary` cards |
+| Theme contrast & focus indicators (`theme.css`, `Canvas.tsx`, `site/`) | WCAG AA (`>= 4.5:1` text, `>= 3:1` UI/borders) across Dark & Light editor themes, theme-aware Canvas palettes/pills/marker outlines, Starlight callouts, and global `:focus-visible` rings + `prefers-reduced-motion` |
+| Marketing landing page (`MarketingLayout.astro`, `DataTable.astro`) | `Skip to content` link, `<main id="main-content">`, labeled `Primary`/`Footer` navs, `Mobile navigation` disclosure (`aria-expanded`, `aria-controls`, `Escape`), focusable horizontal table regions |
+| Canvas & Object List | Canvas `role="img"` (`aria-label="World map canvas"`, `tabIndex={0}`), `Space`-pan activating-control focus guard, keyboard-operable Object List tree + filter |
+| Global hotkeys | `Ctrl+S`, `Ctrl+K`, `Ctrl+C`/`V`/`D`, `Ctrl+Z`/`Shift+Z`/`Y`, `Ctrl+A`, `Delete`/`Backspace`, `Escape`, `Arrow` nudge (`Shift = 5x`), `Enter`, `P`/`Shift+P`, `Q` (Speed Panel), `Shift+F10`, `V Z C E L S T O N I` |
 
-## Pointer-only (accepted)
+## Pointer-Only Operations (Accepted by Design)
 
-| Operation | Keyboard alternative |
+| Operation | Keyboard Alternative |
 |-----------|----------------------|
-| Zone / entity / landmark / spawn / tile / prop / encounter / item placement | none for the click coordinate; tools are keyboard-switchable |
-| Box-select | Ctrl+A, Ctrl+K, object tree |
-| Zone resize handles | none |
-| Connection rubber-band | none (C selects the tool) |
-| Canvas pan | none (wheel / space-drag / right-drag) |
-| Speed Panel | none (double-right-click) |
+| Grid coordinate placement (`zone`, `entity`, `landmark`, `spawn`, `tile`, `prop`, `encounter`, `item`) | Switch tools via `V Z C E L S T O N I`; edit coordinates and properties in inspectors |
+| Drag box-select | `Ctrl+A`, `Ctrl+K` SearchOverlay, Object List tree (`Tab` + `Enter`/`Space`) |
+| Drag zone resize handles | Numeric `gridX` / `gridY` / `gridWidth` / `gridHeight` inputs in Zone Properties |
+| Freehand connection rubber-band | `C` tool, Speed Panel **Connect From Here** spatial picker + `wf-sp-pick-search` off-screen zone selector |
+| Canvas pan (wheel / Space-drag / right-drag) | Object List / `Ctrl+K` auto-frame, Speed Panel **Fit** |
 
-## Open
+## Known Residual Gaps
 
-- No skip-to-content link.
-- Canvas `role="img"` does not expose a live object summary to the accessibility tree.
-- Color is used for validation health; text labels sit next to the color chip.
+- Canvas `role="img"` does not expose a dynamic accessibility-tree summary of every spatial node (use `Ctrl+K` SearchOverlay or the **Objects** tab).
+- Validation and review health indicators pair color chips with explicit text labels (`Valid`, issue count, `Ready`/`Healthy`/`Degraded`/`Blocked`).

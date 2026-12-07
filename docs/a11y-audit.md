@@ -3,9 +3,9 @@
 Living engineering audit covering the World Forge editor (`packages/editor/src/`), marketing site (`site/src/layouts/`, `site/src/pages/`), and Starlight handbook (`site/src/styles/starlight-custom.css`, `site/src/content/docs/handbook/accessibility.md`).
 
 - **Published user contract:** [`site/src/content/docs/handbook/accessibility.md`](../site/src/content/docs/handbook/accessibility.md) (`/world-forge/handbook/accessibility/`)
-- **Status baseline:** Post-Stage-C editor (`packages/editor/src/`) + Stage D site/handbook polish (`site/`)
+- **Status baseline:** Post-Stage-D editor (`packages/editor/src/`), marketing site (`site/src/layouts/`, `site/src/pages/`), and Starlight handbook (`site/`)
 
-> **Note:** The legacy root `a11y-audit.md` snapshot (v4.8.0) is superseded by this document and is synchronized by the repository maintainer outside the `site`/`docs` build domain.
+> **Note:** Repo-root [`a11y-audit.md`](../a11y-audit.md) mirrors this engineering audit at the repository root for backward-compatible deep links.
 
 ## 1. Shipped Editor Accessibility (`packages/editor/src/`)
 
@@ -41,8 +41,8 @@ In addition, **SearchOverlay** (`packages/editor/src/panels/SearchOverlay.tsx:49
 
 ### Navigation, Menus & Tabs
 
-- **Right-sidebar WAI-ARIA tabs** (`packages/editor/src/App.tsx:764-843`): `role="tablist"` (`aria-label="Editor panels"`) with roving `tabIndex` (`0` on selected tab, `-1` on inactive tabs), `ArrowLeft` / `ArrowRight` / `Home` / `End` focus movement, `aria-selected`, `aria-controls`, and matching `role="tabpanel"` (`aria-labelledby`).
-- **Top-bar Save split menu** (`packages/editor/src/App.tsx:458-510`): trigger uses `aria-haspopup="menu"`, `aria-expanded={saveMenuOpen}`, `aria-label="More save options"`; dropdown uses `role="menu"` (`wf-save-menu`) with `<button role="menuitem">` entries (`Save As…`, `Save as Template`, `Save as Kit`).
+- **Right-sidebar & sub-panel WAI-ARIA tabs** (`packages/editor/src/App.tsx`, `BuildCatalogPanel.tsx`, `TemplateManager.tsx`, `PresetBrowser.tsx`): `role="tablist"` with roving `tabIndex` (`0` on selected tab, `-1` on inactive tabs), `ArrowLeft` / `ArrowRight` / `Home` / `End` focus movement, `aria-selected`, `aria-controls`, and matching `role="tabpanel"` (`aria-labelledby`).
+- **Top-bar Save split menu** (`packages/editor/src/App.tsx:389-410, 487-550`): trigger uses `aria-haspopup="menu"`, `aria-expanded={saveMenuOpen}`, `aria-label="More save options"`; dropdown uses `role="menu"` (`wf-save-menu`) with `<button role="menuitem">` entries (`Save As…`, `Save as Template`, `Save as Kit`), `ArrowDown` / `ArrowUp` / `Home` / `End` cycling, `Escape` dismissal, and trigger focus restoration.
 - **Canvas context menu (`Shift+F10` / `ContextMenu` / right-click)** (`packages/editor/src/Canvas.tsx:1900-1925, 2130-2254`): renders `role="menu"` (`aria-label="Object actions"`), auto-focuses the first `role="menuitem"`, cycles items with `ArrowDown` / `ArrowUp` / `Home` / `End`, closes on `Escape` and restores focus to the canvas, and provides a footer action to open the Speed Panel.
 - **Object List tree** (`packages/editor/src/panels/ObjectListPanel.tsx`): `tabIndex={0}` rows with `Enter`/`Space` selection and a name/ID filter input.
 - **Toolbar icon-only & compact controls** (`packages/editor/src/App.tsx:417-468, 671-682, 747-758, 931-942`): Options, theme toggle, search, Save, More save options, sidebar collapse/expand buttons, and status-bar issue count button carry explicit `aria-label` attributes.
@@ -50,7 +50,8 @@ In addition, **SearchOverlay** (`packages/editor/src/panels/SearchOverlay.tsx:49
 ### Speed Panel & Spatial Picking HUD
 
 - **Keyboard activation** (`packages/editor/src/speed-panel-gesture.ts:689-731`): `Q` (configurable in Options; skips IME composition, dead keys, key repeats, modifiers, and editable fields) opens the Speed Panel at the pointer or, when the canvas holds focus, at the selected object or canvas center; also reachable via `Shift+F10` / `ContextMenu` footer or double-right-click.
-- **ARIA combobox, scope chips & live region** (`packages/editor/src/panels/SpeedPanel.tsx:460-646`):
+- **Dialog & ARIA combobox semantics** (`packages/editor/src/panels/SpeedPanel.tsx:442-646`):
+  - Outer `SpeedPanel` container carries `role="dialog"`, `aria-modal="true"`, `Tab`/`Shift+Tab` focus trapping, and opener focus restoration on close (`speed-panel-ui.ts`).
   - `wf-sp-live-region` (`role="status"`, `aria-live="polite"`, `aria-atomic="true"`) announces target scope selection.
   - `wf-speed-panel-search` (`role="combobox"`, `aria-expanded="true"`, `aria-autocomplete="list"`, `aria-controls="wf-speed-listbox"`, `aria-activedescendant`) navigates `role="option"` items inside `role="listbox"`, keeping unavailable commands reachable with `aria-disabled="true"` and `aria-describedby`.
   - Overlapping targets expose `wf-sp-scope-chips` (`role="group"`, `aria-label="Target object scope"`) with `aria-pressed` chips navigable via `ArrowLeft`/`ArrowRight` and `Tab`/`Shift+Tab`.
@@ -65,6 +66,7 @@ In addition, **SearchOverlay** (`packages/editor/src/panels/SearchOverlay.tsx:49
 - **Global hotkeys**: `Ctrl+S`, `Ctrl+K`, `Ctrl+C`/`Ctrl+V`/`Ctrl+D`, `Ctrl+Z`/`Ctrl+Shift+Z`/`Ctrl+Y`, `Ctrl+A`, `Delete`/`Backspace`, `Escape`, `Arrow` nudge (`Shift = 5×`), `Enter`, `P`/`Shift+P`, `Q` (configurable), `Shift+F10` / `ContextMenu`, and `V Z C E L S T O N I` tool switches (`packages/editor/src/command-registry.ts`, `hotkeys.ts`).
 - **Editable & modal isolation** (`packages/editor/src/hotkeys.ts:51-59`, `Canvas.tsx:1300, 1333`): tool/canvas hotkeys ignore `INPUT`, `TEXTAREA`, `SELECT`, and `isContentEditable` targets and are blocked whenever a `ModalFrame` or `SearchOverlay` is open.
 - **`Space`-pan activating-control guard** (`packages/editor/src/hotkeys.ts:81-123`, `Canvas.tsx:1306-1313`): `isActivatingControl` and `shouldArmSpacePan` arm `Space`-to-pan only when focus is on the canvas (or `BODY`/`HTML`), never intercepting `Space` on `BUTTON`, `A`, `SUMMARY`, `isContentEditable`, or `[role="button" | "menuitem" | "tab" | "link"]`.
+- **Theme contrast & `:focus-visible` rings** (`packages/editor/src/ui/theme.css:13-140, 247-272`, `Canvas.tsx:118, 383, 918`): Dark and Light editor palettes enforce WCAG AA `>= 4.5:1` foreground/badge contrast (`--wf-on-accent`, `--wf-*-text`), theme-aware Canvas palettes (`readCanvasPalette`, `readZonePalette`, pill-backed landmark labels, outlined markers), and global `:focus-visible` focus rings (`2px solid var(--wf-accent)`).
 
 ## 2. Marketing Site & Starlight Handbook (Stage D)
 
@@ -90,5 +92,4 @@ In addition, **SearchOverlay** (`packages/editor/src/panels/SearchOverlay.tsx:49
 ## 4. Known Residual Gaps
 
 - Canvas `role="img"` does not expose a dynamic accessibility-tree summary of every spatial node (use `Ctrl+K` SearchOverlay or the **Objects** tab).
-- The top-bar Save dropdown (`wf-save-menu` in `packages/editor/src/App.tsx:469-510`) renders native `<button role="menuitem">` items reachable via `Tab`, but does not yet implement `ArrowUp`/`ArrowDown`/`Escape` menu cycling like the Canvas context menu.
 - Validation and review health indicators use color chips alongside explicit text labels (`Valid`, issue count, `Ready`/`Healthy`/`Degraded`/`Blocked`).

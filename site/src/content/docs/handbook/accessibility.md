@@ -47,7 +47,7 @@ All **8 `ModalFrame` dialogs** — **Export**, **Import Project**, **New Project
 
 - **Canvas:** `role="img"` with `aria-label="World map canvas"` and `tabIndex={0}` so it accepts keyboard focus. Spatial operations (paint, box-select, resize, freehand connection rubber-band, pan) remain pointer-based; the Objects tab, SearchOverlay, and `Ctrl+A` provide keyboard selection alternatives.
 - **Canvas context menu (`Shift+F10` / `ContextMenu` / right-click):** Opens a `role="menu"` popup (`aria-label="Object actions"`), focuses the first `role="menuitem"`, navigates with `ArrowUp` / `ArrowDown` / `Home` / `End`, closes on `Escape` (returning focus to the canvas), and includes a footer item to switch into the Speed Panel.
-- **Top-bar Save split menu:** Uses `aria-haspopup="menu"`, `aria-expanded`, `aria-label="More save options"`, `role="menu"`, and `<button role="menuitem">` entries (`Save As…`, `Save as Template`, `Save as Kit`).
+- **Top-bar Save split menu:** Uses `aria-haspopup="menu"`, `aria-expanded`, `aria-label="More save options"`, `role="menu"`, and `<button role="menuitem">` entries (`Save As…`, `Save as Template`, `Save as Kit`) with `ArrowDown` / `ArrowUp` / `Home` / `End` navigation, `Escape` dismissal, and focus restoration to the menu trigger.
 - **Spatial picking HUD:** When **Connect From Here** or **Merge Zones** enters canvas picking mode, `CanvasSpatialPickOverlay` renders `role="region"` (`aria-label="Canvas picking mode"`) with `Tab` to cycle connection kinds, `Enter` to confirm multi-zone merge, `Esc` to cancel cleanly, an off-screen zone type-ahead selector (`wf-sp-pick-search` + `role="listbox"` / `role="option"` with `aria-disabled="true"` reasons), and a live cursor badge (`role="alert"` on invalid targets, `role="status"` otherwise).
 
 ## Status, Banners & Error Recovery
@@ -64,13 +64,13 @@ All **8 `ModalFrame` dialogs** — **Export**, **Import Project**, **New Project
 
 ## Tabs & Object Tree
 
-- **Right-sidebar WAI-ARIA tabs (`App.tsx`):** The panel strip uses `role="tablist"` (`aria-label="Editor panels"`) with roving `tabIndex`, `ArrowLeft` / `ArrowRight` / `Home` / `End` keyboard navigation, `aria-selected`, and `aria-controls` linked to `role="tabpanel"` containers.
+- **WAI-ARIA tabs (`App.tsx`, `BuildCatalogPanel.tsx`, `TemplateManager.tsx`, `PresetBrowser.tsx`):** The right-sidebar panel strip and sub-panel tab bars use `role="tablist"` with roving `tabIndex`, `ArrowLeft` / `ArrowRight` / `Home` / `End` keyboard navigation, `aria-selected`, and `aria-controls` linked to `role="tabpanel"` containers.
 - **Object List:** Tree rows use `tabIndex={0}` with `Enter`/`Space` selection, alongside a name/ID filter input.
 
 ## Speed Panel
 
-The Speed Panel uses an ARIA `combobox`/`listbox` with `aria-activedescendant`, a polite live status announcer (`wf-sp-live-region`, `role="status"`, `aria-live="polite"`) for target scope changes, overlapping-target scope chips (`role="group"`, `aria-pressed`, `ArrowLeft`/`ArrowRight`/`Tab`), inline validation alerts (`role="alert"` on Set Elevation, step errors, and macro creation), unavailable command rows kept keyboard-focusable with `aria-disabled="true"` and inline reasons, and keyboard activation from the canvas via `Q`, `Shift+F10` / `ContextMenu` footer, or double-right-click.
+The Speed Panel mounts as an accessible dialog (`role="dialog"`, `aria-modal="true"`, `Tab`/`Shift+Tab` focus trap, and opener focus restoration) containing an ARIA `combobox`/`listbox` with `aria-activedescendant`, a polite live status announcer (`wf-sp-live-region`, `role="status"`, `aria-live="polite"`) for target scope changes, overlapping-target scope chips (`role="group"`, `aria-pressed`, `ArrowLeft`/`ArrowRight`/`Tab`), inline validation alerts (`role="alert"` on Set Elevation, step errors, and macro creation), unavailable command rows kept keyboard-focusable with `aria-disabled="true"` and inline reasons, and keyboard activation from the canvas via `Q`, `Shift+F10` / `ContextMenu` footer, or double-right-click.
 
 ## Known gaps
 
-See [`docs/a11y-audit.md`](https://github.com/mcp-tool-shop-org/world-forge/blob/main/docs/a11y-audit.md). Placement coordinates, drag box-select, handle resize, freehand connection rubber-band, and canvas pan remain pointer-only (with keyboard alternatives via SearchOverlay, Object List, zone property inputs, and spatial picking type-ahead). The canvas `role="img"` element does not expose a live object summary in the accessibility tree, and the top-bar Save dropdown (`wf-save-menu`) relies on `Tab` traversal rather than dedicated arrow-key cycling.
+See [`docs/a11y-audit.md`](https://github.com/mcp-tool-shop-org/world-forge/blob/main/docs/a11y-audit.md). Placement coordinates, drag box-select, handle resize, freehand connection rubber-band, and canvas pan remain pointer-only (with keyboard alternatives via SearchOverlay, Object List, zone property inputs, and spatial picking type-ahead). The canvas `role="img"` element does not expose a live object summary in the accessibility tree.
