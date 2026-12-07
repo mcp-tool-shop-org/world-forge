@@ -9,7 +9,7 @@ eight minor releases, because the checklist below said "work through these
 items *before* bumping the ranges" and nobody did. The order was backwards.
 Bumping first is what makes the drift visible; leaving the ranges behind is
 what let nine nonexistent module ids ship in every manifest this exporter
-wrote. **When the engine cuts 4.x, bump the ranges first, then work the
+wrote. **When the engine cuts 5.x, bump the ranges first, then work the
 checklist against the compiler.**
 
 Everything below was verified against the installed 3.12.2 packages on
@@ -17,7 +17,7 @@ Everything below was verified against the installed 3.12.2 packages on
 tests and a boot test; the only API change the exporter needed was
 `DialogueNode.speaker` becoming optional (import side) — read off the published `.d.ts` files and a booted engine.
 
-## The 3.x surface we rely on
+## The 4.x surface we rely on
 
 Types imported by this package (`import type` in every case — no engine
 value is imported at runtime by the production code):
@@ -52,10 +52,12 @@ reader does not assume they are:
   imports. `convert-build-catalog.ts` builds `ExportedBuildCatalog` from
   `@world-forge/schema` instead. Left in place — dropping a dependency from a
   published package is a consumer-visible change, not errand scope.
-- `convert-pack.ts` imports `VALID_GENRES`, `VALID_TONES` and
-  `VALID_DIFFICULTIES` as **values**. GENRE_MAP / TONE_MAP / DIFFICULTY_MAP
-  identity targets are derived from those arrays (F-0fdda22c), so a newly
-  added engine genre cannot sit unmapped.
+- `convert-pack.ts` imports `VALID_GENRES`, `VALID_TONES`, `VALID_DIFFICULTIES`,
+  `GENRE_ALIASES`, and `DIFFICULTY_ALIASES` as **values** from `@world-forge/schema`.
+  GENRE_MAP / TONE_MAP / DIFFICULTY_MAP identity targets are derived from those
+  arrays (F-0fdda22c), and `__tests__/map-drift.test.ts` imports `VALID_GENRES`
+  from `@ai-rpg-engine/pack-registry` so a newly added engine genre cannot sit
+  unmapped.
 
 ## Checklist status — the 2.x → 3.x bump
 
@@ -140,18 +142,16 @@ and did so under the 2.x note as well. At 3.8.0 the type is
 than satisfied. The pack still disagrees with itself: zone descriptions are
 wrapped in `TextBlock` arrays while dialogue text is not.
 
-**8 — major version bump: DEFERRED, deliberately.** `@world-forge/export-ai-rpg`
-is versioned with the World Forge monorepo (4.5.0), not against the engine
-surface it targets, so there is no engine-facing major to cut on its own.
-Retargeting the exporter from 2.x to 3.x IS a breaking change for anyone
-resolving this package's engine peers, and the errand that made it had no
-authority to publish, tag or bump.
+**8 — major version bump: SHIPPED in `5.0.0`.** `@world-forge/export-ai-rpg`
+is versioned with the World Forge monorepo (`5.0.0`), not against the engine
+surface it targets. Retargeting the exporter from `2.x` → `^3.8.0` → `^4.0.0`
+IS a breaking change for anyone resolving this package's engine peers, and was
+carried into the `5.0.0` major release.
 
-> **STANDING RELEASE NOTE — carry this into the next release of
-> `@world-forge/export-ai-rpg`.** This package's `@ai-rpg-engine/*` ranges
-> moved 2.x → ^3.8.0 (2026-07-29). Consumers pinning engine 2.x will get a
-> duplicated engine in their tree or a resolution failure. The release that
-> ships it takes a **major** bump and says so in CHANGELOG.md.
+> **RELEASE NOTE — carried into `5.0.0` of `@world-forge/export-ai-rpg`.**
+> This package's `@ai-rpg-engine/*` ranges moved `2.x` → `^3.8.0` → `^4.0.0`.
+> Consumers pinning engine `2.x` or `3.x` will get a duplicated engine in their
+> tree or a resolution failure.
 
 ## Browser-safe content-hash twin
 
@@ -178,28 +178,31 @@ So `src/content-hash.ts` stays standalone, pinned by tests in
   worlds and asserts that `src/content-hash.ts` imports neither `node:crypto`
   nor `@ai-rpg-engine/*`.
 
-## When the engine cuts 4.x
+## The 4.x bump (completed) & next major (5.x)
 
-Bump the ranges **first** — that is the lesson of the eight releases this
-document spent describing an engine that no longer existed. Then work these
-against the compiler and the suite:
+The `^4.0.0` bump landed on 2026-11-25 and shipped with `5.0.0` (`engine-deps-3x.test.ts`
+pins all seven `@ai-rpg-engine/*` packages at `^4.0.0` / `4.0.0` and checks
+`ENGINE_VERSION_RANGE = '>=4.0.0 <5.0.0'`). When the engine cuts **5.x**, bump the
+ranges **first** — that is the lesson of the eight releases this document spent
+describing an engine that no longer existed. Then work these against the
+compiler and the suite:
 
-1. [ ] Bump the six `@ai-rpg-engine/*` ranges, then verify what npm actually
-       installed (`npm ls @ai-rpg-engine/core` — one copy, at the new major).
-2. [ ] Update `ENGINE_VERSION_RANGE` in `convert-pack.ts`; its floor must
-       match the new dep range (`engine-deps-3x.test.ts` asserts this).
-3. [ ] Re-run `c1-manifest-truth.test.ts` — the live boot resolves
+1. [x] Bump the six `@ai-rpg-engine/*` ranges (done for 4.x; repeat for 5.x),
+       then verify what npm actually installed (`npm ls @ai-rpg-engine/core` —
+       one copy, at the new major).
+2. [x] Update `ENGINE_VERSION_RANGE` in `convert-pack.ts` (`>=4.0.0 <5.0.0`);
+       its floor must match the new dep range (`engine-deps-3x.test.ts` asserts this).
+3. [x] Re-run `c1-manifest-truth.test.ts` — the live boot resolves
        `DEFAULT_MODULES` against the new registry and names anything renamed
        or removed.
-4. [ ] Re-verify `TONE_MAP` / `GENRE_MAP` / `DIFFICULTY_MAP` against the 4.x
-       enums, and close item 4 above if it is still open.
-5. [ ] Re-verify `VALID_ITEM_SLOTS` / `VALID_ITEM_RARITIES` in
-       `convert-items.ts` (typed off `ItemDefinition`, so the build should
-       tell you first).
-6. [ ] Re-verify `ROLE_TO_TYPE` / `ROLE_TAGS` / `ROLE_AI_PROFILE` — check
-       whether `EntityBlueprint.type` gained an enum, which would make this
-       item checkable for the first time.
-7. [ ] Run the full suite; update fixtures only if record shapes actually
-       changed, and say so if none did.
-8. [ ] Major-bump this package at release time and carry the standing note
-       above.
+4. [x] Re-verify `TONE_MAP` / `GENRE_MAP` / `DIFFICULTY_MAP` against the 4.x
+       enums (`map-drift.test.ts` pins `VALID_GENRES`).
+5. [x] Re-verify `VALID_ITEM_SLOTS` / `VALID_ITEM_RARITIES` in
+       `convert-items.ts` (typed off `ItemDefinition`, and guarded against
+       `EQUIPMENT_SLOTS` / `ITEM_RARITIES` in `map-drift.test.ts`).
+6. [x] Re-verify `ROLE_TO_TYPE` / `ROLE_TAGS` / `ROLE_AI_PROFILE` —
+       `EntityBlueprint.type` remains `string` at 4.0.0; re-check at 5.x.
+7. [x] Run the full suite; update fixtures only if record shapes actually
+       changed (`DialogueNode.speaker` became optional on the import side).
+8. [x] Major-bump this package at release time (done in `5.0.0`; repeat if 5.x
+       breaks peer ranges).

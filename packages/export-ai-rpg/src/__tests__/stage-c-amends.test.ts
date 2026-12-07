@@ -337,6 +337,25 @@ describe('AIR-B-003: entity factionId validation', () => {
     expect(result.contentPack.entities[0].tags).not.toContain('faction:faction-x');
   });
 
+  it('F-f2dd4155: convertEntities tags faction:UNKNOWN even when warnings array is omitted', () => {
+    const project: WorldProject = {
+      ...minimalProject,
+      entityPlacements: [
+        {
+          entityId: 'npc-stray',
+          zoneId: 'zone-entrance',
+          role: 'npc',
+          factionId: 'faction-x',
+          name: 'Stray',
+        },
+      ],
+      dialogues: [],
+    };
+    const entities = convertEntities(project);
+    expect(entities[0].tags).toContain('faction:UNKNOWN');
+    expect(entities[0].tags).not.toContain('faction:faction-x');
+  });
+
   it('keeps the real faction tag and emits no warning when factionId is declared', () => {
     const result = exportToEngine(minimalProject);
     if (!result.success) throw new Error('export failed');

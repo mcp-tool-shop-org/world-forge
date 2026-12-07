@@ -208,6 +208,7 @@ export function importZones(
       ...(entryGate !== undefined ? { entryGate } : {}),
       ...(hazardRefs !== undefined ? { hazardRefs } : {}),
       ...(timeOfDay !== undefined ? { timeOfDay } : {}),
+      ...((ez as ExportedZone).stratumId ? { stratumId: (ez as ExportedZone).stratumId } : {}),
     };
   });
 

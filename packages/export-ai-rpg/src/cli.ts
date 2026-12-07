@@ -120,14 +120,25 @@ function printWarningsAndFidelity(exportResult: ExportResult): void {
   printWarningsAndFidelityList(exportResult.warnings, exportResult.fidelity);
 }
 
-async function readJsonIfExists(path: string): Promise<unknown | undefined> {
+function parsePackJson(raw: string, filename: string, dir: string): unknown {
   try {
-    return JSON.parse(await readFile(path, 'utf-8'));
+    return JSON.parse(raw);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    throw new Error(`invalid JSON in ${filename} in "${dir}": ${detail}`);
+  }
+}
+
+async function readJsonIfExists(path: string, filename: string, dir: string): Promise<unknown | undefined> {
+  let raw: string;
+  try {
+    raw = await readFile(path, 'utf-8');
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     if (code === 'ENOENT') return undefined;
-    throw err;
+    throw new Error(`cannot read ${filename} in "${dir}": ${(err as Error).message}`);
   }
+  return parsePackJson(raw, filename, dir);
 }
 
 async function isDirectory(path: string): Promise<boolean> {
@@ -149,22 +160,23 @@ async function loadPackDirectory(dir: string): Promise<ExportResult> {
   const packMetaRaw = await readFile(join(dir, 'pack-meta.json'), 'utf-8').catch((err: Error) => {
     throw new Error(`cannot read pack-meta.json in "${dir}": ${err.message}`);
   });
-  const fidelityRaw = await readJsonIfExists(join(dir, 'fidelity.json'));
-  const assets = await readJsonIfExists(join(dir, 'assets.json'));
-  const assetBindings = await readJsonIfExists(join(dir, 'asset-bindings.json'));
-  const assetPacks = await readJsonIfExists(join(dir, 'asset-packs.json'));
-  const fidelity = (fidelityRaw && typeof fidelityRaw === 'object' && fidelityRaw !== null && 'entries' in (fidelityRaw as object))
-    ? fidelityRaw as FidelityReport
-    : buildFidelityReport([]);
+  const contentPack = parsePackJson(contentPackRaw, 'content-pack.json', dir);
+  const manifest = parsePackJson(manifestRaw, 'manifest.json', dir);
+  const packMeta = parsePackJson(packMetaRaw, 'pack-meta.json', dir);
+  const assets = await readJsonIfExists(join(dir, 'assets.json'), 'assets.json', dir);
+  const assetBindings = await readJsonIfExists(join(dir, 'asset-bindings.json'), 'asset-bindings.json', dir);
+  const assetPacks = await readJsonIfExists(join(dir, 'asset-packs.json'), 'asset-packs.json', dir);
   return {
     success: true,
-    contentPack: JSON.parse(contentPackRaw),
-    manifest: JSON.parse(manifestRaw),
-    packMeta: JSON.parse(packMetaRaw),
+    contentPack: contentPack as ExportResult['contentPack'],
+    manifest: manifest as ExportResult['manifest'],
+    packMeta: packMeta as ExportResult['packMeta'],
     warnings: [],
-    fidelity,
+    fidelity: buildFidelityReport([]),
     assets: Array.isArray(assets) ? assets as ExportResult['assets'] : undefined,
-    assetBindings: assetBindings && typeof assetBindings === 'object' ? assetBindings as ExportResult['assetBindings'] : undefined,
+    assetBindings: assetBindings && typeof assetBindings === 'object' && !Array.isArray(assetBindings)
+      ? assetBindings as ExportResult['assetBindings']
+      : undefined,
     assetPacks: Array.isArray(assetPacks) ? assetPacks as ExportResult['assetPacks'] : undefined,
   };
 }
@@ -209,6 +221,15 @@ function printVerboseSuccess(
   }
 }
 
+function writeStdout(text: string): Promise<void> {
+  return new Promise((resolvePromise, rejectPromise) => {
+    process.stdout.write(text, (err) => {
+      if (err) rejectPromise(err);
+      else resolvePromise();
+    });
+  });
+}
+
 async function runImport(opts: {
   importPath: string;
   forcePackDir: boolean;
@@ -217,8 +238,9 @@ async function runImport(opts: {
   validateOnly: boolean;
   dryRun: boolean;
   verbose: boolean;
+  strict: boolean;
 }): Promise<void> {
-  const { importPath, forcePackDir, outDir, hasOut, validateOnly, dryRun, verbose } = opts;
+  const { importPath, forcePackDir, outDir, hasOut, validateOnly, dryRun, verbose, strict } = opts;
   let imported: ImportResult | ImportError;
   try {
     const asDir = forcePackDir || await isDirectory(importPath);
@@ -282,7 +304,8 @@ async function runImport(opts: {
       console.log(`  Entities: ${imported.project.entityPlacements.length}`);
       console.log(`  Fidelity entries: ${imported.fidelityReport.entries.length}`);
     }
-    process.exit(0);
+    process.exitCode = strictFailureExitCode(imported.warnings, imported.fidelityReport, strict);
+    return;
   }
 
   if (dryRun) {
@@ -292,13 +315,15 @@ async function runImport(opts: {
     console.log(`  Entities: ${imported.project.entityPlacements.length}`);
     console.log(`  world-project.json: ${Buffer.byteLength(projectJson, 'utf-8')} bytes`);
     printWarningsAndFidelityList(imported.warnings, imported.fidelityReport);
-    process.exit(0);
+    process.exitCode = strictFailureExitCode(imported.warnings, imported.fidelityReport, strict);
+    return;
   }
 
   if (!hasOut || !outDir) {
-    process.stdout.write(projectJson.endsWith('\n') ? projectJson : `${projectJson}\n`);
+    await writeStdout(projectJson.endsWith('\n') ? projectJson : `${projectJson}\n`);
     printWarningsAndFidelityList(imported.warnings, imported.fidelityReport, (...args) => console.error(...args));
-    process.exit(0);
+    process.exitCode = strictFailureExitCode(imported.warnings, imported.fidelityReport, strict);
+    return;
   }
 
   const resolvedOut = resolve(outDir);
@@ -312,7 +337,7 @@ async function runImport(opts: {
     console.log(`  Format: ${imported.format}`);
     console.log(`  Fidelity entries: ${imported.fidelityReport.entries.length}`);
   }
-  process.exit(0);
+  process.exitCode = strictFailureExitCode(imported.warnings, imported.fidelityReport, strict);
 }
 
 function collectExportFiles(exportResult: ExportResult): Array<{ name: string; json: string }> {
@@ -463,6 +488,7 @@ async function main(): Promise<void> {
       validateOnly,
       dryRun,
       verbose,
+      strict,
     });
     return;
   }
@@ -626,16 +652,20 @@ function printAiRpgBlockers(
   }
 }
 
-function exitAfterExport(exportResult: ExportResult, strict: boolean): void {
-  if (!strict) process.exit(0);
-  const dropped = exportResult.fidelity.entries.filter((e) => e.level === 'dropped' || e.level === 'approximated');
-  if (exportResult.warnings.length > 0 || dropped.length > 0) {
+function strictFailureExitCode(warnings: string[], fidelity: FidelityReport, strict: boolean): number {
+  if (!strict) return 0;
+  const dropped = fidelity.entries.filter((e) => e.level === 'dropped' || e.level === 'approximated');
+  if (warnings.length > 0 || dropped.length > 0) {
     console.error(
-      `--strict: ${exportResult.warnings.length} warning(s), ${dropped.length} dropped/approximated fidelity entr${dropped.length === 1 ? 'y' : 'ies'}.`,
+      `--strict: ${warnings.length} warning(s), ${dropped.length} dropped/approximated fidelity entr${dropped.length === 1 ? 'y' : 'ies'}.`,
     );
-    process.exit(1);
+    return 1;
   }
-  process.exit(0);
+  return 0;
+}
+
+function exitAfterExport(exportResult: ExportResult, strict: boolean): void {
+  process.exit(strictFailureExitCode(exportResult.warnings, exportResult.fidelity, strict));
 }
 
 main().catch((err: Error) => {

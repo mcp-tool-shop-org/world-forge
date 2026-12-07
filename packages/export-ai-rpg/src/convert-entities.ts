@@ -94,12 +94,14 @@ export function convertEntities(
       }
     }
     if (ep.factionId) {
-      if (warnings && !knownFactionIds.has(ep.factionId)) {
-        const entityLabel = ep.name || ep.entityId;
-        warnings.push(
-          `Entity "${ep.entityId}" (${entityLabel}) references factionId "${ep.factionId}" which is not declared in factionPresences — tagged as faction:UNKNOWN so downstream behavior stays safe. Either add a factionPresence for "${ep.factionId}" or clear this entity's factionId.`,
-        );
-        tags.push(`faction:UNKNOWN`);
+      if (!knownFactionIds.has(ep.factionId)) {
+        if (warnings) {
+          const entityLabel = ep.name || ep.entityId;
+          warnings.push(
+            `Entity "${ep.entityId}" (${entityLabel}) references factionId "${ep.factionId}" which is not declared in factionPresences — tagged as faction:UNKNOWN so downstream behavior stays safe. Either add a factionPresence for "${ep.factionId}" or clear this entity's factionId.`,
+          );
+        }
+        tags.push('faction:UNKNOWN');
       } else {
         tags.push(`faction:${ep.factionId}`);
       }

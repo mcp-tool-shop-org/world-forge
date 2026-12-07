@@ -7,8 +7,12 @@
 // silently fall back to the raw engine value — these tests catch that.
 
 import { describe, it, expect } from 'vitest';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { VALID_GENRES } from '@ai-rpg-engine/pack-registry';
+import { EQUIPMENT_SLOTS, ITEM_RARITIES } from '@ai-rpg-engine/equipment';
 import { GENRE_MAP, DIFFICULTY_MAP, TONE_MAP, DEFAULT_MODULES } from '../convert-pack.js';
+import { VALID_ITEM_SLOTS, VALID_ITEM_RARITIES } from '../convert-items.js';
 import { REVERSE_GENRE, REVERSE_DIFFICULTY } from '../import.js';
 
 describe('forward ↔ reverse map drift guards', () => {
@@ -97,5 +101,19 @@ describe('forward ↔ reverse map drift guards', () => {
       expect(typeof m).toBe('string');
       expect(m.length).toBeGreaterThan(0);
     }
+  });
+
+  it('F-75ebfa0a: VALID_ITEM_SLOTS matches @ai-rpg-engine/equipment EQUIPMENT_SLOTS', () => {
+    expect([...VALID_ITEM_SLOTS].sort()).toEqual([...EQUIPMENT_SLOTS].sort());
+  });
+
+  it('F-75ebfa0a: VALID_ITEM_RARITIES matches @ai-rpg-engine/equipment ITEM_RARITIES', () => {
+    expect([...VALID_ITEM_RARITIES].sort()).toEqual([...ITEM_RARITIES].sort());
+  });
+
+  it('F-75ebfa0a: convert-items.ts keeps no runtime @ai-rpg-engine imports (browser-safe)', () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname, '../convert-items.ts'), 'utf-8');
+    const runtimeImportRe = /^\s*import\s+(?!type\b).*from\s+['"]@ai-rpg-engine\//m;
+    expect(src).not.toMatch(runtimeImportRe);
   });
 });
