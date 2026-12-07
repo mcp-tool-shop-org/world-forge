@@ -1029,4 +1029,33 @@ describe('buildWorldScene — zone 2.5D metadata (F-af27217d)', () => {
         expect(() => buildWorldScene(baseInput([makeZone({ position: { x: Infinity, y: 0 } })])))
             .toThrow(/refusing to emit an unparseable scene/);
     });
+
+    it('F-216440e5: emits Gravity Area2D and GravityShape for gravityDirection up/none without gravityOverride or non-normal physicsMode', () => {
+        const upTscn = buildWorldScene(baseInput([makeZone({
+            size: { x: 160, y: 96 },
+            gravityDirection: 'up',
+        })]));
+        expect(upTscn).toContain('[sub_resource type="RectangleShape2D" id="GravityShape_0"]');
+        expect(upTscn).toContain('[node name="Gravity" type="Area2D" parent="ZoneA"]');
+        expect(upTscn).toContain('gravity = 980');
+        expect(upTscn).toContain('gravity_direction = Vector2(0, -1)');
+        expect(upTscn).toContain('[node name="Region" type="CollisionShape2D" parent="ZoneA/Gravity"]');
+        expect(upTscn).toContain('shape = SubResource("GravityShape_0")');
+
+        const noneTscn = buildWorldScene(baseInput([makeZone({
+            size: { x: 160, y: 96 },
+            physicsMode: 'normal',
+            gravityDirection: 'none',
+        })]));
+        expect(noneTscn).toContain('[sub_resource type="RectangleShape2D" id="GravityShape_0"]');
+        expect(noneTscn).toContain('[node name="Gravity" type="Area2D" parent="ZoneA"]');
+        expect(noneTscn).toContain('gravity = 0');
+        expect(noneTscn).toContain('[node name="Region" type="CollisionShape2D" parent="ZoneA/Gravity"]');
+
+        const downTscn = buildWorldScene(baseInput([makeZone({
+            gravityDirection: 'down',
+        })]));
+        expect(downTscn).not.toContain('name="Gravity"');
+        expect(downTscn).not.toContain('GravityShape_');
+    });
 });

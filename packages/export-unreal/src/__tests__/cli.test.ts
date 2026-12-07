@@ -8,6 +8,13 @@ import { invalidOrphanProject } from '../../../schema/src/__tests__/fixtures/inv
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { assignUniqueFilenames } from '../cli.js';
+import {
+  convertSpawnPoints,
+  importFromUnreal,
+  type UnrealContentPack,
+  type UnrealPlayerStart,
+  type ConvertSpawnPointsResult,
+} from '../index.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -181,6 +188,7 @@ describe('CLI: world-forge-export-unreal', () => {
     expect(stdout).toContain('actors/tiles.json');
     expect(stdout).toContain('actors/props.json');
     expect(stdout).toContain('actors/hazards.json');
+    expect(stdout).toContain('actors/spawns.json');
     expect(stdout).toContain('connections.json');
     expect(stdout).toContain('world-partition.json');
     expect(stdout).toContain('fidelity.json');
@@ -328,6 +336,12 @@ describe('CLI: world-forge-export-unreal', () => {
       await readFile(join(outDir, 'actors', 'transitions.json'), 'utf-8'),
     );
     expect(Array.isArray(transitions)).toBe(true);
+
+    const spawns = JSON.parse(
+      await readFile(join(outDir, 'actors', 'spawns.json'), 'utf-8'),
+    );
+    expect(Array.isArray(spawns)).toBe(true);
+    expect(spawns).toHaveLength(minimalProject.spawnPoints.length);
 
     // At least one zone file was written.
     const firstZoneId = minimalProject.zones[0].id.replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -500,5 +514,66 @@ describe('CLI: world-forge-export-unreal', () => {
     const diffRes = await runCli(['--diff', '-a', '-b']);
     expect(diffRes.code).not.toBe(0);
     expect(diffRes.stderr).toContain('--diff requires two');
+  });
+
+  it('F-c5cb5ee4: writes actors/spawns.json matching barrel convertSpawnPoints and round-trips through importFromUnreal', async () => {
+    const outDir = join(tmpDir, 'spawns-cli-out');
+    const { code } = await runCli([validJsonPath, '--out', outDir, '--sign']);
+    expect(code).toBe(0);
+
+    const verifyRes = await runCli(['--verify', outDir]);
+    expect(verifyRes.code).toBe(0);
+
+    const summaryRes = await runCli(['--summary', outDir]);
+    expect(summaryRes.code).toBe(0);
+    expect(summaryRes.stdout).toContain(`Spawns:        ${minimalProject.spawnPoints.length}`);
+
+    const direct: ConvertSpawnPointsResult = convertSpawnPoints(minimalProject);
+    const onDiskSpawns = JSON.parse(
+      await readFile(join(outDir, 'actors', 'spawns.json'), 'utf-8'),
+    ) as UnrealPlayerStart[];
+    expect(onDiskSpawns).toEqual(direct.spawns);
+    expect(onDiskSpawns.length).toBeGreaterThan(0);
+
+    // Reconstruct pack from CLI files on disk and round-trip via importFromUnreal.
+    const meta = JSON.parse(await readFile(join(outDir, 'pack.json'), 'utf-8'));
+    const wp = JSON.parse(await readFile(join(outDir, 'world-partition.json'), 'utf-8'));
+    const connections = JSON.parse(await readFile(join(outDir, 'connections.json'), 'utf-8'));
+    const actors = JSON.parse(await readFile(join(outDir, 'actors', 'manifest.json'), 'utf-8'));
+    const parallax = JSON.parse(await readFile(join(outDir, 'actors', 'parallax-manifest.json'), 'utf-8'));
+    const transitions = JSON.parse(await readFile(join(outDir, 'actors', 'transitions.json'), 'utf-8'));
+    const strata = JSON.parse(await readFile(join(outDir, 'actors', 'strata.json'), 'utf-8'));
+    const tiles = JSON.parse(await readFile(join(outDir, 'actors', 'tiles.json'), 'utf-8'));
+    const props = JSON.parse(await readFile(join(outDir, 'actors', 'props.json'), 'utf-8'));
+    const hazards = JSON.parse(await readFile(join(outDir, 'actors', 'hazards.json'), 'utf-8'));
+    const zoneFiles = await readdir(join(outDir, 'zones'));
+    const zones = await Promise.all(
+      zoneFiles.map(async (f) => JSON.parse(await readFile(join(outDir, 'zones', f), 'utf-8'))),
+    );
+    const districtFiles = await readdir(join(outDir, 'districts'));
+    const districts = await Promise.all(
+      districtFiles.map(async (f) => JSON.parse(await readFile(join(outDir, 'districts', f), 'utf-8'))),
+    );
+
+    const diskPack: UnrealContentPack = {
+      Meta: meta,
+      Zones: zones,
+      Districts: districts,
+      Actors: actors,
+      Connections: connections,
+      WorldPartition: wp,
+      Parallax: parallax,
+      Transitions: transitions,
+      Strata: strata,
+      Tiles: tiles,
+      Props: props,
+      Hazards: hazards,
+      Spawns: onDiskSpawns,
+    };
+    const imported = importFromUnreal(diskPack);
+    expect(imported.success).toBe(true);
+    if (imported.success) {
+      expect(imported.project.spawnPoints).toEqual(minimalProject.spawnPoints);
+    }
   });
 });

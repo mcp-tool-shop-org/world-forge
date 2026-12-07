@@ -29,6 +29,7 @@ export interface PackDiff {
   actors: CategoryDiff;
   parallax: CategoryDiff;
   transitions: CategoryDiff;
+  spawns: CategoryDiff;
   formatVersion: { prev: string; next: string; changed: boolean };
   signature: { prev: boolean; next: boolean; changed: boolean };
 }
@@ -162,6 +163,25 @@ async function collectTransitions(dir: string): Promise<Record<string, string>> 
   return out;
 }
 
+async function collectSpawns(dir: string): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  try {
+    const list = await readJson<Array<{ Id?: string } & Record<string, unknown>>>(
+      join(dir, 'actors', 'spawns.json'),
+    );
+    if (Array.isArray(list)) {
+      for (const s of list) {
+        if (typeof s.Id === 'string') {
+          out[s.Id] = canonicalStringify(s);
+        }
+      }
+    }
+  } catch {
+    // Missing actors/spawns.json (pre-1.3 pack) → no spawn diff entries.
+  }
+  return out;
+}
+
 /** Compute a structural diff between two pack directories. */
 export async function diffPacks(prevDir: string, newDir: string): Promise<PackDiff | DiffError> {
   let prevMeta: UnrealPackMeta;
@@ -203,6 +223,10 @@ export async function diffPacks(prevDir: string, newDir: string): Promise<PackDi
     collectTransitions(prevDir),
     collectTransitions(newDir),
   ]);
+  const [prevSpawns, nextSpawns] = await Promise.all([
+    collectSpawns(prevDir),
+    collectSpawns(newDir),
+  ]);
 
   const prevFmt = prevMeta.FormatVersion;
   const nextFmt = nextMeta.FormatVersion;
@@ -217,6 +241,7 @@ export async function diffPacks(prevDir: string, newDir: string): Promise<PackDi
     actors: categoryDiff(prevActors, nextActors),
     parallax: categoryDiff(prevParallax, nextParallax),
     transitions: categoryDiff(prevTransitions, nextTransitions),
+    spawns: categoryDiff(prevSpawns, nextSpawns),
     formatVersion: { prev: prevFmt, next: nextFmt, changed: prevFmt !== nextFmt },
     signature: { prev: prevSigned, next: nextSigned, changed: prevSigned !== nextSigned },
   };
@@ -239,6 +264,8 @@ export function formatDiff(diff: PackDiff, detailed = false): string {
   if (detailed) lines.push(...detailLines(diff.parallax));
   lines.push(categoryLine('Transitions:', diff.transitions));
   if (detailed) lines.push(...detailLines(diff.transitions));
+  lines.push(categoryLine('Spawns:', diff.spawns));
+  if (detailed) lines.push(...detailLines(diff.spawns));
 
   if (diff.formatVersion.changed) {
     lines.push(`FormatVersion: ${diff.formatVersion.prev} -> ${diff.formatVersion.next}`);

@@ -996,7 +996,8 @@ function emitZoneVisualRuntime(
 
 function zoneNeedsGravity(zone: GodotZoneResource): boolean {
     return (zone.physicsMode !== undefined && zone.physicsMode !== 'normal')
-        || zone.gravityOverride !== undefined;
+        || zone.gravityOverride !== undefined
+        || (zone.gravityDirection !== undefined && zone.gravityDirection !== 'down');
 }
 
 function collectGravityShapes(zones: GodotZoneResource[]): { blocks: string[]; shapeIdByZone: Map<string, string> } {

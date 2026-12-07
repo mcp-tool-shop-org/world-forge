@@ -89,6 +89,11 @@ export function planAuthoredAssetCopies(args: {
         });
     }
     const claimedTilesetPaths = new Map<string, string>();
+    for (const a of args.assets) {
+        if (a.godotPath.startsWith('res://assets/tilesets/')) {
+            claimedTilesetPaths.set(a.godotPath, a.sourcePath);
+        }
+    }
     for (const ts of args.tilesets) {
         // Color-only tilesets have no imagePath — do not invent a texture file.
         if (!ts.imagePath) continue;
@@ -101,6 +106,11 @@ export function planAuthoredAssetCopies(args: {
         });
     }
     const claimedPropPaths = new Map<string, string>();
+    for (const a of args.assets) {
+        if (a.godotPath.startsWith('res://assets/props/')) {
+            claimedPropPaths.set(a.godotPath, a.sourcePath);
+        }
+    }
     for (const p of args.props) {
         if (!p.imagePath) continue;
         sources.push({

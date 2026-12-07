@@ -37,6 +37,9 @@ async function writePack(root: string, name: string, pack: UnrealContentPack): P
     JSON.stringify(pack.Parallax, null, 2),
   );
   await writeFile(join(dir, 'actors', 'transitions.json'), JSON.stringify(pack.Transitions, null, 2));
+  if (pack.Spawns !== undefined) {
+    await writeFile(join(dir, 'actors', 'spawns.json'), JSON.stringify(pack.Spawns, null, 2));
+  }
   for (const zone of pack.Zones) {
     await writeFile(join(dir, 'zones', `${zone.Id}.json`), JSON.stringify(zone, null, 2));
   }
@@ -75,6 +78,7 @@ describe('summarizePack', () => {
     expect(result.counts.zones).toBe(pack.Zones.length);
     expect(result.counts.districts).toBe(pack.Districts.length);
     expect(result.counts.actors).toBe(pack.Actors.All.length);
+    expect(result.counts.spawns).toBe((pack.Spawns ?? []).length);
     expect(result.counts.connections).toBe(pack.Connections.length);
     expect(result.meta.formatVersion).toBe('1.3.0');
     expect(result.meta.signed).toBe(false);
@@ -153,6 +157,7 @@ describe('diffPacks', () => {
     expect(result.actors).toEqual({ added: [], removed: [], changed: [] });
     expect(result.parallax).toEqual({ added: [], removed: [], changed: [] });
     expect(result.transitions).toEqual({ added: [], removed: [], changed: [] });
+    expect(result.spawns).toEqual({ added: [], removed: [], changed: [] });
     expect(result.formatVersion.changed).toBe(false);
     expect(result.signature.changed).toBe(false);
   });
@@ -314,5 +319,27 @@ describe('diffPacks', () => {
       expect(result.error).toContain('pack.json');
       expect(result.hint).toBeDefined();
     }
+  });
+
+  it('F-c5cb5ee4: handles 1.2.0 packs without actors/spawns.json and diffs spawns against 1.3.0 packs', async () => {
+    const pack13 = await buildPack();
+    const pack12: UnrealContentPack = {
+      ...pack13,
+      Meta: { ...pack13.Meta, FormatVersion: '1.2.0' },
+      Spawns: undefined,
+    };
+    const dir12 = await writePack(root, 'legacy-1-2', pack12);
+    const dir13 = await writePack(root, 'current-1-3', pack13);
+
+    const sum12 = await summarizePack(dir12);
+    if ('error' in sum12) throw new Error(sum12.error);
+    expect(sum12.counts.spawns).toBe(0);
+    expect(sum12.meta.formatVersion).toBe('1.2.0');
+
+    const diff = await diffPacks(dir12, dir13);
+    if ('error' in diff) throw new Error(diff.error);
+    expect(diff.spawns.added).toEqual((pack13.Spawns ?? []).map((s) => s.Id).sort());
+    expect(diff.spawns.removed).toEqual([]);
+    expect(formatDiff(diff, true)).toContain('Spawns:');
   });
 });

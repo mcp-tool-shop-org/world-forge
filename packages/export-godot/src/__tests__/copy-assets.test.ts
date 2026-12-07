@@ -6,7 +6,10 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { mkdir, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { isRemoteAssetUri, planAuthoredAssetCopies, resourcePathToRel } from '../copy-assets-node.js';
+import { isRemoteAssetUri, nodeAssetFs, planAuthoredAssetCopies, resourcePathToRel } from '../copy-assets-node.js';
+import { exportToGodot } from '../export.js';
+import { minimalProject } from '../../../schema/src/__tests__/fixtures/minimal.js';
+import type { WorldProject } from '@world-forge/schema';
 
 describe('isRemoteAssetUri', () => {
     it('treats http(s)/data/file URIs as remote', () => {
@@ -152,5 +155,56 @@ describe('planAuthoredAssetCopies', () => {
         });
         expect(copies).toHaveLength(2);
         expect(new Set(copies.map((c) => c.destRel)).size).toBe(2);
+    });
+
+    it('F-b4eeeeca: exportToGodot keeps world.tscn Texture2D ExtResource in sync with assetCopies when AssetEntry(kind: tileset) and Tileset collide on basename', async () => {
+        await mkdir(join(dir, 'cave'), { recursive: true });
+        await mkdir(join(dir, 'town'), { recursive: true });
+        await writeFile(join(dir, 'cave', 'atlas.png'), Buffer.from('cave-png'));
+        await writeFile(join(dir, 'town', 'atlas.png'), Buffer.from('town-png'));
+
+        const project: WorldProject = {
+            ...minimalProject,
+            zones: minimalProject.zones.map((z, i) => (i === 1 ? { ...z, tilesetId: 'cave-atlas' } : z)),
+            assets: [
+                { id: 'cave-atlas', kind: 'tileset', label: 'Cave Atlas', path: 'cave/atlas.png', tags: [] },
+            ],
+            tilesets: [
+                {
+                    id: 'town',
+                    name: 'Town',
+                    tileWidth: 32,
+                    tileHeight: 32,
+                    imagePath: 'town/atlas.png',
+                    tiles: [{ id: 't-floor', tilesetId: 'town', row: 0, col: 0, tags: ['floor'], walkable: true, opacity: 1 }],
+                },
+            ],
+            tileLayers: [
+                { id: 'ground', name: 'Ground', zIndex: 0, tiles: [{ tileId: 't-floor', gridX: 0, gridY: 0 }] },
+            ],
+        };
+
+        const result = exportToGodot(project, { assetBaseDir: dir, assetFs: nodeAssetFs });
+        expect(result.success).toBe(true);
+        if (!result.success) return;
+
+        expect(result.contentPack.assets[0].godotPath).toBe('res://assets/tilesets/atlas.png');
+        expect(result.contentPack.tileLayers[0].atlasSources[0].texturePath).toBe('res://assets/tilesets/atlas_town.png');
+        expect(result.contentPack.worldSceneTscn).toContain(
+            '[ext_resource type="Texture2D" path="res://assets/tilesets/atlas_town.png"',
+        );
+        expect(result.contentPack.worldSceneTscn).not.toContain(
+            '[ext_resource type="Texture2D" path="res://assets/tilesets/atlas.png"',
+        );
+        expect(result.assetCopies).toEqual([
+            expect.objectContaining({
+                destRel: 'assets/tilesets/atlas.png',
+                godotPath: 'res://assets/tilesets/atlas.png',
+            }),
+            expect.objectContaining({
+                destRel: 'assets/tilesets/atlas_town.png',
+                godotPath: 'res://assets/tilesets/atlas_town.png',
+            }),
+        ]);
     });
 });

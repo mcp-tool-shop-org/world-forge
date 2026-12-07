@@ -63,6 +63,9 @@ export type {
   UnrealHazardManifest, ConvertHazardsResult,
 } from './convert-hazards.js';
 
+export { convertSpawnPoints } from './convert-spawn-points.js';
+export type { UnrealPlayerStart, ConvertSpawnPointsResult } from './convert-spawn-points.js';
+
 export {
   pixelsToUnrealCm, elevationToZ, worldForgeToUnrealAxis, gridToUnrealAxis,
   DEFAULT_TILE_SIZE_CM,
