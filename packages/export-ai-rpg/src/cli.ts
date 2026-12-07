@@ -95,6 +95,8 @@ const FLAGS_WITH_VALUE = new Set(['--out', '--profile', '--import', '--from-pack
 /** F-cdc8dd23: Guard against accidentally buffering multi-hundred-MB binary inputs as JSON. */
 const MAX_JSON_INPUT_BYTES = 50 * 1024 * 1024;
 const OPTIONAL_EXPORT_SIDECARS = ['assets.json', 'asset-bindings.json', 'asset-packs.json'] as const;
+/** Column width for filenames and the Total label in `--dry-run` size tables. */
+const DRY_RUN_NAME_COL = 22;
 
 // F-36ef8817: Exit cleanly when a downstream pipe reader (head, jq, Select-Object -First) closes early.
 process.stdout.on('error', (err: NodeJS.ErrnoException) => {
@@ -230,7 +232,14 @@ function printWarningsAndFidelityList(
   if (warnings.length > 0) {
     log('Warnings:');
     for (const w of warnings) {
-      log(`  - ${w}`);
+      const lines = w.split(/\r?\n/);
+      log(`  - ${lines[0]}`);
+      for (let i = 1; i < lines.length; i++) {
+        const trimmed = lines[i].trimStart();
+        if (trimmed.length > 0) {
+          log(`    ${trimmed}`);
+        }
+      }
     }
   }
   if (fidelity.entries.length > 0) {
@@ -917,9 +926,9 @@ async function main(): Promise<void> {
     for (const f of files) {
       const n = Buffer.byteLength(f.json, 'utf-8');
       totalBytes += n;
-      console.log(`  ${f.name.padEnd(22)} ${n} bytes`);
+      console.log(`  ${f.name.padEnd(DRY_RUN_NAME_COL)} ${n} bytes`);
     }
-    console.log(`  Total:             ${totalBytes} bytes`);
+    console.log(`  ${'Total:'.padEnd(DRY_RUN_NAME_COL)} ${totalBytes} bytes`);
     printWarningsAndFidelity(exportResult);
     if (verbose) printVerboseSuccess(exportResult, profile, emitSchemaVersion);
     exitAfterExport(exportResult, strict);
