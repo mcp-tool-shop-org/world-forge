@@ -335,6 +335,24 @@ function validatePresentationShape(value: unknown, errors: ValidationError[]): v
     }
   }
 
+  if (value.floor !== undefined) {
+    if (!isPlainObjectValue(value.floor)) {
+      errors.push({
+        path: 'presentation.floor',
+        message: `Expected "presentation.floor" to be an object of zone id -> floor plate id when present but got ${describeValue(value.floor)}.`,
+      });
+    } else {
+      for (const [zoneId, floorId] of Object.entries(value.floor)) {
+        if (!isNonEmptyString(floorId)) {
+          errors.push({
+            path: `presentation.floor.${zoneId}`,
+            message: `Presentation floor for zone "${zoneId}" must be a non-empty string.`,
+          });
+        }
+      }
+    }
+  }
+
   if (!Array.isArray(value.occupancy)) {
     errors.push({
       path: 'presentation.occupancy',
@@ -379,6 +397,14 @@ function validatePresentationShape(value: unknown, errors: ValidationError[]): v
 export function validateProject(project: WorldProject, options?: ValidateOptions): ValidationResult {
   const errors: ValidationError[] = [];
   const verbose = options?.verbose ?? false;
+
+  if (!isPlainObjectValue(project)) {
+    errors.push({
+      path: 'project',
+      message: `Expected project to be an object but got ${describeValue(project)}.`,
+    });
+    return finishResult(errors, verbose);
+  }
 
   // Structural guards: ensure top-level array fields exist and are arrays.
   // Corrupted/truncated JSON imports may have undefined or wrong types here.
@@ -510,6 +536,30 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
       errors.push({ path: `zones.${z.id}`, message: `Duplicate zone ID: ${z.id}` });
     }
     zoneIds.add(z.id);
+    if (!Number.isFinite(z.gridX)) {
+      errors.push({
+        path: `zones.${z.id}.gridX`,
+        message: `Zone "${z.id}" gridX (${z.gridX}) must be a finite number.`,
+      });
+    }
+    if (!Number.isFinite(z.gridY)) {
+      errors.push({
+        path: `zones.${z.id}.gridY`,
+        message: `Zone "${z.id}" gridY (${z.gridY}) must be a finite number.`,
+      });
+    }
+    if (!Number.isFinite(z.gridWidth) || z.gridWidth <= 0) {
+      errors.push({
+        path: `zones.${z.id}.gridWidth`,
+        message: `Zone "${z.id}" gridWidth (${z.gridWidth}) must be a finite number > 0.`,
+      });
+    }
+    if (!Number.isFinite(z.gridHeight) || z.gridHeight <= 0) {
+      errors.push({
+        path: `zones.${z.id}.gridHeight`,
+        message: `Zone "${z.id}" gridHeight (${z.gridHeight}) must be a finite number > 0.`,
+      });
+    }
     if (z.elevation !== undefined && !Number.isFinite(z.elevation)) {
       errors.push({
         path: `zones.${z.id}.elevation`,
@@ -600,6 +650,13 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
   for (const z of project.zones) {
     if (!isArrayOrReport(z.exits, `zones.${z.id}.exits`, errors)) continue;
     for (const exit of z.exits) {
+      if (!isPlainObjectValue(exit)) {
+        errors.push({
+          path: `zones.${z.id}.exits`,
+          message: `Expected exit in zone "${z.id}" to be an object but got ${describeValue(exit)}.`,
+        });
+        continue;
+      }
       if (!zoneIds.has(exit.targetZoneId)) {
         errors.push({
           path: `zones.${z.id}.exits`,
@@ -690,7 +747,7 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
       errors.push({ path, message: `${loc} references nonexistent toZoneId "${c.toZoneId}"` });
     }
     // 11b. Connection kind must be valid
-    if (c.kind && !VALID_CONNECTION_KINDS.has(c.kind)) {
+    if (c.kind !== undefined && !VALID_CONNECTION_KINDS.has(c.kind)) {
       errors.push({
         path,
         message: `${loc} has unsupported kind "${c.kind}" (expected one of: ${VALID_CONNECTION_KINDS_ARRAY.join(', ')}).`,
@@ -766,6 +823,13 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
       for (let i = 0; i < fp.patrolRoutes!.length; i++) {
         const route = fp.patrolRoutes![i];
         const routePath = `factionPresences.${fp.factionId}.patrolRoutes[${i}].zoneIds`;
+        if (!isPlainObjectValue(route)) {
+          errors.push({
+            path: `factionPresences.${fp.factionId}.patrolRoutes[${i}]`,
+            message: `Expected patrol route in faction "${fp.factionId}" to be an object but got ${describeValue(route)}.`,
+          });
+          continue;
+        }
         if (!isArrayOrReport(route.zoneIds, routePath, errors)) continue;
         for (const zid of route.zoneIds) {
           if (!zoneIds.has(zid)) {
@@ -817,7 +881,7 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
     }
 
     // 17. Entry node must exist
-    if (!dlg.nodes[dlg.entryNodeId]) {
+    if (!Object.hasOwn(dlg.nodes, dlg.entryNodeId) || !dlg.nodes[dlg.entryNodeId]) {
       errors.push({
         path: `dialogues.${dlg.id}.entryNodeId`,
         message: `Dialogue "${dlg.id}" entry node "${dlg.entryNodeId}" does not exist in nodes`,
@@ -827,6 +891,13 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
     // 18. All nextNodeId references must point to existing nodes
     const nodeIds = new Set(Object.keys(dlg.nodes));
     for (const [nodeId, node] of Object.entries(dlg.nodes)) {
+      if (!isPlainObjectValue(node)) {
+        errors.push({
+          path: `dialogues.${dlg.id}.nodes.${nodeId}`,
+          message: `Expected dialogue node "${nodeId}" in "${dlg.id}" to be an object but got ${describeValue(node)}.`,
+        });
+        continue;
+      }
       if (node.nextNodeId && !nodeIds.has(node.nextNodeId)) {
         errors.push({
           path: `dialogues.${dlg.id}.nodes.${nodeId}.nextNodeId`,
@@ -837,6 +908,13 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
       // (null / {} / 123) must report, not throw. Falsy skip of null hid unreachable nodes.
       if (node.choices !== undefined && isArrayOrReport(node.choices, `dialogues.${dlg.id}.nodes.${nodeId}.choices`, errors)) {
         for (const choice of node.choices) {
+          if (!isPlainObjectValue(choice)) {
+            errors.push({
+              path: `dialogues.${dlg.id}.nodes.${nodeId}.choices`,
+              message: `Expected choice in node "${nodeId}" to be an object but got ${describeValue(choice)}.`,
+            });
+            continue;
+          }
           if (!nodeIds.has(choice.nextNodeId)) {
             errors.push({
               path: `dialogues.${dlg.id}.nodes.${nodeId}.choices.${choice.id}`,
@@ -855,19 +933,19 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
     //   (a) when the entry is broken, we still report every node as unreachable
     //       so the user sees exactly what is orphaned — with dialogue id context;
     //   (b) we also emit an explicit guidance error naming the broken entry.
-    if (dlg.nodes[dlg.entryNodeId]) {
+    if (Object.hasOwn(dlg.nodes, dlg.entryNodeId) && dlg.nodes[dlg.entryNodeId]) {
       const reachable = new Set<string>();
       const queue = [dlg.entryNodeId];
       while (queue.length > 0) {
         const current = queue.pop();
         if (!current || reachable.has(current)) continue;
         reachable.add(current);
-        const nd = dlg.nodes[current];
-        if (!nd) continue;
+        const nd = Object.hasOwn(dlg.nodes, current) ? dlg.nodes[current] : undefined;
+        if (!isPlainObjectValue(nd)) continue;
         if (nd.nextNodeId && nodeIds.has(nd.nextNodeId)) queue.push(nd.nextNodeId);
         if (nd.choices !== undefined && isArrayOrReport(nd.choices, `dialogues.${dlg.id}.nodes.${current}.choices`, errors)) {
           for (const ch of nd.choices) {
-            if (nodeIds.has(ch.nextNodeId)) queue.push(ch.nextNodeId);
+            if (isPlainObjectValue(ch) && nodeIds.has(ch.nextNodeId)) queue.push(ch.nextNodeId);
           }
         }
       }
@@ -1801,6 +1879,13 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
     for (let i = 0; i < h.effects.length; i++) {
       const e = h.effects[i];
       const base = `hazardDefinitions.${h.id}.effects[${i}]`;
+      if (!isPlainObjectValue(e)) {
+        errors.push({
+          path: base,
+          message: `Expected hazard "${h.id}" effect at index ${i} to be an object but got ${describeValue(e)}.`,
+        });
+        continue;
+      }
       switch (e.kind) {
         case 'damage': {
           if (!Number.isFinite(e.amount)) {

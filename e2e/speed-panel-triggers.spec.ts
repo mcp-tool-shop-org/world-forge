@@ -1,74 +1,7 @@
-import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { test, expect, loadChapel, CHAPEL_PROJECT } from './helpers';
+import { test, expect, loadChapel, computeFittedChapelZoneAnchor } from './helpers';
 
 type OsOrder = 'windows' | 'macos';
-
-function computeFittedChapelZoneAnchor(
-  zoneId: string,
-  canvasBox: { width: number; height: number },
-): { sx: number; sy: number } {
-  const chapel = JSON.parse(readFileSync(CHAPEL_PROJECT, 'utf-8')) as {
-    map: { tileSize: number };
-    zones: Array<{ id: string; gridX: number; gridY: number; gridWidth: number; gridHeight: number }>;
-    entityPlacements: Array<{ zoneId: string; gridX?: number; gridY?: number }>;
-    landmarks: Array<{ gridX: number; gridY: number }>;
-    spawnPoints: Array<{ gridX: number; gridY: number }>;
-  };
-  const tileSize = chapel.map.tileSize;
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const z of chapel.zones) {
-    minX = Math.min(minX, z.gridX * tileSize);
-    minY = Math.min(minY, z.gridY * tileSize);
-    maxX = Math.max(maxX, (z.gridX + z.gridWidth) * tileSize);
-    maxY = Math.max(maxY, (z.gridY + z.gridHeight) * tileSize);
-  }
-  for (const ep of chapel.entityPlacements) {
-    const z = chapel.zones.find((zn) => zn.id === ep.zoneId);
-    if (!z) continue;
-    const ex = (ep.gridX ?? z.gridX + 2) * tileSize;
-    const ey = (ep.gridY ?? z.gridY + 2) * tileSize;
-    minX = Math.min(minX, ex);
-    minY = Math.min(minY, ey);
-    maxX = Math.max(maxX, ex);
-    maxY = Math.max(maxY, ey);
-  }
-  for (const lm of chapel.landmarks) {
-    minX = Math.min(minX, lm.gridX * tileSize);
-    minY = Math.min(minY, lm.gridY * tileSize);
-    maxX = Math.max(maxX, lm.gridX * tileSize);
-    maxY = Math.max(maxY, lm.gridY * tileSize);
-  }
-  for (const sp of chapel.spawnPoints) {
-    minX = Math.min(minX, sp.gridX * tileSize);
-    minY = Math.min(minY, sp.gridY * tileSize);
-    maxX = Math.max(maxX, sp.gridX * tileSize);
-    maxY = Math.max(maxY, sp.gridY * tileSize);
-  }
-  const pad = 64;
-  minX -= pad;
-  minY -= pad;
-  maxX += pad;
-  maxY += pad;
-  const bw = maxX - minX;
-  const bh = maxY - minY;
-  const zoom = Math.min(Math.max(Math.min(canvasBox.width / bw, canvasBox.height / bh), 0.1), 5.0);
-  const panX = minX - (canvasBox.width / zoom - bw) / 2;
-  const panY = minY - (canvasBox.height / zoom - bh) / 2;
-
-  const zone = chapel.zones.find((z) => z.id === zoneId)!;
-  const rawSX = ((zone.gridX + zone.gridWidth / 2) * tileSize - panX) * zoom;
-  const rawSY = ((zone.gridY + zone.gridHeight / 2) * tileSize - panY) * zoom;
-  const maxW = Math.max(16, canvasBox.width - 8);
-  const maxH = Math.max(16, canvasBox.height - 8);
-  return {
-    sx: Math.min(maxW, Math.max(8, rawSX)),
-    sy: Math.min(maxH, Math.max(8, rawSY)),
-  };
-}
 
 function computeExpectedSpeedPanelPos(
   anchorX: number,
@@ -291,14 +224,31 @@ test.describe('Speed Panel triggers & instant open (C2)', () => {
         await page.mouse.click(cx - 80, cy - 80);
         await expect(page.getByTestId('wf-context-menu')).toHaveCount(0);
 
-        // Read canvas bitmap before 7 px drag
-        const beforeData = await page.locator('canvas').evaluate((el) => (el as HTMLCanvasElement).toDataURL());
+        // Probe deterministic DOM scope highlight coordinates before 7 px pan
+        const alcove = computeFittedChapelZoneAnchor('chapel-alcove', box!);
+        await page.mouse.move(box!.x + alcove.sx, box!.y + alcove.sy);
+        await page.keyboard.press('q');
+        const highlight = page.getByTestId('wf-sp-canvas-highlight');
+        await expect(highlight).toHaveAttribute('data-target-id', 'chapel-alcove');
+        const beforeHighlight = await highlight.boundingBox();
+        expect(beforeHighlight).toBeTruthy();
+        await page.keyboard.press('Escape');
+        await expect(page.getByTestId('wf-speed-panel')).toHaveCount(0);
+
         await dispatchRightGesture(page, osOrder, { startX: cx, startY: cy, moveX: cx + 7, moveY: cy });
-        await page.clock.runFor(16);
+        await page.clock.runFor(64);
         await expect(page.getByTestId('wf-context-menu')).toHaveCount(0);
         await expect(page.getByTestId('wf-speed-panel')).toHaveCount(0);
-        const afterData = await page.locator('canvas').evaluate((el) => (el as HTMLCanvasElement).toDataURL());
-        expect(afterData).not.toBe(beforeData);
+
+        // Verify pan shifted the world-to-screen projection by +7 px
+        await page.mouse.move(box!.x + alcove.sx + 7, box!.y + alcove.sy);
+        await page.keyboard.press('q');
+        await expect(highlight).toHaveAttribute('data-target-id', 'chapel-alcove');
+        const afterHighlight = await highlight.boundingBox();
+        expect(afterHighlight).toBeTruthy();
+        expect(afterHighlight!.x - beforeHighlight!.x).toBeGreaterThan(5);
+        expect(Math.abs((afterHighlight!.x - beforeHighlight!.x) - 7)).toBeLessThanOrEqual(2);
+        await page.keyboard.press('Escape');
       });
     });
   }

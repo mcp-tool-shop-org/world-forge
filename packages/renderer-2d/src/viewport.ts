@@ -32,6 +32,7 @@ export class WorldViewport {
   private _panY = 0;
   private opts: ViewportOptions;
   private _initialized = false;
+  private _initializing = false;
   private _destroyed = false;
   private _destroyedWarned = false;
 
@@ -68,45 +69,66 @@ export class WorldViewport {
     }
     // INF-B-002: init() is one-shot — double-init leaks the PixiJS Application
     // and re-parents the world container, producing subtle, hard-to-debug bugs.
-    if (this._initialized) {
+    if (this._initialized || this._initializing) {
       throw new Error(
         'WorldViewport already initialized — call destroy() first or instantiate a new viewport.',
       );
     }
+    this._initializing = true;
     try {
-      await this.app.init({
-        width: this.opts.width,
-        height: this.opts.height,
-        backgroundColor: this.opts.backgroundColor ?? 0x1a1a2e,
-        antialias: true,
-        resizeTo: container,
-      });
-    } catch (err) {
-      // F-fd76f08c: callers that print err.message never saw the WebGL/GPU
-      // reason when it lived only on Error.cause.
-      const causeMessage = err instanceof Error ? err.message : String(err);
-      throw new Error(
-        `WorldViewport failed to initialize PixiJS Application (${this.opts.width}x${this.opts.height}): ${causeMessage}. Check WebGL/GPU availability and that the container is in the document.`,
-        { cause: err },
-      );
+      try {
+        await this.app.init({
+          width: this.opts.width,
+          height: this.opts.height,
+          backgroundColor: this.opts.backgroundColor ?? 0x1a1a2e,
+          antialias: true,
+          resizeTo: container,
+        });
+      } catch (err) {
+        // F-fd76f08c: callers that print err.message never saw the WebGL/GPU
+        // reason when it lived only on Error.cause.
+        const causeMessage = err instanceof Error ? err.message : String(err);
+        throw new Error(
+          `WorldViewport failed to initialize PixiJS Application (${this.opts.width}x${this.opts.height}): ${causeMessage}. Check WebGL/GPU availability and that the container is in the document.`,
+          { cause: err },
+        );
+      }
+      if (this._destroyed) {
+        this.app.destroy(true, { children: true, texture: true, textureSource: true });
+        throw new Error(
+          'WorldViewport has been destroyed — construct a new WorldViewport to continue.',
+        );
+      }
+      try {
+        container.appendChild(this.app.canvas as HTMLCanvasElement);
+      } catch (err) {
+        // F-99bd3aa5: app.init() succeeded but mount failed. Tear down the live
+        // Application so a retry of init() does not call app.init() twice (the
+        // INF-B-002 one-shot guard only looks at _initialized, which is still
+        // false here) and so GPU/canvas resources are not leaked until destroy().
+        this.app.destroy(true, { children: true, texture: true, textureSource: true });
+        this.app = new Application();
+        throw new Error(
+          'Failed to mount World Forge viewport — check that the container element is attached to the DOM.',
+          { cause: err },
+        );
+      }
+      if (this._destroyed) {
+        const canvasEl = this.app.canvas as HTMLCanvasElement | undefined;
+        if (canvasEl?.parentNode === container) {
+          container.removeChild(canvasEl);
+        }
+        this.app.destroy(true, { children: true, texture: true, textureSource: true });
+        throw new Error(
+          'WorldViewport has been destroyed — construct a new WorldViewport to continue.',
+        );
+      }
+      this.app.stage.addChild(this.world);
+      this.drawGrid();
+      this._initialized = true;
+    } finally {
+      this._initializing = false;
     }
-    try {
-      container.appendChild(this.app.canvas as HTMLCanvasElement);
-    } catch (err) {
-      // F-99bd3aa5: app.init() succeeded but mount failed. Tear down the live
-      // Application so a retry of init() does not call app.init() twice (the
-      // INF-B-002 one-shot guard only looks at _initialized, which is still
-      // false here) and so GPU/canvas resources are not leaked until destroy().
-      this.app.destroy(true, { children: true, texture: true, textureSource: true });
-      this.app = new Application();
-      throw new Error(
-        'Failed to mount World Forge viewport — check that the container element is attached to the DOM.',
-        { cause: err },
-      );
-    }
-    this.app.stage.addChild(this.world);
-    this.drawGrid();
-    this._initialized = true;
   }
 
   /**
@@ -195,6 +217,7 @@ export class WorldViewport {
 
   zoom(factor: number): void {
     if (this.warnIfDestroyed('zoom')) return;
+    if (!Number.isFinite(factor) || factor <= 0) return;
     this._zoom = Math.max(0.1, Math.min(5, this._zoom * factor));
     this.world.scale.set(this._zoom);
     // Hairline width is 1/zoom — redraw so the overlay stays 1px on screen.
@@ -204,8 +227,10 @@ export class WorldViewport {
   centerOnTile(gridX: number, gridY: number): void {
     if (this.warnIfDestroyed('centerOnTile')) return;
     const { tileSize } = this.opts;
-    const cx = this.app.screen.width / 2;
-    const cy = this.app.screen.height / 2;
+    const screenW = this._initialized ? this.app.screen.width : this.opts.width;
+    const screenH = this._initialized ? this.app.screen.height : this.opts.height;
+    const cx = screenW / 2;
+    const cy = screenH / 2;
     this._panX = cx - gridX * tileSize * this._zoom;
     this._panY = cy - gridY * tileSize * this._zoom;
     this.world.position.set(this._panX, this._panY);

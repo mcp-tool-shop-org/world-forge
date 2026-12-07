@@ -939,4 +939,95 @@ describe('SCH-A-004: project metadata type guards (author/license/category)', ()
     expect(err!.message).not.toContain('"combat"');
     expect(err!.message).not.toContain('"random"');
   });
+
+  // --- Wave 2 schema validation guards ---
+
+  it('F-160130b3: non-object project and non-object nested items return ValidationResult without throwing', () => {
+    for (const bad of [null, undefined, 'bad', 42, []]) {
+      const res = validateProject(bad as unknown as WorldProject);
+      expect(res.valid).toBe(false);
+      expect(res.errors.some((e) => e.path === 'project')).toBe(true);
+    }
+
+    const withBadExit: WorldProject = {
+      ...minimalProject,
+      zones: [
+        { ...minimalProject.zones[0], exits: [null as unknown as WorldProject['zones'][0]['exits'][0]] },
+        ...minimalProject.zones.slice(1),
+      ],
+    };
+    expect(validateProject(withBadExit).valid).toBe(false);
+
+    const withBadRoute: WorldProject = {
+      ...minimalProject,
+      factionPresences: [
+        { ...minimalProject.factionPresences[0], patrolRoutes: [null as unknown as NonNullable<WorldProject['factionPresences'][0]['patrolRoutes']>[0]] },
+      ],
+    };
+    expect(validateProject(withBadRoute).valid).toBe(false);
+
+    const withBadNode: WorldProject = {
+      ...minimalProject,
+      dialogues: [
+        {
+          ...minimalProject.dialogues[0],
+          nodes: {
+            ...minimalProject.dialogues[0].nodes,
+            broken: null as unknown as WorldProject['dialogues'][0]['nodes'][string],
+          },
+        },
+      ],
+    };
+    expect(validateProject(withBadNode).valid).toBe(false);
+
+    const withBadEffect: WorldProject = {
+      ...minimalProject,
+      hazardDefinitions: [
+        {
+          id: 'haz-bad',
+          name: 'Bad',
+          trigger: 'on-enter',
+          tags: [],
+          effects: [null as unknown as NonNullable<WorldProject['hazardDefinitions']>[0]['effects'][0]],
+        },
+      ],
+    };
+    expect(validateProject(withBadEffect).valid).toBe(false);
+  });
+
+  it('F-60ac6c5e: empty string connection kind is rejected', () => {
+    const proj: WorldProject = {
+      ...minimalProject,
+      connections: [{ fromZoneId: minimalProject.zones[0].id, toZoneId: minimalProject.zones[1].id, bidirectional: true, kind: '' as any }],
+    };
+    const result = validateProject(proj);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.path.startsWith('connections[') && e.message.includes('unsupported kind'))).toBe(true);
+  });
+
+  it('F-710da875: zone gridX/gridY must be finite and gridWidth/gridHeight must be finite > 0', () => {
+    const badDims: WorldProject = {
+      ...minimalProject,
+      zones: [
+        { ...minimalProject.zones[0], gridX: Infinity, gridY: NaN, gridWidth: 0, gridHeight: -2 },
+        ...minimalProject.zones.slice(1),
+      ],
+    };
+    const result = validateProject(badDims);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.path === 'zones.zone-entrance.gridX')).toBe(true);
+    expect(result.errors.some((e) => e.path === 'zones.zone-entrance.gridY')).toBe(true);
+    expect(result.errors.some((e) => e.path === 'zones.zone-entrance.gridWidth')).toBe(true);
+    expect(result.errors.some((e) => e.path === 'zones.zone-entrance.gridHeight')).toBe(true);
+  });
+
+  it('F-78d34a7f: dialogue entryNodeId rejects Object.prototype keys like toString', () => {
+    const badEntry: WorldProject = {
+      ...minimalProject,
+      dialogues: [{ ...minimalProject.dialogues[0], entryNodeId: 'toString' }],
+    };
+    const result = validateProject(badEntry);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.path.endsWith('.entryNodeId'))).toBe(true);
+  });
 });

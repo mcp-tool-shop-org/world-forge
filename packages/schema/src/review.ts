@@ -460,17 +460,18 @@ export function buildReviewSnapshot(
   };
 
   // Connection summary
-  const byKind: Record<string, number> = {};
+  const byKindCounts = new Map<string, number>();
   let conditionalCount = 0;
   let oneWayCount = 0;
   let bidirectionalCount = 0;
   for (const c of connections) {
     const kind = c.kind || 'passage';
-    byKind[kind] = (byKind[kind] || 0) + 1;
+    byKindCounts.set(kind, (byKindCounts.get(kind) ?? 0) + 1);
     if (c.condition) conditionalCount++;
     if (c.bidirectional) bidirectionalCount++;
     else oneWayCount++;
   }
+  const byKind: Record<string, number> = Object.fromEntries(byKindCounts);
   const connectionSummary: ConnectionSummary = {
     byKind,
     totalCount: connections.length,
@@ -480,11 +481,12 @@ export function buildReviewSnapshot(
   };
 
   // Validation summary
-  const errorsByDomain: Record<string, number> = {};
+  const errorsByDomainCounts = new Map<string, number>();
   for (const err of validation.errors) {
     const domain = classifyValidationDomain(err.path, suppressUnknownPrefixWarnings);
-    errorsByDomain[domain] = (errorsByDomain[domain] || 0) + 1;
+    errorsByDomainCounts.set(domain, (errorsByDomainCounts.get(domain) ?? 0) + 1);
   }
+  const errorsByDomain: Record<string, number> = Object.fromEntries(errorsByDomainCounts);
   const validationSummary: ValidationSummary = {
     valid: validation.valid,
     errorCount: validation.errors.length,
@@ -512,13 +514,13 @@ export function buildReviewSnapshot(
     version: project.version,
     genre: project.genre,
     mode,
-    modeLabel: MODE_LABELS[mode] || mode,
+    modeLabel: Object.hasOwn(MODE_LABELS, mode) ? MODE_LABELS[mode] : mode,
     description: project.description,
     generatedAt: new Date().toISOString(),
     schemaVersion: validation.schemaVersion,
 
     health,
-    healthLabel: HEALTH_LABELS[health],
+    healthLabel: Object.hasOwn(HEALTH_LABELS, health) ? HEALTH_LABELS[health] : health,
 
     counts,
     systems,

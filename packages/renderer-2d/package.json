@@ -19,8 +19,8 @@
     "dist",
     "!dist/__tests__",
     "README.md",
-    "LICENSE",
-    "logo.png"
+    "!README.*.md",
+    "LICENSE"
   ],
   "publishConfig": {
     "access": "public"

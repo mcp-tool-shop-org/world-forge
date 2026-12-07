@@ -31,16 +31,101 @@ export const test = base.extend({
 
 export { expect };
 
+export async function waitForCanvasReady(
+  page: Page,
+): Promise<{ x: number; y: number; width: number; height: number }> {
+  const canvas = page.locator('canvas');
+  await expect(canvas).toBeVisible({ timeout: 5000 });
+  await expect.poll(async () => {
+    const box = await canvas.boundingBox();
+    return box && box.width > 0 && box.height > 0 ? box : null;
+  }, { timeout: 5000 }).not.toBeNull();
+  const box = await canvas.boundingBox();
+  expect(box).toBeTruthy();
+  return box!;
+}
+
 export async function loadChapel(page: Page): Promise<void> {
   await page.goto('/');
   await page.locator('input[type="file"]').first().setInputFiles(CHAPEL_PROJECT);
   await expect(page.locator('text=Chapel Threshold')).toBeVisible({ timeout: 5000 });
+  await waitForCanvasReady(page);
 }
 
 export async function loadChapelExportable(page: Page): Promise<void> {
   await page.goto('/');
   await page.locator('input[type="file"]').first().setInputFiles(CHAPEL_AI_RPG_PROJECT);
   await expect(page.locator('text=Chapel Threshold')).toBeVisible({ timeout: 5000 });
+  await waitForCanvasReady(page);
+}
+
+export function computeFittedChapelZoneAnchor(
+  zoneId: string,
+  canvasBox: { width: number; height: number },
+  offsetRatio: { rx?: number; ry?: number } = {},
+): { sx: number; sy: number } {
+  const chapel = JSON.parse(readFileSync(CHAPEL_PROJECT, 'utf-8')) as {
+    map: { tileSize: number };
+    zones: Array<{ id: string; gridX: number; gridY: number; gridWidth: number; gridHeight: number }>;
+    entityPlacements: Array<{ zoneId: string; gridX?: number; gridY?: number }>;
+    landmarks: Array<{ gridX: number; gridY: number }>;
+    spawnPoints: Array<{ gridX: number; gridY: number }>;
+  };
+  const tileSize = chapel.map.tileSize;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const z of chapel.zones) {
+    minX = Math.min(minX, z.gridX * tileSize);
+    minY = Math.min(minY, z.gridY * tileSize);
+    maxX = Math.max(maxX, (z.gridX + z.gridWidth) * tileSize);
+    maxY = Math.max(maxY, (z.gridY + z.gridHeight) * tileSize);
+  }
+  for (const ep of chapel.entityPlacements) {
+    const z = chapel.zones.find((zn) => zn.id === ep.zoneId);
+    if (!z) continue;
+    const ex = (ep.gridX ?? z.gridX + 2) * tileSize;
+    const ey = (ep.gridY ?? z.gridY + 2) * tileSize;
+    minX = Math.min(minX, ex);
+    minY = Math.min(minY, ey);
+    maxX = Math.max(maxX, ex);
+    maxY = Math.max(maxY, ey);
+  }
+  for (const lm of chapel.landmarks) {
+    minX = Math.min(minX, lm.gridX * tileSize);
+    minY = Math.min(minY, lm.gridY * tileSize);
+    maxX = Math.max(maxX, lm.gridX * tileSize);
+    maxY = Math.max(maxY, lm.gridY * tileSize);
+  }
+  for (const sp of chapel.spawnPoints) {
+    minX = Math.min(minX, sp.gridX * tileSize);
+    minY = Math.min(minY, sp.gridY * tileSize);
+    maxX = Math.max(maxX, sp.gridX * tileSize);
+    maxY = Math.max(maxY, sp.gridY * tileSize);
+  }
+  const pad = 64;
+  minX -= pad;
+  minY -= pad;
+  maxX += pad;
+  maxY += pad;
+  const bw = maxX - minX;
+  const bh = maxY - minY;
+  const zoom = Math.min(Math.max(Math.min(canvasBox.width / bw, canvasBox.height / bh), 0.1), 5.0);
+  const panX = minX - (canvasBox.width / zoom - bw) / 2;
+  const panY = minY - (canvasBox.height / zoom - bh) / 2;
+
+  const zone = chapel.zones.find((z) => z.id === zoneId)!;
+  const rx = offsetRatio.rx ?? 0.5;
+  const ry = offsetRatio.ry ?? 0.5;
+  const rawSX = ((zone.gridX + zone.gridWidth * rx) * tileSize - panX) * zoom;
+  const rawSY = ((zone.gridY + zone.gridHeight * ry) * tileSize - panY) * zoom;
+  const maxW = Math.max(16, canvasBox.width - 8);
+  const maxH = Math.max(16, canvasBox.height - 8);
+  return {
+    sx: Math.min(maxW, Math.max(8, rawSX)),
+    sy: Math.min(maxH, Math.max(8, rawSY)),
+  };
 }
 
 export async function openExportModal(page: Page): Promise<void> {
@@ -50,24 +135,38 @@ export async function openExportModal(page: Page): Promise<void> {
 
 /**
  * Click an Export-modal target button and wait for a real browser download.
- * If the synthetic <a download> click is swallowed, fall through to the
- * visible ED-B-002 fallback anchor (still a download, not a painted button).
+ * Races the download event against the ED-B-002 fallback anchor so recovery
+ * completes well within 60s/90s suite timeouts if the synthetic click is swallowed.
  */
 export async function clickExportAndDownload(page: Page, buttonText: string): Promise<Download> {
   const dialog = page.getByRole('dialog', { name: 'Export' });
   const button = dialog.getByRole('button', { name: buttonText, exact: true });
   await expect(button).toBeEnabled({ timeout: 5000 });
-  const downloadPromise = page.waitForEvent('download', { timeout: 60_000 });
+  const fallback = page.getByTestId('wf-export-fallback-link');
+
+  const downloadPromise = page.waitForEvent('download', { timeout: 25_000 });
+  downloadPromise.catch(() => undefined);
+
+  const fallbackReady = fallback
+    .waitFor({ state: 'visible', timeout: 20_000 })
+    .then(() => new Promise<'fallback'>((resolve) => setTimeout(() => resolve('fallback'), 1500)))
+    .catch(() => 'timeout' as const);
+
   await button.click();
-  try {
-    return await downloadPromise;
-  } catch {
-    const fallback = page.getByTestId('wf-export-fallback-link');
-    await expect(fallback).toBeVisible({ timeout: 20_000 });
-    const retry = page.waitForEvent('download', { timeout: 15_000 });
-    await fallback.click();
-    return await retry;
+
+  const winner = await Promise.race([
+    downloadPromise.then((download) => ({ kind: 'download' as const, download })),
+    fallbackReady.then(() => ({ kind: 'fallback' as const })),
+  ]);
+
+  if (winner.kind === 'download') {
+    return winner.download;
   }
+
+  await expect(fallback).toBeVisible({ timeout: 5000 });
+  const retry = page.waitForEvent('download', { timeout: 15_000 });
+  await fallback.click();
+  return await retry;
 }
 
 export async function readDownloadJson(download: Download): Promise<Record<string, unknown>> {
