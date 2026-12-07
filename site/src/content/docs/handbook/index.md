@@ -16,7 +16,7 @@ Start authoring immediately without cloning the repository:
 1. **In Browser — [Launch Studio in Browser](/world-forge/app/):** Opens the live web Studio directly at `/world-forge/app/`. Fresh sessions boot cleanly with *The Chapel Threshold* sample world and one-click **Open Chapel Threshold** / **Starter Kits** actions (or append `?sample=<id>` / `?kit=<id>`), while preserving any existing `localStorage` autosave recovery session. Save lossless master copies to disk anytime via **`Ctrl+S`** (`.json`) or **Export → Export Project Bundle** (`.wfproject.json`).
 2. **Local CLI (`npx @world-forge/editor`):** Requires Node.js 22+ — launches the pre-built `world-forge-editor` static server on your machine (`--port <n>`, `--host <addr>`, `--no-open`).
 
-*(Want to build or hack on the six-package monorepo from source? See [Getting Started](/world-forge/handbook/getting-started/).)*
+*(Want to build or hack on the seven-package monorepo from source? See [Getting Started](/world-forge/handbook/getting-started/).)*
 
 ## Three Peer Export Lanes
 
@@ -62,11 +62,12 @@ New to World Forge? Start with [Getting Started](/world-forge/handbook/getting-s
 
 ## Packages
 
-World Forge is a monorepo with six packages:
+World Forge is a monorepo with seven packages:
 
 - `@world-forge/schema` — TypeScript types, validation, and the `WorldProject` container
 - `@world-forge/export-ai-rpg` — AI RPG Engine conversion pipeline and CLI tool
 - `@world-forge/export-unreal` — Unreal Engine 5 export pipeline with 2.5D support, signing, and CLI
 - `@world-forge/export-godot` — Godot 4 export pipeline with `.tscn` scene generation
+- `@world-forge/mcp` — Pure in-memory MCP stdio server (`npx @world-forge/mcp`) with 7 read-only tools
 - `@world-forge/renderer-2d` — PixiJS 2D canvas with pan, zoom, overlays, and minimap
 - `@world-forge/editor` — React 19 web app with Zustand state management, auto-save, undo labels, and dark/light theme

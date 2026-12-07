@@ -5,7 +5,7 @@ sidebar:
   order: 5
 ---
 
-World Forge is a monorepo with npm workspaces and TypeScript project references. Six packages form a clean dependency graph, each shipping today — including three real export lanes (AI RPG Engine, Unreal Engine 5, Godot 4).
+World Forge is a monorepo with npm workspaces and TypeScript project references. Seven packages form a clean dependency graph, each shipping today — including three real export lanes (AI RPG Engine, Unreal Engine 5, Godot 4) and a pure in-memory MCP stdio server.
 
 ## Package Map
 
@@ -15,6 +15,7 @@ packages/
   export-ai-rpg/   @world-forge/export-ai-rpg  — AI RPG Engine export pipeline + CLI
   export-unreal/   @world-forge/export-unreal  — Unreal Engine 5 export pipeline + CLI (2.5D aware)
   export-godot/    @world-forge/export-godot   — Godot 4 export pipeline + .tscn scene generation
+  mcp/             @world-forge/mcp            — pure in-memory MCP stdio server (7 read-only tools)
   renderer-2d/     @world-forge/renderer-2d    — PixiJS 2D canvas renderer
   editor/          @world-forge/editor         — React web authoring app
 ```
@@ -28,10 +29,11 @@ schema ← renderer-2d
 schema ← export-ai-rpg
 schema ← export-unreal
 schema ← export-godot
+schema + export-ai-rpg + export-godot + export-unreal ← mcp
 schema + renderer-2d + export-ai-rpg + export-godot + export-unreal ← editor
 ```
 
-Schema is the foundation. Each export lane depends only on schema — they are peers, not layered. The renderer depends only on schema. The editor depends on schema, the renderer, and every shipping export lane.
+Schema is the foundation. Each export lane depends only on schema — they are peers, not layered. The renderer depends only on schema. `@world-forge/mcp` composes schema and all three export lanes purely in memory over stdio. The editor depends on schema, the renderer, and every shipping export lane.
 
 ## @world-forge/schema
 
@@ -78,6 +80,18 @@ Bidirectional conversion between `WorldProject` and ai-rpg-engine's `ContentPack
 **Fidelity** — every import produces a structured `FidelityReport` tracking what was lossless, approximated, or dropped. Each entry has a domain, severity, and machine-stable reason key.
 
 **Diff** — the editor includes a semantic diff engine (`diff-model.ts`) that compares two WorldProject snapshots with domain-specific comparators.
+
+## @world-forge/mcp
+
+Pure in-memory [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) stdio server (`world-forge-mcp` / `npx @world-forge/mcp`) exposing 7 read-only, idempotent, closed-world tools (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`) with zero filesystem writes, zero shell execution, and zero network access:
+
+- `create_starter_world` — scaffolds a schema-valid starter `WorldProject` JSON for any authoring mode (`dungeon`, `overworld`/`world`, `space`, `wilderness`, `ocean`, `district`, `interior`)
+- `validate_world` — validates a `WorldProject` JSON via `validateProject()` with advisory/presentation warnings and health summary
+- `inspect_world` — returns `schemaVersion`, `mode`, counts & IDs across zones/districts/connections/entities/encounters/dialogues/regions, and per-target readiness
+- `list_export_targets` — lists `ai-rpg`, `godot`, and `unreal` capabilities, versions, and artifacts
+- `export_world` — compiles a `WorldProject` in-memory to `ai-rpg`, `godot`, or `unreal`, returning generated file maps, pack JSON, warnings, and fidelity diagnostics
+- `migrate_unreal_pack` — migrates an `UnrealContentPack` JSON forward to `1.4.0` via `migrateUnrealPack()`
+- `diff_unreal_packs` — computes a structural in-memory diff between two `UnrealContentPack` JSON objects via `diffPacks()`
 
 ## @world-forge/renderer-2d
 

@@ -1,0 +1,67 @@
+{
+  "name": "@world-forge/mcp",
+  "version": "5.2.0",
+  "description": "In-memory MCP server for World Forge — scaffold, validate, inspect, export, migrate, and diff 2D/2.5D worlds over stdio.",
+  "mcpName": "io.github.mcp-tool-shop-org/world-forge",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "world-forge-mcp": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "!dist/__tests__",
+    "!dist/**/*.test.*",
+    "README.md",
+    "!README.*.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "author": "mcp-tool-shop",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mcp-tool-shop-org/world-forge.git",
+    "directory": "packages/mcp"
+  },
+  "homepage": "https://mcp-tool-shop-org.github.io/world-forge/",
+  "bugs": {
+    "url": "https://github.com/mcp-tool-shop-org/world-forge/issues"
+  },
+  "keywords": [
+    "world-forge",
+    "mcp",
+    "model-context-protocol",
+    "rpg",
+    "godot",
+    "unreal-engine",
+    "game-dev",
+    "typescript"
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@world-forge/export-ai-rpg": "*",
+    "@world-forge/export-godot": "*",
+    "@world-forge/export-unreal": "*",
+    "@world-forge/schema": "*",
+    "zod": "^4.6.7"
+  }
+}

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.2.0] - 2026-12-07
+
+**New pure in-memory MCP stdio server (`@world-forge/mcp`) with 7 read-only annotated tools and MCP Registry `server.json`, pure in-memory Unreal pack diffing (`diffPacks` object overload), `fast-check` property-based schema fuzzing for OpenSSF `Fuzzing: 10/10`, and immutable-release-compatible draft-first `.github/workflows/release.yml` on Node 24.**
+
+### Added
+
+- **`@world-forge/mcp` (`packages/mcp`, `server.json`, root `npm run mcp`):** New workspace package shipping a pure in-memory [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) stdio server (`world-forge-mcp`, `npx @world-forge/mcp`, supporting `--version` / `-v`, `--help` / `-h`, and stdio JSON-RPC by default with strictly zero non-protocol stdout writes). Registers 7 read-only in-memory tools — `validate_world`, `inspect_world`, `list_export_targets`, `export_world` (`ai-rpg`, `godot`, `unreal`), `migrate_unreal_pack`, `diff_unreal_packs`, and `create_starter_world` (all 7 authoring modes plus `overworld` alias) — every tool declaring explicit boolean annotations (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`) and accompanied by a root MCP Registry `server.json` manifest and real-boundary `StdioClientTransport` integration tests.
+- **Pure in-memory Unreal pack diffing (`@world-forge/export-unreal/diff`):** Added `diffPackObjects()` and an in-memory `UnrealContentPack` overload on `diffPacks(prevPack, nextPack)` so callers (including `@world-forge/mcp`) can diff Unreal packs without filesystem I/O while preserving full compatibility with directory-based `diffPacks(prevDir, newDir)`.
+- **Property-based schema fuzzing (`packages/schema/src/__tests__/schema-fuzz.test.ts`):** Added `fast-check` property-based fuzz tests verifying total non-throwing invariants on `validateProject()`, `normalizeProjectShape()`, `stampProjectSchemaVersion()`, JSON round-trip invariants across all 7 authoring modes, and `parseSpawnCondition()` / `formatSpawnCondition()` / `validateSpawnCondition()` codec round-trips.
+
+### Changed
+
+- **Draft-first immutable release workflow (`.github/workflows/release.yml`):** Switched release trigger from `release: published` to `push: tags: ['v*']` (plus `workflow_dispatch`), upgraded `setup-node` to Node 24 (using bundled npm `>= 11.5.0` natively for OIDC Trusted Publishing instead of downloading an unpinned npm sandbox), added `@world-forge/mcp` to the 7-package OIDC publish sequence and `dist-tarballs/*.tgz` packing loop, staged `${{ steps.attest.outputs.bundle-path }}` as `world-forge-X.Y.Z.sigstore.json`, and atomically creates a `--draft` GitHub Release with extracted `CHANGELOG.md` notes and all tarballs + Sigstore bundle attached for org-wide Immutable Releases compatibility.
+- **Lockstep schema & package version bump (`5.1.0 -> 5.2.0`):** Bumped root `package.json`, all 7 `packages/*/package.json` workspaces, `SCHEMA_VERSION`, `server.json`, README, and Starlight handbook docs in lockstep.
+
 ## [5.1.0] - 2026-12-07
 
 **Hosted zero-install Studio on GitHub Pages (`/world-forge/app/`), `npx @world-forge/editor` local launcher with pre-built `dist/`, `-90.1%` npm tarball shrink across all 6 packages, minimap click-to-select & `[` / `]` zone cycling, Unreal `1.4.0` `migrateUnrealPack()` + HISM instancing hints, debounced `--watch` across all 3 exporter CLIs, `space-port` & `wilderness-trail` multi-mode dogfood proofs, Stage A–D accessibility/robustness hardening (`205` findings resolved), and OpenSSF Scorecard supply-chain automation.**

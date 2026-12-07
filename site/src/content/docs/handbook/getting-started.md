@@ -25,6 +25,16 @@ npx @world-forge/editor
 # Optional flags: --port 5173 (or 0 for ephemeral), --host 127.0.0.1, --no-open, --help, --version
 ```
 
+### 3. MCP Server (`npx @world-forge/mcp`)
+
+Connect AI agents and MCP clients to World Forge over stdio with zero disk writes, shell calls, or network egress:
+
+```bash
+npx @world-forge/mcp
+npx @world-forge/mcp --version
+npx @world-forge/mcp --help
+```
+
 Inside the Studio, open the Template Manager anytime to choose a genre template, a sample project, one of 7 **Starter Kits** (one per authoring mode: dungeon, district, world, ocean, space, interior, or wilderness — each with 4 zones, entities, dialogues, encounters, and a player template), or start blank. Custom kits export as `.wfkit.json`, full projects export as `.wfproject.json`, and the **Deps** tab scans all cross-entity references with inline repair buttons.
 
 ---
@@ -52,7 +62,7 @@ World Forge uses TypeScript project references across its monorepo. A single com
 npm run build
 ```
 
-This runs `tsc --build`, which resolves the dependency graph: schema first, then renderer-2d, export-ai-rpg, export-unreal, and export-godot (all depend on schema), then editor (depends on all five).
+This runs `tsc --build`, which resolves the dependency graph: schema first, then renderer-2d, export-ai-rpg, export-unreal, and export-godot (all depend on schema), then mcp (depends on schema and the three exporters) and editor (depends on schema, renderer-2d, and the three exporters).
 
 ### Launch the Editor from Source
 

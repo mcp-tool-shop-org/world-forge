@@ -130,7 +130,8 @@
         "importsAndCoChanges": [],
         "importsOnly": [
           "dogfood",
-          "editor"
+          "editor",
+          "mcp"
         ]
       },
       "cohesion": 1,
@@ -150,7 +151,8 @@
           "dogfood"
         ],
         "importsOnly": [
-          "editor"
+          "editor",
+          "mcp"
         ]
       },
       "cohesion": 0.628073,
@@ -169,7 +171,8 @@
         "importsAndCoChanges": [],
         "importsOnly": [
           "dogfood",
-          "editor"
+          "editor",
+          "mcp"
         ]
       },
       "cohesion": null,
@@ -178,6 +181,22 @@
       "highWater": null,
       "name": "export-unreal",
       "qualifyingSourceCommits": 7,
+      "rebaseline": null
+    },
+    {
+      "breakage": {
+        "coChangesOnly": [],
+        "collapsed": false,
+        "confidence": "low",
+        "importsAndCoChanges": [],
+        "importsOnly": []
+      },
+      "cohesion": null,
+      "cohesionDropped": false,
+      "confidence": "low",
+      "highWater": null,
+      "name": "mcp",
+      "qualifyingSourceCommits": 0,
       "rebaseline": null
     },
     {
@@ -227,6 +246,7 @@
           "export-ai-rpg",
           "export-godot",
           "export-unreal",
+          "mcp",
           "renderer-2d"
         ]
       },
@@ -295,8 +315,8 @@
         "path": ".gitattributes"
       },
       {
-        "commits": 1,
-        "lines": 1,
+        "commits": 2,
+        "lines": 2,
         "path": ".github/CODEOWNERS"
       },
       {
@@ -305,8 +325,8 @@
         "path": ".github/actions/publish-if-missing/action.yml"
       },
       {
-        "commits": 1,
-        "lines": 25,
+        "commits": 2,
+        "lines": 31,
         "path": ".github/dependabot.yml"
       },
       {
@@ -380,8 +400,8 @@
         "path": "README.ja.md"
       },
       {
-        "commits": 36,
-        "lines": 345,
+        "commits": 38,
+        "lines": 347,
         "path": "README.md"
       },
       {
@@ -420,8 +440,8 @@
         "path": "assets/logo.png"
       },
       {
-        "commits": 21,
-        "lines": 930,
+        "commits": 22,
+        "lines": 948,
         "path": "atlas/README.md"
       },
       {
@@ -430,18 +450,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 21,
-        "lines": 5299,
+        "commits": 22,
+        "lines": 5393,
         "path": "atlas/page.json"
       },
       {
-        "commits": 21,
-        "lines": 18001,
+        "commits": 22,
+        "lines": 20224,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 21,
-        "lines": 85846,
+        "commits": 22,
+        "lines": 85858,
         "path": "atlas/structure.json"
       },
       {
@@ -3545,9 +3565,9 @@
     "level": "low",
     "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2026-12-07T18:17:01.939Z",
+  "generatedAt": "2026-12-07T21:06:58.286Z",
   "generatedFrom": {
-    "commit": "51966f7b0f3e7552cb4b43b5e887a8ed50c87b51"
+    "commit": "86065e3587f5b40a457f846b558c8b44b7692695"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -3561,9 +3581,9 @@
     {
       "a": "CHANGELOG.md",
       "b": "README.md",
-      "either": 34,
+      "either": 36,
       "shared": 21,
-      "strength": 0.617647
+      "strength": 0.583333
     },
     {
       "a": "README.es.md",
@@ -3911,43 +3931,43 @@
     {
       "a": "atlas/README.md",
       "b": "atlas/page.json",
-      "either": 15,
-      "shared": 15,
+      "either": 16,
+      "shared": 16,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/statistics.json",
-      "either": 15,
-      "shared": 15,
+      "either": 16,
+      "shared": 16,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/structure.json",
-      "either": 15,
-      "shared": 15,
+      "either": 16,
+      "shared": 16,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/statistics.json",
-      "either": 15,
-      "shared": 15,
+      "either": 16,
+      "shared": 16,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/structure.json",
-      "either": 15,
-      "shared": 15,
+      "either": 16,
+      "shared": 16,
       "strength": 1
     },
     {
       "a": "atlas/statistics.json",
       "b": "atlas/structure.json",
-      "either": 15,
-      "shared": 15,
+      "either": 16,
+      "shared": 16,
       "strength": 1
     },
     {
@@ -4500,16 +4520,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "revision-depth",
-    "headDate": "2026-12-07T13:03:43-05:00",
-    "inScopeFiles": 720,
+    "headDate": "2026-12-07T15:24:29-05:00",
+    "inScopeFiles": 731,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 156,
+    "qualifyingCommits": 158,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-06-10T18:03:43.000Z",
+    "since": "2026-06-10T20:24:29.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

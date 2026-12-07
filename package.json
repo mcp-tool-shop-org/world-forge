@@ -1,6 +1,6 @@
 {
   "name": "world-forge",
-  "version": "5.1.0",
+  "version": "5.2.0",
   "private": true,
   "type": "module",
   "description": "2D/2.5D world authoring studio with peer export lanes for AI RPG Engine, Unreal Engine 5, and Godot 4.",
@@ -21,7 +21,8 @@
     "typecheck:dogfood": "tsc -p tsconfig.dogfood.json",
     "check-version": "node scripts/sync-version.mjs --check",
     "sync-tests": "node scripts/sync-version.mjs --sync-tests",
-    "dogfood": "node scripts/run-proofs.mjs"
+    "dogfood": "node scripts/run-proofs.mjs",
+    "mcp": "node packages/mcp/dist/cli.js"
   },
   "repository": {
     "type": "git",
@@ -37,6 +38,7 @@
     "@playwright/test": "^1.65.0",
     "@types/node": "^25.3.5",
     "@vitest/coverage-v8": "^4.1.12",
+    "fast-check": "^4.11.0",
     "tsx": "^4.23.5",
     "typescript": "^5.7.0",
     "vitest": "^4.1.12"
