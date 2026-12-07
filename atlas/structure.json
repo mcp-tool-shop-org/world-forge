@@ -32,15 +32,11 @@
       "externals": 0,
       "files": [
         {
-          "hash": "d65efc4949a7a49bd537641c6ed86d4240b50f38a622a45128c5afe36d7eab9b",
-          "path": ".github/CODEOWNERS"
-        },
-        {
           "hash": "3f2b193094e2da515da4b759ff64c9c7f98dc3dcd00bae0f8d36d03fa8ff23b6",
           "path": ".github/actions/publish-if-missing/action.yml"
         },
         {
-          "hash": "a90e998caed3fe3f832557e3aa21d3f64e778e99c130a2fa274680e0f112a448",
+          "hash": "1462a9734d8797be6081fbe6ae8da7455fa3f676b3ec1cbbe62a31d7c382039f",
           "path": ".github/dependabot.yml"
         },
         {
@@ -31517,7 +31513,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "9f1f04ac997e9c7f730e56fe2dc255fa43e959cda81066f524591990e58c2363",
+          "hash": "aaf1a1e85d84dba9ef3c0f4e8dba160420e7337bde077044799fe6914f9fc802",
           "path": "README.md"
         },
         {
@@ -37205,8 +37201,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "b34dfe7b1e1afe2c8c65fdd936a457e31da48fe9",
-    "tracked": 716
+    "commit": "51966f7b0f3e7552cb4b43b5e887a8ed50c87b51",
+    "tracked": 715
   },
   "landings": [
     {
