@@ -4,8 +4,10 @@ import {
   parseSemVer,
   compareSemVer,
   migratePack,
+  migrateUnrealPack,
   isMigrationError,
   MIGRATIONS,
+  PACK_MIGRATIONS,
 } from '../migrations.js';
 import { exportToUnreal, UNREAL_PACK_FORMAT_VERSION, type UnrealPackMeta } from '../export.js';
 import { importFromUnreal } from '../import.js';
@@ -110,10 +112,12 @@ describe('migratePack', () => {
 });
 
 describe('MIGRATIONS chain', () => {
-  it('has v1.0.0 → v1.1.0, v1.1.0 → v1.2.0, and v1.2.0 → v1.3.0 registered', () => {
+  it('has v1.0.0 → v1.1.0, v1.1.0 → v1.2.0, v1.2.0 → v1.3.0, and v1.3.0 → v1.4.0 registered', () => {
     expect(MIGRATIONS.find((m) => m.from === '1.0.0' && m.to === '1.1.0')).toBeDefined();
     expect(MIGRATIONS.find((m) => m.from === '1.1.0' && m.to === '1.2.0')).toBeDefined();
     expect(MIGRATIONS.find((m) => m.from === '1.2.0' && m.to === '1.3.0')).toBeDefined();
+    expect(MIGRATIONS.find((m) => m.from === '1.3.0' && m.to === '1.4.0')).toBeDefined();
+    expect(PACK_MIGRATIONS.find((m) => m.from === '1.3.0' && m.to === '1.4.0')).toBeDefined();
   });
 
   it('walks 1.0.0 → 1.2.0 in two steps', () => {
@@ -137,16 +141,112 @@ describe('MIGRATIONS chain', () => {
 });
 
 describe('UNREAL_PACK_FORMAT_VERSION', () => {
-  it('is 1.3.0 (Spawns PlayerStart locations added as optional minor bump)', () => {
-    expect(UNREAL_PACK_FORMAT_VERSION).toBe('1.3.0');
+  it('is 1.4.0 (HISM InstancingHints + full-pack migrateUnrealPack added as minor bump)', () => {
+    expect(UNREAL_PACK_FORMAT_VERSION).toBe('1.4.0');
+  });
+});
+
+describe('migrateUnrealPack', () => {
+  it('guards null, non-object, array, and missing Meta without throwing', () => {
+    for (const bad of [null, undefined, 'str', 42, [], {}, { Meta: null }, { Meta: [] }]) {
+      const res = migrateUnrealPack(bad as unknown as Parameters<typeof migrateUnrealPack>[0]);
+      expect(isMigrationError(res)).toBe(true);
+      if (isMigrationError(res)) {
+        expect(res.code).toBe('MALFORMED_VERSION');
+      }
+    }
+  });
+
+  it('walks 1.0.0 → 1.4.0 in 4 pure steps, backfilling Strata/Tiles/Props/Hazards/Spawns and HISM InstancingHints without mutating input', () => {
+    const exp = exportToUnreal(minimalProject);
+    if (!exp.success) throw new Error('export failed');
+    const legacy10 = {
+      Meta: { ...exp.contentPack.Meta, FormatVersion: '1.0.0' },
+      Zones: exp.contentPack.Zones,
+      Districts: exp.contentPack.Districts,
+      Actors: exp.contentPack.Actors,
+      Connections: exp.contentPack.Connections,
+      WorldPartition: exp.contentPack.WorldPartition,
+      Parallax: exp.contentPack.Parallax,
+      Transitions: exp.contentPack.Transitions,
+    } as unknown as typeof exp.contentPack;
+    const snapshot = JSON.stringify(legacy10);
+
+    const res = migrateUnrealPack(legacy10);
+    expect(isMigrationError(res)).toBe(false);
+    if (isMigrationError(res)) return;
+
+    expect(res.appliedSteps).toEqual([
+      { from: '1.0.0', to: '1.1.0' },
+      { from: '1.1.0', to: '1.2.0' },
+      { from: '1.2.0', to: '1.3.0' },
+      { from: '1.3.0', to: '1.4.0' },
+    ]);
+    expect(res.pack.Meta.FormatVersion).toBe('1.4.0');
+    expect(res.pack.Strata).toEqual({ Strata: [], Links: [] });
+    expect(res.pack.Tiles.InstancingHints).toEqual([]);
+    expect(res.pack.Props.InstancingHints).toEqual([]);
+    expect(res.pack.Hazards).toEqual({ Volumes: [], Definitions: [] });
+    expect(res.pack.Spawns).toEqual([]);
+    // Input must never be mutated
+    expect(JSON.stringify(legacy10)).toBe(snapshot);
+  });
+
+  it('clones existing InstancingHints cleanly during 1.3.0 → 1.4.0 migration', () => {
+    const exp = exportToUnreal(minimalProject);
+    if (!exp.success) throw new Error('export failed');
+    const pack13 = {
+      ...exp.contentPack,
+      Meta: { ...exp.contentPack.Meta, FormatVersion: '1.3.0' },
+      Props: {
+        ...exp.contentPack.Props,
+        InstancingHints: [
+          {
+            BatchKey: 'z1:prop:barrel',
+            ZoneId: 'z1',
+            AssetId: 'barrel',
+            AssetKind: 'prop' as const,
+            InstanceCount: 2,
+            InstanceTransforms: [{ X: 0, Y: 0, Z: 0 }, { X: 100, Y: 0, Z: 0 }],
+          },
+        ],
+      },
+    };
+    const res = migrateUnrealPack(pack13, '1.4.0');
+    if (isMigrationError(res)) throw new Error(res.message);
+    expect(res.appliedSteps).toEqual([{ from: '1.3.0', to: '1.4.0' }]);
+    expect(res.pack.Props.InstancingHints).toHaveLength(1);
+    res.pack.Props.InstancingHints![0].InstanceTransforms[0].X = 999;
+    expect(pack13.Props.InstancingHints[0].InstanceTransforms[0].X).toBe(0);
+  });
+
+  it('rejects unsupported majors (0.9.0, 2.0.0) and emits forward-compat warning for 1.5.0', () => {
+    const exp = exportToUnreal(minimalProject);
+    if (!exp.success) throw new Error('export failed');
+
+    const v2 = migrateUnrealPack({ ...exp.contentPack, Meta: { ...exp.contentPack.Meta, FormatVersion: '2.0.0' } });
+    expect(isMigrationError(v2)).toBe(true);
+    if (isMigrationError(v2)) expect(v2.code).toBe('UNKNOWN_MAJOR');
+
+    const v0 = migrateUnrealPack({ ...exp.contentPack, Meta: { ...exp.contentPack.Meta, FormatVersion: '0.9.0' } });
+    expect(isMigrationError(v0)).toBe(true);
+    if (isMigrationError(v0)) expect(v0.code).toBe('UNKNOWN_MAJOR');
+
+    const v15 = migrateUnrealPack({ ...exp.contentPack, Meta: { ...exp.contentPack.Meta, FormatVersion: '1.5.0' } });
+    expect(isMigrationError(v15)).toBe(false);
+    if (!isMigrationError(v15)) {
+      expect(v15.warnings).toHaveLength(1);
+      expect(v15.warnings[0].kind).toBe('forward-compat');
+    }
   });
 });
 
 describe('importFromUnreal + migration integration', () => {
-  it('current pack round-trips unchanged at v1.3.0', () => {
+  it('current pack round-trips unchanged at v1.4.0', () => {
     const exp = exportToUnreal(minimalProject);
     if (!exp.success) throw new Error('export failed');
-    expect(exp.contentPack.Meta.FormatVersion).toBe('1.3.0');
+    expect(exp.contentPack.Meta.FormatVersion).toBe(UNREAL_PACK_FORMAT_VERSION);
+    expect(exp.contentPack.Meta.FormatVersion).toBe('1.4.0');
     const back = importFromUnreal(exp.contentPack);
     expect(back.success).toBe(true);
   });
@@ -176,12 +276,12 @@ describe('importFromUnreal + migration integration', () => {
     }
   });
 
-  it('a synthetic v1.4.0 pack loads with a forward-compat warning entry', () => {
+  it('a synthetic v1.5.0 pack loads with a forward-compat warning entry', () => {
     const exp = exportToUnreal(minimalProject);
     if (!exp.success) throw new Error('export failed');
     const futureMinor = {
       ...exp.contentPack,
-      Meta: { ...exp.contentPack.Meta, FormatVersion: '1.4.0' },
+      Meta: { ...exp.contentPack.Meta, FormatVersion: '1.5.0' },
     };
     const back = importFromUnreal(futureMinor);
     expect(back.success).toBe(true);

@@ -23,6 +23,32 @@ import {
 export const HISM_TILE_THRESHOLD = 50;
 
 /**
+ * Shared additive HISM instancing hint for UE5 loaders (UE-FT-006).
+ * Groups repeated static meshes (tiles or props) per zone so the loader can
+ * batch placements into UHierarchicalInstancedStaticMeshComponent instances.
+ */
+export interface UnrealInstancingHint {
+  BatchKey: string;
+  ZoneId: string;
+  AssetId: string;
+  AssetKind: 'tile' | 'prop';
+  ImagePath?: string;
+  TilesetId?: string;
+  Walkable?: boolean;
+  InstanceCount: number;
+  InstanceTransforms: UnrealVec3[];
+}
+
+export type UnrealTileInstancingHint = UnrealInstancingHint;
+
+export interface ConvertTileLayersOptions {
+  /** Override HISM_TILE_THRESHOLD (default: 50 tiles in a zone). */
+  hismThreshold?: number;
+  /** Set false to omit additive InstancingHints from the tile manifest. */
+  emitInstancingHints?: boolean;
+}
+
+/**
  * Editor / renderer-2d tag→color table for tilesets with no imagePath.
  * Precedence: wall > water > door > floor. Keep in lockstep with
  * packages/editor/src/tile-render.ts `fallbackTileColor`.
@@ -78,6 +104,8 @@ export interface UnrealTileManifest {
   Layers: UnrealTileLayer[];
   CollisionBoxes: UnrealCollisionBox[];
   HismClusters: UnrealHismCluster[];
+  /** UE-FT-006 (v1.4.0): additive HISM batching hints per (ZoneId, TilesetId, TileId). */
+  InstancingHints?: UnrealTileInstancingHint[];
 }
 
 export interface ConvertTileLayersResult {
@@ -100,13 +128,20 @@ function zoneForCell(zones: readonly Zone[], gridX: number, gridY: number): Zone
 export function convertTileLayers(
   project: WorldProject,
   tileSizeCm: number = DEFAULT_TILE_SIZE_CM,
+  options?: ConvertTileLayersOptions,
 ): ConvertTileLayersResult {
   const fidelity: FidelityEntry[] = [];
   const tilesets = Array.isArray(project.tilesets) ? project.tilesets : [];
   const zones = Array.isArray(project.zones) ? project.zones : [];
+  const rawThreshold = options?.hismThreshold;
+  const tileThreshold =
+    typeof rawThreshold === 'number' && Number.isFinite(rawThreshold) && rawThreshold >= 1
+      ? Math.floor(rawThreshold)
+      : HISM_TILE_THRESHOLD;
+  const emitInstancingHints = options?.emitInstancingHints !== false;
 
   const tileIndex = new Map<string, {
-    tilesetId: string; atlasCol: number; atlasRow: number; imageBacked: boolean;
+    tilesetId: string; imagePath?: string; atlasCol: number; atlasRow: number; imageBacked: boolean;
     walkable: boolean; tags: string[]; opacity: number;
   }>();
   for (const ts of tilesets) {
@@ -115,6 +150,7 @@ export function convertTileLayers(
     for (const t of tiles) {
       tileIndex.set(t.id, {
         tilesetId: ts.id,
+        imagePath: ts.imagePath,
         atlasCol: t.col,
         atlasRow: t.row,
         imageBacked,
@@ -229,8 +265,9 @@ export function convertTileLayers(
   }
 
   const hismClusters: UnrealHismCluster[] = [];
+  const instancingHints: UnrealTileInstancingHint[] = [];
   for (const [zoneId, zoneCells] of cellsByZone) {
-    if (zoneCells.length < HISM_TILE_THRESHOLD) continue;
+    if (zoneCells.length < tileThreshold) continue;
     const byTile = new Map<string, UnrealTileCell[]>();
     for (const c of zoneCells) {
       const bucket = byTile.get(c.TileId) ?? [];
@@ -239,13 +276,29 @@ export function convertTileLayers(
     }
     const zone = zones.find((z) => z.id === zoneId);
     for (const [tileId, group] of byTile) {
+      const transforms = group.map((c) =>
+        gridToUnrealAxis(c.GridX, c.GridY, tileSizeCm, zone?.elevation ?? 0),
+      );
       hismClusters.push({
         ZoneId: zoneId,
         TileId: tileId,
-        InstanceTransforms: group.map((c) =>
-          gridToUnrealAxis(c.GridX, c.GridY, tileSizeCm, zone?.elevation ?? 0),
-        ),
+        InstanceTransforms: transforms,
       });
+      if (emitInstancingHints) {
+        const first = group[0];
+        const def = tileIndex.get(tileId);
+        instancingHints.push({
+          BatchKey: `${zoneId}:${first.TilesetId}:${tileId}`,
+          ZoneId: zoneId,
+          AssetId: tileId,
+          AssetKind: 'tile',
+          ...(def?.imagePath ? { ImagePath: def.imagePath } : {}),
+          TilesetId: first.TilesetId,
+          Walkable: first.Walkable,
+          InstanceCount: transforms.length,
+          InstanceTransforms: transforms.map((v) => ({ ...v })),
+        });
+      }
     }
     fidelity.push({
       level: 'approximated',
@@ -253,7 +306,7 @@ export function convertTileLayers(
       severity: 'info',
       entityId: zoneId,
       fieldPath: `tiles.hism.${zoneId}`,
-      message: `Zone "${zoneId}" has ${zoneCells.length} tile(s) (≥ ${HISM_TILE_THRESHOLD}) — emitted ${hismClusters.filter((h) => h.ZoneId === zoneId).length} HISM cluster(s) (UE-FT-006).`,
+      message: `Zone "${zoneId}" has ${zoneCells.length} tile(s) (≥ ${tileThreshold}) — emitted ${hismClusters.filter((h) => h.ZoneId === zoneId).length} HISM cluster(s) (UE-FT-006).`,
       reason: 'Instanced-mesh hints for the UE5 loader when a zone exceeds the HISM tile threshold.',
     });
   }
@@ -263,6 +316,7 @@ export function convertTileLayers(
       Layers: layers,
       CollisionBoxes: allCollision,
       HismClusters: hismClusters,
+      ...(emitInstancingHints ? { InstancingHints: instancingHints } : {}),
     },
     fidelity,
   };

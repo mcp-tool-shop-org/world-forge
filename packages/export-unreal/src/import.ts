@@ -19,9 +19,14 @@ import type {
 } from '@world-forge/schema';
 import { DEFAULT_MODE, isValidMode, VALID_CONNECTION_KINDS } from '@world-forge/schema';
 import { KNOWN_DROPPED } from './field-coverage.js';
-import type { UnrealContentPack, UnrealPackMeta } from './export.js';
+import type { UnrealContentPack } from './export.js';
 import { UNREAL_PACK_FORMAT_VERSION } from './export.js';
-import { migratePack, parseSemVer, compareSemVer, type MigrationWarning } from './migrations.js';
+import {
+  migrateUnrealPack,
+  isMigrationError,
+  parseSemVer,
+  type MigrationWarning,
+} from './migrations.js';
 import type { UnrealZoneDataAsset, UnrealEntryGate } from './convert-zones.js';
 import type { UnrealDistrictDataAsset } from './convert-districts.js';
 import type { UnrealActorSpawnEntry } from './convert-entities.js';
@@ -80,42 +85,48 @@ const VERSION_DISPATCHERS: Record<string, PackDeserializer> = {
 export function importFromUnreal(pack: UnrealContentPack): UnrealImportResult | UnrealImportError {
   // UE-B-006 / UE-FT-008: version-aware dispatch. Steps:
   //   1. Extract FormatVersion from Meta.
-  //   2. If parseable, run `migratePack` to rewrite older minors up to the
-  //      current version (or capture forward-compat warnings / hard errors).
-  //   3. Dispatch by semver major. Unknown majors are rejected with a clear
-  //      error naming the version.
-  //   4. If FormatVersion is missing / unparseable, fall through to V1 (legacy
-  //      behavior — keeps pre-UE-A-001 packs loadable with a fidelity warning
-  //      already emitted by deserializeV1).
+  //   2. If missing/unparseable (or non-object Meta), fall through to V1
+  //      (legacy behavior — preserves pre-UE-A-001 packs and null-Meta error contract).
+  //   3. Otherwise run `migrateUnrealPack` to normalize older minors up to
+  //      UNREAL_PACK_FORMAT_VERSION, surface forward-compat warnings, or reject
+  //      unsupported major versions with a clear error naming the version.
+  //   4. Dispatch by semver major to the registered deserializer.
   const metaUnknown: unknown = pack?.Meta;
-  const formatVersion = typeof metaUnknown === 'object' && metaUnknown !== null
+  const formatVersion = typeof metaUnknown === 'object' && metaUnknown !== null && !Array.isArray(metaUnknown)
     ? (metaUnknown as { FormatVersion?: unknown }).FormatVersion
     : undefined;
   const parsed = parseSemVer(formatVersion);
   if (!parsed) {
     // Legacy / hand-edited pack — fall through to V1 dispatcher. deserializeV1
-    // will push a `dropped` fidelity entry flagging the guess.
+    // will emit a structured error on non-object Meta or a fidelity warning on
+    // non-semver FormatVersion.
     return V1_DESERIALIZER(pack);
   }
 
   const current = parseSemVer(UNREAL_PACK_FORMAT_VERSION);
-  // `current` is a constant; if it ever fails to parse it's a programmer bug,
-  // not user input — fall through to V1 rather than throw.
   if (!current) return V1_DESERIALIZER(pack);
 
-  const sameMajor = compareSemVer(parsed, current).sameMajor;
-  let migrated: UnrealPackMeta = pack.Meta;
-  let migrationWarnings: MigrationWarning[] = [];
-  if (sameMajor) {
-    const result = migratePack(pack.Meta, UNREAL_PACK_FORMAT_VERSION);
-    if ('code' in result) {
+  const migration = migrateUnrealPack(pack, UNREAL_PACK_FORMAT_VERSION);
+  if (isMigrationError(migration)) {
+    const major = String(parsed.major);
+    if (migration.code === 'UNKNOWN_MAJOR') {
       return {
         success: false,
-        errors: [{ path: 'Meta.FormatVersion', message: `Migration failed (${result.code}): ${result.message}` }],
+        errors: [{
+          path: 'Meta.FormatVersion',
+          message: `Unsupported pack FormatVersion "${pack.Meta.FormatVersion}" (major ${major}). ` +
+            `This loader supports major ${current.major}.x. Re-export the pack with a compatible exporter ` +
+            `or update the loader.`,
+        }],
       };
     }
-    migrated = result.meta;
-    migrationWarnings = result.warnings;
+    return {
+      success: false,
+      errors: [{
+        path: 'Meta.FormatVersion',
+        message: `Migration failed (${migration.code}): ${migration.message}`,
+      }],
+    };
   }
 
   const major = String(parsed.major);
@@ -132,12 +143,8 @@ export function importFromUnreal(pack: UnrealContentPack): UnrealImportResult | 
     };
   }
 
-  // Dispatch with the migrated Meta swapped in so deserializers always see the
-  // current minor's shape.
-  const packForDispatch: UnrealContentPack = migrated === pack.Meta
-    ? pack
-    : { ...pack, Meta: migrated };
-  const result = deserializer(packForDispatch);
+  const result = deserializer(migration.pack);
+  const migrationWarnings: MigrationWarning[] = migration.warnings;
 
   // Thread forward-compat warnings into the fidelity report. They're info-
   // level: loading succeeded, but the caller should know a newer-minor pack

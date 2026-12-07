@@ -105,7 +105,7 @@ function run(): void {
             exported.Zones = exported.Zones.filter((z: UnrealZoneDataAsset) => z.Id !== 'zone-cellar');
         }
 
-        // Step 2: Pack structure (v1.3.0: 13 top-level keys)
+        // Step 2: Pack structure (v1.4.0: 13 top-level keys)
         console.log('\n── 2. Pack structure ──');
         const expectedKeys = [
             'Meta',

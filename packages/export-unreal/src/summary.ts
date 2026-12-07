@@ -10,8 +10,13 @@
 import { readFile, stat, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { UnrealPackMeta } from './export.js';
+import { UNREAL_PACK_FORMAT_VERSION, type UnrealContentPack, type UnrealPackMeta } from './export.js';
+import type { UnrealTileManifest } from './convert-tile-layers.js';
+import type { UnrealPropManifest } from './convert-props.js';
+import { migrateUnrealPack, isMigrationError } from './migrations.js';
 import { verifyPackPayloadOnDisk } from './signing.js';
+
+export type FormatStatus = 'current' | 'migratable' | 'forward-compat' | 'incompatible' | 'malformed';
 
 export interface PackSummary {
   packDir: string;
@@ -20,6 +25,9 @@ export interface PackSummary {
     name: string;
     version: string;
     formatVersion: string;
+    formatStatus: FormatStatus;
+    formatDetail?: string;
+    migrationSteps: Array<{ from: string; to: string }>;
     signed: boolean;
     signatureAlgorithm?: string;
     /** Present when `signed` is true — result of verifyPackSignature. */
@@ -37,6 +45,10 @@ export interface PackSummary {
     connections: number;
     /** Unique `AssetRef`/`*AssetId` values referenced across zones + parallax. */
     assetRefs: number;
+    hismTileClusters: number;
+    hismTileHints: number;
+    hismPropHints: number;
+    hismTotalInstances: number;
   };
   sizeBytes: number;
 }
@@ -122,6 +134,8 @@ export async function summarizePack(packDir: string): Promise<PackSummary | Summ
   let transitions = 0;
   let spawns = 0;
   let connections = 0;
+  let tilesManifest: UnrealTileManifest | undefined;
+  let propsManifest: UnrealPropManifest | undefined;
   const assetRefs = new Set<string>();
 
   try {
@@ -148,6 +162,18 @@ export async function summarizePack(packDir: string): Promise<PackSummary | Summ
     spawns = Array.isArray(spawnList) ? spawnList.length : 0;
   } catch {
     // optional (absent on pre-1.3 packs)
+  }
+  try {
+    const rawTiles = await readJson<UnrealTileManifest | null>(join(packDir, 'actors', 'tiles.json'));
+    if (rawTiles && typeof rawTiles === 'object') tilesManifest = rawTiles;
+  } catch {
+    // optional (absent on pre-1.2 packs)
+  }
+  try {
+    const rawProps = await readJson<UnrealPropManifest | null>(join(packDir, 'actors', 'props.json'));
+    if (rawProps && typeof rawProps === 'object') propsManifest = rawProps;
+  } catch {
+    // optional (absent on pre-1.2 packs)
   }
   try {
     const cons = await readJson<unknown[]>(join(packDir, 'connections.json'));
@@ -181,6 +207,64 @@ export async function summarizePack(packDir: string): Promise<PackSummary | Summ
 
   const sizeBytes = await dirSize(packDir);
 
+  const hismTileClusters = Array.isArray(tilesManifest?.HismClusters) ? tilesManifest.HismClusters.length : 0;
+  const tileHintsList = Array.isArray(tilesManifest?.InstancingHints) ? tilesManifest.InstancingHints : [];
+  const propHintsList = Array.isArray(propsManifest?.InstancingHints) ? propsManifest.InstancingHints : [];
+  const hismTileHints = tileHintsList.length;
+  const hismPropHints = propHintsList.length;
+  const tileInstances = tileHintsList.length > 0
+    ? tileHintsList.reduce((sum, h) => sum + (Number.isFinite(h?.InstanceCount) ? h.InstanceCount : 0), 0)
+    : (Array.isArray(tilesManifest?.HismClusters)
+        ? tilesManifest.HismClusters.reduce(
+            (sum, c) => sum + (Array.isArray(c?.InstanceTransforms) ? c.InstanceTransforms.length : 0),
+            0,
+          )
+        : 0);
+  const propInstances = propHintsList.reduce(
+    (sum, h) => sum + (Number.isFinite(h?.InstanceCount) ? h.InstanceCount : 0),
+    0,
+  );
+  const hismTotalInstances = tileInstances + propInstances;
+
+  // Evaluate FormatVersion compatibility + migration path via migrateUnrealPack.
+  const envelope = {
+    Meta: meta,
+    Zones: [],
+    Districts: [],
+    Actors: { ByZone: {}, All: [], Dropped: [], Incomplete: false },
+    Connections: [],
+    WorldPartition: {
+      CellSizeCm: 12800,
+      CellsX: 1,
+      CellsY: 1,
+      ExtentCm: { WidthCm: 100, DepthCm: 100 },
+      SourceMode: 'dungeon',
+      TileSizeCm: meta.TileSizeCm ?? 100,
+    },
+    Parallax: { Actors: [] },
+    Transitions: [],
+    Strata: { Strata: [], Links: [] },
+    Tiles: tilesManifest ?? { Layers: [], CollisionBoxes: [], HismClusters: [] },
+    Props: propsManifest ?? { Actors: [], CollisionBoxes: [] },
+    Hazards: { Volumes: [], Definitions: [] },
+    Spawns: [],
+  } as UnrealContentPack;
+  const mig = migrateUnrealPack(envelope, UNREAL_PACK_FORMAT_VERSION);
+  let formatStatus: FormatStatus = 'current';
+  let formatDetail: string | undefined;
+  let migrationSteps: Array<{ from: string; to: string }> = [];
+  if (isMigrationError(mig)) {
+    formatStatus = mig.code === 'UNKNOWN_MAJOR' ? 'incompatible' : 'malformed';
+    formatDetail = mig.message;
+  } else if (mig.warnings.length > 0) {
+    formatStatus = 'forward-compat';
+    formatDetail = mig.warnings[0].message;
+  } else if (mig.appliedSteps.length > 0) {
+    formatStatus = 'migratable';
+    migrationSteps = mig.appliedSteps;
+    formatDetail = mig.appliedSteps.map((s) => `${s.from}->${s.to}`).join(' -> ');
+  }
+
   const sig = meta.Signature;
   let signatureValid: boolean | undefined;
   let signatureReason: string | undefined;
@@ -197,6 +281,9 @@ export async function summarizePack(packDir: string): Promise<PackSummary | Summ
       name: meta.Name,
       version: meta.Version,
       formatVersion: meta.FormatVersion,
+      formatStatus,
+      formatDetail,
+      migrationSteps,
       signed: sig !== undefined && sig !== null,
       signatureAlgorithm: typeof sig === 'object' && sig !== null ? sig.algorithm : undefined,
       signatureValid,
@@ -212,6 +299,10 @@ export async function summarizePack(packDir: string): Promise<PackSummary | Summ
       landmarks: 0, // landmarks are a WorldProject field not exported to UE packs
       connections,
       assetRefs: assetRefs.size,
+      hismTileClusters,
+      hismTileHints,
+      hismPropHints,
+      hismTotalInstances,
     },
     sizeBytes,
   };
@@ -223,7 +314,7 @@ export function formatSummary(summary: PackSummary): string {
   const lines: string[] = [
     `Pack: ${summary.meta.name} (${summary.meta.id})`,
     `  Version:       ${summary.meta.version}`,
-    `  FormatVersion: ${summary.meta.formatVersion}`,
+    `  FormatVersion: ${summary.meta.formatVersion} (${formatStatusTag(summary)})`,
     `  Signed:        ${formatSignedLine(summary)}`,
     `  Size on disk:  ${sizeKb} KB`,
     `  Zones:         ${summary.counts.zones}`,
@@ -235,7 +326,30 @@ export function formatSummary(summary: PackSummary): string {
     `  Connections:   ${summary.counts.connections}`,
     `  Asset refs:    ${summary.counts.assetRefs}`,
   ];
+  const hasHism =
+    summary.counts.hismTileClusters > 0 ||
+    summary.counts.hismTileHints > 0 ||
+    summary.counts.hismPropHints > 0;
+  if (hasHism) {
+    lines.push(
+      `  HISM batches:  ${summary.counts.hismTileClusters} tile cluster(s), ${summary.counts.hismTileHints} tile hint(s), ${summary.counts.hismPropHints} prop hint(s) (${summary.counts.hismTotalInstances} instances)`,
+    );
+  }
+  if (summary.meta.formatStatus !== 'current' && summary.meta.formatDetail) {
+    lines.push(`  FormatNote:    ${summary.meta.formatDetail}`);
+  }
   return lines.join('\n');
+}
+
+function formatStatusTag(summary: PackSummary): string {
+  if (summary.meta.formatStatus === 'migratable' && summary.meta.migrationSteps.length > 0) {
+    const chain = [
+      summary.meta.migrationSteps[0].from,
+      ...summary.meta.migrationSteps.map((s) => s.to),
+    ].join(' -> ');
+    return `migratable: ${chain}`;
+  }
+  return summary.meta.formatStatus;
 }
 
 function formatSignedLine(summary: PackSummary): string {

@@ -2,14 +2,15 @@
 // cli.ts — world-forge-export-godot CLI
 
 import { readFileSync, realpathSync } from 'node:fs';
-import { copyFile, readFile, readdir, rm, stat, unlink, writeFile, mkdir } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { copyFile, readFile, readdir, rename, rm, stat, unlink, writeFile, mkdir } from 'node:fs/promises';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { exportToGodot, GODOT_PACK_FORMAT_VERSION } from './export.js';
+import { exportToGodot, GODOT_PACK_FORMAT_VERSION, type GodotExportResult } from './export.js';
 import type { FidelityEntry, FidelitySummary } from './fidelity.js';
 import type { WorldProject } from '@world-forge/schema';
 import { buildProjectGodot } from './godot-project.js';
 import { nodeAssetFs, resourcePathToRel } from './copy-assets-node.js';
+import { runWatchLoop, sleepMs, type WatchBuildOutcome } from './watch.js';
 
 export const USAGE = `Usage: world-forge-export-godot <project.json> [options]
 
@@ -18,6 +19,7 @@ Export a WorldProject to a loadable Godot 4 project (.tscn + .tres + project.god
 Options:
   --out <dir>              Output directory (default: ./GodotPack).
                            Also accepts --out=<dir>. <dir> must be a path and must not start with '-'
+  --watch                  Watch <project.json> and rebuild --out atomically on changes
   --validate-only          Validate without writing files
   --verbose                Show detailed export diagnostics (includes err.stack on failure)
   --warnings-only          Show non-lossless/warning fidelity entries (hides lossless/info)
@@ -28,7 +30,7 @@ Options:
   -h, --help               Show this help
 
 Exit codes:
-  0  success (or --validate-only passed)
+  0  success (or --validate-only passed, or --watch stopped cleanly)
   1  any error (bad args, unreadable input, invalid JSON, GodotExportError,
      write failure, or --strict triggered by dropped/incomplete content)
 
@@ -62,6 +64,11 @@ const defaultIo: CliIo = {
     error: (line) => console.error(line),
     stderrWrite: (line) => process.stderr.write(line),
 };
+
+export interface RunGodotCliOptions {
+    signal?: AbortSignal;
+    debounceMs?: number;
+}
 
 function getPackageVersion(): string {
     try {
@@ -128,6 +135,7 @@ const LONG_FLAGS = [
     '--help',
     '--version',
     '--out',
+    '--watch',
     '--validate-only',
     '--verbose',
     '--warnings-only',
@@ -139,6 +147,13 @@ const LONG_FLAGS = [
 const KNOWN_FLAGS = new Set<string>([...LONG_FLAGS, '-h', '-v', '-V']);
 const STANDALONE_FLAGS = new Set<string>(['--help', '-h', '--version', '-v', '-V']);
 const VALUE_FLAGS = new Set<string>(['--out']);
+const INCOMPATIBLE_WITH_WATCH = new Set<string>([
+    '--dry-run',
+    '--summary',
+    '--verify',
+    '--diff',
+    '--detailed',
+]);
 
 function levenshtein(a: string, b: string): number {
     const m = a.length;
@@ -202,14 +217,22 @@ function printFidelityEntries(
     }
 }
 
+function formatStrictFailure(summary: FidelitySummary): { error: string; hint: string } | null {
+    if (summary.incomplete || summary.dropped > 0) {
+        return {
+            error: `Error: --strict failed — fidelity reported ${summary.dropped} dropped entr${summary.dropped === 1 ? 'y' : 'ies'} (incomplete=${summary.incomplete}).`,
+            hint: 'Hint: inspect --warnings-only or fidelity.json to resolve dropped fields/references in the source project, or omit --strict.',
+        };
+    }
+    return null;
+}
+
 function checkStrictExitCode(summary: FidelitySummary, strict: boolean, io: CliIo): number {
-    if (strict && (summary.incomplete || summary.dropped > 0)) {
-        io.error(
-            `Error: --strict failed — fidelity reported ${summary.dropped} dropped entr${summary.dropped === 1 ? 'y' : 'ies'} (incomplete=${summary.incomplete}).`,
-        );
-        io.error(
-            'Hint: inspect --warnings-only or fidelity.json to resolve dropped fields/references in the source project, or omit --strict.',
-        );
+    if (!strict) return 0;
+    const fail = formatStrictFailure(summary);
+    if (fail) {
+        io.error(fail.error);
+        io.error(fail.hint);
         return 1;
     }
     return 0;
@@ -242,7 +265,120 @@ async function pruneUnreferencedFiles(dir: string, keep: Set<string>): Promise<b
     return remaining === 0;
 }
 
-export async function runGodotCli(args: string[], io: CliIo = defaultIo): Promise<number> {
+function stagePathFor(finalPath: string, nonce: string): string {
+    return join(dirname(finalPath), `.${basename(finalPath)}${nonce}`);
+}
+
+async function writeGodotPackToDisk(
+    resolvedOut: string,
+    result: GodotExportResult,
+    includeWorldTscn: boolean,
+    io: CliIo,
+    emitProgress: boolean,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+    const packForJson = { ...result.contentPack, worldSceneTscn: '' };
+    const nonce = `.wf-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.tmp`;
+    const stagedPayload: Array<{ tmpPath: string; finalPath: string }> = [];
+    const stagedCommitLast: Array<{ tmpPath: string; finalPath: string }> = [];
+
+    try {
+        await mkdir(resolvedOut, { recursive: true });
+        if (emitProgress) {
+            io.stderrWrite(
+                `Converting Godot pack: ${result.contentPack.zones.length} zones, ${Object.keys(result.contentPack.files).length} files — writing to disk...\n`,
+            );
+        }
+
+        const writtenManagedFiles = new Set<string>();
+        const payloadStrings: Array<[string, string]> = [];
+
+        for (const [resourcePath, body] of Object.entries(result.contentPack.files)) {
+            const rel = resourcePathToRel(resourcePath);
+            if (!rel) {
+                return {
+                    ok: false,
+                    message: `cannot write file for resourcePath "${resourcePath}": empty relative path`,
+                };
+            }
+            const dest = join(resolvedOut, rel);
+            payloadStrings.push([dest, body]);
+            writtenManagedFiles.add(resolve(dest));
+        }
+
+        const fidelityDest = join(resolvedOut, 'fidelity.json');
+        payloadStrings.push([fidelityDest, JSON.stringify(result.fidelity, null, 2)]);
+
+        const packJsonBody = JSON.stringify(packForJson, null, 2);
+        const projectGodotBody = buildProjectGodot({
+            name: result.contentPack.meta.name,
+            mainScene: includeWorldTscn && result.contentPack.worldSceneTscn ? 'res://world.tscn' : undefined,
+        });
+
+        // Stage all payload .tres / .gd / fidelity / asset copies to temp files first.
+        for (const [dest, body] of payloadStrings) {
+            await mkdir(dirname(dest), { recursive: true });
+            const tmpPath = stagePathFor(dest, nonce);
+            stagedPayload.push({ tmpPath, finalPath: dest });
+            await writeFile(tmpPath, body);
+        }
+        for (const copy of result.assetCopies) {
+            const dest = join(resolvedOut, copy.destRel);
+            await mkdir(dirname(dest), { recursive: true });
+            const tmpPath = stagePathFor(dest, nonce);
+            stagedPayload.push({ tmpPath, finalPath: dest });
+            await copyFile(copy.sourceAbs, tmpPath);
+            writtenManagedFiles.add(resolve(dest));
+        }
+
+        // Stage top-level entry files (world.tscn, project.godot, pack.json) last.
+        if (includeWorldTscn && result.contentPack.worldSceneTscn) {
+            const worldDest = join(resolvedOut, 'world.tscn');
+            const worldTmp = stagePathFor(worldDest, nonce);
+            stagedCommitLast.push({ tmpPath: worldTmp, finalPath: worldDest });
+            await writeFile(worldTmp, result.contentPack.worldSceneTscn);
+        }
+
+        const projDest = join(resolvedOut, 'project.godot');
+        const projTmp = stagePathFor(projDest, nonce);
+        stagedCommitLast.push({ tmpPath: projTmp, finalPath: projDest });
+        await writeFile(projTmp, projectGodotBody);
+
+        const packDest = join(resolvedOut, 'pack.json');
+        const packTmp = stagePathFor(packDest, nonce);
+        stagedCommitLast.push({ tmpPath: packTmp, finalPath: packDest });
+        await writeFile(packTmp, packJsonBody);
+
+        // Commit payload files, prune stale managed dirs, then commit world.tscn / project.godot / pack.json.
+        for (const s of stagedPayload) {
+            await rename(s.tmpPath, s.finalPath);
+        }
+        await pruneUnreferencedFiles(join(resolvedOut, 'world_data'), writtenManagedFiles);
+        await pruneUnreferencedFiles(join(resolvedOut, 'assets'), writtenManagedFiles);
+
+        if (!(includeWorldTscn && result.contentPack.worldSceneTscn)) {
+            await rm(join(resolvedOut, 'world.tscn'), { force: true });
+        }
+        for (const s of stagedCommitLast) {
+            await rename(s.tmpPath, s.finalPath);
+        }
+
+        return { ok: true };
+    } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        return { ok: false, message };
+    } finally {
+        await Promise.all([
+            ...stagedPayload.map((s) => rm(s.tmpPath, { force: true }).catch(() => {})),
+            ...stagedCommitLast.map((s) => rm(s.tmpPath, { force: true }).catch(() => {})),
+        ]);
+    }
+}
+
+export async function runGodotCli(
+    args: string[],
+    io: CliIo = defaultIo,
+    options?: RunGodotCliOptions,
+): Promise<number> {
     if (args.length === 0) {
         io.log(USAGE);
         return 0;
@@ -250,6 +386,7 @@ export async function runGodotCli(args: string[], io: CliIo = defaultIo): Promis
 
     let wantHelp = false;
     let wantVersion = false;
+    let watch = false;
     let validateOnly = false;
     let verbose = false;
     let warningsOnly = false;
@@ -258,6 +395,8 @@ export async function runGodotCli(args: string[], io: CliIo = defaultIo): Promis
     let outDir = './GodotPack';
     let seenOut = false;
     let seenNonStandaloneArg = false;
+
+    const hasWatchInArgs = args.some((a) => a === '--watch' || a.startsWith('--watch='));
 
     for (let i = 0; i < args.length; i++) {
         const tok = args[i];
@@ -270,6 +409,11 @@ export async function runGodotCli(args: string[], io: CliIo = defaultIo): Promis
         const inlineVal = eqIdx !== -1 ? tok.slice(eqIdx + 1) : undefined;
 
         if (!KNOWN_FLAGS.has(flagName)) {
+            if (hasWatchInArgs && INCOMPATIBLE_WITH_WATCH.has(flagName)) {
+                io.error(`Error: --watch cannot be combined with '${flagName}' (unknown option for world-forge-export-godot).`);
+                io.error('Hint: remove incompatible flags when using --watch, or run world-forge-export-godot --help.');
+                return 1;
+            }
             const suggestion = suggestFlag(flagName);
             io.error(`Error: unknown option '${tok}'.` + (suggestion ? ` Did you mean ${suggestion}?` : ''));
             if (args[0]?.startsWith('-') && suggestion && !STANDALONE_FLAGS.has(suggestion)) {
@@ -289,6 +433,9 @@ export async function runGodotCli(args: string[], io: CliIo = defaultIo): Promis
             wantHelp = true;
         } else if (flagName === '--version' || flagName === '-v' || flagName === '-V') {
             wantVersion = true;
+        } else if (flagName === '--watch') {
+            watch = true;
+            seenNonStandaloneArg = true;
         } else if (flagName === '--validate-only') {
             validateOnly = true;
             seenNonStandaloneArg = true;
@@ -340,10 +487,17 @@ export async function runGodotCli(args: string[], io: CliIo = defaultIo): Promis
     if (wantVersion) {
         if (seenNonStandaloneArg) {
             io.error('Error: --version cannot be combined with export arguments.');
+            io.error('Hint: run `world-forge-export-godot --version` on its own.');
             return 1;
         }
         io.log(`world-forge-export-godot v${getPackageVersion()} (pack format ${GODOT_PACK_FORMAT_VERSION})`);
         return 0;
+    }
+
+    if (watch && validateOnly) {
+        io.error('Error: --watch cannot be combined with --validate-only.');
+        io.error('Hint: remove --validate-only to watch and write --out on changes, or omit --watch for a one-shot validation.');
+        return 1;
     }
 
     const projectPath = args[0];
@@ -393,6 +547,156 @@ export async function runGodotCli(args: string[], io: CliIo = defaultIo): Promis
         return 1;
     }
 
+    const resolvedOut = resolve(outDir);
+    if (!validateOnly) {
+        try {
+            const existing = await stat(resolvedOut);
+            if (!existing.isDirectory()) {
+                io.error(`Error: --out path "${resolvedOut}" already exists and is not a directory.`);
+                io.error(`Hint: pass a writable directory path to --out (or remove the existing file at ${resolvedOut}) and retry.`);
+                return 1;
+            }
+        } catch (err) {
+            if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+                const message = err instanceof Error ? err.message : String(err);
+                io.error(`Error: cannot access --out path "${resolvedOut}": ${message}`);
+                io.error(`Hint: check disk space, directory permissions on ${resolvedOut}, and retry with --out pointing at a writable path.`);
+                return 1;
+            }
+        }
+    }
+
+    if (watch) {
+        // Preflight: reject an already-exported pack.json passed as <project.json>.
+        try {
+            const initialRaw = stripUtf8Bom(await readFile(projectAbs, 'utf-8'));
+            const initialParsed = JSON.parse(initialRaw) as unknown;
+            const exportedPackKind = detectExportedPackKind(initialParsed);
+            if (exportedPackKind) {
+                io.error(`Error: "${projectPath}" looks like an exported ${exportedPackKind}, not an authored WorldProject JSON file.`);
+                io.error('Hint: <project.json> expects an authored WorldProject document, not an already-exported pack.json.');
+                return 1;
+            }
+        } catch {
+            // Syntax/transient read errors are handled gracefully inside the watch loop.
+        }
+
+        try {
+            await mkdir(resolvedOut, { recursive: true });
+        } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            io.error(`Error: cannot create --out directory "${resolvedOut}": ${message}`);
+            io.error(`Hint: check disk space, directory permissions on ${resolvedOut}, and retry with --out pointing at a writable path.`);
+            return 1;
+        }
+
+        const buildOnce = async (): Promise<WatchBuildOutcome> => {
+            let raw: string | undefined;
+            for (let attempt = 0; attempt < 2; attempt++) {
+                try {
+                    raw = stripUtf8Bom(await readFile(projectAbs, 'utf-8'));
+                    if (raw.trim().length === 0 && attempt === 0) {
+                        await sleepMs(25);
+                        continue;
+                    }
+                    break;
+                } catch (err) {
+                    const code = (err as NodeJS.ErrnoException).code;
+                    if ((code === 'ENOENT' || code === 'EPERM' || code === 'EBUSY') && attempt === 0) {
+                        await sleepMs(25);
+                        continue;
+                    }
+                    const msg = err instanceof Error ? err.message : String(err);
+                    return {
+                        ok: false,
+                        transient: code === 'ENOENT' || code === 'EPERM' || code === 'EBUSY',
+                        diagnostics: [
+                            `Waiting for "${projectPath}" (${code ?? msg}) — keeping last-known-good output.`,
+                        ],
+                    };
+                }
+            }
+
+            if (raw === undefined || raw.trim().length === 0) {
+                return {
+                    ok: false,
+                    transient: true,
+                    diagnostics: [`"${projectPath}" is empty mid-save — keeping last-known-good output.`],
+                };
+            }
+
+            let parsedJson: unknown;
+            try {
+                parsedJson = JSON.parse(raw);
+            } catch (err) {
+                const msg = err instanceof Error ? err.message : String(err);
+                return {
+                    ok: false,
+                    diagnostics: [
+                        `Error: "${projectPath}" is not valid JSON: ${msg} — keeping last-known-good output.`,
+                    ],
+                };
+            }
+
+            const exportedPackKind = detectExportedPackKind(parsedJson);
+            if (exportedPackKind) {
+                return {
+                    ok: false,
+                    diagnostics: [
+                        `Error: "${projectPath}" looks like an exported ${exportedPackKind}, not an authored WorldProject JSON file — keeping last-known-good output.`,
+                    ],
+                };
+            }
+
+            const result = exportToGodot(parsedJson as WorldProject, {
+                includeWorldTscn,
+                assetBaseDir: dirname(projectAbs),
+                assetFs: nodeAssetFs,
+            });
+            if (!result.success) {
+                return {
+                    ok: false,
+                    diagnostics: [
+                        'Godot export failed — keeping last-known-good output:',
+                        ...result.errors.map((e) => `  [${e.path}] ${e.message}`),
+                    ],
+                };
+            }
+
+            const writeRes = await writeGodotPackToDisk(resolvedOut, result, includeWorldTscn, io, false);
+            if (!writeRes.ok) {
+                return {
+                    ok: false,
+                    diagnostics: [
+                        `Error: cannot write Godot pack under "${resolvedOut}": ${writeRes.message}`,
+                    ],
+                };
+            }
+
+            printFidelityEntries(result.fidelity.entries, verbose, warningsOnly, io);
+            const strictMsg = strict ? formatStrictFailure(result.fidelity.summary)?.error : undefined;
+            const summary = `${result.contentPack.zones.length} zones, ${Object.keys(result.contentPack.files).length} files`;
+
+            return {
+                ok: true,
+                summary,
+                warnings: result.warnings,
+                strictDiagnostic: strictMsg,
+            };
+        };
+
+        return runWatchLoop({
+            projectPath,
+            projectAbs,
+            outDir: resolvedOut,
+            debounceMs: options?.debounceMs,
+            signal: options?.signal,
+            io,
+            buildOnce,
+        });
+    }
+
+    // Standard one-shot export / --validate-only path
     let raw: string;
     try {
         raw = stripUtf8Bom(await readFile(projectAbs, 'utf-8'));
@@ -444,73 +748,9 @@ export async function runGodotCli(args: string[], io: CliIo = defaultIo): Promis
         return checkStrictExitCode(result.fidelity.summary, strict, io);
     }
 
-    const resolvedOut = resolve(outDir);
-    try {
-        const existing = await stat(resolvedOut);
-        if (!existing.isDirectory()) {
-            io.error(`Error: --out path "${resolvedOut}" already exists and is not a directory.`);
-            io.error(`Hint: pass a writable directory path to --out (or remove the existing file at ${resolvedOut}) and retry.`);
-            return 1;
-        }
-    } catch (err) {
-        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
-            const message = err instanceof Error ? err.message : String(err);
-            io.error(`Error: cannot access --out path "${resolvedOut}": ${message}`);
-            io.error(`Hint: check disk space, directory permissions on ${resolvedOut}, and retry with --out pointing at a writable path.`);
-            return 1;
-        }
-    }
-
-    const packForJson = { ...result.contentPack, worldSceneTscn: '' };
-
-    try {
-        await mkdir(resolvedOut, { recursive: true });
-        io.stderrWrite(
-            `Converting Godot pack: ${result.contentPack.zones.length} zones, ${Object.keys(result.contentPack.files).length} files — writing to disk...\n`,
-        );
-        await writeFile(join(resolvedOut, 'pack.json'), JSON.stringify(packForJson, null, 2));
-        await writeFile(join(resolvedOut, 'fidelity.json'), JSON.stringify(result.fidelity, null, 2));
-        await writeFile(
-            join(resolvedOut, 'project.godot'),
-            buildProjectGodot({
-                name: result.contentPack.meta.name,
-                mainScene: includeWorldTscn && result.contentPack.worldSceneTscn ? 'res://world.tscn' : undefined,
-            }),
-        );
-        if (includeWorldTscn && result.contentPack.worldSceneTscn) {
-            await writeFile(join(resolvedOut, 'world.tscn'), result.contentPack.worldSceneTscn);
-        } else {
-            await rm(join(resolvedOut, 'world.tscn'), { force: true });
-        }
-
-        const writtenManagedFiles = new Set<string>();
-
-        // Write stamped resources at the project root so res://world_data/... resolves.
-        for (const [resourcePath, body] of Object.entries(result.contentPack.files)) {
-            const rel = resourcePathToRel(resourcePath);
-            if (!rel) {
-                io.error(`Error: cannot write file for resourcePath "${resourcePath}": empty relative path`);
-                io.error(`Hint: check disk space, directory permissions on ${resolvedOut}, and retry with --out pointing at a writable path.`);
-                return 1;
-            }
-            const dest = join(resolvedOut, rel);
-            await mkdir(dirname(dest), { recursive: true });
-            await writeFile(dest, body);
-            writtenManagedFiles.add(resolve(dest));
-        }
-
-        for (const copy of result.assetCopies) {
-            const dest = join(resolvedOut, copy.destRel);
-            await mkdir(dirname(dest), { recursive: true });
-            await copyFile(copy.sourceAbs, dest);
-            writtenManagedFiles.add(resolve(dest));
-        }
-
-        await pruneUnreferencedFiles(join(resolvedOut, 'world_data'), writtenManagedFiles);
-        await pruneUnreferencedFiles(join(resolvedOut, 'assets'), writtenManagedFiles);
-    } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        io.error(`Error: cannot write Godot pack under "${resolvedOut}": ${message}`);
+    const writeRes = await writeGodotPackToDisk(resolvedOut, result, includeWorldTscn, io, true);
+    if (!writeRes.ok) {
+        io.error(`Error: cannot write Godot pack under "${resolvedOut}": ${writeRes.message}`);
         io.error(`Hint: check disk space, directory permissions on ${resolvedOut}, and retry with --out pointing at a writable path.`);
         return 1;
     }

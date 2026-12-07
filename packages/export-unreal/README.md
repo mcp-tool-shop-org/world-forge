@@ -36,6 +36,7 @@ if (!result.success) {
 
 ```bash
 npx world-forge-export-unreal project.json --out ./UnrealPack
+npx world-forge-export-unreal project.json --out ./UnrealPack --watch
 npx world-forge-export-unreal project.json --validate-only
 npx world-forge-export-unreal project.json --out ./UnrealPack --sign
 npx world-forge-export-unreal project.json --out ./UnrealPack --warnings-only --strict
@@ -44,6 +45,10 @@ npx world-forge-export-unreal --verify ./UnrealPack
 npx world-forge-export-unreal --diff ./prev ./new [--detailed]
 npx world-forge-export-unreal --version
 ```
+
+### `--watch` (UE-FT-009)
+
+Watches the source `project.json` (by watching its parent directory so atomic editor rename-on-save never drops the handle), debounces burst writes (`~120ms`), and stages atomic rebuilds into `--out` (`pack.json` written last). Transient JSON syntax or validation errors are logged without overwriting the last-known-good pack. Rejects incompatible flags (`--validate-only`, `--dry-run`, `--summary`, `--verify`, `--diff`, `--detailed`, `--version`). Stop cleanly with `Ctrl+C` (`SIGINT`/`SIGTERM`).
 
 ### `--sign` (UE-FT-007)
 
@@ -69,7 +74,7 @@ The signature is an integrity check, not a MAC — anyone with the pack can re-h
 
 ### `--summary <pack-dir>` / `--verify <pack-dir>` / `--diff <prev> <new>` (UE-FT-005)
 
-Human-readable change review over exported packs. `--summary` prints counts + `FormatVersion` + signature status (running full-pack payload verification on disk when `Signature` is present, and exiting 0 even if `INVALID` so operators can inspect broken packs). `--verify` verifies `Meta` plus all signed payload files on disk (`zones/*.json`, `districts/*.json`, `actors/*.json`, `connections.json`, `world-partition.json`) and exits 1 on mismatch or an unsigned pack. `--diff` compares two pack directories and reports added / removed / changed zones, districts, actors, parallax layers, transitions, and spawns, plus `FormatVersion` and `Signature` changes (exiting 0 even when differences exist). Add `--detailed` to list the ids.
+Human-readable change review over exported packs. `--summary` prints counts + `FormatVersion` (with `FormatStatus`: `current`, `migratable`, `forward-compat`, `incompatible`, or `malformed`, plus migration chain and optional HISM batch counts) + signature status (running full-pack payload verification on disk when `Signature` is present, and exiting 0 even if `INVALID` so operators can inspect broken packs). `--verify` checks `FormatVersion` compatibility (exiting 1 on malformed or unsupported major versions such as `2.0.0`) plus `Meta` and all signed payload files on disk (`zones/*.json`, `districts/*.json`, `actors/*.json`, `connections.json`, `world-partition.json`) and exits 1 on mismatch or an unsigned pack. `--diff` compares two pack directories and reports added / removed / changed zones, districts, actors, parallax layers, transitions, and spawns, plus `FormatVersion` compatibility warnings, migration chains, and `Signature` changes (exiting 0 even when differences exist). Add `--detailed` to list the ids.
 
 ## Pack format versioning (UE-FT-008)
 
@@ -79,7 +84,7 @@ Human-readable change review over exported packs. `--summary` prints counts + `F
 - **Minor bump** — optional field added (additive, back-compatible). Old loaders ignore new fields.
 - **Patch bump** — doc-only.
 
-The current format is `1.3.0` (v1.0.0 → v1.1.0 added the optional `Signature` field; v1.1.0 → v1.2.0 added strata / tile cells / props / typed hazards; v1.2.0 → v1.3.0 added PlayerStart spawn locations in `actors/spawns.json`). A migration framework (`migratePack` + `MIGRATIONS` chain) walks older packs forward on import; unknown majors are rejected with a clear error naming the version, and newer minors load with a forward-compat warning.
+The current format is `1.4.0` (`1.0.0 → 1.1.0` added optional `Signature`; `1.1.0 → 1.2.0` added strata / tile cells / props / typed hazards; `1.2.0 → 1.3.0` added PlayerStart spawn locations in `actors/spawns.json`; `1.3.0 → 1.4.0` added optional HISM `InstancingHints` on `Props` and `Tiles` manifests). The full-pack migration runner (`migrateUnrealPack` + `PACK_MIGRATIONS`, plus legacy `migratePack`) walks older packs forward on import; unknown majors are rejected with a clear error naming the version, and newer minors load with a forward-compat warning.
 
 ## Output layout
 
@@ -94,8 +99,8 @@ UnrealPack/
   actors/parallax-manifest.json   — one parallax actor per ParallaxLayer across all zones
   actors/transitions.json         — placed transition entities (elevators, warps, lifts)
   actors/strata.json              — discrete vertical strata + stratum links (ZBand, VisibleStrata)
-  actors/tiles.json               — per-layer cells (GridX/Y, TileId, AtlasCol/Row, Walkable) + CollisionBoxes + HISM hints
-  actors/props.json               — placed props with walkable collision
+  actors/tiles.json               — per-layer cells (GridX/Y, TileId, AtlasCol/Row, Walkable) + CollisionBoxes + HismClusters + InstancingHints
+  actors/props.json               — placed props with walkable collision + HISM InstancingHints (UE-FT-006)
   actors/hazards.json             — typed hazard definitions + zone-covering volume actors
   actors/spawns.json              — PlayerStart spawn locations (cm, Z-up)
   connections.json                — ZoneConnection → LevelStreamingHint
@@ -140,8 +145,8 @@ Expected loader contract:
 6. Read `actors/parallax-manifest.json` — one actor per parallax layer keyed by `ZoneId` + `LayerId`. ParallaxLayers also live on each zone asset; pick one source so backdrops are not spawned twice.
 7. Read `actors/transitions.json` — elevators, warps, and lifts with `LocationCm` already in UE space.
 8. Read `actors/strata.json` — discrete vertical layers + stair/ladder/elevator links. Stamp `StratumId`/`ZBand` from each zone asset for draw/PVS order.
-9. Read `actors/tiles.json` — per-layer cells (atlas coords or Color/Opacity), CollisionBoxes from `!walkable` tiles, HISM instance transforms when a zone exceeds 50 tiles.
-10. Read `actors/props.json` — placed props with footprint + CollisionBoxes from `!walkable` definitions.
+9. Read `actors/tiles.json` — per-layer cells (atlas coords or Color/Opacity), CollisionBoxes from `!walkable` tiles, HISM instance transforms (`HismClusters` + `InstancingHints` when a zone meets the tile threshold, configurable via `options.hism`).
+10. Read `actors/props.json` — placed props with footprint + CollisionBoxes from `!walkable` definitions + additive HISM `InstancingHints` for repeated prop placements per zone (`>= 2` by default, configurable via `options.hism`).
 11. Read `actors/hazards.json` — typed definitions + zone-covering volume actors (trigger, effects, passability, vision, weather).
 12. Read `actors/spawns.json` — PlayerStart spawn locations (`LocationCm` in UE space + `IsDefault` flag; optional on pre-1.3 packs).
 13. Surface `fidelity.json` to content authors — the `dropped` / `approximated` entries tell them what didn't round-trip and why.
