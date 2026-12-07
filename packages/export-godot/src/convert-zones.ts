@@ -8,7 +8,7 @@
 import type { WorldProject, Zone, ParallaxLayer } from '@world-forge/schema';
 import type { FidelityEntry } from './fidelity.js';
 import { gridToGodot2D, extentToGodot2D, resolveTileSize, type GodotVec2 } from './coordinate-transform.js';
-import { sanitizeNodeName, uniqueResourcePath } from './node-naming.js';
+import { sanitizeNodeName, uniqueResourcePath, uniqueSiblingName } from './node-naming.js';
 
 export interface GodotZoneResource {
     /** Resource path: res://world_data/zones/<id>.tres */
@@ -85,10 +85,8 @@ export function convertZones(project: WorldProject): ConvertZonesResult {
     const seen = new Map<string, number>();
     const uniqueZoneNodeName = (zoneId: string, base: string): string => {
         const safe = sanitizeNodeName(base) || 'Zone';
-        const n = seen.get(safe) ?? 0;
-        seen.set(safe, n + 1);
-        if (n === 0) return safe;
-        const deduped = `${safe}_${n + 1}`;
+        const deduped = uniqueSiblingName(seen, base, 'Zone');
+        if (deduped === safe) return safe;
         fidelity.push({
             level: 'approximated',
             domain: 'zones',

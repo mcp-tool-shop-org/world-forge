@@ -140,8 +140,14 @@ const Z_INDEX_MAX = 4096;
  */
 export function buildWorldScene(input: SceneBuildInput): string {
     const lines: string[] = [];
-    const tileLayers = input.tileLayers ?? [];
-    uniquifyRootNodeNames(input.zones, tileLayers, input.fidelity);
+    const zones = input.zones.map((z) => ({ ...z }));
+    const tileLayers = (input.tileLayers ?? []).map((l) => ({ ...l }));
+    uniquifyRootNodeNames(zones, tileLayers, input.fidelity);
+    const resolvedTileSize =
+        typeof input.tileSize === 'number' && Number.isFinite(input.tileSize) && input.tileSize > 0
+            ? input.tileSize
+            : DEFAULT_TILE_SIZE_PX;
+    const effectiveInput: SceneBuildInput = { ...input, zones, tileLayers, tileSize: resolvedTileSize };
     // Tile resources — TileSet/TileSetAtlasSource sub-resources + tileset textures.
     // Entities are Node2D + ColorRect/Label; items/props are Marker2D; transitions
     // are Area2D placeholders (scene templates live in metadata) so a clean Godot
@@ -151,25 +157,25 @@ export function buildWorldScene(input: SceneBuildInput): string {
     const tileResources = collectTileResources(tileLayers);
     // A join graph must not declare .tres paths. Empty maps also stop the
     // zone/item loops from emitting ExtResource() lines for those paths.
-    const dataResources = joinGraph ? emptyDataExtResources() : collectDataExtResources(input);
+    const dataResources = joinGraph ? emptyDataExtResources() : collectDataExtResources(effectiveInput);
     const playerScriptId = 'player_gd';
     const playerShapeId = 'PlayerShape';
     // Sub-resources (per-zone navigation polygons + optional void/hazard hulls).
-    const subResources = collectSubResources(input.zones);
+    const subResources = collectSubResources(zones);
     // Building footprint collision shapes (one RectangleShape2D per building).
     const buildingShapes = collectBuildingShapes(input.buildings ?? []);
     // Hazard region collision shapes (one RectangleShape2D per hazard placement).
     const hazardShapes = collectHazardShapes(input.hazards ?? []);
     // Zone gravity override Area2D shapes (one RectangleShape2D per gravity zone).
-    const gravityShapes = collectGravityShapes(input.zones);
+    const gravityShapes = collectGravityShapes(zones);
     // Shared Area2D trigger shape so fallback transitions fire body_entered.
     const transitionShapes = collectTransitionShapes(
         input.transitions,
-        input.tileSize ?? DEFAULT_TILE_SIZE_PX,
+        resolvedTileSize,
     );
     const playerShape = joinGraph
         ? ''
-        : collectPlayerShape(input.tileSize ?? DEFAULT_TILE_SIZE_PX, playerShapeId);
+        : collectPlayerShape(resolvedTileSize, playerShapeId);
 
     // Header — load_steps counts every ext + sub resource plus the implicit scene step.
     // Join graph: no player.gd, no .tres ExtResources, no PlayerShape.
@@ -236,7 +242,7 @@ export function buildWorldScene(input: SceneBuildInput): string {
 
     const defaultSpawn = pickDefaultSpawn(input.spawnMarkers);
     if (!joinGraph) {
-        emitPlayerPawn(lines, input, playerScriptId, playerShapeId, defaultSpawn);
+        emitPlayerPawn(lines, effectiveInput, playerScriptId, playerShapeId, defaultSpawn);
     }
 
     // Tile layers — TileMapLayer nodes (ground art) parented to the root. Image-
@@ -245,7 +251,7 @@ export function buildWorldScene(input: SceneBuildInput): string {
     lines.push(...emitTileMapLayers(tileLayers, tileResources.tileSetIdByLayer, tileResources.wallRectIdByLayer));
 
     // Zone nodes
-    for (const zone of input.zones) {
+    for (const zone of zones) {
         const ids = subResources.idsByZone.get(zone.id);
         const { w, h } = zoneExtent(zone);
 
@@ -323,7 +329,7 @@ export function buildWorldScene(input: SceneBuildInput): string {
         if (zoneEntities.length > 0) {
             lines.push(`[node name="Entities" type="Node2D" parent="${zone.nodeName}"]`);
             lines.push('');
-            const entityTileSize = input.tileSize ?? DEFAULT_TILE_SIZE_PX;
+            const entityTileSize = resolvedTileSize;
             for (const entity of zoneEntities) {
                 // Node2D placeholder — sceneTemplate is metadata, not an
                 // ExtResource this pack does not ship (F-e17190f1). A ColorRect
@@ -616,7 +622,7 @@ export function buildWorldScene(input: SceneBuildInput): string {
 
     // Navigation links as metadata on root. Skip links whose from/to zone is a
     // filled hull — a door into a pit must not stay a walkable NavigationLink2D.
-    const solidZoneIds = new Set(input.zones.filter(zoneFillsCollision).map((z) => z.id));
+    const solidZoneIds = new Set(zones.filter(zoneFillsCollision).map((z) => z.id));
     const walkableLinks = input.navigationLinks.filter(
         (link) => !solidZoneIds.has(link.fromZoneId) && !solidZoneIds.has(link.toZoneId),
     );
@@ -883,10 +889,7 @@ function emitTileMapLayers(
     const lines: string[] = [];
     const seen = new Map<string, number>();
     for (const layer of tileLayers) {
-        const base = sanitizeNodeName(layer.nodeName) || 'TileLayer';
-        const n = seen.get(base) ?? 0;
-        seen.set(base, n + 1);
-        const nodeName = n === 0 ? base : `${base}_${n + 1}`;
+        const nodeName = uniqueSiblingName(seen, layer.nodeName, 'TileLayer');
 
         lines.push(`[node name="${nodeName}" type="TileMapLayer" parent="."]`);
         const tsId = tileSetIdByLayer.get(layer.id);
@@ -1118,7 +1121,7 @@ function collectSubResources(zones: GodotZoneResource[]): SubResourceSet {
  */
 function collectTransitionShapes(transitions: GodotTransitionNode[], tileSize: number = DEFAULT_TILE_SIZE_PX): string[] {
     if (transitions.length === 0) return [];
-    const size = tileSize > 0 ? tileSize : DEFAULT_TILE_SIZE_PX;
+    const size = Number.isFinite(tileSize) && tileSize > 0 ? tileSize : DEFAULT_TILE_SIZE_PX;
     return [
         `[sub_resource type="RectangleShape2D" id="TransitionShape"]\n` +
         `size = Vector2(${size}, ${size})`,
@@ -1200,8 +1203,16 @@ function pickDefaultSpawn(markers: GodotSpawnMarker[]): GodotSpawnMarker | undef
 }
 
 function collectPlayerShape(tileSize: number, id: string): string {
-    const size = tileSize > 0 ? tileSize : DEFAULT_TILE_SIZE_PX;
+    const size = Number.isFinite(tileSize) && tileSize > 0 ? tileSize : DEFAULT_TILE_SIZE_PX;
     return `[sub_resource type="RectangleShape2D" id="${id}"]\nsize = Vector2(${size}, ${size})`;
+}
+
+function sortRecord<T>(rec: Record<string, T>): Record<string, T> {
+    const out: Record<string, T> = {};
+    for (const k of Object.keys(rec).sort()) {
+        out[k] = rec[k];
+    }
+    return out;
 }
 
 function emitPlayerPawn(
@@ -1212,7 +1223,7 @@ function emitPlayerPawn(
     spawn: GodotSpawnMarker | undefined,
 ): void {
     const tileSize = input.tileSize ?? DEFAULT_TILE_SIZE_PX;
-    const size = tileSize > 0 ? tileSize : DEFAULT_TILE_SIZE_PX;
+    const size = Number.isFinite(tileSize) && tileSize > 0 ? tileSize : DEFAULT_TILE_SIZE_PX;
     const pos = spawn ? spawn.globalPosition : worldCenter(input.zones);
     const half = size / 2;
 
@@ -1229,10 +1240,10 @@ function emitPlayerPawn(
         if (pt.name) lines.push(`metadata/player_name = ${quoted(pt.name)}`);
         if (pt.spawnPointId) lines.push(`metadata/spawn_point_id = ${quoted(pt.spawnPointId)}`);
         if (pt.baseStats && Object.keys(pt.baseStats).length > 0) {
-            lines.push(`metadata/base_stats = ${quoted(JSON.stringify(pt.baseStats))}`);
+            lines.push(`metadata/base_stats = ${quoted(JSON.stringify(sortRecord(pt.baseStats)))}`);
         }
         if (pt.baseResources && Object.keys(pt.baseResources).length > 0) {
-            lines.push(`metadata/base_resources = ${quoted(JSON.stringify(pt.baseResources))}`);
+            lines.push(`metadata/base_resources = ${quoted(JSON.stringify(sortRecord(pt.baseResources)))}`);
         }
         if (pt.tags && pt.tags.length > 0) {
             lines.push(`metadata/tags = ${quoted(pt.tags.join(','))}`);
@@ -1297,7 +1308,7 @@ function emitEntityPlaceholder(
     tileSize: number,
 ): void {
     const hex = ENTITY_ROLE_COLOR[role] ?? ENTITY_ROLE_COLOR.npc;
-    const size = tileSize > 0 ? tileSize : DEFAULT_TILE_SIZE_PX;
+    const size = Number.isFinite(tileSize) && tileSize > 0 ? tileSize : DEFAULT_TILE_SIZE_PX;
     lines.push(`[node name="Placeholder" type="ColorRect" parent="${parentPath}"]`);
     lines.push(`offset_right = ${size}`);
     lines.push(`offset_bottom = ${size}`);

@@ -53,8 +53,11 @@ async function readDirSafe(dir: string): Promise<Record<string, string>> {
       const full = join(dir, entry.name);
       try {
         const raw = await readFile(full, 'utf-8');
-        const parsed = JSON.parse(raw) as { Id?: string };
-        const id = typeof parsed.Id === 'string' ? parsed.Id : entry.name.replace(/\.json$/, '');
+        const parsed = JSON.parse(raw) as { Id?: string } | null;
+        const id =
+          parsed !== null && typeof parsed === 'object' && typeof parsed.Id === 'string'
+            ? parsed.Id
+            : entry.name.replace(/\.json$/, '');
         // Canonicalize for change-detection: sorted-key JSON.
         out[id] = canonicalStringify(parsed);
       } catch {
@@ -109,13 +112,13 @@ function categoryDiff(prev: Record<string, string>, next: Record<string, string>
 async function collectActors(dir: string): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   try {
-    const manifest = await readJson<{ All?: Array<{ ActorId?: string } & Record<string, unknown>> }>(
+    const manifest = await readJson<{ All?: unknown[] } | null>(
       join(dir, 'actors', 'manifest.json'),
     );
-    if (Array.isArray(manifest.All)) {
+    if (manifest && typeof manifest === 'object' && Array.isArray(manifest.All)) {
       for (const actor of manifest.All) {
-        if (typeof actor.ActorId === 'string') {
-          out[actor.ActorId] = canonicalStringify(actor);
+        if (actor !== null && typeof actor === 'object' && typeof (actor as { ActorId?: unknown }).ActorId === 'string') {
+          out[(actor as { ActorId: string }).ActorId] = canonicalStringify(actor);
         }
       }
     }
@@ -128,13 +131,19 @@ async function collectActors(dir: string): Promise<Record<string, string>> {
 async function collectParallax(dir: string): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   try {
-    const manifest = await readJson<{ Actors?: Array<{ ZoneId?: string; LayerId?: string } & Record<string, unknown>> }>(
+    const manifest = await readJson<{ Actors?: unknown[] } | null>(
       join(dir, 'actors', 'parallax-manifest.json'),
     );
-    if (Array.isArray(manifest.Actors)) {
+    if (manifest && typeof manifest === 'object' && Array.isArray(manifest.Actors)) {
       for (const actor of manifest.Actors) {
-        if (typeof actor.ZoneId === 'string' && typeof actor.LayerId === 'string') {
-          out[`${actor.ZoneId}+${actor.LayerId}`] = canonicalStringify(actor);
+        if (
+          actor !== null &&
+          typeof actor === 'object' &&
+          typeof (actor as { ZoneId?: unknown }).ZoneId === 'string' &&
+          typeof (actor as { LayerId?: unknown }).LayerId === 'string'
+        ) {
+          const rec = actor as { ZoneId: string; LayerId: string };
+          out[`${rec.ZoneId}+${rec.LayerId}`] = canonicalStringify(actor);
         }
       }
     }
@@ -147,13 +156,13 @@ async function collectParallax(dir: string): Promise<Record<string, string>> {
 async function collectTransitions(dir: string): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   try {
-    const list = await readJson<Array<{ Id?: string } & Record<string, unknown>>>(
+    const list = await readJson<unknown[]>(
       join(dir, 'actors', 'transitions.json'),
     );
     if (Array.isArray(list)) {
       for (const t of list) {
-        if (typeof t.Id === 'string') {
-          out[t.Id] = canonicalStringify(t);
+        if (t !== null && typeof t === 'object' && typeof (t as { Id?: unknown }).Id === 'string') {
+          out[(t as { Id: string }).Id] = canonicalStringify(t);
         }
       }
     }
@@ -166,13 +175,13 @@ async function collectTransitions(dir: string): Promise<Record<string, string>> 
 async function collectSpawns(dir: string): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   try {
-    const list = await readJson<Array<{ Id?: string } & Record<string, unknown>>>(
+    const list = await readJson<unknown[]>(
       join(dir, 'actors', 'spawns.json'),
     );
     if (Array.isArray(list)) {
       for (const s of list) {
-        if (typeof s.Id === 'string') {
-          out[s.Id] = canonicalStringify(s);
+        if (s !== null && typeof s === 'object' && typeof (s as { Id?: unknown }).Id === 'string') {
+          out[(s as { Id: string }).Id] = canonicalStringify(s);
         }
       }
     }
@@ -194,12 +203,24 @@ export async function diffPacks(prevDir: string, newDir: string): Promise<PackDi
       hint: `Check that ${prevDir} is a pack directory (contains pack.json).`,
     };
   }
+  if (!prevMeta || typeof prevMeta !== 'object' || Array.isArray(prevMeta)) {
+    return {
+      error: `pack.json at ${prevDir} is not a JSON object — is this a world-forge Unreal pack?`,
+      hint: `Re-export ${prevDir} from the editor or CLI to regenerate a well-formed pack.`,
+    };
+  }
   try {
     nextMeta = await readJson<UnrealPackMeta>(join(newDir, 'pack.json'));
   } catch (err) {
     return {
       error: `Cannot read pack.json at ${newDir}: ${err instanceof Error ? err.message : String(err)}`,
       hint: `Check that ${newDir} is a pack directory (contains pack.json).`,
+    };
+  }
+  if (!nextMeta || typeof nextMeta !== 'object' || Array.isArray(nextMeta)) {
+    return {
+      error: `pack.json at ${newDir} is not a JSON object — is this a world-forge Unreal pack?`,
+      hint: `Re-export ${newDir} from the editor or CLI to regenerate a well-formed pack.`,
     };
   }
 

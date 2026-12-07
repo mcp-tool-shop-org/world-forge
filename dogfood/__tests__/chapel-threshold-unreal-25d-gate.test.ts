@@ -9,64 +9,24 @@
 // manifest on a clean chapel 2.5D run.
 
 import { describe, it, expect, beforeAll } from 'vitest';
-import { execFile } from 'node:child_process';
 import { access, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { ensureDogfoodPrereqs, runTsxScript } from './tsx-runner.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-const REPO_ROOT = resolve(__dirname, '../..');
 const SCRIPT_PATH = resolve(__dirname, '../chapel-threshold-unreal.ts');
-const SCHEMA_DIST = resolve(REPO_ROOT, 'packages/schema/dist/index.js');
 const OUT_DIR = resolve(__dirname, '../output/unreal');
 
 beforeAll(async () => {
-    try {
-        await access(SCHEMA_DIST);
-    } catch {
-        throw new Error(
-            `${SCHEMA_DIST} not found. Run "npm run build" first — ` +
-            `chapel-threshold-unreal.ts imports @world-forge/export-unreal which ` +
-            `transitively needs @world-forge/schema's built output.`,
-        );
-    }
-    await new Promise<void>((resolvePromise, reject) => {
-        execFile('npx', ['--no-install', 'tsx', '--version'], { shell: true, timeout: 15_000 }, (error) => {
-            if (error) {
-                reject(new Error(
-                    'tsx is not available via `npx --no-install tsx`. ' +
-                    'This suite spawns `npx tsx dogfood/chapel-threshold-unreal.ts`.',
-                ));
-            } else {
-                resolvePromise();
-            }
-        });
-    });
+    await ensureDogfoodPrereqs(
+        `chapel-threshold-unreal.ts imports @world-forge/export-unreal which transitively needs @world-forge/schema's built output.`,
+    );
 }, 20_000);
 
 function runScript(extraEnv: Record<string, string> = {}): Promise<{ code: number; stdout: string; stderr: string }> {
-    return new Promise((resolvePromise) => {
-        execFile(
-            'npx',
-            ['tsx', SCRIPT_PATH],
-            {
-                cwd: REPO_ROOT,
-                shell: true,
-                timeout: 60_000,
-                maxBuffer: 20 * 1024 * 1024,
-                env: { ...process.env, ...extraEnv },
-            },
-            (error, stdout, stderr) => {
-                const code = error
-                    ? (typeof (error as NodeJS.ErrnoException & { code?: unknown }).code === 'number'
-                        ? (error as unknown as { code: number }).code
-                        : 1)
-                    : 0;
-                resolvePromise({ code, stdout: String(stdout), stderr: String(stderr) });
-            },
-        );
-    });
+    return runTsxScript(SCRIPT_PATH, extraEnv);
 }
 
 describe('chapel-threshold-unreal.ts 2.5D gate (F-4641d61e)', () => {
@@ -77,11 +37,18 @@ describe('chapel-threshold-unreal.ts 2.5D gate (F-4641d61e)', () => {
         expect(stdout).toContain('✓ zone_0_parallax_survives');
         expect(code).toBe(0);
 
-        // F-43c9fbfa: CLI-layout sidecars must land on disk after a clean 2.5D run.
+        // F-43c9fbfa / F-225c7e6a: full v1.3 CLI-layout sidecars must land on disk after a clean 2.5D run.
         const parallaxPath = resolve(OUT_DIR, 'actors', 'parallax-manifest.json');
         const transitionsPath = resolve(OUT_DIR, 'actors', 'transitions.json');
         await access(parallaxPath);
         await access(transitionsPath);
+        for (const sidecar of ['strata.json', 'tiles.json', 'props.json', 'hazards.json', 'spawns.json']) {
+            const sidecarPath = resolve(OUT_DIR, 'actors', sidecar);
+            await access(sidecarPath);
+            const parsed = JSON.parse(await readFile(sidecarPath, 'utf-8')) as unknown;
+            expect(parsed).not.toBeNull();
+            expect(typeof parsed).toBe('object');
+        }
         const parallax = JSON.parse(await readFile(parallaxPath, 'utf-8')) as { Actors?: unknown[] };
         expect(Array.isArray(parallax.Actors)).toBe(true);
         expect(parallax.Actors!.length).toBeGreaterThan(0);

@@ -20,7 +20,7 @@
 import type { WorldProject } from '@world-forge/schema';
 import { formatDroppedIdentities, type FidelityEntry } from './fidelity.js';
 import { resolveTileSize, type GodotVec2 } from './coordinate-transform.js';
-import { sanitizeNodeName } from './node-naming.js';
+import { uniqueSiblingName } from './node-naming.js';
 
 /** z_index units between adjacent strata. order=-1 → -100, order=+1 → +100. */
 export const STRATUM_Z_BAND = 100;
@@ -72,12 +72,7 @@ export function convertStrata(project: WorldProject): ConvertStrataResult {
     }
 
     const seen = new Map<string, number>();
-    const uniqueName = (base: string): string => {
-        const safe = sanitizeNodeName(base) || 'Node';
-        const n = seen.get(safe) ?? 0;
-        seen.set(safe, n + 1);
-        return n === 0 ? safe : `${safe}_${n + 1}`;
-    };
+    const uniqueName = (base: string): string => uniqueSiblingName(seen, base, 'Node');
 
     const bandById = new Map<string, number>();
     const strata: GodotStratum[] = strataIn.map((s) => {

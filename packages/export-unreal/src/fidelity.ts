@@ -66,7 +66,7 @@ export interface FidelityReport {
 
 export function summarizeFidelity(
   entries: FidelityEntry[],
-  options?: { droppedEntityCount?: number },
+  options?: { droppedEntityCount?: number; incomplete?: boolean },
 ): FidelitySummary {
   let lossless = 0;
   let approximated = 0;
@@ -96,14 +96,14 @@ export function summarizeFidelity(
     dropped,
     losslessPercent: total === 0 ? 100 : Math.round((lossless / total) * 100),
     byDomain,
-    incomplete: droppedEntityCount > 0,
+    incomplete: options?.incomplete === true || droppedEntityCount > 0,
     droppedEntityCount,
   };
 }
 
 export function buildFidelityReport(
   entries: FidelityEntry[],
-  options?: { droppedEntityCount?: number },
+  options?: { droppedEntityCount?: number; incomplete?: boolean },
 ): FidelityReport {
   return { entries, summary: summarizeFidelity(entries, options) };
 }

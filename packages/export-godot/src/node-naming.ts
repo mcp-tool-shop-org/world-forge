@@ -62,9 +62,17 @@ export function sanitizeNodeName(name: string): string {
  */
 export function uniqueSiblingName(seen: Map<string, number>, raw: string, fallback: string): string {
     const safe = sanitizeNodeName(raw) || fallback;
-    const n = seen.get(safe) ?? 0;
-    seen.set(safe, n + 1);
-    return n === 0 ? safe : `${safe}_${n + 1}`;
+    let candidate = safe;
+    let suffix = seen.get(safe) ?? 1;
+    while (seen.has(candidate)) {
+        suffix++;
+        candidate = `${safe}_${suffix}`;
+    }
+    if (candidate !== safe) {
+        seen.set(safe, suffix);
+    }
+    seen.set(candidate, 1);
+    return candidate;
 }
 
 /**
