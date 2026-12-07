@@ -1,22 +1,14 @@
 # world-forge: how it works
 
-Mapped at 2026-12-07 from commit 30e86f7 by Atlas 1.28.0.
+Mapped at 2026-12-07 from commit d153792 by Atlas 1.28.0.
 
 ## What this is
 
 15 parts, mostly TypeScript (579 files), JavaScript (6), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 13 doors; the busiest is CI, which reaches 11 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot and world-forge-export-unreal. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/renderer-2d and @world-forge/schema.
 
-## What changed since 2026-12-07 (82a6e7a)
+## What changed since 2026-12-07 (30e86f7)
 
-- CI now also runs dogfood/__tests__/multi-mode-proof.test.ts, packages/editor/vite.config.ts, packages/export-ai-rpg/src/__tests__/watch.test.ts and 1 more.
-- CI now also checks dogfood/multi-mode-export-proof.ts.
-- CI no longer runs packages/editor/src/__tests__/, packages/editor/src/kits/bundle-migrate.test.ts, packages/editor/src/kits/kit-store-persist.test.ts and 4 more.
-- And 8 more changes to doors.
-- dogfood/output is now also written by dogfood/multi-mode-export-proof.ts.
-- dogfood/output/multi-mode is now written by dogfood/multi-mode-export-proof.ts.
-- dogfood/output/multi-mode/* is now written by dogfood/multi-mode-export-proof.ts.
-- And 19 more new writers and readers of places.
-- 26 files added and 65 changed content, across 13 parts.
+Nothing structural changed since 2026-12-07; 17 files changed content.
 
 ## What comes in
 

@@ -38,8 +38,8 @@ function runValidatePackManifest(
 }
 
 describe('F-6d4ede4b: @world-forge/editor tarball pack gate & multi-mode proof registration', () => {
-  it('preserves SCHEMA_VERSION = 5.0.0 for v5.x compatibility', () => {
-    expect(SCHEMA_VERSION).toBe('5.0.0');
+  it('preserves v5.x major schema compatibility aligned with lockstep release version', () => {
+    expect(SCHEMA_VERSION).toMatch(/^5\.\d+\.\d+$/);
   });
 
   it('passes @world-forge/editor when dist/index.html, dist/assets/*.js, bin/world-forge-editor.mjs, README.md, and LICENSE are present without bloat', () => {

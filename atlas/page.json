@@ -92,93 +92,26 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 26,
+      "added": 0,
       "assigned": 0,
-      "changed": 65,
+      "changed": 17,
       "moved": 0,
-      "parts": 13,
+      "parts": 9,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "door",
-        "sentence": "CI now also runs dogfood/__tests__/multi-mode-proof.test.ts, packages/editor/vite.config.ts, packages/export-ai-rpg/src/__tests__/watch.test.ts and 1 more.",
-        "subjects": [
-          ".github/workflows/ci.yml",
-          "dogfood/__tests__/multi-mode-proof.test.ts",
-          "packages/editor/vite.config.ts",
-          "packages/export-ai-rpg/src/__tests__/watch.test.ts",
-          "packages/schema/src/__tests__/wave18-pack-and-proofs.test.ts"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "CI now also checks dogfood/multi-mode-export-proof.ts.",
-        "subjects": [
-          ".github/workflows/ci.yml",
-          "dogfood/multi-mode-export-proof.ts"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "CI no longer runs packages/editor/src/__tests__/, packages/editor/src/kits/bundle-migrate.test.ts, packages/editor/src/kits/kit-store-persist.test.ts and 4 more.",
-        "subjects": [
-          ".github/workflows/ci.yml",
-          "packages/editor/src/__tests__/",
-          "packages/editor/src/kits/bundle-migrate.test.ts",
-          "packages/editor/src/kits/kit-store-persist.test.ts",
-          "packages/editor/src/modal-guards.test.ts",
-          "packages/editor/src/panels/__tests__/",
-          "packages/editor/src/presets/preset-store-persist.test.ts",
-          "packages/editor/src/speed-panel-actions.test.ts"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "And 8 more changes to doors.",
-        "subjects": []
-      },
-      {
-        "kind": "landing",
-        "sentence": "dogfood/output is now also written by dogfood/multi-mode-export-proof.ts.",
-        "subjects": [
-          "dogfood/output",
-          "dogfood/multi-mode-export-proof.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "dogfood/output/multi-mode is now written by dogfood/multi-mode-export-proof.ts.",
-        "subjects": [
-          "dogfood/output/multi-mode",
-          "dogfood/multi-mode-export-proof.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "dogfood/output/multi-mode/* is now written by dogfood/multi-mode-export-proof.ts.",
-        "subjects": [
-          "dogfood/output/multi-mode/*",
-          "dogfood/multi-mode-export-proof.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "And 19 more new writers and readers of places.",
-        "subjects": []
-      },
-      {
         "kind": "counts",
-        "sentence": "26 files added and 65 changed content, across 13 parts.",
+        "sentence": "Nothing structural changed since 2026-12-07; 17 files changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "82a6e7af777bcd3e6669c7c679de20161e666369",
-      "generatedAt": "2026-12-07T16:14:03.539Z"
+      "commit": "30e86f741802c6a5fb4f5badf971e202e673c9cb",
+      "generatedAt": "2026-12-07T17:19:26.801Z"
     },
-    "unchanged": false
+    "unchanged": true
   },
   "changesTogether": [
     {
@@ -263,7 +196,7 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 18 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 6,
-  "commit": "30e86f741802c6a5fb4f5badf971e202e673c9cb",
+  "commit": "d153792bf4ff187e25c1c8a2e5cf47f33ae13549",
   "defaultBranch": "main",
   "derived": "15 parts, mostly TypeScript (579 files), JavaScript (6), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 13 doors; the busiest is CI, which reaches 11 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot and world-forge-export-unreal. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
@@ -1207,7 +1140,7 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-07T17:19:26.801Z",
+  "generatedAt": "2026-12-07T17:37:50.146Z",
   "limits": [
     "12 imports could not be resolved: `dogfood/__tests__/dogfood-runner-exit-codes.test.ts` loads `@ai-rpg-engine/content-schema` when it is installed, which is not declared; `dogfood/export-stage-fixture.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/godot-smoke/smoke_load_world.gd` imports `res://world.tscn`; and 9 more.",
     "20 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 17 more), so what they import is not known.",
