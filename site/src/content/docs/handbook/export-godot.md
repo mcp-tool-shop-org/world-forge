@@ -65,8 +65,11 @@ generated scene, from zone collision to the cellar's underground `z_index` band)
 ```bash
 npx world-forge-export-godot project.json --out ./GodotPack
 npx world-forge-export-godot project.json --validate-only
+npx world-forge-export-godot project.json --out ./GodotPack --include-world-tscn
 npx world-forge-export-godot project.json --out ./GodotPack --no-world-tscn
 ```
+
+`--include-world-tscn` emits `world.tscn` (the default); `--no-world-tscn` skips `.tscn` generation while still writing `pack.json`, `.tres` resources, and `project.godot`.
 
 `--out` writes a **loadable Godot 4 project root** (File → Open Project):
 
@@ -77,6 +80,7 @@ npx world-forge-export-godot project.json --out ./GodotPack --no-world-tscn
 | `world_data/` | stamped `.tres` bodies (zones, items, dialogues, …) |
 | `assets/` | copied authored textures (tilesets / sprites / props); URI paths warn and are skipped |
 | `scripts/player.gd` | `CharacterBody2D` move script for the player pawn |
+| `scripts/world_runtime.gd` | `Node` script that connects `wf_hazards` `Area2D` `body_entered` signals and reads hazard/gate metadata |
 | `pack.json` / `fidelity.json` | data pack + lossless / approximated / dropped report |
 
 `--out` requires a path that does not start with `-`. Exit 1 on validation or write failure, with path + message + a fix hint.

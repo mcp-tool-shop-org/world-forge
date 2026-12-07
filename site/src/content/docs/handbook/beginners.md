@@ -120,7 +120,7 @@ The canvas is your main workspace. Use these controls to navigate:
 | Fit all content | Click **Fit** in viewport controls |
 | Reset view | Click **Reset** in viewport controls |
 
-The starter kit comes with 4 zones already connected. Click a zone to select it -- you will see its properties in the right sidebar.
+The starter kit comes with 4 zones already connected. Starting from a kit opens the **Guide** tab in the right sidebar, so single-clicking a zone selects it while keeping the **Guide** tab open — double-click a zone, press **Enter** with it selected, or switch to the **Map** tab to inspect and edit its properties.
 
 ### Step 3: Paint a new zone
 
@@ -142,7 +142,7 @@ Select the **Spawn** tool. Click on a zone to place a spawn point. Mark one spaw
 
 Open the **Review** tab to check your project's health. The health banner shows one of four states: Ready (green), Healthy (green), Degraded (amber), or Blocked (red). Fix any blocking validation errors shown in the Issues tab.
 
-When the project is Ready or Healthy, click **Export** to open the Export modal. The per-target readiness box shows the worst state across the three targets (AI RPG Engine, Unreal Engine 5, and Godot 4): red when blocked (listing blockers), amber when ready with advisories such as encounter-type translations/drops, missing entity placements, no connections on multi-zone projects, no player template, or missing UE5 elevation or parallax settings (listing each advisory), and green when ready with nothing to report. Expand **Target Options** to configure engine-specific settings, then click the appropriate download button. Post-export receipts show file size, counts, and fidelity details.
+When the project is Ready or Healthy, click **Export** to open the Export modal. The per-target readiness box shows the worst state across the three targets (AI RPG Engine, Unreal Engine 5, and Godot 4): red when blocked (listing AI RPG blockers such as unmapped encounter types or unresolved dialogue speakers, or structural validation errors), amber when ready with advisories such as encounter-type translations/drops, missing entity placements, no connections on multi-zone projects, no player template, or missing UE5 elevation or parallax settings (listing each advisory), and green when ready with nothing to report. Expand **Target Options** to configure engine-specific settings, then click the appropriate download button. Post-export receipts show file size, counts, and fidelity details.
 
 ## 6. Common Pitfalls
 
@@ -181,7 +181,7 @@ When the project is Ready or Healthy, click **Export** to open the Export modal.
 | **Zone** | A rectangular area on the canvas representing a distinct location (room, territory, sector) with spatial coordinates and environmental properties. |
 
 :::tip[Accessibility]
-World Forge supports keyboard-driven navigation, tool switching (V/Z/C/E/L/S), object-tree selection, validation, review, import, export, and modal workflows. Spatial canvas operations such as placement, box-select, resize, drawing connections, and panning remain pointer-based.
+World Forge supports keyboard-driven navigation, tool switching (V/Z/C/E/L/S/T/O/N/I), object-tree selection, validation, review, import, export, and modal workflows. Spatial canvas operations such as placement, box-select, resize, drawing connections, and panning remain pointer-based.
 :::
 
 ## 8. Where to Go Next

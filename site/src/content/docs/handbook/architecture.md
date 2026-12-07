@@ -73,7 +73,7 @@ Bidirectional conversion between `WorldProject` and ai-rpg-engine's `ContentPack
 
 **Export** — 9 converters transform WorldProject domains into engine types. `exportToEngine()` orchestrates validation, conversion, manifest generation, and warning collection. A CLI tool (`world-forge-export`) wraps the pipeline.
 
-**Import** — 8 reverse converters reconstruct a WorldProject from exported JSON. `importProject()` auto-detects the format (WorldProject, ExportResult, or ContentPack) and orchestrates all converters. `inferMode()` recovers the authoring mode from connection kinds and grid area when importing pre-mode projects.
+**Import** — 10 reverse converters reconstruct a WorldProject from exported JSON. `importProject()` auto-detects the format (`WorldProject`, `ExportResult`, `ContentPack`, or `ProjectBundle`) and orchestrates all converters. `inferMode()` recovers the authoring mode from connection kinds and grid area when importing pre-mode projects.
 
 **Fidelity** — every import produces a structured `FidelityReport` tracking what was lossless, approximated, or dropped. Each entry has a domain, severity, and machine-stable reason key.
 
@@ -92,7 +92,7 @@ PixiJS-based 2D renderer with six sub-renderers:
 
 ## @world-forge/editor
 
-React 19 + Vite web app. State management with Zustand, supporting undo/redo (10-deep stack with action labels), auto-save (30s throttle, 3-version recovery), clipboard (copy/paste with ID remapping), and per-object visibility (localStorage-persisted). **Authoring modes** (dungeon/district/world/ocean/space/interior/wilderness) adapt grid defaults, connection vocabulary, object creation defaults (connection kind, entity role, encounter type, zone naming), preset filtering, guide text, and advisory validation to the world's scale. Canvas features include minimap overlay, viewport culling, connection preview lines, right-click context menu, performance stats, and dark/light theme toggle. Tools: select, zone-paint, connection, entity-place, encounter-place, landmark, spawn. Workspace tabs: Map, Objects, Player, Builds, Trees, Dialogue, Presets, Assets, Issues, Deps, Review, Guide, plus conditional Import (fidelity report) and Diff (semantic change tracking) tabs after importing a project.
+React 19 + Vite web app. State management with Zustand, supporting undo/redo (100-deep stack with action labels), auto-save (30s throttle, 3-version recovery), clipboard (copy/paste with ID remapping), and per-object visibility (localStorage-persisted). **Authoring modes** (dungeon/district/world/ocean/space/interior/wilderness) adapt grid defaults, connection vocabulary, object creation defaults (connection kind, entity role, encounter type, zone naming), preset filtering, guide text, and advisory validation to the world's scale. Canvas features include minimap overlay, viewport culling, connection preview lines, right-click context menu, performance stats, and dark/light theme toggle. Tools: select, zone-paint, connection, entity-place, landmark, spawn, tile-paint, prop-place, encounter-place, item-place. Workspace tabs: Map, Player, Builds, Trees, Dialogue, Objects, Presets, Assets, Issues, Deps, Review, Guide, plus conditional Import (fidelity report) and Diff (semantic change tracking) tabs after importing a project.
 
 Key editor modules:
 
@@ -107,12 +107,12 @@ Key editor modules:
 - **snap.ts** — pure snap computation for object-to-object snapping during drag and resize (edge/center matching, guide line generation)
 - **resize-handles.ts** — pure math for zone resize handles (8 handles per zone, axis-aware resizing, min-size clamping, screen-space hit detection)
 - **connection-lines.ts** — pure math for connection routing, edge anchoring (ray-rect intersection), line-segment hit-testing, kind-based visual styles (all 12 connection kinds with distinct colors and dash patterns), and display labels
-- **hotkeys.ts** — centralized keyboard shortcut registry with 13 bindings, `matchHotkey()` and `dispatchHotkey()` with input-field safety guard
+- **hotkeys.ts** — centralized keyboard shortcut registry with 29 bindings, `matchHotkey()` and `dispatchHotkey()` with input-field safety guard
 - **PresetBrowser** — preset library UI with Region/Encounter sub-tabs, merge/overwrite mode, save-from-current, built-in protection
 - **mode-profiles.ts** — `ModeProfile` interface and `MODE_PROFILES` record with grid defaults, connection kinds, zone tag suggestions, guide overrides (district, zone, spawn, player, npc), encounter types, default entity role, zone name pattern, and mode tip per authoring mode; `getModeProfile(mode)` with dungeon fallback; `getDefaultConnectionKind(mode)` returns the mode's primary connection kind
 - **presets/** — preset type definitions (`RegionPreset`, `EncounterPreset` with `modes?: AuthoringMode[]`), built-in presets (9 region, 10 encounter: 3 universal + 7 mode-specific), `filterPresetsByMode()`, Zustand + localStorage preset store
 - **kits/** — `StarterKit` type with multi-mode support, preset refs, guide hints, tags; 7 built-in kits wrapping mode starters; `useKitStore` (Zustand + localStorage CRUD with built-in protection); `filterKitsByMode()`; `validateKit()` with errors + warnings; barrel export via `index.ts`
-- **templates/** — genre starters, mode starter templates (7 hand-built projects, one per mode, derived from `BUILTIN_KITS`), sample worlds (6 intermediate), `ModeStarter` interface, `MODE_STARTERS` array, `createProjectFromModeStarter()` factory
+- **templates/** — genre starters, mode starter templates (7 hand-built projects, one per mode, derived from `BUILTIN_KITS`), sample worlds (9 total: 1 minimal, 7 intermediate, 1 rich), `ModeStarter` interface, `MODE_STARTERS` array, `createProjectFromModeStarter()` factory
 - **SpeedPanel** — double-right-click floating command palette with context-aware actions, pinnable favorites (reorder), recent actions, custom groups, lightweight macros, edit mode for CRUD, search filtering
 - **speed-panel-actions.ts** — action registry with `SpeedPanelAction` interface (including `macroSafe` and `modeSuggested`), group/macro types, and `filterActions()` returning 6-section `FilteredActions` (pinned, groups, recents, macros, modeSuggested, contextual)
 - **speed-panel-execute.ts** — extracted `executeAction()` and `executeMacro()` pure functions with `ExecuteStores` interface for testability
@@ -124,7 +124,7 @@ The editor uses a three-layer design system:
 
 1. **`theme.css`** — ~85 CSS custom properties (backgrounds, text, semantic colors, borders, spacing, shadows, typography, z-index, layout, transitions). Imported once in `main.tsx`
 2. **`styles.ts`** — ~27 reusable `CSSProperties` objects (`panelShell`, `buttonBase`, `buttonAccent`, `inputBase`, `overlayBackdrop`, `modalCard()`, etc.) that reference the CSS variables
-3. **`ModalFrame.tsx`** — shared modal shell (backdrop + card + title + close button) used by all 7 modals
+3. **`ModalFrame.tsx`** — shared modal shell (backdrop + card + title + close button) used by all 8 modals
 
 Panel components in `shared.tsx` (`PanelHeader`, `ConfirmButton`, `EmptyState`, `useFocusHighlight`) consume style primitives from `styles.ts`. All consumer files import styles from `styles.ts`, not from component files.
 
