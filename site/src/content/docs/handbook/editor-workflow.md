@@ -866,40 +866,43 @@ Both files include a generation timestamp and the project name in the filename (
 
 ## §22 Accessibility
 
-World Forge supports keyboard-driven navigation, tool switching, object-tree selection, validation, review, import, export, and modal workflows. Spatial canvas operations such as placement, box-select, resize, drawing connections, and panning remain pointer-based.
+World Forge supports keyboard-driven navigation, tool switching, WAI-ARIA panel tabs, object-tree selection, validation, review, import, export, Speed Panel / spatial picking, and modal workflows. Spatial canvas operations such as grid coordinate placement, drag box-select, handle resize, freehand connection drawing, and panning remain pointer-based. See [Accessibility](/world-forge/handbook/accessibility/) for the full contract.
 
 ### Keyboard-Accessible
 
 | Area | How |
 |------|-----|
-| Tool switching | V, Z, C, E, L, S, T, O, N, I (bare keys, input-safe) |
-| Object selection | Ctrl+K search → Enter; Object tree → Tab + Enter/Space |
-| Nudge/move | Arrow keys (Shift = 5×) |
-| Duplicate/delete | Ctrl+D, Del/Backspace |
-| Open details | Enter |
-| Presets | P / Shift+P |
-| Speed Panel | Q (configurable) to open at pointer or selection/canvas center; Esc to close |
-| Modals | Focus trap, Escape to close, Tab cycles within |
-| Export/import | Tab to buttons, Enter to execute |
-| Validation/issues | Tab through issue list |
+| Tool switching | `V`, `Z`, `C`, `E`, `L`, `S`, `T`, `O`, `N`, `I` (bare keys, input/modal-safe) |
+| Object selection | `Ctrl+K` SearchOverlay → `Enter`; Object List → `Tab` + `Enter`/`Space` |
+| Nudge/move | `Arrow` keys (`Shift` = 5×) |
+| Duplicate/delete | `Ctrl+D`, `Del`/`Backspace` |
+| Open details | `Enter` |
+| Presets | `P` / `Shift+P` |
+| Speed Panel | `Q` (configurable) to open at pointer or selection/canvas center; `ArrowUp`/`ArrowDown`, `Alt+1`..`5`, `Tab` inline scalar / `ArrowLeft`/`ArrowRight` scope chips; `Esc` to close |
+| Canvas context menu | `Shift+F10` / `ContextMenu` key (or right-click): `role="menu"` with `ArrowUp`/`ArrowDown`/`Home`/`End` and `Esc` focus return |
+| Right-sidebar tabs | `role="tablist"` with roving `tabIndex` and `ArrowLeft` / `ArrowRight` / `Home` / `End` switching |
+| Modals | All 8 `ModalFrame` dialogs + `SearchOverlay` trap `Tab` focus, block canvas hotkeys underneath, and close on `Escape` |
+| Spatial picking HUD | `Tab` cycles connection kind, `Enter` confirms merge (`2+` zones), `Esc` cancels, and `wf-sp-pick-search` provides keyboard type-ahead zone picking |
+| Export/import | `Tab` to controls, `Enter`/`Space` to execute (`Space`-pan never hijacks focused buttons, tabs, links, or menuitems) |
+| Validation/issues | `Tab` through issue list; status-bar issue button jumps directly to the Issues tab |
 
 ### Pointer-Dependent (by design)
 
-| Operation | Why |
-|-----------|-----|
-| Object placement | Zone painting, entity/landmark/spawn placement require click coordinates on the canvas grid |
-| Box-select | Drag rectangle to multi-select (workaround: Ctrl+A, Ctrl+K, or object tree) |
-| Zone resizing | Drag resize handles |
-| Connection drawing | Click source zone → click target zone |
-| Canvas panning | Mouse wheel, spacebar+drag, or right-click drag |
+| Operation | Keyboard Alternative / Notes |
+|-----------|------------------------------|
+| Object placement | Click coordinates on the canvas grid (tools switch via keyboard) |
+| Box-select | `Ctrl+A`, `Ctrl+K` SearchOverlay, or Object List tree |
+| Zone resizing | Edit `gridX`, `gridY`, `gridWidth`, and `gridHeight` in Zone Properties |
+| Connection drawing | `C` tool or Speed Panel **Connect From Here** + off-screen zone type-ahead selector (`wf-sp-pick-search`) |
+| Canvas panning | Wheel, Space+drag (canvas-focus guarded), or right-click drag; Object List / `Ctrl+K` auto-frame |
 
-### Screen Reader Support
+### Screen Reader & Assistive Support
 
-- All modals use `role="dialog"`, `aria-modal="true"`, and `aria-label`
-- Icon-only buttons carry `aria-label`
-- Unsaved-changes indicator has `role="status"` and `aria-label="Unsaved changes"`
-- Toast notifications use `role="status"`
-- Canvas has `role="img"` with `aria-label="World map canvas"`
+- **8 `ModalFrame` dialogs + `SearchOverlay`:** Export, Import Project, New Project (Template Manager), Save as Template, Save as Starter Kit, Options, Edit Kit, Import Starter Kit, and SearchOverlay all use `role="dialog"`, `aria-modal="true"`, `aria-label`, focus trapping, and `Escape` dismissal (`SearchOverlay` adds an inner `role="combobox"` + `role="listbox"`).
+- **Dual Toast live-region policy:** `info` and `success` toasts use `role="status"` + `aria-live="polite"`, while `warning` and `error` toasts use `role="alert"` + `aria-live="assertive"` (`error` toasts stay sticky with `durationMs: 0` and an explicit **Dismiss notification** button).
+- **Status & recovery banners:** Unsaved-changes indicator (`role="status"`), file-reading banner (`role="status"` / `polite`), crash-recovery rescue / autosave oversize / autosave error / file error banners (`role="alert"` / `assertive`), and scoped/root `ErrorBoundary` recovery alerts (`role="alert"` with **Download Project Backup (.json)**).
+- **WAI-ARIA tabs, menus & Speed Panel:** Right-sidebar `tablist`/`tabpanel`, Save split menu (`aria-haspopup="menu"`, `role="menu"`, `role="menuitem"`), Canvas `Shift+F10` context menu, Speed Panel `wf-sp-live-region` polite announcer, scope chips (`aria-pressed`), unavailable-row `aria-disabled="true"` reasons, and `wf-sp-pick-bar` spatial picking HUD (`role="region"` + `role="listbox"` + cursor badge).
+- **Canvas & controls:** Canvas uses `role="img"` with `aria-label="World map canvas"` and `tabIndex={0}`; icon-only and toolbar controls carry explicit `aria-label` attributes.
 
 ## §23 Advanced: External `ai-rpg-stage` Fixture Workflow
 

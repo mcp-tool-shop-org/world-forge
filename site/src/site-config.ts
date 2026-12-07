@@ -15,13 +15,13 @@ export const config: SiteConfig = {
   brandName: 'World Forge',
   repoUrl: REPO_URL,
   npmUrl: 'https://www.npmjs.com/package/@world-forge/schema',
-  footerText: 'MIT Licensed — built by <a href="https://mcp-tool-shop.github.io/" style="color:var(--color-muted);text-decoration:underline">MCP Tool Shop</a>',
+  footerText: 'MIT Licensed — built by <a href="https://mcp-tool-shop.github.io/" class="text-muted underline underline-offset-2 hover:text-body">MCP Tool Shop</a>',
 
   hero: {
     badge: `v${VERSION} — 2D / 2.5D World Authoring Studio`,
     headline: 'World Forge:',
     headlineAccent: 'Author. Validate. Export.',
-    description: 'Paint zones and tiles on a 2D canvas, define districts and factions, place entities, author towns (markets, buildings, hubs, strongholds), vertical strata, typed hazards, and party-gated zones — export a complete, engine-verified content pack for <a href="https://github.com/mcp-tool-shop-org/ai-rpg-engine" style="text-decoration:underline">ai-rpg-engine</a>, <a href="https://www.unrealengine.com/" style="text-decoration:underline">Unreal Engine 5</a>, or <a href="https://godotengine.org/" style="text-decoration:underline">Godot 4</a>.',
+    description: 'Paint zones and tiles on a 2D canvas, define districts and factions, place entities, author towns (markets, buildings, hubs, strongholds), vertical strata, typed hazards, and party-gated zones — export a complete, engine-verified content pack for <a href="https://github.com/mcp-tool-shop-org/ai-rpg-engine" class="underline underline-offset-2 hover:text-heading">ai-rpg-engine</a>, <a href="https://www.unrealengine.com/" class="underline underline-offset-2 hover:text-heading">Unreal Engine 5</a>, or <a href="https://godotengine.org/" class="underline underline-offset-2 hover:text-heading">Godot 4</a>.',
     primaryCta: { href: '#quickstart', label: 'Get Started' },
     secondaryCta: { href: `${BASE}/handbook/`, label: 'Read the Handbook' },
     previews: [

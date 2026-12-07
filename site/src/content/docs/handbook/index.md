@@ -7,7 +7,7 @@ sidebar:
 
 World Forge is a 2D / 2.5D world authoring studio that produces complete content packs for [ai-rpg-engine](https://github.com/mcp-tool-shop-org/ai-rpg-engine), [Unreal Engine 5](https://www.unrealengine.com/), and [Godot 4](https://godotengine.org/). You paint zones on a canvas, define districts and factions, place entities with stats and AI profiles, author branching dialogue trees, then export everything as a validated content pack ready for your engine of choice.
 
-![World Forge editor with the Chapel Threshold sample open and the Speed Panel showing actions for a zone](/world-forge/screenshots/editor-canvas.jpg)
+<img src="/world-forge/screenshots/editor-canvas.jpg" alt="World Forge editor with the Chapel Threshold sample open and the Speed Panel showing actions for a zone" width="1440" height="900" loading="lazy" decoding="async" />
 
 ## Three Peer Export Lanes
 
