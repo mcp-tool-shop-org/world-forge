@@ -73,8 +73,9 @@ export interface UnrealPackMeta {
  * v1.0.0 → v1.1.0 (UE-FT-007): optional `Signature` Meta field added.
  * v1.1.0 → v1.2.0: additive pack arrays for strata, tiles, props, hazards.
  * v1.2.0 → v1.3.0: additive Spawns[] PlayerStart locations (F-dd8da467).
+ * v1.3.0 → v1.4.0: additive HISM InstancingHints on Props/Tiles (UE-FT-006) + full-pack migrateUnrealPack (UE-FT-008).
  */
-export const UNREAL_PACK_FORMAT_VERSION = '1.3.0';
+export const UNREAL_PACK_FORMAT_VERSION = '1.4.0';
 
 export interface UnrealContentPack {
   Meta: UnrealPackMeta;
@@ -99,6 +100,15 @@ export interface UnrealContentPack {
   Spawns?: UnrealPlayerStart[];
 }
 
+export interface UnrealHismOptions {
+  /** Override minimum repeated prop placements per zone to emit prop InstancingHints (default: 2). */
+  propThreshold?: number;
+  /** Override minimum tiles per zone to emit tile HismClusters + InstancingHints (default: HISM_TILE_THRESHOLD = 50). */
+  tileThreshold?: number;
+  /** Set false to suppress additive InstancingHints on Props and Tiles manifests (default: true). */
+  enabled?: boolean;
+}
+
 export interface UnrealExportOptions {
   /** Override the default world scale (100 cm/tile). */
   tileSizeCm?: number;
@@ -108,6 +118,8 @@ export interface UnrealExportOptions {
    * pack unsigned for backward compatibility.
    */
   signing?: { algorithm: SigningAlgorithm };
+  /** UE-FT-006: configure additive HISM instancing hint thresholds for Props and Tiles. */
+  hism?: UnrealHismOptions;
 }
 
 export interface UnrealExportResult {
@@ -174,8 +186,14 @@ export function exportToUnreal(
     parallaxResult = convertParallax(project, tileSizeCm);
     transitionsResult = convertTransitions(project, tileSizeCm);
     strataResult = convertStrata(project, tileSizeCm);
-    tilesResult = convertTileLayers(project, tileSizeCm);
-    propsResult = convertProps(project, tileSizeCm);
+    tilesResult = convertTileLayers(project, tileSizeCm, {
+      hismThreshold: options?.hism?.tileThreshold,
+      emitInstancingHints: options?.hism?.enabled,
+    });
+    propsResult = convertProps(project, tileSizeCm, {
+      hismThreshold: options?.hism?.propThreshold,
+      emitInstancingHints: options?.hism?.enabled,
+    });
     hazardsResult = convertHazards(project, tileSizeCm);
     spawnsResult = convertSpawnPoints(project, tileSizeCm);
   } catch (err) {

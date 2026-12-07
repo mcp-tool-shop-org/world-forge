@@ -11,6 +11,7 @@ import { assignUniqueFilenames } from '../cli.js';
 import {
   convertSpawnPoints,
   importFromUnreal,
+  UNREAL_PACK_FORMAT_VERSION,
   type UnrealContentPack,
   type UnrealPlayerStart,
   type ConvertSpawnPointsResult,
@@ -649,7 +650,7 @@ describe('CLI: world-forge-export-unreal', () => {
       const verRes = await runCli([vFlag]);
       expect(verRes.code).toBe(0);
       expect(verRes.stdout).toMatch(/world-forge-export-unreal v\d+\.\d+\.\d+/);
-      expect(verRes.stdout).toContain('1.3.0');
+      expect(verRes.stdout).toContain(UNREAL_PACK_FORMAT_VERSION);
     }
 
     const eqDir = join(tmpDir, 'eq-export-out');
@@ -760,5 +761,36 @@ describe('CLI: world-forge-export-unreal', () => {
       throw new Error(`Expected clean UE project to pass --strict, got stdout:\n${strictOk.stdout}\nstderr:\n${strictOk.stderr}`);
     }
     expect(strictOk.code).toBe(0);
+  });
+
+  it('UE-FT-008: --verify exits 1 on unsupported major (2.0.0) or malformed FormatVersion even if signed', async () => {
+    const outDir = join(tmpDir, 'verify-major-out');
+    const exp = await runCli([validJsonPath, '--out', outDir, '--sign']);
+    expect(exp.code).toBe(0);
+
+    const { composeSignedMeta } = await import('../signing.js');
+    const packPath = join(outDir, 'pack.json');
+    const origMeta = JSON.parse(await readFile(packPath, 'utf-8'));
+
+    // Re-sign a 2.0.0 pack with valid payload hashes — --verify must STILL fail on major 2.0.0.
+    const v2Unsigned = { ...origMeta, FormatVersion: '2.0.0' };
+    delete v2Unsigned.Signature;
+    const v2Signed = composeSignedMeta(v2Unsigned, { files: origMeta.Signature.files });
+    await writeFile(packPath, JSON.stringify(v2Signed, null, 2));
+    const v2Verify = await runCli(['--verify', outDir]);
+    expect(v2Verify.code).toBe(1);
+    expect(v2Verify.stderr).toContain('2.0.0');
+    expect(v2Verify.stderr).toContain('incompatible');
+    expect(v2Verify.stderr).toContain('Hint:');
+
+    // Malformed FormatVersion
+    const badUnsigned = { ...origMeta, FormatVersion: 'not-semver' };
+    delete badUnsigned.Signature;
+    const badSigned = composeSignedMeta(badUnsigned, { files: origMeta.Signature.files });
+    await writeFile(packPath, JSON.stringify(badSigned, null, 2));
+    const badVerify = await runCli(['--verify', outDir]);
+    expect(badVerify.code).toBe(1);
+    expect(badVerify.stderr).toContain('malformed');
+    expect(badVerify.stderr).toContain('Hint:');
   });
 });

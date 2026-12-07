@@ -46,6 +46,7 @@ describe('F-36785d5f: browser entry import graph is free of Node builtins', () =
     expect(files.some((f) => f.endsWith('signing.ts'))).toBe(false);
     expect(files.some((f) => f.endsWith('summary.ts'))).toBe(false);
     expect(files.some((f) => f.endsWith('diff.ts'))).toBe(false);
+    expect(files.some((f) => f.endsWith('watch.ts'))).toBe(false);
     expect(files.some((f) => f.endsWith('cli.ts'))).toBe(false);
     for (const file of files) {
       const src = readFileSync(file, 'utf8');
@@ -66,5 +67,6 @@ describe('F-36785d5f: browser entry import graph is free of Node builtins', () =
     expect(src).not.toMatch(/from\s+['"]\.\/signing\.js['"]/);
     expect(src).not.toMatch(/from\s+['"]\.\/summary\.js['"]/);
     expect(src).not.toMatch(/from\s+['"]\.\/diff\.js['"]/);
+    expect(src).not.toMatch(/from\s+['"]\.\/watch\.js['"]/);
   });
 });

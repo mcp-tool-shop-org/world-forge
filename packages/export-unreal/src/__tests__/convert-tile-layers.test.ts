@@ -114,5 +114,35 @@ describe('convertTileLayers — HISM (UE-FT-006)', () => {
       { tileId: 'i-a', gridX: 0, gridY: 0 },
     ])], [{ id: 'z1', gridX: 0, gridY: 0, gridWidth: 10, gridHeight: 10 } as Zone]));
     expect(manifest.HismClusters).toEqual([]);
+    expect(manifest.InstancingHints).toEqual([]);
+  });
+
+  it('emits additive tile InstancingHints alongside HismClusters and respects configurable hismThreshold', () => {
+    const tiles = Array.from({ length: 6 }, (_, i) => ({
+      tileId: i < 4 ? 'i-a' : 'i-b',
+      gridX: i,
+      gridY: 0,
+    }));
+    const zone = { id: 'z-small', gridX: 0, gridY: 0, gridWidth: 10, gridHeight: 10 } as Zone;
+    const { manifest } = convertTileLayers(proj([imgTs], [layer(tiles)], [zone]), 100, { hismThreshold: 5 });
+    expect(manifest.HismClusters).toHaveLength(2);
+    expect(manifest.InstancingHints).toHaveLength(2);
+    expect(manifest.InstancingHints![0]).toMatchObject({
+      BatchKey: 'z-small:img:i-a',
+      ZoneId: 'z-small',
+      AssetId: 'i-a',
+      AssetKind: 'tile',
+      TilesetId: 'img',
+      ImagePath: 'tiles/town.png',
+      InstanceCount: 4,
+    });
+    expect(manifest.InstancingHints![0].InstanceTransforms).toHaveLength(4);
+
+    const optOut = convertTileLayers(proj([imgTs], [layer(tiles)], [zone]), 100, {
+      hismThreshold: 5,
+      emitInstancingHints: false,
+    });
+    expect(optOut.manifest.HismClusters).toHaveLength(2);
+    expect(optOut.manifest.InstancingHints).toBeUndefined();
   });
 });

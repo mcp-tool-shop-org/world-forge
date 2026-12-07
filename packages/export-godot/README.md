@@ -114,11 +114,14 @@ stay that way.
 npx @world-forge/export-godot --help
 npx world-forge-export-godot --version
 npx world-forge-export-godot project.json --out ./GodotPack
+npx world-forge-export-godot project.json --out ./GodotPack --watch
 npx world-forge-export-godot project.json --validate-only
 npx world-forge-export-godot project.json --out ./GodotPack --verbose
 npx world-forge-export-godot project.json --out ./GodotPack --warnings-only --strict
 npx world-forge-export-godot project.json --out ./GodotPack --no-world-tscn
 ```
+
+Use `--watch` to watch `project.json` (via its parent directory so atomic editor saves keep firing), debounce burst edits (`~120ms`), and write `--out` atomically (`world.tscn`, `project.godot`, and `pack.json` swapped last) while preserving the last-known-good project on transient syntax or validation errors. Incompatible with `--validate-only`, `--dry-run`, `--summary`, `--verify`, `--diff`, `--detailed`, and `--version`.
 
 `--out` (or `--out=<dir>`) requires a path that does not start with `-`. Writes a
 loadable Godot 4 project root: `project.godot` (`run/main_scene="res://world.tscn"`

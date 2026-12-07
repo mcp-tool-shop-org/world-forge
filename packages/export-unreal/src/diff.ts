@@ -13,12 +13,23 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { UnrealPackMeta } from './export.js';
+import { UNREAL_PACK_FORMAT_VERSION, type UnrealContentPack, type UnrealPackMeta } from './export.js';
+import { compareSemVer, parseSemVer, migrateUnrealPack, isMigrationError } from './migrations.js';
 
 export interface CategoryDiff {
   added: string[];
   removed: string[];
   changed: string[];
+}
+
+export interface FormatCompatibility {
+  compatible: boolean;
+  sameMajor: boolean;
+  relation: 'identical' | 'upgrade' | 'downgrade' | 'major-mismatch' | 'malformed';
+  prevSupported: boolean;
+  nextSupported: boolean;
+  migrationSteps?: Array<{ from: string; to: string }>;
+  warning?: string;
 }
 
 export interface PackDiff {
@@ -31,6 +42,7 @@ export interface PackDiff {
   transitions: CategoryDiff;
   spawns: CategoryDiff;
   formatVersion: { prev: string; next: string; changed: boolean };
+  formatCompatibility: FormatCompatibility;
   signature: { prev: boolean; next: boolean; changed: boolean };
 }
 
@@ -257,6 +269,7 @@ export async function diffPacks(prevDir: string, newDir: string): Promise<PackDi
   const nextFmt = nextMeta.FormatVersion;
   const prevSigned = !!prevMeta.Signature;
   const nextSigned = !!nextMeta.Signature;
+  const formatCompatibility = evaluateFormatCompatibility(prevMeta, nextMeta);
 
   return {
     prevDir,
@@ -268,7 +281,113 @@ export async function diffPacks(prevDir: string, newDir: string): Promise<PackDi
     transitions: categoryDiff(prevTransitions, nextTransitions),
     spawns: categoryDiff(prevSpawns, nextSpawns),
     formatVersion: { prev: prevFmt, next: nextFmt, changed: prevFmt !== nextFmt },
+    formatCompatibility,
     signature: { prev: prevSigned, next: nextSigned, changed: prevSigned !== nextSigned },
+  };
+}
+
+function minimalEnvelopeForDiff(meta: UnrealPackMeta): UnrealContentPack {
+  return {
+    Meta: meta,
+    Zones: [],
+    Districts: [],
+    Actors: { ByZone: {}, All: [], Dropped: [], Incomplete: false },
+    Connections: [],
+    WorldPartition: {
+      CellSizeCm: 12800,
+      CellsX: 1,
+      CellsY: 1,
+      ExtentCm: { WidthCm: 100, DepthCm: 100 },
+      SourceMode: 'dungeon',
+      TileSizeCm: meta.TileSizeCm ?? 100,
+    },
+    Parallax: { Actors: [] },
+    Transitions: [],
+    Strata: { Strata: [], Links: [] },
+    Tiles: { Layers: [], CollisionBoxes: [], HismClusters: [] },
+    Props: { Actors: [], CollisionBoxes: [] },
+    Hazards: { Volumes: [], Definitions: [] },
+    Spawns: [],
+  };
+}
+
+function evaluateFormatCompatibility(prevMeta: UnrealPackMeta, nextMeta: UnrealPackMeta): FormatCompatibility {
+  const prevFmt = prevMeta.FormatVersion;
+  const nextFmt = nextMeta.FormatVersion;
+  const prevSem = parseSemVer(prevFmt);
+  const nextSem = parseSemVer(nextFmt);
+
+  const prevCheck = migrateUnrealPack(minimalEnvelopeForDiff(prevMeta), UNREAL_PACK_FORMAT_VERSION);
+  const nextCheck = migrateUnrealPack(minimalEnvelopeForDiff(nextMeta), UNREAL_PACK_FORMAT_VERSION);
+  const prevSupported = !isMigrationError(prevCheck);
+  const nextSupported = !isMigrationError(nextCheck);
+
+  if (!prevSem || !nextSem) {
+    return {
+      compatible: false,
+      sameMajor: false,
+      relation: 'malformed',
+      prevSupported,
+      nextSupported,
+      warning: `Malformed FormatVersion detected (prev="${String(prevFmt)}", next="${String(nextFmt)}").`,
+    };
+  }
+
+  const cmp = compareSemVer(prevSem, nextSem);
+  if (!cmp.sameMajor) {
+    return {
+      compatible: false,
+      sameMajor: false,
+      relation: 'major-mismatch',
+      prevSupported,
+      nextSupported,
+      warning: `Incompatible major FormatVersion change: ${prevFmt} -> ${nextFmt} (cross-major packs cannot be compared or migrated safely).`,
+    };
+  }
+
+  const unsupportedNotes: string[] = [];
+  if (!prevSupported) unsupportedNotes.push(`prev ${prevFmt} is an unsupported major`);
+  if (!nextSupported) unsupportedNotes.push(`next ${nextFmt} is an unsupported major`);
+
+  if (cmp.cmp === 0) {
+    return {
+      compatible: prevSupported && nextSupported,
+      sameMajor: true,
+      relation: 'identical',
+      prevSupported,
+      nextSupported,
+      ...(unsupportedNotes.length > 0
+        ? { warning: `Unsupported major FormatVersion (${unsupportedNotes.join('; ')}; loader supports ${UNREAL_PACK_FORMAT_VERSION}).` }
+        : {}),
+    };
+  }
+
+  if (cmp.cmp < 0) {
+    const crossMig = migrateUnrealPack(minimalEnvelopeForDiff(prevMeta), nextFmt);
+    const migrationSteps = !isMigrationError(crossMig) ? crossMig.appliedSteps : undefined;
+    return {
+      compatible: prevSupported && nextSupported,
+      sameMajor: true,
+      relation: 'upgrade',
+      prevSupported,
+      nextSupported,
+      ...(migrationSteps && migrationSteps.length > 0 ? { migrationSteps } : {}),
+      ...(unsupportedNotes.length > 0
+        ? { warning: `Unsupported major FormatVersion (${unsupportedNotes.join('; ')}; loader supports ${UNREAL_PACK_FORMAT_VERSION}).` }
+        : {}),
+    };
+  }
+
+  return {
+    compatible: prevSupported && nextSupported,
+    sameMajor: true,
+    relation: 'downgrade',
+    prevSupported,
+    nextSupported,
+    warning:
+      unsupportedNotes.length > 0
+        ? `Incompatible FormatVersion downgrade ${prevFmt} -> ${nextFmt} (${unsupportedNotes.join('; ')}).`
+        : `FormatVersion downgraded from ${prevFmt} to ${nextFmt} — newer fields may be absent in target pack.`,
   };
 }
 
@@ -296,6 +415,16 @@ export function formatDiff(diff: PackDiff, detailed = false): string {
     lines.push(`FormatVersion: ${diff.formatVersion.prev} -> ${diff.formatVersion.next}`);
   } else {
     lines.push(`FormatVersion: ${diff.formatVersion.next} (unchanged)`);
+  }
+  if (diff.formatCompatibility.migrationSteps && diff.formatCompatibility.migrationSteps.length > 0) {
+    const chain = [
+      diff.formatCompatibility.migrationSteps[0].from,
+      ...diff.formatCompatibility.migrationSteps.map((s) => s.to),
+    ].join(' -> ');
+    lines.push(`FormatMigration: ${chain}`);
+  }
+  if (diff.formatCompatibility.warning) {
+    lines.push(`FormatWarning: ${diff.formatCompatibility.warning}`);
   }
 
   if (diff.signature.changed) {
