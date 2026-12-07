@@ -18,8 +18,9 @@ vi.mock('pixi.js', () => {
   class MockGraphics {
     x = 0;
     y = 0;
+    alpha?: number;
     rect(x?: number, y?: number) { if (x !== undefined) this.x = x; if (y !== undefined) this.y = y; return this; }
-    fill() { return this; }
+    fill(arg?: { alpha?: number }) { this.alpha = arg?.alpha; return this; }
     destroy(opts?: unknown) { destroyCalls.push({ kind: 'Graphics', opts }); }
   }
   return { Container: MockContainer, Graphics: MockGraphics };
@@ -279,5 +280,52 @@ describe('TileLayerRenderer', () => {
 
     renderer.destroy();
     expect(destroyCalls.filter((c) => c.kind === 'Container').length).toBe(1);
+  });
+
+  it('F-d7e0f28a: skips null/non-object entries, clamps opacity, guards NaN elevation, and attributes layer ids containing "::"', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const renderer = new TileLayerRenderer(32);
+    const tilesets = [
+      null as unknown as Tileset,
+      {
+        id: 'ts-1',
+        name: 'Mixed',
+        tileWidth: 32,
+        tileHeight: 32,
+        tiles: [
+          null as unknown as Tileset['tiles'][number],
+          { id: 'no-opacity', tilesetId: 'ts-1', row: 0, col: 0, tags: [], walkable: true } as unknown as Tileset['tiles'][number],
+          { id: 'over-opacity', tilesetId: 'ts-1', row: 0, col: 1, tags: [], walkable: true, opacity: 3.5 },
+        ],
+      },
+    ];
+    const layers = [
+      null as unknown as TileLayer,
+      {
+        id: 'floor::upper',
+        name: 'Upper',
+        zIndex: 0,
+        tiles: [
+          null as unknown as TileLayer['tiles'][number],
+          { tileId: 'no-opacity', gridX: 1, gridY: 2 },
+          { tileId: 'over-opacity', gridX: 2, gridY: 2 },
+          { tileId: 'stone::missing', gridX: 3, gridY: 2 },
+        ],
+      },
+    ];
+    renderer.update(layers, tilesets, [
+      { gridX: 0, gridY: 0, gridWidth: 8, gridHeight: 8, elevation: Number.NaN },
+    ]);
+
+    const layerContainer = renderer.container.children[0] as { children: Array<{ y: number; alpha?: number }> };
+    expect(layerContainer.children).toHaveLength(2);
+    expect(layerContainer.children[0].y).toBe(64);
+    expect(layerContainer.children[0].alpha).toBe(1);
+    expect(layerContainer.children[1].alpha).toBe(1);
+
+    expect(warnSpy).toHaveBeenCalledOnce();
+    const msg = String(warnSpy.mock.calls[0][0]);
+    expect(msg).toContain('layer "floor::upper" tileId "stone::missing" (1 placement)');
+    warnSpy.mockRestore();
   });
 });

@@ -78,16 +78,38 @@ export interface PresentationAdvisoryInput {
  *   7. floor key that is not a zones[].id
  *   8. duplicate occupancy[].id
  */
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function asObjectArray<T>(value: readonly T[] | undefined | null): T[] {
+  return Array.isArray(value) ? value.filter((item): item is T => isPlainObject(item)) : [];
+}
+
+function isFinitePair(value: unknown): value is readonly [number, number] {
+  return (
+    Array.isArray(value)
+    && value.length === 2
+    && typeof value[0] === 'number'
+    && Number.isFinite(value[0])
+    && typeof value[1] === 'number'
+    && Number.isFinite(value[1])
+  );
+}
+
 export function presentationAdvisories(project: PresentationAdvisoryInput): string[] {
+  if (!isPlainObject(project)) return [];
   const presentation = project.presentation;
-  if (presentation === undefined) return [];
+  if (!isPlainObject(presentation)) return [];
 
   const out: string[] = [];
   const say = (message: string) => out.push(`${PRESENTATION_ADVISORY_PREFIX}${message}`);
 
-  const zoneIds = new Set(project.zones.map((z) => z.id));
-  const zoneCells = presentation.zoneCells ?? {};
-  const occupancy = Array.isArray(presentation.occupancy) ? presentation.occupancy : [];
+  const zones = asObjectArray(project.zones);
+  const entityPlacements = asObjectArray(project.entityPlacements);
+  const zoneIds = new Set(zones.filter((z) => typeof z.id === 'string').map((z) => z.id));
+  const zoneCells = isPlainObject(presentation.zoneCells) ? presentation.zoneCells : {};
+  const occupancy = asObjectArray(presentation.occupancy);
 
   // Rule 1 — an anchor for a zone the world does not have.
   for (const key of Object.keys(zoneCells)) {
@@ -97,8 +119,10 @@ export function presentationAdvisories(project: PresentationAdvisoryInput): stri
   // Sim placements, by entity id. The sidecar never wins a dispute about WHICH
   // zone someone is in — the sim does (rule 6).
   const placementZone = new Map<string, string>();
-  for (const p of project.entityPlacements) {
-    if (!placementZone.has(p.entityId)) placementZone.set(p.entityId, p.zoneId);
+  for (const p of entityPlacements) {
+    if (typeof p.entityId === 'string' && typeof p.zoneId === 'string' && !placementZone.has(p.entityId)) {
+      placementZone.set(p.entityId, p.zoneId);
+    }
   }
 
   const seenIds = new Set<string>();
@@ -108,17 +132,23 @@ export function presentationAdvisories(project: PresentationAdvisoryInput): stri
     if (actor.id === PRESENTATION_PLAYER_ID) sawPlayer = true;
 
     // Rule 8 — two rows drawing the same id; the client would bind one twice.
-    if (seenIds.has(actor.id)) say(`duplicate actor id '${actor.id}'`);
-    seenIds.add(actor.id);
+    if (typeof actor.id === 'string') {
+      if (seenIds.has(actor.id)) say(`duplicate actor id '${actor.id}'`);
+      seenIds.add(actor.id);
+    }
 
-    const anchor = Object.prototype.hasOwnProperty.call(zoneCells, actor.zone)
-      ? zoneCells[actor.zone]
-      : undefined;
+    const hasAnchor = typeof actor.zone === 'string' && Object.hasOwn(zoneCells, actor.zone);
+    const anchor = hasAnchor ? zoneCells[actor.zone] : undefined;
 
     // Rule 2 — drawn in a zone with no anchor cell, so there is nowhere to put them.
-    if (anchor === undefined) {
+    if (!hasAnchor || anchor === undefined) {
       say(`actor '${actor.id}' stands in zone '${actor.zone}' with no anchor`);
-    } else if (Array.isArray(actor.cell)) {
+    } else if (
+      isFinitePair(anchor)
+      && isFinitePair(actor.cell)
+      && typeof presentation.span === 'number'
+      && Number.isFinite(presentation.span)
+    ) {
       // Rule 3 — the cell must sit inside the zone's span x span box, measured
       // from the anchor INCLUSIVE: anchor..anchor+span-1 on both axes. The cell
       // is copied from the sidecar, so a violation means the two records
@@ -135,7 +165,7 @@ export function presentationAdvisories(project: PresentationAdvisoryInput): stri
       }
     }
 
-    if (actor.id !== PRESENTATION_PLAYER_ID) {
+    if (actor.id !== PRESENTATION_PLAYER_ID && typeof actor.id === 'string') {
       const simZone = placementZone.get(actor.id);
       if (simZone === undefined) {
         // Rule 5 — a drawn person the simulation has never heard of.
@@ -152,7 +182,8 @@ export function presentationAdvisories(project: PresentationAdvisoryInput): stri
   if (!sawPlayer) say('no player row in occupancy');
 
   // Rule 7 — a floor plate for a zone the world does not have.
-  for (const key of Object.keys(presentation.floor ?? {})) {
+  const floor = isPlainObject(presentation.floor) ? presentation.floor : {};
+  for (const key of Object.keys(floor)) {
     if (!zoneIds.has(key)) say(`unknown zone id '${key}' in floor`);
   }
 

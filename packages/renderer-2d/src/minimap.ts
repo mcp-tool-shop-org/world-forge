@@ -85,7 +85,9 @@ export class MinimapRenderer {
     for (const zone of zones) {
       const g = new Graphics();
       const x = offsetX + zone.gridX * scale;
-      const elev = zone.elevation ?? 0;
+      const elev = typeof zone.elevation === 'number' && Number.isFinite(zone.elevation)
+        ? zone.elevation
+        : 0;
       const y = offsetY + zone.gridY * scale - Math.sign(elev) * Math.min(Math.abs(elev), 8) * 0.4;
       const w = zone.gridWidth * scale;
       const h = zone.gridHeight * scale;

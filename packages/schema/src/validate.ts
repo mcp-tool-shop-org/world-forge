@@ -276,6 +276,22 @@ function describeValue(value: unknown): string {
   return typeof value;
 }
 
+function filterPlainObjects<T>(items: readonly T[], path: string, errors: ValidationError[]): T[] {
+  const valid: T[] = [];
+  for (let i = 0; i < items.length; i++) {
+    const item: unknown = items[i];
+    if (!isPlainObjectValue(item)) {
+      errors.push({
+        path: `${path}[${i}]`,
+        message: `Expected "${path}[${i}]" to be an object but got ${describeValue(item)}.`,
+      });
+    } else {
+      valid.push(item as T);
+    }
+  }
+  return valid;
+}
+
 /** A cell / tile pair: exactly two finite numbers. */
 function isNumberPair(value: unknown): boolean {
   return Array.isArray(value)
@@ -455,6 +471,42 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
     return finishResult(errors, verbose);
   }
 
+  // F-b75abba7: filter non-plain-object elements out of top-level object collections
+  // (recording an error per malformed index) so downstream rules never dereference null/primitives.
+  const rawProject = project;
+  project = {
+    ...rawProject,
+    zones: filterPlainObjects(rawProject.zones, 'zones', errors),
+    connections: filterPlainObjects(rawProject.connections, 'connections', errors),
+    districts: filterPlainObjects(rawProject.districts, 'districts', errors),
+    entityPlacements: filterPlainObjects(rawProject.entityPlacements, 'entityPlacements', errors),
+    itemPlacements: filterPlainObjects(rawProject.itemPlacements, 'itemPlacements', errors),
+    spawnPoints: filterPlainObjects(rawProject.spawnPoints, 'spawnPoints', errors),
+    landmarks: filterPlainObjects(rawProject.landmarks, 'landmarks', errors),
+    dialogues: filterPlainObjects(rawProject.dialogues, 'dialogues', errors),
+    progressionTrees: filterPlainObjects(rawProject.progressionTrees, 'progressionTrees', errors),
+    encounterAnchors: filterPlainObjects(rawProject.encounterAnchors, 'encounterAnchors', errors),
+    factionPresences: filterPlainObjects(rawProject.factionPresences, 'factionPresences', errors),
+    pressureHotspots: filterPlainObjects(rawProject.pressureHotspots, 'pressureHotspots', errors),
+    assets: filterPlainObjects(rawProject.assets, 'assets', errors),
+    assetPacks: filterPlainObjects(rawProject.assetPacks, 'assetPacks', errors),
+    craftingStations: filterPlainObjects(rawProject.craftingStations, 'craftingStations', errors),
+    marketNodes: filterPlainObjects(rawProject.marketNodes, 'marketNodes', errors),
+    tilesets: filterPlainObjects(rawProject.tilesets, 'tilesets', errors),
+    tileLayers: filterPlainObjects(rawProject.tileLayers, 'tileLayers', errors),
+    props: filterPlainObjects(rawProject.props, 'props', errors),
+    propPlacements: filterPlainObjects(rawProject.propPlacements, 'propPlacements', errors),
+    ambientLayers: filterPlainObjects(rawProject.ambientLayers, 'ambientLayers', errors),
+    buildings: rawProject.buildings ? filterPlainObjects(rawProject.buildings, 'buildings', errors) : undefined,
+    hubs: rawProject.hubs ? filterPlainObjects(rawProject.hubs, 'hubs', errors) : undefined,
+    strongholds: rawProject.strongholds ? filterPlainObjects(rawProject.strongholds, 'strongholds', errors) : undefined,
+    lootTables: rawProject.lootTables ? filterPlainObjects(rawProject.lootTables, 'lootTables', errors) : undefined,
+    transitions: rawProject.transitions ? filterPlainObjects(rawProject.transitions, 'transitions', errors) : undefined,
+    strata: rawProject.strata ? filterPlainObjects(rawProject.strata, 'strata', errors) : undefined,
+    stratumLinks: rawProject.stratumLinks ? filterPlainObjects(rawProject.stratumLinks, 'stratumLinks', errors) : undefined,
+    hazardDefinitions: rawProject.hazardDefinitions ? filterPlainObjects(rawProject.hazardDefinitions, 'hazardDefinitions', errors) : undefined,
+  };
+
   // SCH-A-004: Project metadata type guards — author/license/category are optional
   // strings in the schema, but external JSON imports can corrupt them to non-strings
   // (null, number, object). Advisory used to silently coerce these to empty strings,
@@ -581,7 +633,14 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
     if (isArrayOrReport(z.interactables, `zones.${z.id}.interactables`, errors)) {
       for (let i = 0; i < z.interactables.length; i++) {
         const it = z.interactables[i];
-        if (it && !VALID_INTERACTABLE_TYPES.has(it.type)) {
+        if (!isPlainObjectValue(it)) {
+          errors.push({
+            path: `zones.${z.id}.interactables[${i}]`,
+            message: `Expected "zones.${z.id}.interactables[${i}]" to be an object but got ${describeValue(it)}.`,
+          });
+          continue;
+        }
+        if (!VALID_INTERACTABLE_TYPES.has(it.type)) {
           errors.push({
             path: `zones.${z.id}.interactables[${i}].type`,
             message: `Zone "${z.id}" interactable has unsupported type "${it.type}" (expected one of: ${[...VALID_INTERACTABLE_TYPES].join(', ')}).`,
@@ -682,7 +741,12 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
       }
     }
     const metrics = d.baseMetrics;
-    if (metrics && typeof metrics === 'object') {
+    if (metrics !== undefined && !isPlainObjectValue(metrics)) {
+      errors.push({
+        path: `districts.${d.id}.baseMetrics`,
+        message: `Expected "districts.${d.id}.baseMetrics" to be an object when present but got ${describeValue(metrics)}.`,
+      });
+    } else if (isPlainObjectValue(metrics)) {
       for (const key of DISTRICT_METRIC_KEYS) {
         const value = metrics[key];
         if (value === undefined) continue;
@@ -736,8 +800,9 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
   }
 
   // 11. Connections must reference valid zones (kinds validated against VALID_CONNECTION_KINDS — module-level constant)
-  for (let i = 0; i < project.connections.length; i++) {
-    const c = project.connections[i];
+  for (let i = 0; i < rawProject.connections.length; i++) {
+    const c = rawProject.connections[i];
+    if (!isPlainObjectValue(c)) continue;
     const path = `connections[${i}]`;
     const loc = connectionLocator(c);
     if (!zoneIds.has(c.fromZoneId)) {
@@ -987,8 +1052,16 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
 
   const spawnPointIds = new Set(project.spawnPoints.map((sp) => sp.id));
 
-  if (project.playerTemplate) {
-    const pt = project.playerTemplate;
+  const rawPlayerTemplate = (rawProject as { playerTemplate?: unknown }).playerTemplate;
+  const rawBuildCatalog = (rawProject as { buildCatalog?: unknown }).buildCatalog;
+
+  if (rawPlayerTemplate !== undefined && !isPlainObjectValue(rawPlayerTemplate)) {
+    errors.push({
+      path: 'playerTemplate',
+      message: `Expected "playerTemplate" to be an object when present but got ${describeValue(rawPlayerTemplate)}.`,
+    });
+  } else if (isPlainObjectValue(rawPlayerTemplate)) {
+    const pt = project.playerTemplate!;
 
     // 21. Spawn point must exist
     if (!isNonEmptyString(pt.spawnPointId)) {
@@ -1018,25 +1091,30 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
     }
 
     // 23. Starting equipment items must exist in item placements (not catalog-only ids)
-    if (pt.startingEquipment && typeof pt.startingEquipment === 'object') {
+    if (pt.startingEquipment !== undefined && !isPlainObjectValue(pt.startingEquipment)) {
+      errors.push({
+        path: 'playerTemplate.startingEquipment',
+        message: `Expected "playerTemplate.startingEquipment" to be an object when present but got ${describeValue(pt.startingEquipment)}.`,
+      });
+    } else if (isPlainObjectValue(pt.startingEquipment)) {
       for (const [slot, itemId] of Object.entries(pt.startingEquipment)) {
-        if (!itemIds.has(itemId)) {
+        if (typeof itemId !== 'string' || !itemIds.has(itemId)) {
           errors.push({
             path: `playerTemplate.startingEquipment.${slot}`,
-            message: `Player template startingEquipment.${slot} item "${itemId}" is not in itemPlacements[]. Add a placement with that itemId, pick an existing itemId, or clear this slot.`,
+            message: `Player template startingEquipment.${slot} item "${String(itemId)}" is not in itemPlacements[]. Add a placement with that itemId, pick an existing itemId, or clear this slot.`,
           });
         }
       }
     }
 
     // 24. Default archetype/background requires buildCatalog to exist
-    if (pt.defaultArchetypeId && !project.buildCatalog) {
+    if (pt.defaultArchetypeId && !rawBuildCatalog) {
       errors.push({
         path: 'playerTemplate.defaultArchetypeId',
         message: `Player template references archetype "${pt.defaultArchetypeId}" but no buildCatalog is defined. Add a buildCatalog with archetypes[], or clear playerTemplate.defaultArchetypeId.`,
       });
     }
-    if (pt.defaultBackgroundId && !project.buildCatalog) {
+    if (pt.defaultBackgroundId && !rawBuildCatalog) {
       errors.push({
         path: 'playerTemplate.defaultBackgroundId',
         message: `Player template references background "${pt.defaultBackgroundId}" but no buildCatalog is defined. Add a buildCatalog with backgrounds[], or clear playerTemplate.defaultBackgroundId.`,
@@ -1046,9 +1124,9 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
     // 25. Default archetype must exist in build catalog. Do not gate on
     // Array.isArray — a present-but-corrupt catalog must still surface the
     // dangling player-template ref (F-9aaa76cf).
-    if (pt.defaultArchetypeId && project.buildCatalog) {
-      const archetypes = project.buildCatalog.archetypes;
-      const listed = Array.isArray(archetypes) && archetypes.some((a) => a.id === pt.defaultArchetypeId);
+    if (pt.defaultArchetypeId && rawBuildCatalog) {
+      const archetypes = isPlainObjectValue(rawBuildCatalog) ? rawBuildCatalog.archetypes : undefined;
+      const listed = Array.isArray(archetypes) && archetypes.some((a) => isPlainObjectValue(a) && a.id === pt.defaultArchetypeId);
       if (!listed) {
         errors.push({
           path: 'playerTemplate.defaultArchetypeId',
@@ -1058,9 +1136,9 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
     }
 
     // 26. Default background must exist in build catalog (same non-array gate).
-    if (pt.defaultBackgroundId && project.buildCatalog) {
-      const backgrounds = project.buildCatalog.backgrounds;
-      const listed = Array.isArray(backgrounds) && backgrounds.some((b) => b.id === pt.defaultBackgroundId);
+    if (pt.defaultBackgroundId && rawBuildCatalog) {
+      const backgrounds = isPlainObjectValue(rawBuildCatalog) ? rawBuildCatalog.backgrounds : undefined;
+      const listed = Array.isArray(backgrounds) && backgrounds.some((b) => isPlainObjectValue(b) && b.id === pt.defaultBackgroundId);
       if (!listed) {
         errors.push({
           path: 'playerTemplate.defaultBackgroundId',
@@ -1072,8 +1150,13 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
 
   // --- Build catalog validation ---
 
-  if (project.buildCatalog) {
-    const bc = project.buildCatalog;
+  if (rawBuildCatalog !== undefined && !isPlainObjectValue(rawBuildCatalog)) {
+    errors.push({
+      path: 'buildCatalog',
+      message: `Expected "buildCatalog" to be an object when present but got ${describeValue(rawBuildCatalog)}.`,
+    });
+  } else if (isPlainObjectValue(rawBuildCatalog)) {
+    const bc = project.buildCatalog!;
     const archetypeIds = new Set<string>();
     const traitIds = new Set<string>();
     const disciplineIds = new Set<string>();
@@ -1081,7 +1164,8 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
     // 27. Archetype ID uniqueness + progression tree refs
     const progressionTreeIds = new Set(project.progressionTrees.map((t) => t.id));
     if (isArrayOrReport(bc.archetypes, 'buildCatalog.archetypes', errors)) {
-      for (const arch of bc.archetypes) {
+      const validArchetypes = filterPlainObjects(bc.archetypes, 'buildCatalog.archetypes', errors);
+      for (const arch of validArchetypes) {
         if (archetypeIds.has(arch.id)) {
           errors.push({ path: `buildCatalog.archetypes.${arch.id}`, message: `Duplicate archetype ID: ${arch.id}` });
         }
@@ -1099,7 +1183,8 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
     // 28. Background ID uniqueness
     const backgroundIds = new Set<string>();
     if (isArrayOrReport(bc.backgrounds, 'buildCatalog.backgrounds', errors)) {
-      for (const bg of bc.backgrounds) {
+      const validBackgrounds = filterPlainObjects(bc.backgrounds, 'buildCatalog.backgrounds', errors);
+      for (const bg of validBackgrounds) {
         if (backgroundIds.has(bg.id)) {
           errors.push({ path: `buildCatalog.backgrounds.${bg.id}`, message: `Duplicate background ID: ${bg.id}` });
         }
@@ -1109,13 +1194,14 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
 
     // 29. Trait ID uniqueness + incompatibility refs
     if (isArrayOrReport(bc.traits, 'buildCatalog.traits', errors)) {
-      for (const trait of bc.traits) {
+      const validTraits = filterPlainObjects(bc.traits, 'buildCatalog.traits', errors);
+      for (const trait of validTraits) {
         if (traitIds.has(trait.id)) {
           errors.push({ path: `buildCatalog.traits.${trait.id}`, message: `Duplicate trait ID: ${trait.id}` });
         }
         traitIds.add(trait.id);
       }
-      for (const trait of bc.traits) {
+      for (const trait of validTraits) {
         if (trait.incompatibleWith !== undefined && isArrayOrReport(
           trait.incompatibleWith,
           `buildCatalog.traits.${trait.id}.incompatibleWith`,
@@ -1135,7 +1221,8 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
 
     // 30. Discipline ID uniqueness
     if (isArrayOrReport(bc.disciplines, 'buildCatalog.disciplines', errors)) {
-      for (const disc of bc.disciplines) {
+      const validDisciplines = filterPlainObjects(bc.disciplines, 'buildCatalog.disciplines', errors);
+      for (const disc of validDisciplines) {
         if (disciplineIds.has(disc.id)) {
           errors.push({ path: `buildCatalog.disciplines.${disc.id}`, message: `Duplicate discipline ID: ${disc.id}` });
         }
@@ -1145,7 +1232,8 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
 
     // 31. Cross-title refs must point to existing archetypes + disciplines
     if (isArrayOrReport(bc.crossTitles, 'buildCatalog.crossTitles', errors)) {
-      for (const ct of bc.crossTitles) {
+      const validCrossTitles = filterPlainObjects(bc.crossTitles, 'buildCatalog.crossTitles', errors);
+      for (const ct of validCrossTitles) {
         if (!archetypeIds.has(ct.archetypeId)) {
           errors.push({
             path: `buildCatalog.crossTitles`,
@@ -1163,7 +1251,8 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
 
     // 32. Entanglement refs must point to existing archetypes + disciplines
     if (isArrayOrReport(bc.entanglements, 'buildCatalog.entanglements', errors)) {
-      for (const ent of bc.entanglements) {
+      const validEntanglements = filterPlainObjects(bc.entanglements, 'buildCatalog.entanglements', errors);
+      for (const ent of validEntanglements) {
         if (!archetypeIds.has(ent.archetypeId)) {
           errors.push({
             path: `buildCatalog.entanglements.${ent.id}`,
@@ -1195,10 +1284,11 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
       continue;
     }
 
-    const nodeIds = new Set(tree.nodes.map((n) => n.id));
+    const treeNodes = filterPlainObjects(tree.nodes, `progressionTrees.${tree.id}.nodes`, errors);
+    const nodeIds = new Set(treeNodes.map((n) => n.id));
     const nodeIdDupes = new Set<string>();
 
-    for (const node of tree.nodes) {
+    for (const node of treeNodes) {
       // 34. Node ID uniqueness within tree
       if (nodeIdDupes.has(node.id)) {
         errors.push({
@@ -1239,8 +1329,8 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
     // requires-cycle island (e.g. "x requires y" + "y requires x", neither
     // ever reachable from any root). That island now correctly stays
     // unreached: neither node's prerequisites are ever satisfied.
-    const roots = tree.nodes.filter((n) => !Array.isArray(n.requires) || n.requires.length === 0);
-    if (roots.length === 0 && tree.nodes.length > 0) {
+    const roots = treeNodes.filter((n) => !Array.isArray(n.requires) || n.requires.length === 0);
+    if (roots.length === 0 && treeNodes.length > 0) {
       errors.push({
         path: `progressionTrees.${tree.id}`,
         message: `Progression tree "${tree.id}" has no root nodes (all nodes have requirements)`,
@@ -1250,7 +1340,7 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
       let changed = true;
       while (changed) {
         changed = false;
-        for (const node of tree.nodes) {
+        for (const node of treeNodes) {
           if (reachable.has(node.id)) continue;
           const reqs = Array.isArray(node.requires) ? node.requires : [];
           if (reqs.length > 0 && reqs.every((r) => reachable.has(r))) {
@@ -1259,7 +1349,7 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
           }
         }
       }
-      for (const node of tree.nodes) {
+      for (const node of treeNodes) {
         if (!reachable.has(node.id)) {
           errors.push({
             path: `progressionTrees.${tree.id}.nodes.${node.id}`,
@@ -1363,7 +1453,7 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
     if (z.skyAtmosphereRef) referencedAssetIds.add(z.skyAtmosphereRef);
     if (Array.isArray(z.parallaxLayers)) {
       for (const layer of z.parallaxLayers) {
-        if (layer.assetRef) referencedAssetIds.add(layer.assetRef);
+        if (isPlainObjectValue(layer) && layer.assetRef) referencedAssetIds.add(layer.assetRef);
       }
     }
   }
@@ -1438,8 +1528,14 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
   // Without the finite-number guard, NaN/Infinity slip through because
   // `!(NaN < Infinity)` evaluates true and would fail silently elsewhere.
   for (const zone of project.zones) {
-    if (zone.elevationRange) {
-      const { floor, ceiling } = zone.elevationRange;
+    const rawElevationRange = (zone as { elevationRange?: unknown }).elevationRange;
+    if (rawElevationRange !== undefined && !isPlainObjectValue(rawElevationRange)) {
+      errors.push({
+        path: `zones.${zone.id}.elevationRange`,
+        message: `Expected "zones.${zone.id}.elevationRange" to be an object when present but got ${describeValue(rawElevationRange)}.`,
+      });
+    } else if (isPlainObjectValue(rawElevationRange)) {
+      const { floor, ceiling } = zone.elevationRange!;
       if (!Number.isFinite(floor) || !Number.isFinite(ceiling)) {
         errors.push({
           path: `zones.${zone.id}.elevationRange`,
@@ -1464,7 +1560,8 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
     if (zone.parallaxLayers.length === 0) continue;
     const seenDepths = new Map<number, string>();
     const seenIds = new Set<string>();
-    for (const layer of zone.parallaxLayers) {
+    const validLayers = filterPlainObjects(zone.parallaxLayers, `zones.${zone.id}.parallaxLayers`, errors);
+    for (const layer of validLayers) {
       // SCH-A-006: layer.id must be non-empty and not whitespace-only.
       // Checked before dedup so an empty id still errors informatively instead
       // of colliding under the dedup Set on the empty string.
@@ -1582,6 +1679,13 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
     if (!Array.isArray(lt.entries)) continue;
     for (let i = 0; i < lt.entries.length; i++) {
       const entry = lt.entries[i];
+      if (!isPlainObjectValue(entry)) {
+        errors.push({
+          path: `lootTables.${lt.id}.entries[${i}]`,
+          message: `Expected "lootTables.${lt.id}.entries[${i}]" to be an object but got ${describeValue(entry)}.`,
+        });
+        continue;
+      }
       // 57. Each entry's weight must be > 0 and finite.
       if (!Number.isFinite(entry.weight) || entry.weight <= 0) {
         errors.push({
@@ -1591,8 +1695,14 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
       }
 
       // 58 (quantity half): quantity.min <= quantity.max, both >= 0 and finite.
-      if (entry.quantity) {
-        const { min, max } = entry.quantity;
+      const rawQuantity = (entry as { quantity?: unknown }).quantity;
+      if (rawQuantity !== undefined && !isPlainObjectValue(rawQuantity)) {
+        errors.push({
+          path: `lootTables.${lt.id}.entries[${i}].quantity`,
+          message: `Expected "lootTables.${lt.id}.entries[${i}].quantity" to be an object when present but got ${describeValue(rawQuantity)}.`,
+        });
+      } else if (isPlainObjectValue(rawQuantity)) {
+        const { min, max } = entry.quantity!;
         if (!Number.isFinite(min) || !Number.isFinite(max) || min < 0 || max < 0) {
           errors.push({
             path: `lootTables.${lt.id}.entries[${i}].quantity`,
@@ -1764,8 +1874,14 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
 
   // 67. Stratum zRange must be finite with floor < ceiling (mirrors elevationRange).
   for (const s of strata) {
-    if (s.zRange) {
-      const { floor, ceiling } = s.zRange;
+    const rawZRange = (s as { zRange?: unknown }).zRange;
+    if (rawZRange !== undefined && !isPlainObjectValue(rawZRange)) {
+      errors.push({
+        path: `strata.${s.id}.zRange`,
+        message: `Expected "strata.${s.id}.zRange" to be an object when present but got ${describeValue(rawZRange)}.`,
+      });
+    } else if (isPlainObjectValue(rawZRange)) {
+      const { floor, ceiling } = s.zRange!;
       if (!Number.isFinite(floor) || !Number.isFinite(ceiling)) {
         errors.push({
           path: `strata.${s.id}.zRange`,
@@ -1953,8 +2069,16 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
   // 78. Zone entry gates — valid mode + every condition is a legal SpawnCondition.
   const VALID_GATE_MODES = new Set(['hard', 'soft']);
   for (const z of project.zones) {
-    const gate = z.entryGate;
-    if (!gate) continue;
+    const rawGate = (z as { entryGate?: unknown }).entryGate;
+    if (rawGate === undefined) continue;
+    if (!isPlainObjectValue(rawGate)) {
+      errors.push({
+        path: `zones.${z.id}.entryGate`,
+        message: `Expected "zones.${z.id}.entryGate" to be an object when present but got ${describeValue(rawGate)}.`,
+      });
+      continue;
+    }
+    const gate = z.entryGate!;
     if (!VALID_GATE_MODES.has(gate.mode)) {
       errors.push({ path: `zones.${z.id}.entryGate.mode`, message: `Zone "${z.id}" entry gate has unsupported mode "${gate.mode}" (expected hard or soft).` });
     }
@@ -2035,7 +2159,7 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
   const tileDefinitionIds = new Set<string>();
   for (const ts of project.tilesets) {
     if (!isArrayOrReport(ts.tiles, `tilesets.${ts.id}.tiles`, errors)) continue;
-    for (const td of ts.tiles) {
+    for (const td of filterPlainObjects(ts.tiles, `tilesets.${ts.id}.tiles`, errors)) {
       if (tileDefinitionIds.has(td.id)) {
         errors.push({ path: `tilesets.${ts.id}.tiles.${td.id}`, message: `Duplicate tile definition ID: ${td.id}` });
       }
@@ -2055,7 +2179,7 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
     }
     tileLayerIds.add(tl.id);
     if (!isArrayOrReport(tl.tiles, `tileLayers.${tl.id}.tiles`, errors)) continue;
-    for (const placement of tl.tiles) {
+    for (const placement of filterPlainObjects(tl.tiles, `tileLayers.${tl.id}.tiles`, errors)) {
       if (!tileDefinitionIds.has(placement.tileId)) {
         errors.push({ path: `tileLayers.${tl.id}.tiles`, message: `Tile layer "${tl.id}" references nonexistent tile "${placement.tileId}"` });
       }

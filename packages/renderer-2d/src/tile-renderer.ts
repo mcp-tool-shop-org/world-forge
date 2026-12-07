@@ -54,50 +54,64 @@ export class TileLayerRenderer {
 
     // Build tile lookup
     const tileDefs = new Map<string, TileDefinition>();
-    // F-4cfcd60a: a truncated/hand-edited tileset may omit `tiles` or set it
-    // to a non-array. Iterating that throws TypeError and aborts the whole
-    // update — including sibling tilesets that would have rendered. Skip the
-    // bad tileset and emit one aggregated warning, matching missing-tileId.
+    // F-4cfcd60a / F-d7e0f28a: a truncated/hand-edited tileset or inner tile
+    // entry may be null/non-object or set `tiles` to a non-array. Skip bad
+    // entries without aborting sibling tilesets.
     const malformedTilesets: Array<{ id: string; type: string }> = [];
-    for (const ts of tilesets) {
+    for (const ts of Array.isArray(tilesets) ? tilesets : []) {
+      if (!isObjectRecord(ts)) continue;
       if (!Array.isArray(ts.tiles)) {
-        malformedTilesets.push({ id: ts.id, type: describeNonArray(ts.tiles) });
+        malformedTilesets.push({ id: String(ts.id ?? '(unknown)'), type: describeNonArray(ts.tiles) });
         continue;
       }
       for (const t of ts.tiles) {
-        tileDefs.set(t.id, t);
+        if (!isObjectRecord(t) || typeof t.id !== 'string') continue;
+        tileDefs.set(t.id, t as unknown as TileDefinition);
       }
     }
 
-    // Sort layers by zIndex
-    const sorted = [...layers].sort((a, b) => a.zIndex - b.zIndex);
+    // Sort valid object layers by zIndex
+    const validLayers = (Array.isArray(layers) ? layers : []).filter(
+      (l): l is TileLayer => isObjectRecord(l),
+    );
+    const sorted = [...validLayers].sort((a, b) => {
+      const az = Number.isFinite(a.zIndex) ? a.zIndex : 0;
+      const bz = Number.isFinite(b.zIndex) ? b.zIndex : 0;
+      return az - bz;
+    });
 
-    // R2D-B-003: Aggregate missing-tile references. A 100-tile layer with 20
-    // missing types would flood the console with duplicate warnings; instead
-    // we dedupe by tileId and emit a single summary at the end.
-    // Key is `${layerId}::${tileId}` so we can attribute each missing id back
-    // to its layer in the summary.
-    const missingCounts = new Map<string, number>();
+    // R2D-B-003 / F-d7e0f28a: Aggregate missing-tile references by structured
+    // { layerId, tileId, count } records keyed injectively so `layer.id` values
+    // containing `'::'` never corrupt attribution.
+    const missingCounts = new Map<string, { layerId: string; tileId: string; count: number }>();
     // F-c95fe6c0: sibling of F-4cfcd60a. tileset.tiles is skip+warn; a
     // layer whose tiles is omitted or {} used to TypeError and abort every
     // remaining layer. Skip the bad layer and keep walking siblings.
     const malformedLayers: Array<{ id: string; type: string }> = [];
 
     for (const layer of sorted) {
+      const layerId = typeof layer.id === 'string' ? layer.id : String(layer.id ?? '(unknown)');
       if (!Array.isArray(layer.tiles)) {
-        malformedLayers.push({ id: layer.id, type: describeNonArray(layer.tiles) });
+        malformedLayers.push({ id: layerId, type: describeNonArray(layer.tiles) });
         continue;
       }
 
       const layerContainer = new Container();
 
       for (const placement of layer.tiles) {
+        if (!isObjectRecord(placement) || typeof placement.tileId !== 'string') continue;
         const def = tileDefs.get(placement.tileId);
         if (!def) {
-          const key = `${layer.id}::${placement.tileId}`;
-          missingCounts.set(key, (missingCounts.get(key) ?? 0) + 1);
+          const key = JSON.stringify([layerId, placement.tileId]);
+          const existing = missingCounts.get(key);
+          if (existing) {
+            existing.count += 1;
+          } else {
+            missingCounts.set(key, { layerId, tileId: placement.tileId, count: 1 });
+          }
           continue;
         }
+        if (!Number.isFinite(placement.gridX) || !Number.isFinite(placement.gridY)) continue;
 
         // Without actual tileset images, render colored rectangles based on tags
         const g = new Graphics();
@@ -112,7 +126,11 @@ export class TileLayerRenderer {
         else if (tags.includes('water')) color = 0x2244aa;
         else if (tags.includes('door')) color = 0x886622;
 
-        g.rect(x, y, this.tileSize, this.tileSize).fill({ color, alpha: def.opacity });
+        // F-d7e0f28a: clamp opacity to [0, 1] and fall back to 1 when omitted/non-finite.
+        const alpha = typeof def.opacity === 'number' && Number.isFinite(def.opacity)
+          ? Math.min(1, Math.max(0, def.opacity))
+          : 1;
+        g.rect(x, y, this.tileSize, this.tileSize).fill({ color, alpha });
         layerContainer.addChild(g);
       }
 
@@ -130,13 +148,13 @@ export class TileLayerRenderer {
     // R2D-B-003: emit a single consolidated warning covering every missing
     // tileId × layer pairing, so heavy layers don't flood the console.
     if (missingCounts.size > 0) {
-      const totalSkipped = Array.from(missingCounts.values()).reduce((n, v) => n + v, 0);
-      const entries = Array.from(missingCounts.entries())
-        .sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([key, count]) => {
-          const [layerId, tileId] = key.split('::');
-          return `  - layer "${layerId}" tileId "${tileId}" (${count} placement${count === 1 ? '' : 's'})`;
-        })
+      const records = Array.from(missingCounts.values());
+      const totalSkipped = records.reduce((n, r) => n + r.count, 0);
+      const entries = records
+        .sort((a, b) => a.layerId.localeCompare(b.layerId) || a.tileId.localeCompare(b.tileId))
+        .map(({ layerId, tileId, count }) => (
+          `  - layer "${layerId}" tileId "${tileId}" (${count} placement${count === 1 ? '' : 's'})`
+        ))
         .join('\n');
       console.warn(
         `TileLayerRenderer.update: ${totalSkipped} tile placement${totalSkipped === 1 ? '' : 's'} across ${missingCounts.size} missing tile id${missingCounts.size === 1 ? '' : 's'} — not defined in any loaded tileset, skipping:\n${entries}\nEnsure the tilesets containing these tiles are included.`,
@@ -145,15 +163,20 @@ export class TileLayerRenderer {
   }
 }
 
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 function zoneElevationAt(
   zones: Array<{ gridX: number; gridY: number; gridWidth: number; gridHeight: number; elevation?: number }> | undefined,
   gx: number,
   gy: number,
 ): number {
-  if (!zones) return 0;
+  if (!Array.isArray(zones)) return 0;
   for (const z of zones) {
+    if (!isObjectRecord(z)) continue;
     if (gx >= z.gridX && gx < z.gridX + z.gridWidth && gy >= z.gridY && gy < z.gridY + z.gridHeight) {
-      return z.elevation ?? 0;
+      return typeof z.elevation === 'number' && Number.isFinite(z.elevation) ? z.elevation : 0;
     }
   }
   return 0;
