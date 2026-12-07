@@ -1349,6 +1349,7 @@ function CommandRow({
 
   return (
     <div
+      data-testid={testIdPrefix ? `${testIdPrefix}-item-${command.id}` : `wf-sp-item-${command.id}`}
       draggable={draggable}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
@@ -1391,18 +1392,41 @@ function CommandRow({
             flex: 1,
             minWidth: 0,
             display: 'flex',
-            alignItems: 'center',
-            gap: 'var(--wf-space-2)',
+            flexDirection: 'column',
+            gap: 1,
             cursor: isDisabled ? 'not-allowed' : 'pointer',
           }}
         >
-          <span aria-hidden="true" style={{ color: 'var(--wf-text-muted)', fontSize: 14, width: 20, textAlign: 'center', flexShrink: 0 }}>
-            {commandGlyph(command)}
-          </span>
-          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            <HighlightedText text={label} ranges={matchRanges} />
-          </span>
-          {!scalarPill && !onScalarPillOpen && <CommandBadgeLabel badge={badge} />}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--wf-space-2)', minWidth: 0 }}>
+            <span aria-hidden="true" style={{ color: 'var(--wf-text-muted)', fontSize: 14, width: 20, textAlign: 'center', flexShrink: 0 }}>
+              {commandGlyph(command)}
+            </span>
+            <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <HighlightedText text={label} ranges={matchRanges} />
+            </span>
+            {!scalarPill && !onScalarPillOpen && <CommandBadgeLabel badge={badge} />}
+          </div>
+          {(matchedKeyword || isDisabled) && (
+            <div
+              id={reasonId}
+              data-testid={isDisabled ? 'wf-sp-disabled-reason' : undefined}
+              style={{
+                paddingLeft: 28,
+                fontSize: 10,
+                color: 'var(--wf-text-muted)',
+                display: 'flex',
+                gap: 6,
+                flexWrap: 'wrap',
+              }}
+            >
+              {matchedKeyword && (
+                <span>
+                  Matches <HighlightedText text={matchedKeyword.text} ranges={matchedKeyword.ranges} />
+                </span>
+              )}
+              {isDisabled && <span>{disabledReason}</span>}
+            </div>
+          )}
         </div>
         {scalarPill ? (
           <input
@@ -1487,27 +1511,6 @@ function CommandRow({
           style={{ paddingLeft: 42, fontSize: 10, color: 'var(--wf-danger-text)' }}
         >
           {scalarPill.error}
-        </div>
-      )}
-      {(matchedKeyword || isDisabled) && (
-        <div
-          id={reasonId}
-          data-testid={isDisabled ? 'wf-sp-disabled-reason' : undefined}
-          style={{
-            paddingLeft: 42,
-            fontSize: 10,
-            color: 'var(--wf-text-muted)',
-            display: 'flex',
-            gap: 6,
-            flexWrap: 'wrap',
-          }}
-        >
-          {matchedKeyword && (
-            <span>
-              Matches <HighlightedText text={matchedKeyword.text} ranges={matchedKeyword.ranges} />
-            </span>
-          )}
-          {isDisabled && <span>{disabledReason}</span>}
         </div>
       )}
     </div>

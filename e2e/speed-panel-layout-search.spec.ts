@@ -46,8 +46,8 @@ test.describe('Speed Panel layout & search (C3)', () => {
     await expect(mergeRow).toBeVisible();
 
     // Pin Edit Properties (in Band 1) and Delete (in Band 4) -> copied into Band 2, originals stay
-    await band1.getByTestId('wf-sp-row-edit-props').getByRole('button', { name: 'Pin Edit Properties' }).click();
-    await band4.getByTestId('wf-sp-row-delete').getByRole('button', { name: 'Pin Delete' }).click();
+    await band1.getByTestId('wf-sp-item-edit-props').getByRole('button', { name: 'Pin Edit Properties' }).click();
+    await band4.getByTestId('wf-sp-item-delete').getByRole('button', { name: 'Pin Delete' }).click();
 
     const band2 = panel.getByTestId('wf-sp-band-2');
     await expect(band2).toBeVisible();
@@ -275,8 +275,8 @@ test.describe('Speed Panel layout & search (C3)', () => {
     await page.mouse.move(box!.x + 12, box!.y + 12);
     await page.keyboard.press('q');
     await expect(panel).toBeVisible();
-    await band1.getByTestId('wf-sp-row-new-zone').getByRole('button', { name: 'Pin New Zone' }).click();
-    await band1.getByTestId('wf-sp-row-fit-content').getByRole('button', { name: 'Pin Fit to Content' }).click();
+    await band1.getByTestId('wf-sp-item-new-zone').getByRole('button', { name: 'Pin New Zone' }).click();
+    await band1.getByTestId('wf-sp-item-fit-content').getByRole('button', { name: 'Pin Fit to Content' }).click();
 
     const band2 = panel.getByTestId('wf-sp-band-2');
     await search.focus();
