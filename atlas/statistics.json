@@ -119,7 +119,7 @@
       "confidence": "full",
       "highWater": null,
       "name": "editor",
-      "qualifyingSourceCommits": 53,
+      "qualifyingSourceCommits": 54,
       "rebaseline": null
     },
     {
@@ -365,8 +365,8 @@
         "path": "README.ja.md"
       },
       {
-        "commits": 36,
-        "lines": 312,
+        "commits": 37,
+        "lines": 314,
         "path": "README.md"
       },
       {
@@ -405,8 +405,8 @@
         "path": "assets/logo.png"
       },
       {
-        "commits": 21,
-        "lines": 882,
+        "commits": 22,
+        "lines": 916,
         "path": "atlas/README.md"
       },
       {
@@ -415,18 +415,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 21,
-        "lines": 5025,
+        "commits": 22,
+        "lines": 5169,
         "path": "atlas/page.json"
       },
       {
-        "commits": 21,
-        "lines": 16427,
+        "commits": 22,
+        "lines": 16974,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 21,
-        "lines": 78773,
+        "commits": 22,
+        "lines": 79528,
         "path": "atlas/structure.json"
       },
       {
@@ -1105,6 +1105,11 @@
         "path": "packages/editor/src/__tests__/wave-4-editor-amend.test.ts"
       },
       {
+        "commits": 1,
+        "lines": 521,
+        "path": "packages/editor/src/__tests__/wave-6-editor-amend.test.ts"
+      },
+      {
         "commits": 6,
         "lines": 934,
         "path": "packages/editor/src/__tests__/wave-9-amend.test.ts"
@@ -1220,8 +1225,8 @@
         "path": "packages/editor/src/panels/BatchZoneActions.tsx"
       },
       {
-        "commits": 7,
-        "lines": 371,
+        "commits": 8,
+        "lines": 413,
         "path": "packages/editor/src/panels/BuildCatalogPanel.tsx"
       },
       {
@@ -1250,8 +1255,8 @@
         "path": "packages/editor/src/panels/DiffPanel.tsx"
       },
       {
-        "commits": 5,
-        "lines": 197,
+        "commits": 6,
+        "lines": 240,
         "path": "packages/editor/src/panels/DistrictPanel.tsx"
       },
       {
@@ -1270,8 +1275,8 @@
         "path": "packages/editor/src/panels/EncounterProperties.tsx"
       },
       {
-        "commits": 5,
-        "lines": 480,
+        "commits": 6,
+        "lines": 510,
         "path": "packages/editor/src/panels/EntityProperties.tsx"
       },
       {
@@ -1300,8 +1305,8 @@
         "path": "packages/editor/src/panels/ImportSummaryPanel.tsx"
       },
       {
-        "commits": 3,
-        "lines": 369,
+        "commits": 4,
+        "lines": 394,
         "path": "packages/editor/src/panels/ItemProperties.tsx"
       },
       {
@@ -1525,8 +1530,8 @@
         "path": "packages/editor/src/panels/dependency-panel-helpers.ts"
       },
       {
-        "commits": 4,
-        "lines": 146,
+        "commits": 5,
+        "lines": 154,
         "path": "packages/editor/src/panels/entity-properties-helpers.ts"
       },
       {
@@ -1560,8 +1565,8 @@
         "path": "packages/editor/src/panels/player-template-helpers.ts"
       },
       {
-        "commits": 5,
-        "lines": 354,
+        "commits": 6,
+        "lines": 448,
         "path": "packages/editor/src/panels/shared.tsx"
       },
       {
@@ -1650,8 +1655,8 @@
         "path": "packages/editor/src/speed-panel-layout.ts"
       },
       {
-        "commits": 2,
-        "lines": 745,
+        "commits": 3,
+        "lines": 826,
         "path": "packages/editor/src/speed-panel-macros.ts"
       },
       {
@@ -1690,8 +1695,8 @@
         "path": "packages/editor/src/store/modal-store.ts"
       },
       {
-        "commits": 27,
-        "lines": 1888,
+        "commits": 28,
+        "lines": 1889,
         "path": "packages/editor/src/store/project-store.ts"
       },
       {
@@ -3240,9 +3245,9 @@
     "level": "low",
     "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2026-12-07T13:13:36.680Z",
+  "generatedAt": "2026-12-07T13:39:47.280Z",
   "generatedFrom": {
-    "commit": "a9ca40899acc61f50a65f2acedb1c7a496a80ea7"
+    "commit": "0dacc98fc05a4c74f533dd83b1ee334110d14181"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -3256,9 +3261,9 @@
     {
       "a": "CHANGELOG.md",
       "b": "README.md",
-      "either": 35,
+      "either": 36,
       "shared": 21,
-      "strength": 0.6
+      "strength": 0.583333
     },
     {
       "a": "README.es.md",
@@ -3557,43 +3562,43 @@
     {
       "a": "atlas/README.md",
       "b": "atlas/page.json",
-      "either": 16,
-      "shared": 16,
+      "either": 17,
+      "shared": 17,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/statistics.json",
-      "either": 16,
-      "shared": 16,
+      "either": 17,
+      "shared": 17,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/structure.json",
-      "either": 16,
-      "shared": 16,
+      "either": 17,
+      "shared": 17,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/statistics.json",
-      "either": 16,
-      "shared": 16,
+      "either": 17,
+      "shared": 17,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/structure.json",
-      "either": 16,
-      "shared": 16,
+      "either": 17,
+      "shared": 17,
       "strength": 1
     },
     {
       "a": "atlas/statistics.json",
       "b": "atlas/structure.json",
-      "either": 16,
-      "shared": 16,
+      "either": 17,
+      "shared": 17,
       "strength": 1
     },
     {
@@ -4104,16 +4109,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "revision-depth",
-    "headDate": "2026-12-07T08:13:00-05:00",
-    "inScopeFiles": 673,
+    "headDate": "2026-12-07T08:38:09-05:00",
+    "inScopeFiles": 674,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 168,
+    "qualifyingCommits": 170,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-06-10T13:13:00.000Z",
+    "since": "2026-06-10T13:38:09.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

@@ -7083,6 +7083,11 @@
           "path": "packages/editor/src/__tests__/wave-4-editor-amend.test.ts"
         },
         {
+          "hash": "dd9aa72935d55849dd835158d283982f2e5bd2519d1749f3b79421c0f0474aae",
+          "parseError": true,
+          "path": "packages/editor/src/__tests__/wave-6-editor-amend.test.ts"
+        },
+        {
           "hash": "b429cdcd922e15abfeb8c9fdc1c431ea3e32f594f0d220a8d40f0ff3d4136664",
           "importNames": [
             {
@@ -8636,10 +8641,12 @@
           "exports": [
             "BuildCatalogPanel",
             "EffectListEditor",
+            "RecordNumberField",
             "createDefaultTraitEffect",
-            "getTraitEffectTargetValue"
+            "getTraitEffectTargetValue",
+            "parseRecordNumbers"
           ],
-          "hash": "9ce99ee9a556cd34472828a16b76c8db57aecf51e8c903d7203bc25d1fa6ee63",
+          "hash": "0803c19116ddd488ecc60c4fc5b3543cf1e9606554cadd99899eb2ebcb31e080",
           "importNames": [
             {
               "form": "import",
@@ -9078,9 +9085,11 @@
         },
         {
           "exports": [
-            "DistrictPanel"
+            "DistrictPanel",
+            "formatScarcityDefaults",
+            "parseScarcityDefaults"
           ],
-          "hash": "32ee1e2ff4bb530679a2874c33504bc407baacc61deacbbe5be113a0aaba99e9",
+          "hash": "8d0570757e02db811545e2faf4eeaa9581c9edb41dfc4ab4763a16069aba592e",
           "importNames": [
             {
               "form": "import",
@@ -9332,7 +9341,7 @@
           "exports": [
             "EntityProperties"
           ],
-          "hash": "7209dc6769a0f4ba571cdfb0f96e45b83eca6e9d7f656379f271a5a3694e19aa",
+          "hash": "8daba90285c0b4fb7037cc348fd37bf76aeb317a32d7c2b02317aa6cd22aa305",
           "importNames": [
             {
               "form": "import",
@@ -9860,7 +9869,7 @@
           "exports": [
             "ItemProperties"
           ],
-          "hash": "1e9df74d1b4d111fd70cbc5871b62e41ea59b134c4344b2b8749676f7a8fcaa5",
+          "hash": "3a3449f9957d2532cc13f2bb729306ece28638be153efc440bb1808c937e9ba4",
           "importNames": [
             {
               "form": "import",
@@ -9900,10 +9909,12 @@
             "packages/schema/src/index.ts",
             "packages/editor/src/panels/shared.tsx",
             "packages/editor/src/ui/styles.ts",
-            "packages/editor/src/panels/item-loot-transition-helpers.ts"
+            "packages/editor/src/panels/item-loot-transition-helpers.ts",
+            "packages/editor/src/panels/entity-properties-helpers.ts"
           ],
           "importsFiles": [
             "packages/editor/src/ids.ts",
+            "packages/editor/src/panels/entity-properties-helpers.ts",
             "packages/editor/src/panels/item-loot-transition-helpers.ts",
             "packages/editor/src/panels/shared.tsx",
             "packages/editor/src/store/editor-store.ts",
@@ -12492,7 +12503,7 @@
             "parseNamedNumbers",
             "spawnConditionMessage"
           ],
-          "hash": "a726b2ed9d741380fbc0696b5975be15608f4370fea2961cb2bd58193f96ee39",
+          "hash": "47081ca8fb1d54c338eef223710d2efb1cc240b76a67ddf694611c0e52db3752",
           "importNames": [
             {
               "form": "import",
@@ -12904,6 +12915,8 @@
         {
           "exports": [
             "ConfirmButton",
+            "DraftRecordInput",
+            "DraftRecordTextarea",
             "EmptyState",
             "LayerChip",
             "PanelHeader",
@@ -12911,7 +12924,7 @@
             "onEnter",
             "useFocusHighlight"
           ],
-          "hash": "136dadd3e3d86ccd717f0160f68b10b980fceb84428634b4567fdbe41300e2e8",
+          "hash": "c4b579de8b35902074591babdd76dfedd3fcdfe8ac6667307c47253863533a2f",
           "importNames": [
             {
               "form": "import",
@@ -13960,7 +13973,7 @@
             "executeMacroAtomic",
             "validateMacroExecution"
           ],
-          "hash": "a0e2b870571b8c0344b849789e35138aed0ce207d68920bd9576d074d0191873",
+          "hash": "aff05087515ef338740a6776d2064b7aadd1796f11c0e667544b265cd2c3b484",
           "importNames": [
             {
               "form": "import",
@@ -14687,7 +14700,7 @@
               "line": 714
             }
           ],
-          "hash": "9e62a073eb279706ba56e56fa4d99204387eaf298c2522563d13644b23c4fbba",
+          "hash": "0b86103dfa8eb420d3bb7859f3496f96d04b4fa052ec01bb5842ecf3380baffa",
           "importNames": [
             {
               "form": "import",
@@ -27963,7 +27976,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "d4f177495fa4e84f3d6269d7ce96d61c4c8749fe9352d4e87353abe0568ab549",
+          "hash": "ad5508851a79fd3619c8b95d15c643a18b08f7c252e52211d7bdbfacee79fa47",
           "path": "README.md"
         },
         {
@@ -30320,7 +30333,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 274
+          "files": 275
         },
         {
           "boundary": "export-ai-rpg",
@@ -31031,7 +31044,7 @@
       "tests": [
         {
           "config": "vitest.config.ts",
-          "files": 246,
+          "files": 247,
           "job": "build-and-test",
           "runner": "vitest",
           "step": "6",
@@ -31042,7 +31055,7 @@
         {
           "config": "vitest.config.ts",
           "coverage": true,
-          "files": 246,
+          "files": 247,
           "job": "build-and-test",
           "junit": true,
           "runner": "vitest",
@@ -31592,7 +31605,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 274
+          "files": 275
         },
         {
           "boundary": "export-ai-rpg",
@@ -32262,7 +32275,7 @@
       "tests": [
         {
           "config": "vitest.config.ts",
-          "files": 246,
+          "files": 247,
           "job": "publish",
           "runner": "vitest",
           "step": "Test",
@@ -32791,8 +32804,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "a9ca40899acc61f50a65f2acedb1c7a496a80ea7",
-    "tracked": 668
+    "commit": "0dacc98fc05a4c74f533dd83b1ee334110d14181",
+    "tracked": 669
   },
   "landings": [
     {
@@ -34986,7 +34999,7 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 261,
+  "testFiles": 262,
   "unassigned": [],
   "workspaces": [
     "packages/editor",

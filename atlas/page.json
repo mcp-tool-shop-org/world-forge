@@ -92,42 +92,26 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 2,
+      "added": 1,
       "assigned": 0,
-      "changed": 38,
+      "changed": 9,
       "moved": 0,
-      "parts": 7,
+      "parts": 2,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "door",
-        "sentence": "CI now also runs packages/export-ai-rpg/src/__tests__/wave4-stage-a-amends.test.ts.",
-        "subjects": [
-          ".github/workflows/ci.yml",
-          "packages/export-ai-rpg/src/__tests__/wave4-stage-a-amends.test.ts"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "Release now also runs packages/export-ai-rpg/src/__tests__/wave4-stage-a-amends.test.ts.",
-        "subjects": [
-          ".github/workflows/release.yml",
-          "packages/export-ai-rpg/src/__tests__/wave4-stage-a-amends.test.ts"
-        ]
-      },
-      {
         "kind": "counts",
-        "sentence": "2 files added and 38 changed content, across 7 parts.",
+        "sentence": "Nothing structural changed since 2026-12-07; 1 file added and 9 changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "783c304f0e0a7a9e0d31e368aa15860f87985978",
-      "generatedAt": "2026-12-07T12:37:30.578Z"
+      "commit": "a9ca40899acc61f50a65f2acedb1c7a496a80ea7",
+      "generatedAt": "2026-12-07T13:13:36.680Z"
     },
-    "unchanged": false
+    "unchanged": true
   },
   "changesTogether": [
     {
@@ -212,9 +196,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 12 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 5,
-  "commit": "a9ca40899acc61f50a65f2acedb1c7a496a80ea7",
+  "commit": "0dacc98fc05a4c74f533dd83b1ee334110d14181",
   "defaultBranch": "main",
-  "derived": "15 parts, mostly TypeScript (542 files), Astro (4), JavaScript (4), CSS (3), GDScript (1) and HTML (1). Work enters through 11 doors; the busiest is CI, which reaches 11 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-export, world-forge-export-godot and world-forge-export-unreal. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/renderer-2d and @world-forge/schema.",
+  "derived": "15 parts, mostly TypeScript (543 files), Astro (4), JavaScript (4), CSS (3), GDScript (1) and HTML (1). Work enters through 11 doors; the busiest is CI, which reaches 11 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-export, world-forge-export-godot and world-forge-export-unreal. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
     {
       "checks": [
@@ -236,7 +220,7 @@
         "packages/schema/src/"
       ],
       "checksCount": 16,
-      "checksMore": 520,
+      "checksMore": 521,
       "file": ".github/workflows/ci.yml",
       "id": ".github/workflows/ci.yml",
       "landings": [
@@ -261,7 +245,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 274
+          "files": 275
         },
         {
           "boundary": "export-ai-rpg",
@@ -374,7 +358,7 @@
         "site/src/"
       ],
       "runsCount": 67,
-      "runsMore": 236,
+      "runsMore": 237,
       "sends": [
         "uploads coverage to Codecov"
       ],
@@ -405,7 +389,7 @@
         "packages/schema/src/"
       ],
       "checksCount": 16,
-      "checksMore": 520,
+      "checksMore": 521,
       "file": ".github/workflows/release.yml",
       "id": ".github/workflows/release.yml",
       "landings": [
@@ -430,7 +414,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 274
+          "files": 275
         },
         {
           "boundary": "export-ai-rpg",
@@ -1022,10 +1006,10 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-07T13:13:36.680Z",
+  "generatedAt": "2026-12-07T13:39:47.280Z",
   "limits": [
     "10 imports could not be resolved: `dogfood/__tests__/dogfood-runner-exit-codes.test.ts` loads `@ai-rpg-engine/content-schema` when it is installed, which is not declared; `dogfood/export-stage-fixture.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/godot-smoke/smoke_load_world.gd` imports `res://world.tscn`; and 7 more.",
-    "17 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 14 more), so what they import is not known.",
+    "18 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 15 more), so what they import is not known.",
     "3 writes and 5 reads use paths built at run time and are not named here.",
     "38 writes go to places this repository does not track, so they are not listed as generated.",
     "2 writes and 67 reads go to a path their caller passes, not to this repository.",
@@ -1072,7 +1056,7 @@
   "startReason": "This path follows world-forge-export (a command people run) from its entry, since CI runs only tests, scripts that import no code here and checks.",
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 261,
+  "testFiles": 262,
   "testedBy": {
     "dogfood": 10,
     "e2e": 5,
@@ -1125,7 +1109,7 @@
       ]
     }
   ],
-  "unreadFiles": 17,
+  "unreadFiles": 18,
   "unreadNote": [],
   "untested": [],
   "untestedNote": [],
