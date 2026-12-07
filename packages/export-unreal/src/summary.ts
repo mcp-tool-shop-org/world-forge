@@ -11,7 +11,7 @@ import { readFile, stat, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { UnrealPackMeta } from './export.js';
-import { verifyPackSignature } from './signing.js';
+import { verifyPackPayloadOnDisk } from './signing.js';
 
 export interface PackSummary {
   packDir: string;
@@ -96,6 +96,13 @@ export async function summarizePack(packDir: string): Promise<PackSummary | Summ
     };
   }
 
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) {
+    return {
+      error: `pack.json at ${packDir} is not a JSON object — is this a world-forge Unreal pack?`,
+      hint: 'Re-export from the editor or CLI to regenerate a well-formed pack.',
+    };
+  }
+
   if (typeof meta.FormatVersion !== 'string') {
     return {
       error: `pack.json at ${packDir} is missing FormatVersion — is this a world-forge Unreal pack?`,
@@ -114,14 +121,15 @@ export async function summarizePack(packDir: string): Promise<PackSummary | Summ
   const assetRefs = new Set<string>();
 
   try {
-    const manifest = await readJson<{ All?: unknown[] }>(join(packDir, 'actors', 'manifest.json'));
-    actors = Array.isArray(manifest.All) ? manifest.All.length : 0;
+    const manifest = await readJson<{ All?: unknown[] } | null>(join(packDir, 'actors', 'manifest.json'));
+    actors = manifest && typeof manifest === 'object' && Array.isArray(manifest.All) ? manifest.All.length : 0;
   } catch {
     // actors/manifest.json optional — empty packs may omit it.
   }
   try {
-    const parallax = await readJson<{ Actors?: unknown[] }>(join(packDir, 'actors', 'parallax-manifest.json'));
-    parallaxActors = Array.isArray(parallax.Actors) ? parallax.Actors.length : 0;
+    const parallax = await readJson<{ Actors?: unknown[] } | null>(join(packDir, 'actors', 'parallax-manifest.json'));
+    parallaxActors =
+      parallax && typeof parallax === 'object' && Array.isArray(parallax.Actors) ? parallax.Actors.length : 0;
   } catch {
     // optional
   }
@@ -151,14 +159,15 @@ export async function summarizePack(packDir: string): Promise<PackSummary | Summ
         BackgroundAssetId?: string;
         TilesetAssetId?: string;
         SkylineAssetId?: string;
-        ParallaxLayers?: Array<{ AssetRef?: string }>;
-      }>(join(packDir, 'zones', file));
+        ParallaxLayers?: Array<{ AssetRef?: string } | null>;
+      } | null>(join(packDir, 'zones', file));
+      if (!zone || typeof zone !== 'object') continue;
       if (zone.BackgroundAssetId) assetRefs.add(zone.BackgroundAssetId);
       if (zone.TilesetAssetId) assetRefs.add(zone.TilesetAssetId);
       if (zone.SkylineAssetId) assetRefs.add(zone.SkylineAssetId);
       if (Array.isArray(zone.ParallaxLayers)) {
         for (const p of zone.ParallaxLayers) {
-          if (p.AssetRef) assetRefs.add(p.AssetRef);
+          if (p && typeof p === 'object' && p.AssetRef) assetRefs.add(p.AssetRef);
         }
       }
     } catch {
@@ -171,10 +180,9 @@ export async function summarizePack(packDir: string): Promise<PackSummary | Summ
   const sig = meta.Signature;
   let signatureValid: boolean | undefined;
   let signatureReason: string | undefined;
-  if (sig) {
-    // F-38fa7a71: presence is not integrity. Verify the hash so --summary
-    // cannot print "Signed: yes (sha256)" for a pack whose Meta no longer matches.
-    const verified = verifyPackSignature(meta);
+  if (sig !== undefined && sig !== null) {
+    // F-38fa7a71 / F-c05ddc11: verify both Meta and any signed payload files on disk.
+    const verified = await verifyPackPayloadOnDisk(meta, packDir);
     signatureValid = verified.valid;
     signatureReason = verified.reason;
   }
@@ -185,8 +193,8 @@ export async function summarizePack(packDir: string): Promise<PackSummary | Summ
       name: meta.Name,
       version: meta.Version,
       formatVersion: meta.FormatVersion,
-      signed: !!sig,
-      signatureAlgorithm: sig?.algorithm,
+      signed: sig !== undefined && sig !== null,
+      signatureAlgorithm: typeof sig === 'object' && sig !== null ? sig.algorithm : undefined,
       signatureValid,
       signatureReason,
     },

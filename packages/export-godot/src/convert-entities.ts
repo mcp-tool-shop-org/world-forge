@@ -10,7 +10,7 @@
 import type { WorldProject, EntityPlacement, EntityRole, Zone } from '@world-forge/schema';
 import type { FidelityEntry } from './fidelity.js';
 import { gridToGodot2D, resolveTileSize, type GodotVec2 } from './coordinate-transform.js';
-import { sanitizeNodeName } from './node-naming.js';
+import { uniqueSiblingName } from './node-naming.js';
 
 /** Godot scene template path pattern by role. */
 export type GodotSceneTemplate =
@@ -96,10 +96,7 @@ export function convertEntities(project: WorldProject): ConvertEntitiesResult {
             seen = new Map<string, number>();
             seenNamesByZone.set(zoneId, seen);
         }
-        const safe = sanitizeNodeName(base) || 'Entity';
-        const n = seen.get(safe) ?? 0;
-        seen.set(safe, n + 1);
-        return n === 0 ? safe : `${safe}_${n + 1}`;
+        return uniqueSiblingName(seen, base, 'Entity');
     };
 
     for (const placement of project.entityPlacements) {

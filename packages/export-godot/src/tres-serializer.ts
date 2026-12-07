@@ -54,9 +54,11 @@ function formatValue(value: TresValue | undefined): string {
         return `[${inner}]`;
     }
     // Dictionary — skip undefined entries so optional nested fields (exit.condition)
-    // don't blow up Object.entries or emit spurious nulls.
+    // don't blow up Object.entries or emit spurious nulls, and sort keys for
+    // byte-identical output regardless of input object key order.
     const entries = Object.entries(value)
         .filter(([, v]) => v !== undefined)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
         .map(([k, v]) => `"${escapeString(k)}": ${formatValue(v as TresValue)}`);
     return `{${entries.join(', ')}}`;
 }

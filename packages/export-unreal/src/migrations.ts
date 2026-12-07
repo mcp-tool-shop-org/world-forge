@@ -132,6 +132,15 @@ export function migratePack(
   meta: UnrealPackMeta,
   targetVersion: string,
 ): MigrationResult | MigrationError {
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) {
+    return {
+      code: 'MALFORMED_VERSION',
+      fromVersion: String((meta as { FormatVersion?: unknown } | null | undefined)?.FormatVersion),
+      toVersion: String(targetVersion),
+      message: 'Pack Meta is missing or not an object.',
+    };
+  }
+
   const target = parseSemVer(targetVersion);
   if (!target) {
     return {

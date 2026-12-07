@@ -2,7 +2,7 @@
 // cli.ts — world-forge-export-unreal CLI
 
 import { realpathSync } from 'node:fs';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, readdir, stat, unlink, writeFile, mkdir } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { exportToUnreal, applyPackSigning, UNREAL_PACK_FORMAT_VERSION } from './export.js';
@@ -169,12 +169,6 @@ async function main(): Promise<void> {
     Object.keys(exportOptions).length > 0 ? exportOptions : undefined,
   );
 
-  if (result.success && sign) {
-    // F-36785d5f: signing lives behind a dynamic import so the browser-safe
-    // exportToUnreal graph never contains node:crypto.
-    result.contentPack.Meta = await applyPackSigning(result.contentPack.Meta, { algorithm: 'sha256' });
-  }
-
   if (!result.success) {
     console.error('Validation failed:');
     for (const e of result.errors) {
@@ -190,98 +184,151 @@ async function main(): Promise<void> {
   }
 
   const resolvedOut = resolve(outDir);
-  await mkdir(resolvedOut, { recursive: true });
-  await mkdir(join(resolvedOut, 'zones'), { recursive: true });
-  await mkdir(join(resolvedOut, 'districts'), { recursive: true });
-  await mkdir(join(resolvedOut, 'actors'), { recursive: true });
+  try {
+    const existing = await stat(resolvedOut);
+    if (!existing.isDirectory()) {
+      console.error(`Error: --out path "${resolvedOut}" already exists and is not a directory.`);
+      console.error(
+        `Hint: pass a writable directory path to --out (or remove the existing file at ${resolvedOut}) and retry.`,
+      );
+      process.exit(1);
+    }
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(`Error: cannot access --out path "${resolvedOut}": ${msg}`);
+      console.error(
+        `Hint: check disk space, directory permissions on ${resolvedOut}, and retry with --out pointing at a writable path.`,
+      );
+      process.exit(1);
+    }
+  }
 
-  // UE-B-002: progress signal for long exports. Emit a single-line status to
-  // stderr before multi-second batches so users don't see a silent pause. Not
-  // spammy — one status per logical batch.
+  try {
+    await mkdir(resolvedOut, { recursive: true });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error(`Error: cannot create --out directory "${resolvedOut}": ${msg}`);
+    console.error(
+      `Hint: check disk space, directory permissions on ${resolvedOut}, and retry with --out pointing at a writable path.`,
+    );
+    process.exit(1);
+  }
+
   const zoneCount = result.contentPack.Zones.length;
   const districtCount = result.contentPack.Districts.length;
-  process.stderr.write(
-    `Converting Unreal pack: ${zoneCount} zones, ${districtCount} districts — writing to disk...\n`,
-  );
-
-  // Single-file writes stay sequential for determinism (stable stdout ordering
-  // on failure, and consistent timestamps when consumers diff the output dir).
-  await writeFile(join(resolvedOut, 'pack.json'), JSON.stringify(result.contentPack.Meta, null, 2));
-  await writeFile(
-    join(resolvedOut, 'world-partition.json'),
-    JSON.stringify(result.contentPack.WorldPartition, null, 2),
-  );
-  await writeFile(join(resolvedOut, 'connections.json'), JSON.stringify(result.contentPack.Connections, null, 2));
-  await writeFile(join(resolvedOut, 'fidelity.json'), JSON.stringify(result.fidelity, null, 2));
-  await writeFile(join(resolvedOut, 'actors', 'manifest.json'), JSON.stringify(result.contentPack.Actors, null, 2));
-  await writeFile(
-    join(resolvedOut, 'actors', 'parallax-manifest.json'),
-    JSON.stringify(result.contentPack.Parallax, null, 2),
-  );
-  await writeFile(
-    join(resolvedOut, 'actors', 'transitions.json'),
-    JSON.stringify(result.contentPack.Transitions, null, 2),
-  );
-  await writeFile(
-    join(resolvedOut, 'actors', 'strata.json'),
-    JSON.stringify(result.contentPack.Strata, null, 2),
-  );
-  await writeFile(
-    join(resolvedOut, 'actors', 'tiles.json'),
-    JSON.stringify(result.contentPack.Tiles, null, 2),
-  );
-  await writeFile(
-    join(resolvedOut, 'actors', 'props.json'),
-    JSON.stringify(result.contentPack.Props, null, 2),
-  );
-  await writeFile(
-    join(resolvedOut, 'actors', 'hazards.json'),
-    JSON.stringify(result.contentPack.Hazards, null, 2),
-  );
-  await writeFile(
-    join(resolvedOut, 'actors', 'spawns.json'),
-    JSON.stringify(result.contentPack.Spawns ?? [], null, 2),
-  );
-
-  // UE-B-001: zone + district writes are concurrent but must not silently drop
-  // a failure. `Promise.allSettled` lets us aggregate per-file failures so the
-  // user sees every broken path at once, not just the first one. Partial
-  // success still exits non-zero because the pack on disk is incomplete.
   const zoneFiles = assignUniqueFilenames(result.contentPack.Zones.map((z) => z.Id));
   const districtFiles = assignUniqueFilenames(result.contentPack.Districts.map((d) => d.Id));
 
-  const zoneWrites = await Promise.allSettled(
-    result.contentPack.Zones.map((zone, i) => {
-      const path = join(resolvedOut, 'zones', `${zoneFiles[i]}.json`);
-      return writeFile(path, JSON.stringify(zone, null, 2)).then(() => ({ path, id: zone.Id }));
-    }),
-  );
-  const districtWrites = await Promise.allSettled(
-    result.contentPack.Districts.map((district, i) => {
-      const path = join(resolvedOut, 'districts', `${districtFiles[i]}.json`);
-      return writeFile(path, JSON.stringify(district, null, 2)).then(() => ({ path, id: district.Id }));
-    }),
-  );
+  let writeStep = 'subdirectories';
+  try {
+    writeStep = 'zones/';
+    await mkdir(join(resolvedOut, 'zones'), { recursive: true });
+    writeStep = 'districts/';
+    await mkdir(join(resolvedOut, 'districts'), { recursive: true });
+    writeStep = 'actors/';
+    await mkdir(join(resolvedOut, 'actors'), { recursive: true });
 
-  const writeFailures: Array<{ kind: 'zone' | 'district'; index: number; message: string }> = [];
-  zoneWrites.forEach((r, i) => {
-    if (r.status === 'rejected') {
-      const msg = r.reason instanceof Error ? r.reason.message : String(r.reason);
-      writeFailures.push({ kind: 'zone', index: i, message: `zones/${zoneFiles[i]}.json: ${msg}` });
-    }
-  });
-  districtWrites.forEach((r, i) => {
-    if (r.status === 'rejected') {
-      const msg = r.reason instanceof Error ? r.reason.message : String(r.reason);
-      writeFailures.push({ kind: 'district', index: i, message: `districts/${districtFiles[i]}.json: ${msg}` });
-    }
-  });
-
-  if (writeFailures.length > 0) {
-    console.error(
-      `Pack incomplete: ${writeFailures.length} file write(s) failed. The pack at ${resolvedOut} is corrupted and must not be loaded by UE5:`,
+    // UE-B-002: progress signal for long exports. Emit a single-line status to
+    // stderr before multi-second batches so users don't see a silent pause.
+    process.stderr.write(
+      `Converting Unreal pack: ${zoneCount} zones, ${districtCount} districts — writing to disk...\n`,
     );
-    for (const f of writeFailures) console.error(`  - ${f.message}`);
+
+    // F-c05ddc11: prune stale zones/*.json and districts/*.json left behind by
+    // prior exports into the same --out directory before writing current files.
+    writeStep = 'zones/ (stale cleanup)';
+    await pruneUnreferencedJsonFiles(
+      join(resolvedOut, 'zones'),
+      new Set(zoneFiles.map((f) => `${f}.json`)),
+    );
+    writeStep = 'districts/ (stale cleanup)';
+    await pruneUnreferencedJsonFiles(
+      join(resolvedOut, 'districts'),
+      new Set(districtFiles.map((f) => `${f}.json`)),
+    );
+
+    // Single-file writes stay sequential for determinism.
+    const sequentialWrites: Array<[string, string, unknown]> = [
+      ['world-partition.json', join(resolvedOut, 'world-partition.json'), result.contentPack.WorldPartition],
+      ['connections.json', join(resolvedOut, 'connections.json'), result.contentPack.Connections],
+      ['fidelity.json', join(resolvedOut, 'fidelity.json'), result.fidelity],
+      ['actors/manifest.json', join(resolvedOut, 'actors', 'manifest.json'), result.contentPack.Actors],
+      [
+        'actors/parallax-manifest.json',
+        join(resolvedOut, 'actors', 'parallax-manifest.json'),
+        result.contentPack.Parallax,
+      ],
+      ['actors/transitions.json', join(resolvedOut, 'actors', 'transitions.json'), result.contentPack.Transitions],
+      ['actors/strata.json', join(resolvedOut, 'actors', 'strata.json'), result.contentPack.Strata],
+      ['actors/tiles.json', join(resolvedOut, 'actors', 'tiles.json'), result.contentPack.Tiles],
+      ['actors/props.json', join(resolvedOut, 'actors', 'props.json'), result.contentPack.Props],
+      ['actors/hazards.json', join(resolvedOut, 'actors', 'hazards.json'), result.contentPack.Hazards],
+      ['actors/spawns.json', join(resolvedOut, 'actors', 'spawns.json'), result.contentPack.Spawns ?? []],
+    ];
+
+    for (const [label, dest, payload] of sequentialWrites) {
+      writeStep = label;
+      await writeFile(dest, JSON.stringify(payload, null, 2));
+    }
+
+    // UE-B-001: zone + district writes are concurrent; aggregate per-file failures.
+    const zoneWrites = await Promise.allSettled(
+      result.contentPack.Zones.map((zone, i) => {
+        const path = join(resolvedOut, 'zones', `${zoneFiles[i]}.json`);
+        return writeFile(path, JSON.stringify(zone, null, 2)).then(() => ({ path, id: zone.Id }));
+      }),
+    );
+    const districtWrites = await Promise.allSettled(
+      result.contentPack.Districts.map((district, i) => {
+        const path = join(resolvedOut, 'districts', `${districtFiles[i]}.json`);
+        return writeFile(path, JSON.stringify(district, null, 2)).then(() => ({ path, id: district.Id }));
+      }),
+    );
+
+    const writeFailures: Array<{ kind: 'zone' | 'district'; index: number; message: string }> = [];
+    zoneWrites.forEach((r, i) => {
+      if (r.status === 'rejected') {
+        const msg = r.reason instanceof Error ? r.reason.message : String(r.reason);
+        writeFailures.push({ kind: 'zone', index: i, message: `zones/${zoneFiles[i]}.json: ${msg}` });
+      }
+    });
+    districtWrites.forEach((r, i) => {
+      if (r.status === 'rejected') {
+        const msg = r.reason instanceof Error ? r.reason.message : String(r.reason);
+        writeFailures.push({ kind: 'district', index: i, message: `districts/${districtFiles[i]}.json: ${msg}` });
+      }
+    });
+
+    if (writeFailures.length > 0) {
+      console.error(
+        `Pack incomplete: ${writeFailures.length} file write(s) failed. The pack at ${resolvedOut} is corrupted and must not be loaded by UE5:`,
+      );
+      for (const f of writeFailures) console.error(`  - ${f.message}`);
+      console.error(
+        `Hint: check disk space, directory permissions on ${resolvedOut}, and retry with --out pointing at a writable path.`,
+      );
+      process.exit(1);
+    }
+
+    if (sign) {
+      // F-36785d5f / F-c05ddc11: dynamic import keeps exportToUnreal browser-safe;
+      // signing after payload writes hashes every exported payload file on disk.
+      writeStep = 'pack.json (signing)';
+      result.contentPack.Meta = await applyPackSigning(result.contentPack.Meta, {
+        algorithm: 'sha256',
+        packDir: resolvedOut,
+      });
+    }
+
+    writeStep = 'pack.json';
+    await writeFile(join(resolvedOut, 'pack.json'), JSON.stringify(result.contentPack.Meta, null, 2));
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error(
+      `Pack incomplete: 1 file write(s) failed. The pack at ${resolvedOut} is corrupted and must not be loaded by UE5:`,
+    );
+    console.error(`  - ${writeStep}: ${msg}`);
     console.error(
       `Hint: check disk space, directory permissions on ${resolvedOut}, and retry with --out pointing at a writable path.`,
     );
@@ -353,6 +400,21 @@ async function main(): Promise<void> {
     console.log(header);
     for (const e of entries) {
       console.log(`  [${e.level}/${e.severity}] ${e.domain}: ${e.message}`);
+    }
+  }
+}
+
+async function pruneUnreferencedJsonFiles(dir: string, keepFileNames: Set<string>): Promise<void> {
+  let entries;
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw err;
+  }
+  for (const entry of entries) {
+    if (entry.isFile() && entry.name.endsWith('.json') && !keepFileNames.has(entry.name)) {
+      await unlink(join(dir, entry.name));
     }
   }
 }
@@ -479,6 +541,10 @@ function invokedAsCli(): boolean {
 }
 
 if (invokedAsCli()) {
+  process.stdout.on('error', (err: NodeJS.ErrnoException) => {
+    if (err.code === 'EPIPE') process.exit(0);
+    throw err;
+  });
   main().catch((err: Error) => {
     console.error(`Fatal: ${err.message}`);
     if (process.argv.includes('--verbose') && err.stack) {

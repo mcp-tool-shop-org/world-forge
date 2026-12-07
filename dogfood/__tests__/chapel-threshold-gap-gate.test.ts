@@ -26,91 +26,24 @@
 // than silently skipping.
 
 import { describe, it, expect, beforeAll } from 'vitest';
-import { execFile } from 'node:child_process';
-import { access } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { ensureDogfoodPrereqs, runTsxScript, stderrDiagnostics } from './tsx-runner.js';
+
+export { stderrDiagnostics };
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-const REPO_ROOT = resolve(__dirname, '../..');
 const SCRIPT_PATH = resolve(__dirname, '../chapel-threshold.ts');
-const SCHEMA_DIST = resolve(REPO_ROOT, 'packages/schema/dist/index.js');
 
 beforeAll(async () => {
-    try {
-        await access(SCHEMA_DIST);
-    } catch {
-        throw new Error(
-            `${SCHEMA_DIST} not found. Run "npm run build" first — ` +
-            `chapel-threshold.ts transitively imports @world-forge/schema's built output ` +
-            `via packages/export-ai-rpg.`,
-        );
-    }
-    await new Promise<void>((resolvePromise, reject) => {
-        execFile('npx', ['--no-install', 'tsx', '--version'], { shell: true, timeout: 15_000 }, (error) => {
-            if (error) {
-                reject(new Error(
-                    'tsx is not available via `npx --no-install tsx` (no cached/local install found). ' +
-                    'This suite spawns the real dogfood script exactly as documented in its own header ' +
-                    'comment (`npx tsx dogfood/chapel-threshold.ts`). Run `npx tsx --version` once with ' +
-                    'network access, or `npm install -D tsx`, then re-run.',
-                ));
-            } else {
-                resolvePromise();
-            }
-        });
-    });
+    await ensureDogfoodPrereqs(
+        `chapel-threshold.ts transitively imports @world-forge/schema's built output via packages/export-ai-rpg.`,
+    );
 }, 20_000);
 
-/**
- * Lines on stderr that belong to the toolchain, not to the script under test.
- *
- * `npx` under npm >= 11.5 announces itself ("npm notice run <pkg> npx ..."), and
- * npm emits update/funding notices on the same channel. None of these are output
- * from chapel-threshold.ts, so none of them should be able to fail a test about
- * chapel-threshold.ts.
- *
- * Deliberately a NARROW allow-list of known-benign prefixes rather than a broad
- * "ignore anything that looks like noise" filter: the point of the assertion is
- * that the script itself stays silent on a clean run, and a filter loose enough to
- * swallow a real diagnostic would turn this into a check that cannot fail.
- */
-const BENIGN_STDERR = [
-    /^npm notice\b/,
-    /^npm warn\b/,
-    /^npm WARN\b/,
-    // convert-items now reports hidden/container losses on stderr (F-06fd0fb3).
-    // Those are intended export warnings, not chapel-threshold script failures.
-    /^\[convert-items\]/,
-];
-
-export function stderrDiagnostics(stderr: string): string[] {
-    return stderr
-        .split('\n')
-        .map((l) => l.trim())
-        .filter((l) => l.length > 0)
-        .filter((l) => !BENIGN_STDERR.some((p) => p.test(l)));
-}
-
 function runScript(extraEnv: Record<string, string> = {}): Promise<{ code: number; stdout: string; stderr: string }> {
-    return new Promise((resolvePromise) => {
-        execFile(
-            'npx',
-            ['tsx', SCRIPT_PATH],
-            {
-                cwd: REPO_ROOT,
-                shell: true,
-                timeout: 60_000,
-                maxBuffer: 20 * 1024 * 1024,
-                env: { ...process.env, ...extraEnv },
-            },
-            (error, stdout, stderr) => {
-                const code = error ? (typeof (error as unknown as { code?: unknown }).code === 'number' ? (error as unknown as { code: number }).code : 1) : 0;
-                resolvePromise({ code, stdout: String(stdout), stderr: String(stderr) });
-            },
-        );
-    });
+    return runTsxScript(SCRIPT_PATH, extraEnv);
 }
 
 describe('stderrDiagnostics — the noise filter must not become a gate that cannot fail', () => {

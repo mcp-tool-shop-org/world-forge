@@ -309,8 +309,11 @@ function buildMeta(
  */
 export async function applyPackSigning(
   meta: UnrealPackMeta,
-  signing: { algorithm: SigningAlgorithm },
+  signing: { algorithm: SigningAlgorithm; packDir?: string },
 ): Promise<UnrealPackMeta> {
-  const { composeSignedMeta } = await import('./signing.js');
+  const { composeSignedMeta, signPackDirectory } = await import('./signing.js');
+  if (signing.packDir) {
+    return signPackDirectory(meta, signing.packDir, { algorithm: signing.algorithm });
+  }
   return composeSignedMeta(meta, signing);
 }

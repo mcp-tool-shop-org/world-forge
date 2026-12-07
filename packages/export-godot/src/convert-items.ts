@@ -9,7 +9,7 @@
 import type { WorldProject, ItemPlacement, Zone } from '@world-forge/schema';
 import type { FidelityEntry } from './fidelity.js';
 import { gridToGodot2D, resolveTileSize, type GodotVec2 } from './coordinate-transform.js';
-import { sanitizeNodeName, uniqueResourcePath } from './node-naming.js';
+import { uniqueResourcePath, uniqueSiblingName } from './node-naming.js';
 
 export interface GodotItemResource {
     /** Resource path: res://world_data/items/<itemId>.tres */
@@ -60,10 +60,7 @@ export function convertItems(project: WorldProject): ConvertItemsResult {
             seen = new Map<string, number>();
             seenNamesByZone.set(zoneId, seen);
         }
-        const safe = sanitizeNodeName(base) || 'Item';
-        const n = seen.get(safe) ?? 0;
-        seen.set(safe, n + 1);
-        return n === 0 ? safe : `${safe}_${n + 1}`;
+        return uniqueSiblingName(seen, base, 'Item');
     };
 
     for (const item of project.itemPlacements) {

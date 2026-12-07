@@ -13,7 +13,7 @@
 import type { WorldProject } from '@world-forge/schema';
 import { formatDroppedIdentities, type FidelityEntry } from './fidelity.js';
 import { gridToGodot2D, resolveTileSize, type GodotVec2 } from './coordinate-transform.js';
-import { sanitizeNodeName } from './node-naming.js';
+import { uniqueSiblingName } from './node-naming.js';
 import { deriveGodotFilename, disambiguateAssetPath } from './convert-assets.js';
 
 /** Godot dest for a prop image — copied under --out when the authored file is local. */
@@ -72,10 +72,7 @@ export function convertProps(project: WorldProject): ConvertPropsResult {
             continue;
         }
         // Unique sibling node name within the Props container.
-        const base = sanitizeNodeName(def.name || pl.propId) || 'Prop';
-        const n = seenNames.get(base) ?? 0;
-        seenNames.set(base, n + 1);
-        const nodeName = n === 0 ? base : `${base}_${n + 1}`;
+        const nodeName = uniqueSiblingName(seenNames, def.name || pl.propId, 'Prop');
 
         props.push({
             nodeName,

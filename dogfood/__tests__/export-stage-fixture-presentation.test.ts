@@ -3,40 +3,18 @@
 // a presentation advisory is in the export warnings.
 
 import { describe, it, expect, beforeAll } from 'vitest';
-import { execFile } from 'node:child_process';
-import { access } from 'node:fs/promises';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
+import { ensureDogfoodPrereqs, runTsxScript, stderrDiagnostics } from './tsx-runner.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-const REPO_ROOT = resolve(__dirname, '../..');
-const SCHEMA_DIST = resolve(REPO_ROOT, 'packages/schema/dist/index.js');
 const SCRIPT = resolve(__dirname, '../export-stage-fixture.ts');
 
 beforeAll(async () => {
-    try {
-        await access(SCHEMA_DIST);
-    } catch {
-        throw new Error(
-            `${SCHEMA_DIST} not found. Run "npm run build" first — ` +
-            `dogfood runners transitively import @world-forge/schema's built output.`,
-        );
-    }
-    await new Promise<void>((resolvePromise, reject) => {
-        execFile('npx', ['--no-install', 'tsx', '--version'], { shell: true, timeout: 15_000 }, (error) => {
-            if (error) {
-                reject(new Error(
-                    'tsx is not available via `npx --no-install tsx`. ' +
-                    'This suite spawns the real dogfood scripts via `npx tsx`.',
-                ));
-            } else {
-                resolvePromise();
-            }
-        });
-    });
+    await ensureDogfoodPrereqs(`dogfood runners transitively import @world-forge/schema's built output.`);
 }, 20_000);
 
 function runScript(
@@ -44,27 +22,7 @@ function runScript(
     extraEnv: Record<string, string> = {},
     extraArgs: string[] = [],
 ): Promise<{ code: number; stdout: string; stderr: string }> {
-    return new Promise((resolvePromise) => {
-        execFile(
-            'npx',
-            ['tsx', scriptPath, ...extraArgs],
-            {
-                cwd: REPO_ROOT,
-                shell: true,
-                timeout: 60_000,
-                maxBuffer: 20 * 1024 * 1024,
-                env: { ...process.env, ...extraEnv },
-            },
-            (error, stdout, stderr) => {
-                const code = error
-                    ? (typeof (error as NodeJS.ErrnoException & { code?: unknown }).code === 'number'
-                        ? (error as unknown as { code: number }).code
-                        : 1)
-                    : 0;
-                resolvePromise({ code, stdout: String(stdout), stderr: String(stderr) });
-            },
-        );
-    });
+    return runTsxScript(scriptPath, extraEnv, extraArgs);
 }
 
 function tmpOut(prefix: string): string {
@@ -75,7 +33,7 @@ describe('export-stage-fixture.ts presentation carry', () => {
     it('--world=salt-road writes occupancy.length === 6', async () => {
         const out = tmpOut('wf-stage-pres-salt-');
         const { code, stderr } = await runScript(SCRIPT, {}, [`--world=salt-road`, `--out=${out}`]);
-        expect(stderr, stderr).toBe('');
+        expect(stderrDiagnostics(stderr), stderr).toEqual([]);
         expect(code).toBe(0);
         const pack = JSON.parse(readFileSync(join(out, 'pack.json'), 'utf-8')) as {
             presentation?: { occupancy?: unknown[] };
@@ -97,7 +55,7 @@ describe('export-stage-fixture.ts presentation carry', () => {
             `--out=${out}`,
             `--engine-out=${engineOut}`,
         ]);
-        expect(stderr, stderr).toBe('');
+        expect(stderrDiagnostics(stderr), stderr).toEqual([]);
         expect(code).toBe(0);
         const engine = JSON.parse(readFileSync(engineOut, 'utf-8')) as Record<string, unknown>;
         expect(Object.prototype.hasOwnProperty.call(engine, 'presentation')).toBe(false);
@@ -112,7 +70,7 @@ describe('export-stage-fixture.ts presentation carry', () => {
     it('--world=proof emits no presentation key', async () => {
         const out = tmpOut('wf-stage-pres-proof-');
         const { code, stderr } = await runScript(SCRIPT, {}, [`--world=proof`, `--out=${out}`]);
-        expect(stderr, stderr).toBe('');
+        expect(stderrDiagnostics(stderr), stderr).toEqual([]);
         expect(code).toBe(0);
         const pack = JSON.parse(readFileSync(join(out, 'pack.json'), 'utf-8')) as Record<string, unknown>;
         expect(Object.prototype.hasOwnProperty.call(pack, 'presentation')).toBe(false);

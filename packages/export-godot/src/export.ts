@@ -26,7 +26,7 @@ import { convertStructures, type GodotBuilding, type GodotHub, type GodotStrongh
 import { convertStrata, type GodotStratum, type GodotStratumLink } from './convert-strata.js';
 import { convertHazards, type GodotHazardPlacement } from './convert-hazards.js';
 import { convertGates, type GodotZoneGate } from './convert-gates.js';
-import { buildWorldScene } from './scene-builder.js';
+import { buildWorldScene, uniquifyRootNodeNames } from './scene-builder.js';
 import { buildFidelityReport, type FidelityEntry, type FidelityReport } from './fidelity.js';
 import { collectDroppedFieldFidelity } from './field-coverage.js';
 import { serializeResource } from './tres-serializer.js';
@@ -248,6 +248,11 @@ export function exportToGodot(
     // off the fixture pack; a person drawn in the wrong room is an export defect,
     // surfaced here so every lane that wraps exportToGodot sees it.
     warnings.push(...presentationAdvisories(project));
+
+    // Run root-level node-name deduplication unconditionally before the
+    // includeWorldTscn branch so pack.json (zones[].nodeName, tileLayers[].nodeName)
+    // and fidelity.json stay identical regardless of --no-world-tscn.
+    uniquifyRootNodeNames(zonesResult.zones, tileLayersResult.tileLayers, fidelityEntries);
 
     let worldSceneTscn = '';
     if (options?.includeWorldTscn !== false) {

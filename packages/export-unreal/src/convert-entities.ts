@@ -154,12 +154,16 @@ export function convertEntities(project: WorldProject, tileSizeCm: number = DEFA
       FactionId: placement.factionId,
       DialogueId: placement.dialogueId,
       SpawnCondition: placement.spawnCondition,
-      Tags: placement.tags,
-      Custom: placement.custom,
+      Tags: placement.tags ? placement.tags.slice() : undefined,
+      Custom: cloneSortedRecord(placement.custom),
       Stats: scalarRecord(placement.stats),
       Resources: scalarRecord(placement.resources),
       AI: placement.ai
-        ? { ProfileId: placement.ai.profileId, Goals: placement.ai.goals, Fears: placement.ai.fears }
+        ? {
+            ProfileId: placement.ai.profileId,
+            Goals: placement.ai.goals ? placement.ai.goals.slice() : undefined,
+            Fears: placement.ai.fears ? placement.ai.fears.slice() : undefined,
+          }
         : undefined,
       PortraitAssetId: placement.portraitId,
       SpriteAssetId: placement.spriteId,
@@ -175,10 +179,20 @@ export function convertEntities(project: WorldProject, tileSizeCm: number = DEFA
   };
 }
 
+function cloneSortedRecord<T>(source?: Record<string, T>): Record<string, T> | undefined {
+  if (!source) return undefined;
+  const out: Record<string, T> = {};
+  for (const k of Object.keys(source).sort()) {
+    out[k] = source[k];
+  }
+  return out;
+}
+
 function scalarRecord(source?: Record<string, number | undefined>): Record<string, number> | undefined {
   if (!source) return undefined;
   const out: Record<string, number> = {};
-  for (const [k, v] of Object.entries(source)) {
+  for (const k of Object.keys(source).sort()) {
+    const v = source[k];
     if (typeof v === 'number') out[k] = v;
   }
   return Object.keys(out).length === 0 ? undefined : out;

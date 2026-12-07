@@ -2,7 +2,7 @@
 // cli.ts — world-forge-export-godot CLI
 
 import { realpathSync } from 'node:fs';
-import { copyFile, readFile, writeFile, mkdir } from 'node:fs/promises';
+import { copyFile, readFile, readdir, rm, stat, unlink, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { exportToGodot, GODOT_PACK_FORMAT_VERSION } from './export.js';
@@ -68,41 +68,147 @@ function invokedAsCli(): boolean {
     }
 }
 
+const KNOWN_FLAGS = [
+    '--help',
+    '--out',
+    '--validate-only',
+    '--verbose',
+    '--include-world-tscn',
+    '--no-world-tscn',
+] as const;
+
+function levenshtein(a: string, b: string): number {
+    const m = a.length;
+    const n = b.length;
+    const dp: number[][] = Array.from({ length: m + 1 }, (_, i) => {
+        const row = new Array<number>(n + 1);
+        row[0] = i;
+        return row;
+    });
+    for (let j = 0; j <= n; j++) dp[0][j] = j;
+    for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+            dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+            if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+                dp[i][j] = Math.min(dp[i][j], dp[i - 2][j - 2] + 1);
+            }
+        }
+    }
+    return dp[m][n];
+}
+
+function suggestFlag(unknown: string): string {
+    let best: (typeof KNOWN_FLAGS)[number] = KNOWN_FLAGS[0];
+    let bestD = Infinity;
+    for (const flag of KNOWN_FLAGS) {
+        const d = levenshtein(unknown, flag);
+        if (d < bestD) {
+            bestD = d;
+            best = flag;
+        }
+    }
+    return best;
+}
+
+async function pruneUnreferencedFiles(dir: string, keep: Set<string>): Promise<boolean> {
+    let entries;
+    try {
+        entries = await readdir(dir, { withFileTypes: true });
+    } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') return true;
+        throw err;
+    }
+    let remaining = 0;
+    for (const entry of entries) {
+        const full = resolve(dir, entry.name);
+        if (entry.isDirectory()) {
+            const empty = await pruneUnreferencedFiles(full, keep);
+            if (empty) {
+                await rm(full, { recursive: true, force: true });
+            } else {
+                remaining++;
+            }
+        } else if (keep.has(full)) {
+            remaining++;
+        } else {
+            await unlink(full);
+        }
+    }
+    return remaining === 0;
+}
+
 export async function runGodotCli(args: string[], io: CliIo = defaultIo): Promise<number> {
     if (args.includes('--help') || args.length === 0) {
         io.log(USAGE);
         return 0;
     }
 
-    const validateOnly = args.includes('--validate-only');
-    const verbose = args.includes('--verbose');
-
+    const known = new Set<string>(KNOWN_FLAGS);
+    let validateOnly = false;
+    let verbose = false;
     let includeWorldTscn = true;
-    for (const a of args) {
-        if (a === '--no-world-tscn') includeWorldTscn = false;
-        if (a === '--include-world-tscn') includeWorldTscn = true;
-    }
+    let outDir = './GodotPack';
+    let seenOut = false;
 
-    const outIdx = args.indexOf('--out');
-    if (outIdx !== -1) {
-        const outVal = args[outIdx + 1];
-        if (!outVal || outVal.startsWith('-')) {
-            io.error(
-                `Error: --out requires a path value that does not start with '-' (got '${outVal ?? '(missing)'}')` +
-                    (outVal?.startsWith('-')
-                        ? ` — '${outVal}' looks like a swallowed flag, not a directory`
-                        : ' (e.g., --out ./GodotPack)'),
-            );
+    for (let i = 0; i < args.length; i++) {
+        const tok = args[i];
+        if (!tok.startsWith('-')) continue;
+        if (!known.has(tok)) {
+            io.error(`Error: unknown option '${tok}'. Did you mean ${suggestFlag(tok)}?`);
+            if (args[0]?.startsWith('-')) {
+                io.error('Hint: project.json must be the first argument; flags follow.');
+            }
             return 1;
         }
+        if (tok === '--validate-only') {
+            validateOnly = true;
+        } else if (tok === '--verbose') {
+            verbose = true;
+        } else if (tok === '--no-world-tscn') {
+            includeWorldTscn = false;
+        } else if (tok === '--include-world-tscn') {
+            includeWorldTscn = true;
+        } else if (tok === '--out') {
+            if (seenOut) {
+                io.error('Error: duplicate --out option — pass --out only once.');
+                io.error('Hint: world-forge-export-godot <project.json> [--out ./GodotPack]');
+                return 1;
+            }
+            seenOut = true;
+            const outVal = args[i + 1];
+            if (!outVal || outVal.startsWith('-')) {
+                io.error(
+                    `Error: --out requires a path value that does not start with '-' (got '${outVal ?? '(missing)'}')` +
+                        (outVal?.startsWith('-')
+                            ? ` — '${outVal}' looks like a swallowed flag, not a directory`
+                            : ' (e.g., --out ./GodotPack)'),
+                );
+                return 1;
+            }
+            outDir = outVal;
+            i += 1;
+        }
     }
-    const outDir = outIdx !== -1 ? args[outIdx + 1] : './GodotPack';
 
     const projectPath = args[0];
     if (!projectPath || projectPath.startsWith('-')) {
         io.error(`Error: expected a project.json path as the first argument (got '${projectPath ?? '(missing)'}')`);
-        io.error('Hint: world-forge-export-godot <project.json> [--out ./GodotPack]');
+        io.error('Hint: project.json must be the first argument; flags follow (world-forge-export-godot <project.json> [--out ./GodotPack]).');
         return 1;
+    }
+
+    for (let i = 1; i < args.length; i++) {
+        const tok = args[i];
+        if (tok === '--out') {
+            i += 1;
+            continue;
+        }
+        if (!tok.startsWith('-')) {
+            io.error(`Error: unexpected argument '${tok}'.`);
+            io.error('Hint: world-forge-export-godot <project.json> [--out ./GodotPack]');
+            return 1;
+        }
     }
 
     let raw: string;
@@ -151,6 +257,22 @@ export async function runGodotCli(args: string[], io: CliIo = defaultIo): Promis
     }
 
     const resolvedOut = resolve(outDir);
+    try {
+        const existing = await stat(resolvedOut);
+        if (!existing.isDirectory()) {
+            io.error(`Error: --out path "${resolvedOut}" already exists and is not a directory.`);
+            io.error(`Hint: pass a writable directory path to --out (or remove the existing file at ${resolvedOut}) and retry.`);
+            return 1;
+        }
+    } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+            const message = err instanceof Error ? err.message : String(err);
+            io.error(`Error: cannot access --out path "${resolvedOut}": ${message}`);
+            io.error(`Hint: check disk space, directory permissions on ${resolvedOut}, and retry with --out pointing at a writable path.`);
+            return 1;
+        }
+    }
+
     const packForJson = { ...result.contentPack, worldSceneTscn: '' };
 
     try {
@@ -169,7 +291,11 @@ export async function runGodotCli(args: string[], io: CliIo = defaultIo): Promis
         );
         if (includeWorldTscn && result.contentPack.worldSceneTscn) {
             await writeFile(join(resolvedOut, 'world.tscn'), result.contentPack.worldSceneTscn);
+        } else {
+            await rm(join(resolvedOut, 'world.tscn'), { force: true });
         }
+
+        const writtenManagedFiles = new Set<string>();
 
         // Write stamped resources at the project root so res://world_data/... resolves.
         for (const [resourcePath, body] of Object.entries(result.contentPack.files)) {
@@ -182,13 +308,18 @@ export async function runGodotCli(args: string[], io: CliIo = defaultIo): Promis
             const dest = join(resolvedOut, rel);
             await mkdir(dirname(dest), { recursive: true });
             await writeFile(dest, body);
+            writtenManagedFiles.add(resolve(dest));
         }
 
         for (const copy of result.assetCopies) {
             const dest = join(resolvedOut, copy.destRel);
             await mkdir(dirname(dest), { recursive: true });
             await copyFile(copy.sourceAbs, dest);
+            writtenManagedFiles.add(resolve(dest));
         }
+
+        await pruneUnreferencedFiles(join(resolvedOut, 'world_data'), writtenManagedFiles);
+        await pruneUnreferencedFiles(join(resolvedOut, 'assets'), writtenManagedFiles);
     } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         io.error(`Error: cannot write Godot pack under "${resolvedOut}": ${message}`);
@@ -216,6 +347,10 @@ export async function runGodotCli(args: string[], io: CliIo = defaultIo): Promis
 }
 
 if (invokedAsCli()) {
+    process.stdout.on('error', (err: NodeJS.ErrnoException) => {
+        if (err.code === 'EPIPE') process.exit(0);
+        throw err;
+    });
     runGodotCli(process.argv.slice(2)).then((code) => process.exit(code)).catch((err: Error) => {
         console.error(`Fatal: ${err.message}`);
         if (process.argv.includes('--verbose') && err.stack) {

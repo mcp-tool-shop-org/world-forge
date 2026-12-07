@@ -36,16 +36,14 @@
 // than silently skipping.
 
 import { describe, it, expect, beforeAll } from 'vitest';
-import { execFile } from 'node:child_process';
-import { access, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { ensureDogfoodPrereqs, runTsxScript } from './tsx-runner.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-const REPO_ROOT = resolve(__dirname, '../..');
 const SCRIPT_PATH = resolve(__dirname, '../multi-target-export-proof.ts');
-const SCHEMA_DIST = resolve(REPO_ROOT, 'packages/schema/dist/index.js');
 // The receipt filename carries the run's own date. It used to be hardcoded to
 // 2026-04-30 while the heading interpolated `new Date()`, so every run overwrote
 // one file whose name disagreed with its contents. Derive the name the same way
@@ -59,49 +57,13 @@ const RECEIPT_PATH = resolve(
 );
 
 beforeAll(async () => {
-    try {
-        await access(SCHEMA_DIST);
-    } catch {
-        throw new Error(
-            `${SCHEMA_DIST} not found. Run "npm run build" first — ` +
-            `multi-target-export-proof.ts transitively imports @world-forge/schema's built output ` +
-            `via packages/export-ai-rpg (and export-godot / export-unreal).`,
-        );
-    }
-    await new Promise<void>((resolvePromise, reject) => {
-        execFile('npx', ['--no-install', 'tsx', '--version'], { shell: true, timeout: 15_000 }, (error) => {
-            if (error) {
-                reject(new Error(
-                    'tsx is not available via `npx --no-install tsx` (no cached/local install found). ' +
-                    'This suite spawns the real dogfood script exactly as documented in its own header ' +
-                    'comment (`npx tsx dogfood/multi-target-export-proof.ts`). Run `npx tsx --version` ' +
-                    'once with network access, or `npm install -D tsx`, then re-run.',
-                ));
-            } else {
-                resolvePromise();
-            }
-        });
-    });
+    await ensureDogfoodPrereqs(
+        `multi-target-export-proof.ts transitively imports @world-forge/schema's built output via packages/export-ai-rpg (and export-godot / export-unreal).`,
+    );
 }, 20_000);
 
 function runScript(extraEnv: Record<string, string> = {}): Promise<{ code: number; stdout: string; stderr: string }> {
-    return new Promise((resolvePromise) => {
-        execFile(
-            'npx',
-            ['tsx', SCRIPT_PATH],
-            {
-                cwd: REPO_ROOT,
-                shell: true,
-                timeout: 60_000,
-                maxBuffer: 20 * 1024 * 1024,
-                env: { ...process.env, ...extraEnv },
-            },
-            (error, stdout, stderr) => {
-                const code = error ? (typeof (error as NodeJS.ErrnoException & { code?: unknown }).code === 'number' ? (error as unknown as { code: number }).code : 1) : 0;
-                resolvePromise({ code, stdout: String(stdout), stderr: String(stderr) });
-            },
-        );
-    });
+    return runTsxScript(SCRIPT_PATH, extraEnv);
 }
 
 describe('multi-target-export-proof.ts exit code gate (F-6245cd73)', () => {
