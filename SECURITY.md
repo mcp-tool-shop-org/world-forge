@@ -29,6 +29,7 @@ Include:
 
 This tool operates **locally only**.
 - **Data touched:** user-created world project files (JSON) on local disk
-- **No network egress** — editor runs as a local dev server, no external API calls
+- **No network egress** — published `@world-forge/*` packages, CLIs, and the local editor make zero external API calls
 - **No secrets handling** — does not read, store, or transmit credentials
 - **No telemetry** is collected or sent
+- **Development & CI:** GitHub Actions CI (`.github/workflows/ci.yml`) uploads automated test coverage and JUnit test results to Codecov via OIDC (`codecov/codecov-action` and `codecov/test-results-action`). This applies only to repository CI runs and never executes in installed packages or user builds.

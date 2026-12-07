@@ -25,7 +25,7 @@
 
 ## B. Error Handling
 
-- [ ] `[all]` SKIP: monorepo mixes library packages (typed validation results, no thrown exceptions) with the `world-forge-export` and `world-forge-export-unreal` CLIs — CLI error handling is covered explicitly below (exit codes, no raw stacks without `--debug`), while the library packages return structured results so consumers can surface errors however their host app prefers.
+- [ ] `[all]` SKIP: monorepo mixes library packages (typed validation results, no thrown exceptions) with the `world-forge-export`, `world-forge-export-unreal`, and `world-forge-export-godot` CLIs — CLI error handling is covered explicitly below (exit codes, no raw stacks without `--verbose`), while the library packages return structured results so consumers can surface errors however their host app prefers.
 - [x] `[cli]` Exit codes: 0 ok · 1 user error (2026-04-22)
 - [x] `[cli]` No raw stack traces without `--verbose` (2026-04-22)
 - [ ] `[mcp]` SKIP: not an MCP server
@@ -49,7 +49,7 @@
 - [x] `[all]` Version in manifest matches git tag (2026-04-22)
 - [x] `[all]` Dependency scanning runs in CI (npm audit in verify) (2026-04-22)
 - [ ] `[all]` SKIP: no dependabot per org rules
-- [x] `[npm]` `npm pack --dry-run` includes: dist/, README.md, CHANGELOG.md, LICENSE (2026-04-22)
+- [x] `[npm]` `npm pack --dry-run` includes: dist/, README.md, LICENSE (verified by `scripts/check-pack.mjs`; excludes `logo.png` and localized `README.*.md` bloat) (2026-12-07)
 - [x] `[npm]` `engines.node` set (2026-04-22)
 - [x] `[npm]` Lockfile committed (2026-04-22)
 - [ ] `[vsix]` SKIP: not a VS Code extension
