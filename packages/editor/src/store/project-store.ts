@@ -15,7 +15,7 @@ import type {
   PropDefinition, PropPlacement,
   AuthoringMode,
 } from '@world-forge/schema';
-import { DEFAULT_MODE } from '@world-forge/schema';
+import { DEFAULT_MODE, isValidMode, validateProject } from '@world-forge/schema';
 import { duplicateSelected as doDuplicate } from '../duplicate.js';
 import { pasteFromClipboard as doPaste } from '../paste.js';
 import { alignSelected as doAlign, distributeSelected as doDistribute, type AlignAxis, type DistributeAxis } from '../layout.js';
@@ -30,7 +30,7 @@ import {
   mergeZonesInProject,
   removeSelectedFromProject,
 } from '../project-ops.js';
-import { appendConnectionToProject, translateAttachedByZones } from '../zone-attached.js';
+import { appendConnectionToProject, translateAttachedByZones, zoneContainsCell } from '../zone-attached.js';
 import { clearSavedFileHandle } from '../save-project.js';
 import { tileMatchesSelection } from '../hit-testing.js';
 
@@ -121,32 +121,50 @@ export function createEmptyProject(mode?: AuthoringMode): WorldProject {
  * only guards the narrower, crash-causing case: a field the renderer
  * dereferences unconditionally not being an array at all.
  */
+/** F-e88cd381: upper bounds for imported map dimensions to prevent main-thread hangs. */
+export const MAX_MAP_GRID_DIM = 4096;
+export const MAX_MAP_TILE_SIZE = 512;
+
 export function normalizeProjectShape(raw: unknown): WorldProject | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
-  const empty = createEmptyProject(typeof r.mode === 'string' ? (r.mode as AuthoringMode) : undefined);
+  const mode = typeof r.mode === 'string' && isValidMode(r.mode) ? r.mode : undefined;
+  const empty = createEmptyProject(mode);
 
-  function arr<T>(v: unknown, fallback: T[]): T[] {
-    return Array.isArray(v) ? (v as T[]) : fallback;
+  function isPlainObj(v: unknown): v is Record<string, unknown> {
+    return Boolean(v && typeof v === 'object' && !Array.isArray(v));
   }
   function str(v: unknown, fallback: string): string {
     return typeof v === 'string' ? v : fallback;
   }
+  function finiteNum(v: unknown, fallback: number): number {
+    return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+  }
   function finitePositive(v: unknown): number | null {
     return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
   }
-  // F-d3c285f0: a truncated map object `{id:'m'}` used to be trusted, then
-  // Canvas divided by tileSize and painted NaN. Require finite positives;
-  // merge missing numerics from empty.map.
+  function strArr(v: unknown, fallback: string[] = []): string[] {
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : fallback;
+  }
+  function objArr<T>(v: unknown, fallback: T[] = []): T[] {
+    return Array.isArray(v) ? (v.filter(isPlainObj) as unknown as T[]) : fallback;
+  }
+  // F-d3c285f0 / F-e88cd381: require finite positives and clamp grid dimensions
+  // to MAX_MAP_GRID_DIM so extreme imported dimensions cannot hang the UI thread.
   function normalizeMap(rawMap: unknown): WorldProject['map'] {
-    if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return empty.map;
-    const m = rawMap as Record<string, unknown>;
-    const tileSize = finitePositive(m.tileSize) ?? empty.map.tileSize;
-    const gridWidth = finitePositive(m.gridWidth) ?? empty.map.gridWidth;
-    const gridHeight = finitePositive(m.gridHeight) ?? empty.map.gridHeight;
+    if (!isPlainObj(rawMap)) return empty.map;
+    const rawTileSize = finitePositive(rawMap.tileSize) ?? empty.map.tileSize;
+    const rawGridW = finitePositive(rawMap.gridWidth) ?? empty.map.gridWidth;
+    const rawGridH = finitePositive(rawMap.gridHeight) ?? empty.map.gridHeight;
+    const tileSize = Math.min(MAX_MAP_TILE_SIZE, rawTileSize);
+    const gridWidth = Math.min(MAX_MAP_GRID_DIM, Math.max(1, Math.floor(rawGridW)));
+    const gridHeight = Math.min(MAX_MAP_GRID_DIM, Math.max(1, Math.floor(rawGridH)));
     return {
       ...empty.map,
-      ...(m as unknown as WorldProject['map']),
+      ...(rawMap as unknown as WorldProject['map']),
+      id: str(rawMap.id, empty.map.id),
+      name: str(rawMap.name, empty.map.name),
+      description: str(rawMap.description, empty.map.description),
       tileSize,
       gridWidth,
       gridHeight,
@@ -156,6 +174,7 @@ export function normalizeProjectShape(raw: unknown): WorldProject | null {
   return {
     ...empty,
     ...(r as unknown as WorldProject),
+    mode: mode ?? empty.mode,
     id: str(r.id, empty.id),
     name: str(r.name, empty.name),
     description: str(r.description, empty.description),
@@ -164,40 +183,339 @@ export function normalizeProjectShape(raw: unknown): WorldProject | null {
     difficulty: str(r.difficulty, empty.difficulty),
     narratorTone: str(r.narratorTone, empty.narratorTone),
     map: normalizeMap(r.map),
-    tones: arr(r.tones, empty.tones),
-    zones: arr(r.zones, empty.zones),
-    connections: arr(r.connections, empty.connections),
-    districts: arr(r.districts, empty.districts),
-    landmarks: arr(r.landmarks, empty.landmarks),
-    factionPresences: arr(r.factionPresences, empty.factionPresences),
-    pressureHotspots: arr(r.pressureHotspots, empty.pressureHotspots),
-    dialogues: arr(r.dialogues, empty.dialogues),
-    progressionTrees: arr(r.progressionTrees, empty.progressionTrees),
-    entityPlacements: arr(r.entityPlacements, empty.entityPlacements),
-    itemPlacements: arr(r.itemPlacements, empty.itemPlacements),
-    encounterAnchors: arr(r.encounterAnchors, empty.encounterAnchors),
-    spawnPoints: arr(r.spawnPoints, empty.spawnPoints),
-    craftingStations: arr(r.craftingStations, empty.craftingStations),
-    marketNodes: arr(r.marketNodes, empty.marketNodes),
-    tilesets: arr(r.tilesets, empty.tilesets),
-    tileLayers: arr(r.tileLayers, empty.tileLayers),
-    props: arr(r.props, empty.props),
-    propPlacements: arr(r.propPlacements, empty.propPlacements),
-    ambientLayers: arr(r.ambientLayers, empty.ambientLayers),
-    assets: arr(r.assets, empty.assets),
-    assetPacks: arr(r.assetPacks, empty.assetPacks),
+    tones: strArr(r.tones, empty.tones),
+    // F-dfc0fcf0: filter non-plain-object elements and backfill required nested arrays / finite coords
+    zones: objArr<Zone>(r.zones, empty.zones).map((z) => {
+      const zr = z as unknown as Record<string, unknown>;
+      return {
+        ...z,
+        id: str(zr.id, ''),
+        name: str(zr.name, ''),
+        description: str(zr.description, ''),
+        tags: strArr(zr.tags),
+        gridX: finiteNum(zr.gridX, 0),
+        gridY: finiteNum(zr.gridY, 0),
+        gridWidth: finiteNum(zr.gridWidth, 1),
+        gridHeight: finiteNum(zr.gridHeight, 1),
+        neighbors: strArr(zr.neighbors),
+        exits: objArr(zr.exits) as Zone['exits'],
+        hazards: strArr(zr.hazards),
+        interactables: objArr(zr.interactables) as Zone['interactables'],
+        ...(zr.parallaxLayers !== undefined ? { parallaxLayers: objArr(zr.parallaxLayers) as Zone['parallaxLayers'] } : {}),
+      };
+    }),
+    connections: objArr<ZoneConnection>(r.connections, empty.connections).map((c) => {
+      const cr = c as unknown as Record<string, unknown>;
+      return {
+        ...c,
+        fromZoneId: str(cr.fromZoneId, ''),
+        toZoneId: str(cr.toZoneId, ''),
+        bidirectional: Boolean(cr.bidirectional),
+      };
+    }),
+    districts: objArr<District>(r.districts, empty.districts).map((d) => {
+      const dr = d as unknown as Record<string, unknown>;
+      const ep = isPlainObj(dr.economyProfile) ? dr.economyProfile : undefined;
+      return {
+        ...d,
+        id: str(dr.id, ''),
+        name: str(dr.name, ''),
+        zoneIds: strArr(dr.zoneIds),
+        tags: strArr(dr.tags),
+        baseMetrics: (isPlainObj(dr.baseMetrics) ? dr.baseMetrics : {}) as unknown as District['baseMetrics'],
+        ...(dr.economyProfile !== undefined
+          ? {
+              economyProfile: ep
+                ? ({
+                    ...ep,
+                    supplyCategories: strArr(ep.supplyCategories),
+                    scarcityDefaults: isPlainObj(ep.scarcityDefaults) ? ep.scarcityDefaults : {},
+                  } as District['economyProfile'])
+                : undefined,
+            }
+          : {}),
+      };
+    }),
+    landmarks: objArr<Landmark>(r.landmarks, empty.landmarks).map((l) => {
+      const lr = l as unknown as Record<string, unknown>;
+      return {
+        ...l,
+        id: str(lr.id, ''),
+        name: str(lr.name, ''),
+        zoneId: str(lr.zoneId, ''),
+        description: str(lr.description, ''),
+        gridX: finiteNum(lr.gridX, 0),
+        gridY: finiteNum(lr.gridY, 0),
+        tags: strArr(lr.tags),
+      };
+    }),
+    factionPresences: objArr<FactionPresence>(r.factionPresences, empty.factionPresences).map((f) => {
+      const fr = f as unknown as Record<string, unknown>;
+      return {
+        ...f,
+        factionId: str(fr.factionId, ''),
+        districtIds: strArr(fr.districtIds),
+      };
+    }),
+    pressureHotspots: objArr<PressureHotspot>(r.pressureHotspots, empty.pressureHotspots).map((h) => {
+      const hr = h as unknown as Record<string, unknown>;
+      return {
+        ...h,
+        id: str(hr.id, ''),
+        zoneId: str(hr.zoneId, ''),
+        pressureType: str(hr.pressureType, ''),
+        tags: strArr(hr.tags),
+      };
+    }),
+    dialogues: objArr<DialogueDefinition>(r.dialogues, empty.dialogues).map((dl) => {
+      const dlr = dl as unknown as Record<string, unknown>;
+      const rawNodes = isPlainObj(dlr.nodes) ? dlr.nodes : {};
+      const nodes: Record<string, DialogueNode> = {};
+      for (const [k, v] of Object.entries(rawNodes)) {
+        if (!isPlainObj(v)) continue;
+        nodes[k] = {
+          ...(v as unknown as DialogueNode),
+          id: str(v.id, k),
+          speaker: str(v.speaker, ''),
+          text: str(v.text, ''),
+          choices: objArr<DialogueChoice>(v.choices),
+        };
+      }
+      return {
+        ...dl,
+        id: str(dlr.id, ''),
+        speakers: strArr(dlr.speakers),
+        entryNodeId: str(dlr.entryNodeId, ''),
+        nodes,
+      };
+    }),
+    progressionTrees: objArr<ProgressionTreeDefinition>(r.progressionTrees, empty.progressionTrees).map((tr) => {
+      const trr = tr as unknown as Record<string, unknown>;
+      return {
+        ...tr,
+        id: str(trr.id, ''),
+        name: str(trr.name, ''),
+        currency: str(trr.currency, ''),
+        nodes: objArr<ProgressionNode>(trr.nodes).map((n) => {
+          const nr = n as unknown as Record<string, unknown>;
+          return {
+            ...n,
+            id: str(nr.id, ''),
+            name: str(nr.name, ''),
+            ...(nr.requires !== undefined ? { requires: strArr(nr.requires) } : {}),
+            effects: (Array.isArray(nr.effects) ? objArr(nr.effects) : []) as ProgressionNode['effects'],
+          };
+        }),
+      };
+    }),
+    entityPlacements: objArr<EntityPlacement>(r.entityPlacements, empty.entityPlacements).map((e) => {
+      const er = e as unknown as Record<string, unknown>;
+      return {
+        ...e,
+        entityId: str(er.entityId, ''),
+        zoneId: str(er.zoneId, ''),
+        role: str(er.role, 'npc') as EntityPlacement['role'],
+        ...(er.tags !== undefined ? { tags: strArr(er.tags) } : {}),
+      };
+    }),
+    itemPlacements: objArr<ItemPlacement>(r.itemPlacements, empty.itemPlacements).map((it) => {
+      const ir = it as unknown as Record<string, unknown>;
+      return {
+        ...it,
+        itemId: str(ir.itemId, ''),
+        zoneId: str(ir.zoneId, ''),
+      };
+    }),
+    encounterAnchors: objArr<EncounterAnchor>(r.encounterAnchors, empty.encounterAnchors).map((enc) => {
+      const er = enc as unknown as Record<string, unknown>;
+      return {
+        ...enc,
+        id: str(er.id, ''),
+        zoneId: str(er.zoneId, ''),
+        encounterType: str(er.encounterType, ''),
+        enemyIds: strArr(er.enemyIds),
+        probability: finiteNum(er.probability, 0.5),
+        cooldownTurns: finiteNum(er.cooldownTurns, 0),
+        tags: strArr(er.tags),
+      };
+    }),
+    spawnPoints: objArr<SpawnPoint>(r.spawnPoints, empty.spawnPoints).map((sp) => {
+      const sr = sp as unknown as Record<string, unknown>;
+      return {
+        ...sp,
+        id: str(sr.id, ''),
+        zoneId: str(sr.zoneId, ''),
+        gridX: finiteNum(sr.gridX, 0),
+        gridY: finiteNum(sr.gridY, 0),
+        isDefault: Boolean(sr.isDefault),
+      };
+    }),
+    craftingStations: objArr<CraftingStation>(r.craftingStations, empty.craftingStations).map((cs) => {
+      const cr = cs as unknown as Record<string, unknown>;
+      return {
+        ...cs,
+        id: str(cr.id, ''),
+        zoneId: str(cr.zoneId, ''),
+        name: str(cr.name, ''),
+        tags: strArr(cr.tags),
+      };
+    }),
+    marketNodes: objArr<MarketNode>(r.marketNodes, empty.marketNodes).map((mn) => {
+      const mr = mn as unknown as Record<string, unknown>;
+      return {
+        ...mn,
+        id: str(mr.id, ''),
+        zoneId: str(mr.zoneId, ''),
+        name: str(mr.name, ''),
+        tags: strArr(mr.tags),
+      };
+    }),
+    tilesets: objArr<Tileset>(r.tilesets, empty.tilesets).map((ts) => {
+      const tsr = ts as unknown as Record<string, unknown>;
+      return {
+        ...ts,
+        id: str(tsr.id, ''),
+        name: str(tsr.name, ''),
+        tileWidth: finitePositive(tsr.tileWidth) ?? 32,
+        tileHeight: finitePositive(tsr.tileHeight) ?? 32,
+        tiles: objArr(tsr.tiles).map((t) => {
+          const tr = t as Record<string, unknown>;
+          return {
+            ...tr,
+            id: str(tr.id, ''),
+            row: finiteNum(tr.row, 0),
+            col: finiteNum(tr.col, 0),
+            opacity: finiteNum(tr.opacity, 1),
+            tags: strArr(tr.tags),
+          };
+        }) as Tileset['tiles'],
+      };
+    }),
+    tileLayers: objArr<TileLayer>(r.tileLayers, empty.tileLayers).map((tl) => {
+      const tlr = tl as unknown as Record<string, unknown>;
+      return {
+        ...tl,
+        id: str(tlr.id, ''),
+        name: str(tlr.name, ''),
+        zIndex: finiteNum(tlr.zIndex, 0),
+        tiles: objArr<TilePlacement>(tlr.tiles).map((tp) => {
+          const tpr = tp as unknown as Record<string, unknown>;
+          return {
+            ...tp,
+            tileId: str(tpr.tileId, ''),
+            gridX: finiteNum(tpr.gridX, 0),
+            gridY: finiteNum(tpr.gridY, 0),
+          };
+        }),
+      };
+    }),
+    props: objArr<PropDefinition>(r.props, empty.props).map((pr) => {
+      const prr = pr as unknown as Record<string, unknown>;
+      return {
+        ...pr,
+        id: str(prr.id, ''),
+        name: str(prr.name, ''),
+        width: finitePositive(prr.width) ?? 1,
+        height: finitePositive(prr.height) ?? 1,
+        tags: strArr(prr.tags),
+        walkable: Boolean(prr.walkable),
+        interactable: Boolean(prr.interactable),
+      };
+    }),
+    propPlacements: objArr<PropPlacement>(r.propPlacements, empty.propPlacements).map((pp) => {
+      const ppr = pp as unknown as Record<string, unknown>;
+      return {
+        ...pp,
+        id: str(ppr.id, ''),
+        propId: str(ppr.propId, ''),
+        zoneId: str(ppr.zoneId, ''),
+        gridX: finiteNum(ppr.gridX, 0),
+        gridY: finiteNum(ppr.gridY, 0),
+      };
+    }),
+    ambientLayers: objArr(r.ambientLayers, empty.ambientLayers).map((al) => {
+      const alr = al as unknown as Record<string, unknown>;
+      return {
+        ...al,
+        id: str(alr.id, ''),
+        name: str(alr.name, ''),
+        zoneIds: strArr(alr.zoneIds),
+      };
+    }) as WorldProject['ambientLayers'],
+    assets: objArr<AssetEntry>(r.assets, empty.assets).map((a) => {
+      const ar = a as unknown as Record<string, unknown>;
+      return {
+        ...a,
+        id: str(ar.id, ''),
+        label: str(ar.label, ''),
+        path: str(ar.path, ''),
+        tags: strArr(ar.tags),
+      };
+    }),
+    assetPacks: objArr<AssetPack>(r.assetPacks, empty.assetPacks).map((ap) => {
+      const apr = ap as unknown as Record<string, unknown>;
+      return {
+        ...ap,
+        id: str(apr.id, ''),
+        label: str(apr.label, ''),
+        version: str(apr.version, '1.0.0'),
+        tags: strArr(apr.tags),
+      };
+    }),
     // Optional-in-schema array fields: undefined is valid when the field was
     // never present, but a present-and-wrong-typed value (e.g. a string)
     // must still be coerced — `?? []` alone would let it through unguarded.
-    projectTags: r.projectTags === undefined ? undefined : arr<string>(r.projectTags, []),
-    buildings: r.buildings === undefined ? undefined : arr(r.buildings, []),
-    hubs: r.hubs === undefined ? undefined : arr(r.hubs, []),
-    strongholds: r.strongholds === undefined ? undefined : arr(r.strongholds, []),
-    strata: r.strata === undefined ? undefined : arr(r.strata, []),
-    stratumLinks: r.stratumLinks === undefined ? undefined : arr(r.stratumLinks, []),
-    hazardDefinitions: r.hazardDefinitions === undefined ? undefined : arr(r.hazardDefinitions, []),
-    lootTables: r.lootTables === undefined ? undefined : arr(r.lootTables, []),
-    transitions: r.transitions === undefined ? undefined : arr(r.transitions, []),
+    projectTags: r.projectTags === undefined ? undefined : strArr(r.projectTags),
+    buildings: r.buildings === undefined ? undefined : objArr<Building>(r.buildings).map((b) => {
+      const br = b as unknown as Record<string, unknown>;
+      return { ...b, id: str(br.id, ''), name: str(br.name, ''), zoneId: str(br.zoneId, ''), tags: strArr(br.tags) };
+    }),
+    hubs: r.hubs === undefined ? undefined : objArr<Hub>(r.hubs).map((h) => {
+      const hr = h as unknown as Record<string, unknown>;
+      return {
+        ...h,
+        id: str(hr.id, ''),
+        name: str(hr.name, ''),
+        zoneId: str(hr.zoneId, ''),
+        tags: strArr(hr.tags),
+        ...(hr.buildingIds !== undefined ? { buildingIds: strArr(hr.buildingIds) } : {}),
+        ...(hr.services !== undefined ? { services: strArr(hr.services) } : {}),
+      };
+    }),
+    strongholds: r.strongholds === undefined ? undefined : objArr<Stronghold>(r.strongholds).map((sh) => {
+      const shr = sh as unknown as Record<string, unknown>;
+      return {
+        ...sh,
+        id: str(shr.id, ''),
+        name: str(shr.name, ''),
+        zoneId: str(shr.zoneId, ''),
+        tags: strArr(shr.tags),
+        ...(shr.facilities !== undefined ? { facilities: strArr(shr.facilities) } : {}),
+      };
+    }),
+    strata: r.strata === undefined ? undefined : objArr<Stratum>(r.strata).map((st) => {
+      const strRec = st as unknown as Record<string, unknown>;
+      return {
+        ...st,
+        id: str(strRec.id, ''),
+        name: str(strRec.name, ''),
+        zoneIds: strArr(strRec.zoneIds),
+        ...(strRec.tags !== undefined ? { tags: strArr(strRec.tags) } : {}),
+      };
+    }),
+    stratumLinks: r.stratumLinks === undefined ? undefined : objArr<StratumLink>(r.stratumLinks),
+    hazardDefinitions: r.hazardDefinitions === undefined ? undefined : objArr<HazardDefinition>(r.hazardDefinitions).map((hz) => {
+      const hzr = hz as unknown as Record<string, unknown>;
+      return { ...hz, id: str(hzr.id, ''), name: str(hzr.name, ''), ...(hzr.tags !== undefined ? { tags: strArr(hzr.tags) } : {}) };
+    }),
+    lootTables: r.lootTables === undefined ? undefined : (objArr(r.lootTables).map((lt) => {
+      const ltr = lt as Record<string, unknown>;
+      return { ...ltr, id: str(ltr.id, ''), entries: objArr(ltr.entries) };
+    }) as WorldProject['lootTables']),
+    transitions: r.transitions === undefined ? undefined : (objArr(r.transitions).map((tr) => {
+      const trr = tr as Record<string, unknown>;
+      return { ...trr, id: str(trr.id, ''), zoneId: str(trr.zoneId, ''), targetZoneId: str(trr.targetZoneId, '') };
+    }) as WorldProject['transitions']),
   };
 }
 
@@ -212,6 +530,7 @@ interface ProjectState {
   dirty: boolean;
   undoStack: UndoEntry[];
   redoStack: UndoEntry[];
+  loadGeneration: number;
 
   // Actions
   /**
@@ -369,7 +688,7 @@ interface ProjectState {
    * one) so callers can skip selecting/history-pushing on a no-op — mirrors
    * duplicateSelected's own "nothing changed" early return.
    */
-  pasteClipboard: (offset?: { dx: number; dy: number }) => { zones: string[]; entities: string[]; landmarks: string[]; spawns: string[]; encounters: string[] } | null;
+  pasteClipboard: (offset?: { dx: number; dy: number }) => SelectionSet | null;
   alignSelected: (selection: { zones: string[]; entities: string[]; landmarks: string[]; spawns: string[]; encounters: string[] }, axis: AlignAxis) => void;
   distributeSelected: (selection: { zones: string[]; entities: string[]; landmarks: string[]; spawns: string[]; encounters: string[] }, axis: DistributeAxis) => void;
 
@@ -600,12 +919,39 @@ export function attemptCrashRecovery(): CrashRecoveryOutcome {
     clearAutoSave();
     return { attempted: false };
   }
+  // F-dfc0fcf0: snapshot autosave before loadProject (which clears wf-autosave
+  // on commit) so if post-load validation throws or loadProject rejects a
+  // fundamentally corrupted payload (e.g. `{ zones: [null] }`), both
+  // `wf-autosave` and `wf-autosave-history` survive intact for troubleshooting.
+  let priorAutoSave: string | null = null;
+  let priorHistory: string | null = null;
+  try {
+    priorAutoSave = localStorage.getItem(AUTOSAVE_KEY);
+    priorHistory = localStorage.getItem(AUTOSAVE_HISTORY_KEY);
+  } catch { /* ignore */ }
+
+  const restoreRecoverySlots = () => {
+    try {
+      if (priorAutoSave != null) localStorage.setItem(AUTOSAVE_KEY, priorAutoSave);
+      if (priorHistory != null) localStorage.setItem(AUTOSAVE_HISTORY_KEY, priorHistory);
+    } catch { /* ignore */ }
+  };
+
+  const prevProject = useProjectStore.getState().project;
   const loaded = useProjectStore.getState().loadProject(recovered);
-  if (loaded) {
-    clearAutoSave();
-    return { attempted: true, loaded: true };
+  if (!loaded) {
+    restoreRecoverySlots();
+    return { attempted: true, loaded: false };
   }
-  return { attempted: true, loaded: false };
+  try {
+    validateProject(useProjectStore.getState().project);
+  } catch {
+    useProjectStore.setState({ project: prevProject, dirty: false });
+    restoreRecoverySlots();
+    return { attempted: true, loaded: false };
+  }
+  clearAutoSave();
+  return { attempted: true, loaded: true };
 }
 
 /**
@@ -797,6 +1143,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   dirty: false,
   undoStack: [],
   redoStack: [],
+  loadGeneration: 0,
 
   loadProject: (p) => {
     // F-b7d3a887: normalize FIRST, commit ONCE. If normalization rejects the
@@ -810,15 +1157,41 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       );
       return false;
     }
-    set({
+    // F-dfc0fcf0: reject fundamentally corrupt snapshots where a non-empty
+    // `zones` array contained zero valid zone objects (e.g. `{ zones: [null] }`)
+    // or where `validateProject` throws on malformed nested data — never wipe
+    // the current project or autosave slot for an unrenderable payload.
+    const rawZones = (p as unknown as Record<string, unknown>).zones;
+    if (Array.isArray(rawZones) && rawZones.length > 0 && normalized.zones.length === 0) {
+      console.error(
+        '[project-store] loadProject: zones array contained no valid zone objects — load rejected, previous project kept.',
+      );
+      return false;
+    }
+    try {
+      validateProject(normalized);
+    } catch (err) {
+      console.error(
+        '[project-store] loadProject: project failed structural validation check — load rejected, previous project kept.',
+        err,
+      );
+      return false;
+    }
+    set((s) => ({
       project: normalized,
       dirty: false, undoStack: [], redoStack: [],
-    });
-    useEditorStore.getState().clearSelection();
-    useEditorStore.getState().clearSpeedPanelPick();
+      loadGeneration: s.loadGeneration + 1,
+    }));
+    const editor = useEditorStore.getState();
+    editor.clearSelection();
+    editor.clearSpeedPanelPick();
     // F-17014243: hidden ids are a global localStorage set; chapel-style
     // projects reuse stable ids, so hiding in A then loading B hid B's objects.
-    useEditorStore.getState().clearHiddenIds();
+    editor.clearHiddenIds();
+    // F-ee492578: clear stale import provenance/snapshot so loading a new
+    // project doesn't leave Import/Diff tabs pointing at the previous import.
+    editor.clearImportFidelity();
+    editor.setProjectBundleSource(null);
     // F-9e54f408: the user explicitly loaded a project — drop the crash-recovery
     // slot so abandoned project A cannot resurrect after loading B. Failed loads
     // return false above without reaching here.
@@ -828,10 +1201,16 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     return true;
   },
   newProject: () => {
-    set({ project: createEmptyProject(), dirty: false, undoStack: [], redoStack: [] });
-    useEditorStore.getState().clearSelection();
-    useEditorStore.getState().clearSpeedPanelPick();
-    useEditorStore.getState().clearHiddenIds();
+    set((s) => ({
+      project: createEmptyProject(), dirty: false, undoStack: [], redoStack: [],
+      loadGeneration: s.loadGeneration + 1,
+    }));
+    const editor = useEditorStore.getState();
+    editor.clearSelection();
+    editor.clearSpeedPanelPick();
+    editor.clearHiddenIds();
+    editor.clearImportFidelity();
+    editor.setProjectBundleSource(null);
     // F-9e54f408: New abandons the previous in-memory project; drop its slot.
     clearAutoSave();
     clearSavedFileHandle();
@@ -907,10 +1286,11 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       .filter((z) => z.id !== id)
       .map((z) => ({
         ...z,
-        neighbors: z.neighbors.filter((n) => n !== id),
-        exits: z.exits.filter((e) => e.targetZoneId !== id),
+        neighbors: (z.neighbors ?? []).filter((n) => n !== id),
+        exits: (z.exits ?? []).filter((e) => e.targetZoneId !== id),
       })),
     connections: p.connections.filter((c) => c.fromZoneId !== id && c.toZoneId !== id),
+    districts: p.districts.map((d) => ({ ...d, zoneIds: d.zoneIds.filter((zid) => zid !== id) })),
   }), 'Delete zone'),
   resizeZone: (zoneId, result) => get().updateProject((p) => ({
     ...p, zones: p.zones.map((z) => z.id === zoneId ? { ...z, ...result } : z),
@@ -918,10 +1298,36 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
   // Connection helpers
   addConnection: (c) => get().updateProject((p) => appendConnectionToProject(p, c), 'Add connection'),
-  updateConnection: (fromId, toId, updates) => get().updateProject((p) => ({
-    ...p, connections: p.connections.map((c) =>
-      c.fromZoneId === fromId && c.toZoneId === toId ? { ...c, ...updates } : c),
-  }), 'Update connection'),
+  updateConnection: (fromId, toId, updates) => get().updateProject((p) => {
+    const prev = p.connections.find((c) => c.fromZoneId === fromId && c.toZoneId === toId);
+    if (!prev) return p;
+    const connections = p.connections.map((c) =>
+      c.fromZoneId === fromId && c.toZoneId === toId ? { ...c, ...updates } : c,
+    );
+    if (updates.bidirectional === undefined || updates.bidirectional === prev.bidirectional) {
+      return { ...p, connections };
+    }
+    const stillHasReverse = connections.some(
+      (c) =>
+        (c.fromZoneId === toId && c.toZoneId === fromId) ||
+        (c.bidirectional && c.fromZoneId === fromId && c.toZoneId === toId),
+    );
+    const zones = p.zones.map((z) => {
+      if (z.id === fromId && !z.neighbors.includes(toId)) {
+        return { ...z, neighbors: [...z.neighbors, toId] };
+      }
+      if (z.id === toId) {
+        if (updates.bidirectional) {
+          return z.neighbors.includes(fromId) ? z : { ...z, neighbors: [...z.neighbors, fromId] };
+        }
+        if (!stillHasReverse) {
+          return { ...z, neighbors: z.neighbors.filter((n) => n !== fromId) };
+        }
+      }
+      return z;
+    });
+    return { ...p, connections, zones };
+  }, 'Update connection'),
   removeConnection: (fromId, toId) => get().updateProject((p) => {
     // F-9ed42a51: inverse of addConnection — strip neighbor entries on both
     // ends when the connection was bidirectional.
@@ -1198,8 +1604,9 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     const bSet = new Set(sel.buildings ?? []);
     const pSet = new Set(sel.props ?? []);
     const tSet = new Set(sel.tiles ?? []);
-    const count = sel.zones.length + sel.entities.length + sel.landmarks.length + sel.spawns.length + sel.encounters.length
+    const count = sel.zones.length + sel.entities.length + sel.landmarks.length + sel.spawns.length
       + iSet.size + bSet.size + pSet.size + tSet.size;
+    if (count === 0) return;
     const label = `Move ${count} ${count === 1 ? 'object' : 'objects'}`;
     get().updateProject((p) => {
       const zSet = new Set(sel.zones);
@@ -1211,6 +1618,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       const attached = zSet.size > 0
         ? translateAttachedByZones(p, zSet, dx, dy, { entities: eSet, landmarks: lSet, spawns: sSet })
         : null;
+      const movedZones = attached ? p.zones.filter((z) => zSet.has(z.id)) : [];
       const shiftItems = (list: typeof p.itemPlacements, skipZoneMoved: boolean) =>
         (list ?? []).map((it) => {
           if (!iSet.has(it.itemId) || it.gridX == null || it.gridY == null) return it;
@@ -1223,6 +1631,23 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
           if (skipZoneMoved && b.zoneId && zSet.has(b.zoneId)) return b;
           return { ...b, gridX: b.gridX + dx, gridY: b.gridY + dy };
         });
+      const shiftTileLayers = () => (p.tileLayers ?? []).map((l, li) => {
+        if (!attached && tSet.size === 0) return l;
+        const attachedLayer = attached?.tileLayers?.[li];
+        if (tSet.size === 0) return attachedLayer ?? l;
+        const baseTiles = attachedLayer ? attachedLayer.tiles : l.tiles;
+        return {
+          ...l,
+          tiles: l.tiles.map((origTile, ti) => {
+            if (attached && movedZones.some((z) => zoneContainsCell(z, origTile.gridX, origTile.gridY))) {
+              return baseTiles[ti] ?? origTile;
+            }
+            return tileMatchesSelection(l.id, origTile, tSet)
+              ? { ...origTile, id: origTile.id ?? nextId('tile'), gridX: origTile.gridX + dx, gridY: origTile.gridY + dy }
+              : (baseTiles[ti] ?? origTile);
+          }),
+        };
+      });
       return {
         ...p,
         zones: p.zones.map((z) => zSet.has(z.id) ? { ...z, gridX: z.gridX + dx, gridY: z.gridY + dy } : z),
@@ -1243,15 +1668,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
           : (p.propPlacements ?? []).map((pl) => pSet.has(pl.id)
             ? { ...pl, gridX: pl.gridX + dx, gridY: pl.gridY + dy }
             : pl),
-        tileLayers: (attached?.tileLayers ?? p.tileLayers ?? []).map((l) => {
-          if (attached || tSet.size === 0) return l;
-          return {
-            ...l,
-            tiles: l.tiles.map((t) => tileMatchesSelection(l.id, t, tSet)
-              ? { ...t, id: t.id ?? nextId('tile'), gridX: t.gridX + dx, gridY: t.gridY + dy }
-              : t),
-          };
-        }),
+        tileLayers: shiftTileLayers(),
       };
     }, label);
   },
@@ -1281,8 +1698,10 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   pasteClipboard: (offset) => {
     const clipboard = useEditorStore.getState().getClipboard();
     if (!clipboard) return null;
+    const copiedZoneIds = new Set(clipboard.zones.map((z) => z.id));
+    const standaloneItems = (clipboard.itemPlacements ?? []).filter((i) => !copiedZoneIds.has(i.zoneId));
     const count = clipboard.zones.length + clipboard.entities.length + clipboard.landmarks.length
-      + clipboard.spawns.length + clipboard.encounters.length;
+      + clipboard.spawns.length + clipboard.encounters.length + standaloneItems.length;
     if (count === 0) return null;
     const { project } = get();
     const { project: newProject, newSelection } = doPaste(clipboard, project, offset);
@@ -1429,7 +1848,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       portraitId: e.portraitId === id ? undefined : e.portraitId,
       spriteId: e.spriteId === id ? undefined : e.spriteId,
     })),
-    itemPlacements: p.itemPlacements.map((i) => ({
+    itemPlacements: (p.itemPlacements ?? []).map((i) => ({
       ...i,
       iconId: i.iconId === id ? undefined : i.iconId,
     })),

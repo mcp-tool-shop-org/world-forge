@@ -5,27 +5,29 @@ import type { SiteConfig } from '@mcptoolshop/site-theme';
 import rootPkg from '../../package.json' with { type: 'json' };
 
 const VERSION = rootPkg.version;
+const BASE = '/world-forge';
+const REPO_URL = 'https://github.com/mcp-tool-shop-org/world-forge';
 
 export const config: SiteConfig = {
   title: 'World Forge',
   description: '2D / 2.5D world authoring studio with peer export lanes for AI RPG Engine, Unreal Engine 5, and Godot 4.',
   logoBadge: 'WF',
   brandName: 'World Forge',
-  repoUrl: 'https://github.com/mcp-tool-shop-org/world-forge',
+  repoUrl: REPO_URL,
   npmUrl: 'https://www.npmjs.com/package/@world-forge/schema',
-  footerText: 'MIT Licensed — built by <a href="https://mcp-tool-shop.github.io/" style="color:var(--color-muted);text-decoration:underline">MCP Tool Shop</a>',
+  footerText: 'MIT Licensed — built by <a href="https://mcp-tool-shop.github.io/" class="text-muted underline underline-offset-2 hover:text-body">MCP Tool Shop</a>',
 
   hero: {
     badge: `v${VERSION} — 2D / 2.5D World Authoring Studio`,
     headline: 'World Forge:',
     headlineAccent: 'Author. Validate. Export.',
-    description: 'Paint zones and tiles on a 2D canvas, define districts and factions, place entities, author towns (markets, buildings, hubs, strongholds), vertical strata, typed hazards, and party-gated zones — export a complete, engine-verified content pack for <a href="https://github.com/mcp-tool-shop-org/ai-rpg-engine" style="text-decoration:underline">ai-rpg-engine</a>, <a href="https://www.unrealengine.com/" style="text-decoration:underline">Unreal Engine 5</a>, or <a href="https://godotengine.org/" style="text-decoration:underline">Godot 4</a>.',
-    primaryCta: { href: '#quickstart', label: 'Get Started' },
-    secondaryCta: { href: 'handbook/', label: 'Read the Handbook' },
+    description: 'Paint zones and tiles on a 2D canvas, define districts and factions, place entities, author towns (markets, buildings, hubs, strongholds), vertical strata, typed hazards, and party-gated zones — export a complete, engine-verified content pack for <a href="https://github.com/mcp-tool-shop-org/ai-rpg-engine" class="underline underline-offset-2 hover:text-heading">ai-rpg-engine</a>, <a href="https://www.unrealengine.com/" class="underline underline-offset-2 hover:text-heading">Unreal Engine 5</a>, or <a href="https://godotengine.org/" class="underline underline-offset-2 hover:text-heading">Godot 4</a>.',
+    primaryCta: { href: `${BASE}/app/`, label: 'Launch Studio in Browser' },
+    secondaryCta: { href: `${BASE}/handbook/`, label: 'Read the Handbook' },
     previews: [
-      { label: 'Install', code: 'npm install\nnpm run build' },
-      { label: 'Editor', code: 'npm run dev --workspace=packages/editor\n# → http://localhost:5173' },
-      { label: 'Export (Godot 4)', code: 'npx world-forge-export-godot project.json \\\n  --out ./GodotPack' },
+      { label: 'Studio (Browser)', code: `https://mcp-tool-shop-org.github.io${BASE}/app/ # zero-install live Studio` },
+      { label: 'Studio (npx)', code: 'npx @world-forge/editor # local zero-install launcher (world-forge-editor)' },
+      { label: 'Export (Godot 4)', code: 'npx --package=@world-forge/export-godot world-forge-export-godot my-world.json --out ./GodotPack' },
     ],
   },
 
@@ -42,15 +44,15 @@ export const config: SiteConfig = {
         },
         {
           title: 'Dependencies & Validation',
-          desc: 'Live validation with 89 structural checks, a dependency scanner, and one-click repair. Invalid worlds cannot export as lossless.',
+          desc: 'Live validation with 89 structural checks, a cross-reference scanner, and one-click repair. Structural errors block engine export until fixed, while work-in-progress saves (.wfproject.json) always stay available.',
         },
         {
           title: 'Three Export Lanes',
-          desc: 'AI RPG Engine ContentPack, Unreal Engine 5 UnrealContentPack (2.5D-aware), and Godot 4 playable .tscn — plus portable ProjectBundle.',
+          desc: 'Turnkey Godot 4 playable project (.tscn + project.godot), AI RPG Engine 4.x headless simulation ContentPack, and Unreal Engine 5 2.5D JSON data pack — plus lossless .wfproject.json project bundles.',
         },
         {
           title: '2.5D Authoring',
-          desc: 'Elevation ranges, parallax layers, and skyline refs on the canvas. UE5 export emits Z-up coordinates; an authored presentation block gives a dimetric client its cells and occupancy.',
+          desc: 'Author zone elevation ranges, depth-ordered parallax backdrops, and sky presets on the 2D canvas. UE5 exports Z-up centimeter coordinates, Godot 4 layers vertical strata by z_index, and optional isometric/dimetric layout metadata supports custom 2.5D clients.',
         },
         {
           title: 'Godot 4 Playable Scene',
@@ -63,21 +65,53 @@ export const config: SiteConfig = {
       ],
     },
     {
+      kind: 'data-table',
+      id: 'targets',
+      title: 'Which Export Target Should I Pick?',
+      subtitle: 'Each export lane emits a different runtime artifact — pick the one that matches your engine and project setup.',
+      columns: ['Target & Package', 'What World Forge Emits', 'What Your Project Supplies', 'Choose When'],
+      rows: [
+        [
+          'Godot 4 (@world-forge/export-godot)',
+          'A turnkey loadable Godot 4 project directory: project.godot, playable world.tscn (StaticBody2D collision, NavigationRegion2D navmesh, Camera2D, TileMapLayer, hazards, vertical strata), world_data/*.tres resources, and player.gd / world_runtime.gd scripts.',
+          'Open project.godot in Godot 4.x (File → Open Project) and press Run — add your own combat, dialogue UI, and game loop on top of the generated scene and metadata.',
+          'You want an immediately walkable 2D scene in Godot 4 without writing an importer first.',
+        ],
+        [
+          'AI RPG Engine 4.x (@world-forge/export-ai-rpg)',
+          'A headless simulation ContentPack + GameManifest (engineVersion >=4.0.0 <5.0.0): zones, districts, entities, items, translated encounters, and build/progression catalogs.',
+          'An ai-rpg-engine 4.x host or CLI (plus an optional visual client such as ai-rpg-stage). Visual 2D/2.5D tile layers are ignored; gated-exit connections, sidecar dialogues, and town/world-modeling arrays are preserved in the JSON pack for round-trip import while not yet consumed at engine runtime.',
+          'You want deterministic turn-based RPG simulation (stats, factions, economy, combat) driven by ai-rpg-engine 4.x.',
+        ],
+        [
+          'Unreal Engine 5 (@world-forge/export-unreal)',
+          'A versioned 2.5D JSON data pack (UnrealContentPack FormatVersion 1.4.0, optional SHA-256 --sign, HISM InstancingHints): Z-up cm zone and district DataAsset JSON, actor/spawn/parallax/tile/prop/hazard/strata manifests, level-streaming hints, and World Partition cell hints.',
+          'Your own C++ or Blueprint JSON loader inside your UE5 project (no UE5 loader plugin is bundled in this repository). Gameplay-only domains (dialogues, build catalogs, progression trees, loot tables) are supplied by your UE5 gameplay layer.',
+          'You are building a 2.5D or 3D UE5 project and want validated spatial and actor JSON contracts rather than hand-placed data.',
+        ],
+      ],
+    },
+    {
       kind: 'code-cards',
       id: 'quickstart',
       title: 'Quick Start',
+      subtitle: 'Launch World Forge Studio with zero install in your browser (/world-forge/app/) or via npx, export with standalone CLIs, or clone the full monorepo.',
       cards: [
         {
-          title: 'Install',
-          code: '# Clone and install\ngit clone https://github.com/mcp-tool-shop-org/world-forge\ncd world-forge\nnpm install\nnpm run build',
+          title: '1. Zero-Install Studio (Browser or npx)',
+          code: `# Option A — Instant in-browser Studio (Chapel Threshold + Starter Kits):\n# https://mcp-tool-shop-org.github.io/world-forge/app/\n\n# Option B — Local zero-install Studio server (world-forge-editor, Node 22+):\nnpx @world-forge/editor\nnpx @world-forge/editor --port 5173 --no-open\n\n# Press Ctrl+S (Save) for my-world.json or export .wfproject.json`,
         },
         {
-          title: 'Launch Editor',
-          code: '# Start the web editor\nnpm run dev --workspace=packages/editor\n\n# Open http://localhost:5173\n# Paint zones, connect, place entities, export',
+          title: '2. Standalone Export CLIs (Zero Clone)',
+          code: `# Godot 4 playable project (.tscn + project.godot)\nnpx --package=@world-forge/export-godot world-forge-export-godot my-world.json --out ./GodotPack\n\n# AI RPG Engine 4.x ContentPack\nnpx --package=@world-forge/export-ai-rpg world-forge-export my-world.json --out ./pack\n\n# Unreal Engine 5 2.5D JSON pack (FormatVersion 1.4.0)\nnpx --package=@world-forge/export-unreal world-forge-export-unreal my-world.json --out ./UnrealPack --sign\n\n# Add --watch to any of the three CLIs for live debounced rebuilds`,
         },
         {
-          title: 'CLI Export',
-          code: '# AI RPG Engine\nnpx world-forge-export project.json --out ./pack\n\n# Unreal Engine 5 (2.5D-aware)\nnpx world-forge-export-unreal project.json --out ./UnrealPack\n\n# Godot 4 (loadable project root)\nnpx world-forge-export-godot project.json --out ./GodotPack\n\n# Validate without writing files\nnpx world-forge-export project.json --dry-run',
+          title: '3. Monorepo Contributor Setup',
+          code: `# Clone and build all workspace packages\ngit clone ${REPO_URL}\ncd world-forge\nnpm install\nnpm run build\n\n# Start the local dev server\nnpm run dev --workspace=packages/editor # → http://localhost:5173`,
+        },
+        {
+          title: '4. CLI Export (Workspace Clone)',
+          code: `# Export the checked-in sample (or your Ctrl+S my-world.json)\nnpx world-forge-export-godot dogfood/worlds/multi-target-proof.worldforge.json --out ./GodotPack\n\n# AI RPG Engine 4.x ContentPack\nnpx world-forge-export dogfood/worlds/multi-target-proof.worldforge.json --out ./pack\n\n# Unreal Engine 5 2.5D JSON pack\nnpx world-forge-export-unreal dogfood/worlds/multi-target-proof.worldforge.json --out ./UnrealPack\n\n# Validate without writing files\nnpx world-forge-export dogfood/worlds/multi-target-proof.worldforge.json --dry-run`,
         },
       ],
     },
@@ -116,15 +150,17 @@ export const config: SiteConfig = {
         ['Interiors: prop placement + tile wall collision', 'Shipped (v4.5.0)'],
         ['Town economy (markets, crafting) + structures (buildings, hubs, strongholds)', 'Shipped (v4.5.0)'],
         ['World modeling: vertical strata + typed hazards + entry party-gates', 'Shipped (v4.5.0)'],
-        ['Forge→Engine alignment audit (measured export table + leaf-path differ)', 'Shipped (v4.6.0)'],
-        ['Content-pack manifest truth (real semver range, content hash, gated module ids)', 'Shipped (v4.6.0)'],
-        ['Space vocabulary crossing (compiled spawn conditions, hazards, entry gates, scene descriptors)', 'Shipped (v4.6.0)'],
-        ['Drawing contract (presentation block: dimetric cells, zone anchors, occupancy, advisories)', 'Shipped (v4.9.0)'],
+        ['Field-by-field export fidelity verification (automated check of every authored field across export and round-trip import)', 'Shipped (v4.6.0)'],
+        ['Verified engine manifests (engine semver range, SHA-256 content hash, and active-only runtime module declarations)', 'Shipped (v4.6.0)'],
+        ['Compiled gameplay conditions & world rules (spawn conditions, typed hazards, party entry gates, and scene descriptors in exported packs)', 'Shipped (v4.6.0)'],
+        ['Optional 2.5D isometric/dimetric client layout metadata (WorldProject.presentation zone anchors, actor cells, and layout checks)', 'Shipped (v4.9.0)'],
         ['Speed Panel: Q key trigger, four-band layout, RPG search, Quick Fix row, macros from recent actions, scope chips', 'Shipped (v4.10.0)'],
-        ['AI RPG exports that AI RPG Engine 3.12.2 loads (encounter-type translation, speaker entity ids)', 'Shipped (v4.10.0)'],
-        ['Exports for AI RPG Engine 4.0 (engineVersion >=4.0.0 <5.0.0; importing narration nodes without a speaker)', 'Shipped (v5.0.0)'],
-        ['UE5 reference loader plugin', 'Ships with Star Freight'],
-        ['Quest system + Canon adapter v1 + faction relationships', 'Planned'],
+        ['AI RPG Engine 4.x compatibility (engineVersion >=4.0.0 <5.0.0, encounter-type translation, speaker entity-ID checks, narrator nodes; v5.0.0 targets 4.x only)', 'Shipped (v5.0.0)'],
+        ['Zero-install Studio: hosted /world-forge/app/ web app + npx @world-forge/editor (world-forge-editor) static server', 'Shipped (v5.1.0)'],
+        ['Minimap click-to-select & Shift+Click multi-select, [ / ] keyboard zone cycling', 'Shipped (v5.1.0)'],
+        ['Unreal pack FormatVersion 1.4.0 (migrateUnrealPack, prop + tile HISM InstancingHints) & --watch across all 3 exporter CLIs', 'Shipped (v5.1.0)'],
+        ['UE5 C++ / Blueprint loader plugin (external — bring your own JSON loader in UE5; see Handbook loader contract)', 'Not bundled (external)'],
+        ['Quest authoring system, lore/canon validation hooks, and inter-faction relationship graphs', 'Planned'],
       ],
     },
   ],

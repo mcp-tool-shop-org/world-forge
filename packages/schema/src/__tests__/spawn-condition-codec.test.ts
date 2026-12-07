@@ -177,3 +177,14 @@ describe('parseSpawnCondition guards non-strings (F-f4bee3f2)', () => {
     expect(parseSpawnCondition({})).toBeNull();
   });
 });
+
+describe('F-a320c967: formatSpawnCondition rejects whitespace-only operands', () => {
+  it('returns null instead of emitting invalid grammar', () => {
+    expect(formatSpawnCondition({ type: 'has-item', params: { id: '   ' } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'has-flag', params: { id: '\t\n' } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'party-member', params: { id: '  ' } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'party-class', params: { id: ' ' } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'quest-progress', params: { id: 'q', stage: '   ' } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'faction-rep', params: { id: '   ', op: '>=', value: 10 } })).toBeNull();
+  });
+});

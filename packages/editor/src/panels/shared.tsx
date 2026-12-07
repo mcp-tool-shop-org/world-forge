@@ -17,15 +17,15 @@ export function PanelHeader({ title, badge, actions }: {
   actions?: ReactNode;
 }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--wf-text-primary)' }}>{title}</span>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, minWidth: 0 }}>
+      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--wf-text-primary)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
       {badge != null && (
         <span style={{
           fontSize: 10, background: 'var(--wf-bg-hover)', color: 'var(--wf-text-muted)',
-          borderRadius: 10, padding: '1px 7px',
+          borderRadius: 10, padding: '1px 7px', flexShrink: 0,
         }}>{badge}</span>
       )}
-      {actions && <div style={{ marginLeft: 'auto', display: 'flex', gap: 4 }}>{actions}</div>}
+      {actions && <div style={{ marginLeft: 'auto', display: 'flex', gap: 4, flexShrink: 0 }}>{actions}</div>}
     </div>
   );
 }
@@ -58,7 +58,7 @@ export function ConfirmButton({ label, onConfirm, style: extraStyle }: {
       onClick={handleClick}
       style={{
         ...buttonDangerFull,
-        ...(armed ? { background: 'var(--wf-bg-app)', color: 'var(--wf-danger)', border: '1px solid var(--wf-danger)' } : {}),
+        ...(armed ? { background: 'var(--wf-bg-app)', color: 'var(--wf-danger-text)', border: '1px solid var(--wf-danger)' } : {}),
         ...extraStyle,
       }}
     >
@@ -137,7 +137,7 @@ export function LayerChip({ label, pressed, onToggle }: {
 /** Semantic / status palettes as named tokens (light-mode remaps with --wf-*). */
 export const STATUS_TOKEN = {
   unchanged: 'var(--wf-text-muted)',
-  modified: 'var(--wf-accent)',
+  modified: 'var(--wf-accent-text)',
   added: 'var(--wf-success-text)',
   removed: 'var(--wf-danger-text)',
 } as const;
@@ -145,25 +145,33 @@ export const STATUS_TOKEN = {
 export const HEALTH_TOKEN = {
   ready: 'var(--wf-success-text)',
   healthy: 'var(--wf-success-text)',
-  degraded: 'var(--wf-warning)',
+  degraded: 'var(--wf-warning-text)',
   blocked: 'var(--wf-danger-text)',
 } as const;
 
 export const KIND_TOKEN: Record<string, string> = {
   portrait: 'var(--wf-accent)',
-  sprite: 'var(--wf-success-text)',
-  background: 'var(--wf-text-faint)',
+  sprite: 'var(--wf-success)',
+  background: 'var(--wf-bg-hover)',
   icon: 'var(--wf-warning)',
   tileset: 'var(--wf-accent)',
 };
 
+export const KIND_BADGE_STYLE: Record<string, { bg: string; fg: string }> = {
+  portrait: { bg: 'var(--wf-accent)', fg: 'var(--wf-on-accent)' },
+  sprite: { bg: 'var(--wf-success)', fg: 'var(--wf-on-success)' },
+  background: { bg: 'var(--wf-bg-hover)', fg: 'var(--wf-text-primary)' },
+  icon: { bg: 'var(--wf-warning)', fg: 'var(--wf-on-warning)' },
+  tileset: { bg: 'var(--wf-accent)', fg: 'var(--wf-on-accent)' },
+};
+
 export const ROLE_TOKEN: Record<string, string> = {
-  npc: 'var(--wf-accent)',
+  npc: 'var(--wf-accent-text)',
   enemy: 'var(--wf-danger-text)',
-  merchant: 'var(--wf-warning)',
+  merchant: 'var(--wf-warning-text)',
   'quest-giver': 'var(--wf-success-text)',
   companion: 'var(--wf-success-text)',
-  boss: 'var(--wf-danger)',
+  boss: 'var(--wf-danger-text)',
 };
 
 export const BANNER_OK: CSSProperties = {
@@ -175,7 +183,7 @@ export const BANNER_OK: CSSProperties = {
 export const BANNER_WARN: CSSProperties = {
   background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))',
   border: '1px solid var(--wf-warning)',
-  color: 'var(--wf-warning)',
+  color: 'var(--wf-warning-text)',
 };
 
 export const BANNER_DANGER: CSSProperties = {
@@ -192,6 +200,7 @@ export function VisibilityToggle({ id }: { id: string }) {
   const toggleHidden = useEditorStore((s) => s.toggleHidden);
   return (
     <button
+      type="button"
       data-testid={`visibility-toggle-${id}`}
       onClick={(e) => { e.stopPropagation(); toggleHidden(id); }}
       title={hidden ? 'Show on canvas' : 'Hide on canvas'}
@@ -228,8 +237,8 @@ export function useFocusHighlight(domain: string) {
       ref.current.style.outlineOffset = '2px';
       const timer = setTimeout(() => {
         if (ref.current) {
-          ref.current.style.outline = 'none';
-          ref.current.style.outlineOffset = '0';
+          ref.current.style.outline = '';
+          ref.current.style.outlineOffset = '';
         }
       }, 1500);
       // Clear target so it doesn't re-trigger
@@ -240,4 +249,98 @@ export function useFocusHighlight(domain: string) {
   }, [focusTarget, domain, setFocusTarget]);
 
   return ref;
+}
+
+// ── Draft-backed key:number / key=value inputs (F-9b5eb698) ───
+
+interface DraftRecordControlProps<T extends Record<string, number | undefined> | undefined> {
+  value: T;
+  ownerKey?: string;
+  format: (val: T) => string;
+  parse: (raw: string) => Record<string, number>;
+  onChange: (next: Record<string, number>) => void;
+  style?: CSSProperties;
+  placeholder?: string;
+  testId?: string;
+}
+
+function useDraftRecordField<T extends Record<string, number | undefined> | undefined>({
+  value,
+  ownerKey,
+  format,
+  parse,
+  onChange,
+}: Pick<DraftRecordControlProps<T>, 'value' | 'ownerKey' | 'format' | 'parse' | 'onChange'>) {
+  const canonical = format(value);
+  const lastCanonicalRef = useRef(canonical);
+  const [state, setState] = useState(() => ({
+    draft: canonical,
+    lastCanonical: canonical,
+    ownerKey,
+  }));
+
+  if (state.ownerKey !== ownerKey || state.lastCanonical !== canonical) {
+    lastCanonicalRef.current = canonical;
+    setState({ draft: canonical, lastCanonical: canonical, ownerKey });
+  }
+
+  const displayed =
+    state.ownerKey === ownerKey && state.lastCanonical === canonical
+      ? state.draft
+      : canonical;
+
+  const handleChange = (raw: string) => {
+    const parsed = parse(raw);
+    const nextCanonical = format(parsed as T);
+    const prevCanonical = lastCanonicalRef.current;
+    lastCanonicalRef.current = nextCanonical;
+    setState({ draft: raw, lastCanonical: nextCanonical, ownerKey });
+    if (nextCanonical !== prevCanonical) {
+      onChange(parsed);
+    }
+  };
+
+  const handleBlur = () => {
+    setState((prev) =>
+      prev.draft === prev.lastCanonical
+        ? prev
+        : { draft: prev.lastCanonical, lastCanonical: prev.lastCanonical, ownerKey: prev.ownerKey },
+    );
+  };
+
+  return { displayed, handleChange, handleBlur };
+}
+
+/** Single-line key:number input that preserves in-progress draft text while editing. */
+export function DraftRecordInput<T extends Record<string, number | undefined> | undefined>(
+  props: DraftRecordControlProps<T>,
+) {
+  const { displayed, handleChange, handleBlur } = useDraftRecordField(props);
+  return (
+    <input
+      style={props.style}
+      {...(props.testId ? { 'data-testid': props.testId } : {})}
+      value={displayed}
+      placeholder={props.placeholder}
+      onChange={(e) => handleChange(e.target.value)}
+      onBlur={handleBlur}
+    />
+  );
+}
+
+/** Multi-line key=value textarea that preserves in-progress draft text while editing. */
+export function DraftRecordTextarea<T extends Record<string, number | undefined> | undefined>(
+  props: DraftRecordControlProps<T>,
+) {
+  const { displayed, handleChange, handleBlur } = useDraftRecordField(props);
+  return (
+    <textarea
+      style={props.style}
+      {...(props.testId ? { 'data-testid': props.testId } : {})}
+      value={displayed}
+      placeholder={props.placeholder}
+      onChange={(e) => handleChange(e.target.value)}
+      onBlur={handleBlur}
+    />
+  );
 }

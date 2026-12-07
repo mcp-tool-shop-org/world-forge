@@ -139,18 +139,18 @@ function KeyValueEditor({ data, placeholder, onChange }: {
   return (
     <div style={{ marginBottom: 4 }}>
       {entries.map(([key, val]) => (
-        <div key={key} style={{ display: 'flex', gap: 6, marginBottom: 3, alignItems: 'center' }}>
+        <div key={key} style={{ display: 'flex', gap: 6, marginBottom: 3, alignItems: 'center', minWidth: 0 }}>
           <span style={{ fontSize: 11, color: 'var(--wf-text-primary)', minWidth: 70, overflow: 'hidden', textOverflow: 'ellipsis' }}>{key}</span>
-          <input style={{ ...inputStyle, width: 60, marginTop: 0, textAlign: 'center' }} type="number" value={val}
+          <input aria-label={`${key} value`} style={{ ...inputStyle, width: 60, marginTop: 0, textAlign: 'center', flexShrink: 0 }} type="number" value={val}
             onChange={(e) => onChange({ ...data, [key]: Number(e.target.value) })} />
-          <button onClick={() => handleRemove(key)} style={xBtnStyle} title={`Remove ${key}`}>&times;</button>
+          <button type="button" onClick={() => handleRemove(key)} style={{ ...xBtnStyle, flexShrink: 0 }} title={`Remove ${key}`} aria-label={`Remove ${key}`}>&times;</button>
         </div>
       ))}
-      <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
-        <input style={{ ...inputStyle, flex: 1, marginTop: 0 }} placeholder={placeholder}
+      <div style={{ display: 'flex', gap: 4, marginTop: 6, minWidth: 0 }}>
+        <input aria-label={`New key (${placeholder})`} style={{ ...inputStyle, flex: 1, minWidth: 0, marginTop: 0 }} placeholder={placeholder}
           value={newKey} onChange={(e) => setNewKey(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleAdd()} />
-        <button onClick={handleAdd} style={{ ...xBtnStyle, color: 'var(--wf-success-text)', fontSize: 16 }} title="Add">+</button>
+        <button type="button" onClick={handleAdd} style={{ ...xBtnStyle, color: 'var(--wf-success-text)', fontSize: 16, flexShrink: 0 }} title="Add" aria-label={`Add key (${placeholder})`}>+</button>
       </div>
     </div>
   );
@@ -207,9 +207,9 @@ function EquipmentEditor({ data, items, onChange }: {
     <div style={{ marginBottom: 4 }}>
       {entries.length === 0 && <div style={hintStyle}>No equipment slots. Add one below.</div>}
       {entries.map(([slot, itemId]) => (
-        <div key={slot} style={{ display: 'flex', gap: 6, marginBottom: 3, alignItems: 'center' }}>
+        <div key={slot} style={{ display: 'flex', gap: 6, marginBottom: 3, alignItems: 'center', minWidth: 0 }}>
           <span style={{ fontSize: 11, color: 'var(--wf-text-primary)', minWidth: 70, overflow: 'hidden', textOverflow: 'ellipsis' }}>{slot}</span>
-          <select style={{ ...inputStyle, flex: 1, marginTop: 0 }} value={itemId}
+          <select aria-label={`Equipped item for ${slot}`} style={{ ...inputStyle, flex: 1, minWidth: 0, marginTop: 0 }} value={itemId}
             onChange={(e) => onChange({ ...data, [slot]: e.target.value })}>
             <option value="">None</option>
             {itemId && !items.some((i) => i.itemId === itemId) && (
@@ -219,14 +219,14 @@ function EquipmentEditor({ data, items, onChange }: {
               <option key={i.itemId} value={i.itemId}>{i.name ?? i.itemId}</option>
             ))}
           </select>
-          <button onClick={() => handleRemove(slot)} style={xBtnStyle} title={`Remove ${slot}`}>&times;</button>
+          <button type="button" onClick={() => handleRemove(slot)} style={{ ...xBtnStyle, flexShrink: 0 }} title={`Remove ${slot}`} aria-label={`Remove ${slot}`}>&times;</button>
         </div>
       ))}
-      <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
-        <input style={{ ...inputStyle, flex: 1, marginTop: 0 }} placeholder="e.g. weapon, armor, charm"
+      <div style={{ display: 'flex', gap: 4, marginTop: 6, minWidth: 0 }}>
+        <input aria-label="New equipment slot name" style={{ ...inputStyle, flex: 1, minWidth: 0, marginTop: 0 }} placeholder="e.g. weapon, armor, charm"
           value={newSlot} onChange={(e) => setNewSlot(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleAdd()} />
-        <button onClick={handleAdd} style={{ ...xBtnStyle, color: 'var(--wf-success-text)', fontSize: 16 }} title="Add slot">+</button>
+        <button type="button" onClick={handleAdd} style={{ ...xBtnStyle, color: 'var(--wf-success-text)', fontSize: 16, flexShrink: 0 }} title="Add slot" aria-label="Add equipment slot">+</button>
       </div>
     </div>
   );

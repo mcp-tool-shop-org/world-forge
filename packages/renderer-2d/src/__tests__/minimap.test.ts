@@ -158,4 +158,21 @@ describe('MinimapRenderer', () => {
     );
     expect(vp, 'expected a Graphics child labelled viewportRect').toBeTruthy();
   });
+
+  it('F-625ee006: skips rendering when gridWidth, gridHeight, or size is negative or non-finite', () => {
+    for (const opts of [
+      { size: 100, gridWidth: -5, gridHeight: 10 },
+      { size: 100, gridWidth: 10, gridHeight: Number.NaN },
+      { size: 0, gridWidth: 10, gridHeight: 10 },
+      { size: -50, gridWidth: 10, gridHeight: 10 },
+      { size: Number.POSITIVE_INFINITY, gridWidth: 10, gridHeight: 10 },
+    ]) {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const renderer = new MinimapRenderer(opts);
+      renderer.update(zones, districts);
+      expect(warnSpy).toHaveBeenCalledOnce();
+      expect(renderer.container.children.length).toBe(0);
+      warnSpy.mockRestore();
+    }
+  });
 });

@@ -1,6 +1,6 @@
 {
   "name": "@world-forge/renderer-2d",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "description": "PixiJS 2D renderer for world maps",
   "type": "module",
   "main": "dist/index.js",
@@ -19,8 +19,8 @@
     "dist",
     "!dist/__tests__",
     "README.md",
-    "LICENSE",
-    "logo.png"
+    "!README.*.md",
+    "LICENSE"
   ],
   "publishConfig": {
     "access": "public"

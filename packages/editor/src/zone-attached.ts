@@ -232,3 +232,31 @@ export function appendConnectionToProject(project: WorldProject, c: ZoneConnecti
     }),
   };
 }
+
+/**
+ * Atomically update both `zone.parentDistrictId` and `districts[].zoneIds`
+ * (adding to `districtId` when defined and filtering out of all other districts).
+ */
+export function assignZonesToDistrictInProject(
+  project: WorldProject,
+  zoneIds: readonly string[],
+  districtId: string | undefined,
+): WorldProject {
+  const liveZoneIds = zoneIds.filter((zid) => project.zones.some((z) => z.id === zid));
+  if (liveZoneIds.length === 0) return project;
+  if (districtId !== undefined && !project.districts.some((d) => d.id === districtId)) {
+    return project;
+  }
+  const targetSet = new Set(liveZoneIds);
+  const zones = project.zones.map((z) =>
+    targetSet.has(z.id) ? { ...z, parentDistrictId: districtId } : z,
+  );
+  const districts = project.districts.map((d) => {
+    if (districtId !== undefined && d.id === districtId) {
+      return { ...d, zoneIds: [...new Set([...d.zoneIds, ...liveZoneIds])] };
+    }
+    const filtered = d.zoneIds.filter((zid) => !targetSet.has(zid));
+    return filtered.length !== d.zoneIds.length ? { ...d, zoneIds: filtered } : d;
+  });
+  return { ...project, zones, districts };
+}

@@ -5,8 +5,9 @@ import { useProjectStore } from './store/project-store.js';
 import { useEditorStore, getSelectionCount, getSelectedZoneId, getSelectedConnection, isSelected as isSel, type SelectionKind } from './store/editor-store.js';
 import { useModalStore } from './store/modal-store.js';
 import { getConnectionEndpoints, findConnectionAt, getKindStyle, connectionMidpoint } from './connection-lines.js';
-import { centerOnZone, MIN_ZOOM, MAX_ZOOM } from './viewport.js';
-import { findHitAt, findAllHitsAt, findAllInRect, type HitResult } from './hit-testing.js';
+import { centerOnZone, zoomAtPoint, computeWheelZoomDelta, MIN_ZOOM, MAX_ZOOM } from './viewport.js';
+import { computeMinimapLayout, hitTestMinimapZone } from './minimap.js';
+import { findAllHitsAt, findAllInRect, filterHiddenSelection, tileHitId, tileMatchesSelection, type HitResult } from './hit-testing.js';
 import { computeSnap, getNonSelectedEdges, computeResizeSnap, SNAP_GUIDE_COLOR, type SnapGuide } from './snap.js';
 import { getHandles, findHandleAt, applyResize, HANDLE_SCREEN_RADIUS, type HandleKind, type ResizeResult } from './resize-handles.js';
 import type { Zone, Tileset, TileDefinition } from '@world-forge/schema';
@@ -19,12 +20,20 @@ import {
   drawScopeTargetHighlight,
   scopeHighlightToScreenBox,
 } from './speed-panel-scope.js';
-import { fallbackTileColor, elevationDrawOffset, zoneElevationAt } from './tile-render.js';
+import {
+  fallbackTileColor,
+  elevationDrawOffset,
+  zoneElevationAt,
+  clearTileImageCache,
+  computeVisibleGridRange,
+  renderTileCellToContext,
+  type TileImageCacheEntry,
+} from './tile-render.js';
 import { nextId, generateZoneId } from './ids.js';
 import { pushToast } from './ui/Toast.js';
-import { readCssVar, resolveCssColor } from './ui/css-var.js';
+import { readCssVar, resolveCssColor, colorToRgba } from './ui/css-var.js';
 import { applyPlacementClick } from './canvas-placement.js';
-import { collectTownMarkers } from './town-markers.js';
+import { collectTownMarkers, TOWN_MARKER_FALLBACKS } from './town-markers.js';
 import { applyPresetFromSelection, savePresetFromSelection } from './preset-actions.js';
 import { usePresetStore } from './presets/preset-store.js';
 import { useSpeedPanelOptions, formatSpeedPanelTriggerFooter } from './store/speed-panel-options-store.js';
@@ -101,9 +110,46 @@ export function recordCanvasEncounterSessionAction(encType: string): void {
   });
 }
 
+const ZONE_COLOR_FALLBACKS = ['#4a9eff', '#ff6b6b', '#51cf66', '#ffd43b', '#cc5de8', '#20c997'] as const;
+
+export function readZonePalette(): string[] {
+  return ZONE_COLOR_FALLBACKS.map((fb, idx) => readCssVar(`--wf-zone-color-${idx}`, fb));
+}
+
+export function readCanvasPalette() {
+  return {
+    accent: readCssVar('--wf-accent', '#58a6ff'),
+    accentText: readCssVar('--wf-accent-text', '#58a6ff'),
+    textPrimary: readCssVar('--wf-text-primary', '#c9d1d9'),
+    textMuted: readCssVar('--wf-text-muted', '#8b949e'),
+    elevated: readCssVar('--wf-bg-elevated', '#1c2128'),
+    overlay: readCssVar('--wf-bg-overlay', 'rgba(0, 0, 0, 0.7)'),
+    border: readCssVar('--wf-border-default', '#30363d'),
+    danger: readCssVar('--wf-danger', '#da3633'),
+    warning: readCssVar('--wf-warning', '#9e6a03'),
+    warningText: readCssVar('--wf-warning-text', '#d29922'),
+    watermark: readCssVar('--wf-canvas-watermark', 'rgba(201, 209, 217, 0.18)'),
+    canvasStroke: readCssVar('--wf-canvas-stroke', 'rgba(255, 255, 255, 0.45)'),
+    markerOutline: readCssVar('--wf-marker-outline', '#0d1117'),
+    landmark: readCssVar('--wf-marker-landmark', '#ffd700'),
+    landmarkText: readCssVar('--wf-marker-landmark-text', '#ffd700'),
+    item: readCssVar('--wf-marker-item', '#5eead4'),
+    spawn: readCssVar('--wf-marker-spawn', '#00ff88'),
+    zoneColors: readZonePalette(),
+    roleColors: {
+      npc: readCssVar('--wf-role-npc', '#4a9eff'),
+      enemy: readCssVar('--wf-role-enemy', '#ff4444'),
+      merchant: readCssVar('--wf-role-merchant', '#ffd700'),
+      'quest-giver': readCssVar('--wf-role-quest-giver', '#44ff44'),
+      companion: readCssVar('--wf-role-companion', '#44ffaa'),
+      boss: readCssVar('--wf-role-boss', '#ff2222'),
+    } as Record<string, string>,
+  };
+}
+
 export function Canvas({ onSave }: { onSave?: () => void } = {}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { project, addZone, addConnection, removeConnection, addEntity, addEncounter, addSpawnPoint, addLandmark, addItemPlacement, moveSelected, resizeZone, removeSelected, duplicateSelected } = useProjectStore();
+  const { project, loadGeneration, addZone, addConnection, removeConnection, addEntity, addEncounter, addSpawnPoint, addLandmark, addItemPlacement, moveSelected, resizeZone, removeSelected, duplicateSelected } = useProjectStore();
   const {
     activeTool, showGrid, selection, hoveredZoneId,
     showConnections, showEntities, showLandmarks, showSpawns, showTown, showTiles, showProps, showAmbient, snapToObjects,
@@ -122,7 +168,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
   const isPanning = useRef(false);
   const panStart = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
   const spaceHeld = useRef(false);
-  const hasFitted = useRef(false);
+  const fittedGenRef = useRef<number | null>(null);
 
   // Box-select state
   const boxSelect = useRef<{ startX: number; startY: number; curX: number; curY: number } | null>(null);
@@ -193,10 +239,11 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     return { gx: Math.floor(worldX / tileSize), gy: Math.floor(worldY / tileSize) };
   }, [screenToWorld, tileSize]);
 
-  // --- Fit to content on first render ---
+  // --- Fit to content on initial non-empty load and project switches ---
   useEffect(() => {
-    if (hasFitted.current || project.zones.length === 0) return;
-    hasFitted.current = true;
+    if (fittedGenRef.current === loadGeneration) return;
+    fittedGenRef.current = loadGeneration;
+    if (project.zones.length === 0) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const cw = canvas.offsetWidth;
@@ -241,25 +288,64 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     const panX = minX - (cw / zoom - bw) / 2;
     const panY = minY - (ch / zoom - bh) / 2;
     setViewport({ panX, panY, zoom });
-  }, [project.zones.length]); // eslint-disable-line react-hooks/exhaustive-deps -- fit-to-content only runs once on first render; re-running on every dep change would fight user panning
+  }, [loadGeneration]); // eslint-disable-line react-hooks/exhaustive-deps -- fit-to-content tracks loadGeneration (initial non-empty load + project switches), never painting the first zone in an empty canvas
 
   // --- Drawing ---
   // B-2: tileset image cache for the tile render pass. Keyed by imagePath; an
   // entry stays loaded:false (→ colored-rect fallback) until the browser finishes
   // decoding, at which point we bump a tick to force exactly one redraw.
-  const tileImages = useRef<Map<string, { img: HTMLImageElement; loaded: boolean }>>(new Map());
+  const tileImages = useRef<Map<string, TileImageCacheEntry>>(new Map());
   const [tileImageTick, setTileImageTick] = useState(0);
+
+  // F-e88cd381: clear cached images on project load and unmount, and prune unused paths
+  useEffect(() => {
+    clearTileImageCache(tileImages.current);
+  }, [loadGeneration]);
+
+  useEffect(() => {
+    const activePaths = new Set<string>();
+    for (const ts of project.tilesets ?? []) {
+      if (ts.imagePath) activePaths.add(ts.imagePath);
+    }
+    for (const pr of project.props ?? []) {
+      if (pr.imagePath) activePaths.add(pr.imagePath);
+    }
+    clearTileImageCache(tileImages.current, activePaths);
+  }, [project.tilesets, project.props]);
+
+  useEffect(() => () => {
+    clearTileImageCache(tileImages.current);
+  }, []);
+
+  const markTileImageFailed = useCallback((path: string | undefined) => {
+    if (!path) return;
+    const entry = tileImages.current.get(path);
+    if (entry) {
+      entry.loaded = false;
+      entry.failed = true;
+    }
+  }, []);
+
   const getTileImage = useCallback((path: string): HTMLImageElement | null => {
     let entry = tileImages.current.get(path);
     if (!entry) {
       const img = new Image();
-      entry = { img, loaded: false };
+      entry = { img, loaded: false, failed: false };
       tileImages.current.set(path, entry);
-      img.onload = () => { entry!.loaded = true; setTileImageTick((t) => t + 1); };
-      img.onerror = () => { /* leave unloaded → colored-rect fallback */ };
+      img.onload = () => {
+        if (entry!.img.naturalWidth > 0 && entry!.img.naturalHeight > 0) {
+          entry!.loaded = true;
+          setTileImageTick((t) => t + 1);
+        } else {
+          entry!.failed = true;
+        }
+      };
+      img.onerror = () => {
+        entry!.failed = true;
+      };
       img.src = path;
     }
-    return entry.loaded ? entry.img : null;
+    return entry.loaded && !entry.failed ? entry.img : null;
   }, []);
 
   // B-2: tile brush stroke gesture. A drag accumulates cells, committed in ONE
@@ -295,12 +381,13 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     const { panX, panY, zoom } = viewport;
-    const tokenAccent = readCssVar('--wf-accent', '#58a6ff');
-    const tokenTextPrimary = readCssVar('--wf-text-primary', '#c9d1d9');
-    const tokenTextMuted = readCssVar('--wf-text-muted', '#8b949e');
-    const tokenElevated = readCssVar('--wf-bg-elevated', '#1c2128');
-    const tokenOverlay = readCssVar('--wf-bg-overlay', 'rgba(0, 0, 0, 0.7)');
-    const tokenAccentText = readCssVar('--wf-accent-text', '#58a6ff');
+    const palette = readCanvasPalette();
+    const tokenAccent = palette.accent;
+    const tokenTextPrimary = palette.textPrimary;
+    const tokenTextMuted = palette.textMuted;
+    const tokenElevated = palette.elevated;
+    const tokenOverlay = palette.overlay;
+    const tokenAccentText = palette.accentText;
     const fillLabelPill = (text: string, tx: number, ty: number, fg: string, align: CanvasTextAlign = 'start') => {
       ctx.save();
       ctx.textAlign = align;
@@ -351,20 +438,32 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     const resizeResult = resizeMove.current?.lastResult;
     const resizeZoneId = resizeMove.current?.zoneId;
 
-    // Grid
+    // Grid — F-e88cd381: cull grid lines to visible viewport indices
     if (showGrid) {
-      ctx.strokeStyle = readCssVar('--wf-grid-line', '#5c636b');
-      ctx.lineWidth = 1 / zoom;
-      for (let x = 0; x <= project.map.gridWidth; x++) {
+      const gridRange = computeVisibleGridRange(
+        project.map.gridWidth,
+        project.map.gridHeight,
+        tileSize,
+        vpLeft,
+        vpTop,
+        vpRight,
+        vpBottom,
+        zoom,
+      );
+      if (gridRange) {
+        ctx.strokeStyle = readCssVar('--wf-grid-line', '#5c636b');
+        ctx.lineWidth = 1 / zoom;
         ctx.beginPath();
-        ctx.moveTo(x * tileSize, 0);
-        ctx.lineTo(x * tileSize, project.map.gridHeight * tileSize);
-        ctx.stroke();
-      }
-      for (let y = 0; y <= project.map.gridHeight; y++) {
-        ctx.beginPath();
-        ctx.moveTo(0, y * tileSize);
-        ctx.lineTo(project.map.gridWidth * tileSize, y * tileSize);
+        for (let x = gridRange.startX; x <= gridRange.endX; x += gridRange.step) {
+          const wx = x * tileSize;
+          ctx.moveTo(wx, gridRange.minWorldY);
+          ctx.lineTo(wx, gridRange.maxWorldY);
+        }
+        for (let y = gridRange.startY; y <= gridRange.endY; y += gridRange.step) {
+          const wy = y * tileSize;
+          ctx.moveTo(gridRange.minWorldX, wy);
+          ctx.lineTo(gridRange.maxWorldX, wy);
+        }
         ctx.stroke();
       }
     }
@@ -385,22 +484,14 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       // Draw one tile cell — image-backed if available, colored-rect fallback otherwise.
       const drawTileCell = (def: TileDefinition, tileset: Tileset, dx: number, dy: number) => {
         const img = tileset.imagePath ? getTileImage(tileset.imagePath) : null;
-        ctx.globalAlpha = def.opacity;
-        if (img) {
-          ctx.drawImage(
-            img,
-            def.col * tileset.tileWidth, def.row * tileset.tileHeight, tileset.tileWidth, tileset.tileHeight,
-            dx, dy, tileSize, tileSize,
-          );
-        } else {
-          ctx.fillStyle = fallbackTileColor(def.tags);
-          ctx.fillRect(dx, dy, tileSize, tileSize);
-        }
-        ctx.globalAlpha = 1;
+        renderTileCellToContext(ctx, def, tileset, img, dx, dy, tileSize, () => {
+          markTileImageFailed(tileset.imagePath);
+        });
       };
 
       // Active brush stroke: hide committed cells being erased + preview painted ones.
       const stroke = tilePaint.current;
+      const selectedTileSet = new Set(selection.tiles ?? []);
 
       for (const layer of sortedLayers) {
         for (const placement of layer.tiles) {
@@ -408,12 +499,22 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
           if (!entry) continue; // tile id not in any loaded tileset
           // Erase preview: skip cells in the active erase stroke for this layer.
           if (stroke?.erasing && stroke.layerId === layer.id && stroke.cells.has(`${placement.gridX},${placement.gridY}`)) continue;
+          const tid = tileHitId(layer.id, placement);
           totalCount++;
-          const dx = placement.gridX * tileSize;
-          const dy = placement.gridY * tileSize + elevationDrawOffset(zoneElevationAt(project.zones, placement.gridX, placement.gridY));
+          if (hiddenIds.has(tid)) continue;
+          const tileSelected = tileMatchesSelection(layer.id, placement, selectedTileSet);
+          const gx = placement.gridX + (tileSelected && isDragging ? dragDX : 0);
+          const gy = placement.gridY + (tileSelected && isDragging ? dragDY : 0);
+          const dx = gx * tileSize;
+          const dy = gy * tileSize + elevationDrawOffset(zoneElevationAt(project.zones, gx, gy));
           if (!inViewport(dx, dy, tileSize, tileSize)) continue;
           visibleCount++;
           drawTileCell(entry.def, entry.tileset, dx, dy);
+          if (tileSelected) {
+            ctx.strokeStyle = tokenAccent;
+            ctx.lineWidth = (simplifiedSelection ? 1.5 : 2) / zoom;
+            ctx.strokeRect(dx, dy, tileSize, tileSize);
+          }
         }
       }
 
@@ -531,7 +632,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     }
 
     // Zones
-    const colors = ['#4a9eff', '#ff6b6b', '#51cf66', '#ffd43b', '#cc5de8', '#20c997'];
+    const colors = palette.zoneColors;
     for (const zone of project.zones) {
       totalCount++;
       // FT-009: skip hidden zones
@@ -618,7 +719,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         const fs = Math.max(16, 24 / zoom);
         ctx.font = `bold ${fs}px monospace`;
         ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgba(200,200,200,0.15)';
+        ctx.fillStyle = palette.watermark;
         ctx.fillText(d.name, cx, cy);
         ctx.textAlign = 'start';
       }
@@ -636,14 +737,15 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         const x = m.x + dx;
         const y = m.y + dy;
         const selected = isSel(selection, m.type, m.id);
+        const townColor = resolveCssColor(m.color, TOWN_MARKER_FALLBACKS[m.type]);
         if (m.w != null && m.h != null) {
           if (!inViewport(x, y, m.w, m.h)) continue;
           visibleCount++;
-          ctx.fillStyle = m.color;
+          ctx.fillStyle = townColor;
           ctx.globalAlpha = 0.55;
           ctx.fillRect(x, y, m.w, m.h);
           ctx.globalAlpha = 1;
-          ctx.strokeStyle = selected ? tokenAccent : 'rgba(255,255,255,0.45)';
+          ctx.strokeStyle = selected ? tokenAccent : palette.canvasStroke;
           ctx.lineWidth = (selected ? 2 : 1) / zoom;
           ctx.strokeRect(x, y, m.w, m.h);
           if (zoom > 0.35) {
@@ -654,7 +756,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
           if (!pointInViewport(x, y)) continue;
           visibleCount++;
           const s = 5 / zoom;
-          ctx.fillStyle = m.color;
+          ctx.fillStyle = townColor;
           ctx.beginPath();
           if (m.type === 'market') {
             ctx.arc(x, y, s, 0, Math.PI * 2);
@@ -675,11 +777,9 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
             ctx.rect(x - s, y - s, s * 2, s * 2);
           }
           ctx.fill();
-          if (selected) {
-            ctx.strokeStyle = tokenAccent;
-            ctx.lineWidth = 2 / zoom;
-            ctx.stroke();
-          }
+          ctx.strokeStyle = selected ? tokenAccent : palette.markerOutline;
+          ctx.lineWidth = (selected ? 2 : 1) / zoom;
+          ctx.stroke();
           if (zoom > 0.4) {
             ctx.font = `${8 / zoom}px monospace`;
             fillLabelPill(m.label, x + 8 / zoom, y + 3 / zoom, tokenTextMuted);
@@ -700,20 +800,35 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         const def = propDefs.get(pp.propId);
         if (!def) continue; // orphan placement (definition removed) — skip
         totalCount++;
-        const px = pp.gridX * tileSize;
-        const py = pp.gridY * tileSize;
+        if (hiddenIds.has(pp.id)) continue;
+        const selected = isSel(selection, 'prop', pp.id);
+        const canDrag = selected && isDragging;
+        const px = (pp.gridX + (canDrag ? dragDX : 0)) * tileSize;
+        const py = (pp.gridY + (canDrag ? dragDY : 0)) * tileSize;
         const pw = Math.max(1, def.width) * tileSize;
         const ph = Math.max(1, def.height) * tileSize;
         if (!inViewport(px, py, pw, ph)) continue;
         visibleCount++;
         const img = def.imagePath ? getTileImage(def.imagePath) : null;
-        if (img) {
-          ctx.drawImage(img, px, py, pw, ph);
-        } else {
+        let drewPropImg = false;
+        if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
+          try {
+            ctx.drawImage(img, px, py, pw, ph);
+            drewPropImg = true;
+          } catch {
+            markTileImageFailed(def.imagePath);
+          }
+        }
+        if (!drewPropImg) {
           ctx.fillStyle = def.interactable ? 'rgba(210,153,34,0.55)' : (!def.walkable ? 'rgba(110,118,129,0.55)' : 'rgba(63,185,80,0.4)');
           ctx.fillRect(px, py, pw, ph);
-          ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+          ctx.strokeStyle = palette.canvasStroke;
           ctx.lineWidth = 1 / zoom;
+          ctx.strokeRect(px, py, pw, ph);
+        }
+        if (selected) {
+          ctx.strokeStyle = tokenAccent;
+          ctx.lineWidth = (simplifiedSelection ? 1.5 : 2) / zoom;
           ctx.strokeRect(px, py, pw, ph);
         }
       }
@@ -733,15 +848,14 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         const y = ((ep.gridY ?? zone.gridY + 2) + (canDrag ? dragDY : 0)) * tileSize;
         if (!pointInViewport(x, y)) continue;
         visibleCount++;
-        const roleColors: Record<string, string> = {
-          npc: '#4a9eff', enemy: '#ff4444', merchant: '#ffd700',
-          'quest-giver': '#44ff44', companion: '#44ffaa', boss: '#ff2222',
-        };
-        ctx.fillStyle = roleColors[ep.role] ?? '#888';
+        ctx.fillStyle = palette.roleColors[ep.role] ?? tokenTextMuted;
         ctx.beginPath();
         const radius = (ep.role === 'boss' ? 8 : 5) / zoom;
         ctx.arc(x, y, radius, 0, Math.PI * 2);
         ctx.fill();
+        ctx.strokeStyle = palette.markerOutline;
+        ctx.lineWidth = 1 / zoom;
+        ctx.stroke();
         // Selection ring (FT-021: simplified = outline rect instead of ring for large selections)
         if (selected) {
           if (simplifiedSelection) {
@@ -775,7 +889,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         if (!pointInViewport(x, y)) continue;
         visibleCount++;
         const s = 6 / zoom;
-        ctx.fillStyle = '#ffd700';
+        ctx.fillStyle = palette.landmark;
         ctx.beginPath();
         ctx.moveTo(x, y - s);
         ctx.lineTo(x + s * 5 / 6, y);
@@ -783,6 +897,9 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         ctx.lineTo(x - s * 5 / 6, y);
         ctx.closePath();
         ctx.fill();
+        ctx.strokeStyle = palette.markerOutline;
+        ctx.lineWidth = 1 / zoom;
+        ctx.stroke();
         // Selection ring (FT-021: simplified = outline rect for large selections)
         if (selected) {
           if (simplifiedSelection) {
@@ -798,9 +915,8 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
             ctx.stroke();
           }
         }
-        ctx.fillStyle = '#ffd700';
         ctx.font = `${9 / zoom}px monospace`;
-        ctx.fillText(lm.name, x + 8 / zoom, y + 3 / zoom);
+        fillLabelPill(lm.name, x + 8 / zoom, y + 3 / zoom, palette.landmarkText);
       }
     }
 
@@ -817,7 +933,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       if (!pointInViewport(x, y)) continue;
       visibleCount++;
       const s = 4 / zoom;
-      ctx.fillStyle = '#5eead4';
+      ctx.fillStyle = palette.item;
       ctx.beginPath();
       ctx.moveTo(x, y - s);
       ctx.lineTo(x + s, y);
@@ -825,11 +941,9 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       ctx.lineTo(x - s, y);
       ctx.closePath();
       ctx.fill();
-      if (selected) {
-        ctx.strokeStyle = tokenAccent;
-        ctx.lineWidth = 2 / zoom;
-        ctx.stroke();
-      }
+      ctx.strokeStyle = selected ? tokenAccent : palette.markerOutline;
+      ctx.lineWidth = (selected ? 2 : 1) / zoom;
+      ctx.stroke();
       if (zoom > 0.4) {
         ctx.font = `${8 / zoom}px monospace`;
         fillLabelPill(ip.name ?? ip.itemId, x + 8 / zoom, y + 3 / zoom, tokenTextMuted);
@@ -847,8 +961,11 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         if (!pointInViewport(x, y)) continue;
         visibleCount++;
         const s = 4 / zoom;
-        ctx.fillStyle = '#00ff88';
+        ctx.fillStyle = palette.spawn;
         ctx.fillRect(x - s, y - s, s * 2, s * 2);
+        ctx.strokeStyle = palette.markerOutline;
+        ctx.lineWidth = 1 / zoom;
+        ctx.strokeRect(x - s, y - s, s * 2, s * 2);
         // Selection ring (FT-021: simplified = thin outline for large selections)
         if (selected) {
           ctx.strokeStyle = tokenAccent;
@@ -877,10 +994,10 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       const ox = (idx - (sameZone.length - 1) / 2) * 8 / zoom;
       const s = 6 / zoom;
       // Color by encounter type
-      const typeColor = enc.encounterType === 'boss' ? '#f85149'
-        : enc.encounterType === 'ambush' ? '#d29922'
-        : enc.encounterType === 'patrol' ? '#8b8422'
-        : '#da3633';
+      const typeColor = enc.encounterType === 'boss' ? palette.danger
+        : enc.encounterType === 'ambush' ? palette.warning
+        : enc.encounterType === 'patrol' ? palette.warningText
+        : palette.danger;
       ctx.fillStyle = typeColor;
       ctx.beginPath();
       ctx.moveTo(cx + ox, cy - s);
@@ -889,12 +1006,9 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       ctx.lineTo(cx + ox - s, cy);
       ctx.closePath();
       ctx.fill();
-      // Selection ring
-      if (selected) {
-        ctx.strokeStyle = tokenAccent;
-        ctx.lineWidth = 2 / zoom;
-        ctx.stroke();
-      }
+      ctx.strokeStyle = selected ? tokenAccent : palette.markerOutline;
+      ctx.lineWidth = (selected ? 2 : 1) / zoom;
+      ctx.stroke();
       // Type label at zoom > 0.4
       if (zoom > 0.4) {
         ctx.font = `${8 / zoom}px monospace`;
@@ -912,11 +1026,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
           const y = zone.gridY * tileSize;
           const w = zone.gridWidth * tileSize;
           const h = zone.gridHeight * tileSize;
-          const color = al.color ?? '#888888';
-          const r = parseInt(color.slice(1, 3), 16);
-          const g = parseInt(color.slice(3, 5), 16);
-          const b = parseInt(color.slice(5, 7), 16);
-          ctx.fillStyle = `rgba(${r},${g},${b},${al.intensity * 0.3})`;
+          ctx.fillStyle = colorToRgba(al.color, al.intensity * 0.3, '#888888');
           ctx.fillRect(x, y, w, h);
         }
       }
@@ -1008,8 +1118,8 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     // Box-select rectangle (screen-space)
     if (boxSelect.current) {
       const { startX, startY, curX, curY } = boxSelect.current;
-      ctx.strokeStyle = 'rgba(74, 158, 255, 0.8)';
-      ctx.fillStyle = 'rgba(74, 158, 255, 0.15)';
+      ctx.strokeStyle = tokenAccent;
+      ctx.fillStyle = colorToRgba(tokenAccent, 0.15, '#4a9eff');
       ctx.lineWidth = 1;
       const rx = Math.min(startX, curX);
       const ry = Math.min(startY, curY);
@@ -1025,8 +1135,11 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       const label = `${selCount} selected`;
       ctx.font = '11px monospace';
       const tw = ctx.measureText(label).width;
-      ctx.fillStyle = tokenOverlay;
+      ctx.fillStyle = tokenElevated;
       ctx.fillRect(8, 8, tw + 12, 20);
+      ctx.strokeStyle = palette.border;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(8, 8, tw + 12, 20);
       ctx.fillStyle = tokenAccentText;
       ctx.fillText(label, 14, 22);
     }
@@ -1043,13 +1156,17 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       const statsY = selCount > 1 ? 36 : 8;
       const lineH = 14;
       const maxW = Math.max(...lines.map((l) => ctx.measureText(l).width));
-      ctx.fillStyle = tokenOverlay;
+      ctx.fillStyle = tokenElevated;
       ctx.fillRect(8, statsY, maxW + 12, lines.length * lineH + 6);
+      ctx.strokeStyle = palette.border;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(8, statsY, maxW + 12, lines.length * lineH + 6);
       ctx.fillStyle = tokenAccentText;
       for (let i = 0; i < lines.length; i++) {
         ctx.fillText(lines[i], 14, statsY + 14 + i * lineH);
       }
     }
+    void tokenOverlay;
   // EU-007: All deps are reactive store slices or props that affect rendering.
   // project = zone/entity/connection data; show* = layer toggles; selection/hoveredZoneId = highlight state;
   // tileSize = grid scale; viewport = pan/zoom transform. All are necessary to redraw correctly.
@@ -1059,7 +1176,15 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     draw();
     const handle = () => draw();
     window.addEventListener('resize', handle);
-    return () => window.removeEventListener('resize', handle);
+    let obs: MutationObserver | null = null;
+    if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.documentElement) {
+      obs = new MutationObserver(() => draw());
+      obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    }
+    return () => {
+      window.removeEventListener('resize', handle);
+      obs?.disconnect();
+    };
   }, [draw]);
 
   // EU-014: Reset drag state refs on unmount to prevent stale state if component remounts
@@ -1092,7 +1217,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
   // churn, and dispatchHotkey() always sees current values.
   hotkeyCtxRef.current = {
     selection, selectedConnection, project,
-    showEntities, showLandmarks, showSpawns, showTown,
+    showEntities, showLandmarks, showSpawns, showTown, showProps, showTiles, hiddenIds,
     // F-340b4aff: defense-in-depth — dispatchHotkey itself refuses to act
     // while a modal/search overlay is open. The primary guard (below, in
     // onKeyDown) reads live store state at event time so it can never be
@@ -1107,6 +1232,15 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     redo: () => useProjectStore.getState().redo(),
     copySelection: useEditorStore.getState().copySelection,
     setConnectionStart,
+    focusZone: (zoneId: string) => {
+      const zone = project.zones.find((z) => z.id === zoneId);
+      if (!zone) return;
+      selectZone(zoneId, false);
+      const canvas = canvasRef.current;
+      const cw = canvas?.offsetWidth || 800;
+      const ch = canvas?.offsetHeight || 600;
+      setViewport(centerOnZone(zone, tileSize, cw, ch));
+    },
     // F-6c8800aa: this used to be a hardcoded no-op ("paste handled by
     // project-store when available") — project-store's pasteClipboard action
     // never arrived, so Ctrl+V did nothing while README/CHANGELOG/SCORECARD
@@ -1150,8 +1284,8 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
 
   const filterHidden = useCallback((hits: import('./hit-testing.js').HitResult[]): import('./hit-testing.js').HitResult[] =>
     hits.filter((h) => !hiddenIds.has(h.id)), [hiddenIds]);
-  const filterHitSingle = useCallback((hit: import('./hit-testing.js').HitResult | null): import('./hit-testing.js').HitResult | null =>
-    hit && !hiddenIds.has(hit.id) ? hit : null, [hiddenIds]);
+  const resolveTopVisibleHitAt = (sx: number, sy: number): HitResult | null =>
+    filterHidden(findAllHitsAt(sx, sy, viewport, project, tileSize, visibility))[0] ?? null;
 
   const {
     openObjectContextMenu,
@@ -1179,7 +1313,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     setViewport,
     getOptions: () => useSpeedPanelOptions.getState().options,
     getScreenXY,
-    findFilteredHitAt: (sx, sy) => filterHitSingle(findHitAt(sx, sy, viewport, project, tileSize, visibility)),
+    findFilteredHitAt: (sx, sy) => resolveTopVisibleHitAt(sx, sy),
     findFilteredHitsAt: (sx, sy) => filterHidden(findAllHitsAt(sx, sy, viewport, project, tileSize, visibility)),
     getMenuActionsForHit: (hit) =>
       getContextMenuActions(hit, project).map((a) => ({ id: a.id, label: a.label, icon: a.icon, description: a.description })),
@@ -1570,16 +1704,9 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       const { startX, startY, curX, curY } = boxSelect.current;
       const rect = { x1: startX, y1: startY, x2: curX, y2: curY };
       const rawResult = findAllInRect(rect, viewport, project, tileSize, visibility);
-      // FT-009: filter hidden objects from box-select
-      const result = {
-        zones: rawResult.zones.filter((id) => !hiddenIds.has(id)),
-        entities: rawResult.entities.filter((id) => !hiddenIds.has(id)),
-        landmarks: rawResult.landmarks.filter((id) => !hiddenIds.has(id)),
-        spawns: rawResult.spawns.filter((id) => !hiddenIds.has(id)),
-        encounters: rawResult.encounters.filter((id) => !hiddenIds.has(id)),
-      };
-      const hasItems = result.zones.length + result.entities.length + result.landmarks.length + result.spawns.length + result.encounters.length > 0;
-      if (hasItems) {
+      // FT-009 + F-fff11b03: filter hidden objects across all SelectionSet arrays
+      const result = filterHiddenSelection(rawResult, hiddenIds);
+      if (getSelectionCount(result) > 0) {
         selectAll(result, e.shiftKey);
       }
       boxSelect.current = null;
@@ -1801,12 +1928,15 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     }
 
     // Hover tracking via hit-testing
-    const hit = filterHitSingle(findHitAt(sx, sy, viewport, project, tileSize, visibility));
+    const hit = resolveTopVisibleHitAt(sx, sy);
     setHoveredZone(hit?.type === 'zone' ? hit.id : null);
   };
 
   // --- Wheel zoom ---
+  // F-fccce68a: ignore pure horizontal trackpad scroll (`deltaY === 0`) and
+  // non-finite deltaY; scale zoom delta proportionally via computeWheelZoomDelta.
   const handleWheel = useCallback((e: WheelEvent) => {
+    if (!Number.isFinite(e.deltaY) || e.deltaY === 0) return;
     e.preventDefault();
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -1814,16 +1944,11 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
 
-    const worldX = sx / viewport.zoom + viewport.panX;
-    const worldY = sy / viewport.zoom + viewport.panY;
-
-    const delta = e.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP;
-    const newZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, viewport.zoom + delta));
-    if (newZoom === viewport.zoom) return;
-
-    const newPanX = worldX - sx / newZoom;
-    const newPanY = worldY - sy / newZoom;
-    setViewport({ panX: newPanX, panY: newPanY, zoom: newZoom });
+    const delta = computeWheelZoomDelta(e.deltaY, e.deltaMode, ZOOM_STEP);
+    if (delta === 0) return;
+    const next = zoomAtPoint(viewport, sx, sy, delta, MIN_ZOOM, MAX_ZOOM);
+    if (next.zoom === viewport.zoom) return;
+    setViewport(next);
   }, [viewport, setViewport]);
 
   useEffect(() => {
@@ -1863,7 +1988,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
   // --- Double-click to open details for clicked object ---
   const handleDoubleClick = (e: React.MouseEvent) => {
     const { sx, sy } = getScreenXY(e);
-    const hit = filterHitSingle(findHitAt(sx, sy, viewport, project, tileSize, visibility));
+    const hit = resolveTopVisibleHitAt(sx, sy);
     const canvas = canvasRef.current;
 
     if (!hit) {
@@ -1900,6 +2025,9 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         selectConnection(from, to);
         break;
       }
+      default:
+        selectKind(hit.type as SelectionKind, hit.id, false);
+        break;
     }
     setRightTab('map');
   };
@@ -1928,23 +2056,11 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     const cw = canvas.offsetWidth;
     const ch = canvas.offsetHeight;
 
-    // Compute world bounds
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const z of project.zones) {
-      minX = Math.min(minX, z.gridX);
-      minY = Math.min(minY, z.gridY);
-      maxX = Math.max(maxX, z.gridX + z.gridWidth);
-      maxY = Math.max(maxY, z.gridY + z.gridHeight);
-    }
-    if (!isFinite(minX)) return null;
-    const pad = 2;
-    minX -= pad; minY -= pad; maxX += pad; maxY += pad;
-    const bw = maxX - minX;
-    const bh = maxY - minY;
-    if (bw <= 0 || bh <= 0) return null;
-    const scale = Math.min(minimapWidth / bw, minimapHeight / bh);
+    const layout = computeMinimapLayout(project.zones, minimapWidth, minimapHeight);
+    if (!layout) return null;
+    const { minX, minY, maxX, maxY, scale } = layout;
 
-    const distColors = ['#4a9eff', '#ff6b6b', '#51cf66', '#ffd43b', '#cc5de8', '#20c997'];
+    const distColors = readZonePalette();
 
     // Viewport rectangle in grid coords
     const vpLeft = viewport.panX / tileSize;
@@ -1953,9 +2069,14 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     const vpH = ch / (viewport.zoom * tileSize);
 
     const handleMinimapClick = (e: React.MouseEvent<HTMLDivElement>) => {
+      e.stopPropagation();
       const rect = e.currentTarget.getBoundingClientRect();
       const mx = e.clientX - rect.left;
       const my = e.clientY - rect.top;
+      const hitZone = hitTestMinimapZone(mx, my, project.zones, layout, hiddenIds);
+      if (hitZone) {
+        selectZone(hitZone.id, e.shiftKey);
+      }
       const gridX = mx / scale + minX;
       const gridY = my / scale + minY;
       const newPanX = (gridX - vpW / 2) * tileSize;
@@ -1963,9 +2084,29 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       setViewport({ panX: newPanX, panY: newPanY });
     };
 
+    const handleMinimapKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+      const step = tileSize * 2;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); setViewport({ panX: viewport.panX - step }); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); setViewport({ panX: viewport.panX + step }); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); setViewport({ panY: viewport.panY - step }); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); setViewport({ panY: viewport.panY + step }); }
+      else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        e.stopPropagation();
+        const cx = ((minX + maxX) / 2) * tileSize;
+        const cy = ((minY + maxY) / 2) * tileSize;
+        setViewport({ panX: cx - (vpW * tileSize) / 2, panY: cy - (vpH * tileSize) / 2 });
+      }
+    };
+
     return (
       <div
+        role="button"
+        tabIndex={0}
+        data-testid="wf-minimap"
+        aria-label="World minimap — click a zone to select and pan, or use arrow keys to pan"
         onClick={handleMinimapClick}
+        onKeyDown={handleMinimapKeyDown}
         style={{
           position: 'absolute',
           bottom: 'var(--wf-space-2)',
@@ -1978,18 +2119,26 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         }}
       >
         {project.zones.map((z) => {
+          if (hiddenIds.has(z.id)) return null;
           const distIdx = project.districts.findIndex((d) => d.id === z.parentDistrictId);
           const color = distColors[distIdx % distColors.length] ?? '#888';
+          const isSelected = selection.zones.includes(z.id);
           return (
-            <div key={z.id} style={{
-              position: 'absolute',
-              left: (z.gridX - minX) * scale,
-              top: (z.gridY - minY) * scale,
-              width: z.gridWidth * scale,
-              height: z.gridHeight * scale,
-              background: color + '40',
-              border: `1px solid ${color}80`,
-            }} />
+            <div
+              key={z.id}
+              data-testid={`wf-minimap-zone-${z.id}`}
+              data-selected={isSelected ? 'true' : undefined}
+              style={{
+                position: 'absolute',
+                left: (z.gridX - minX) * scale,
+                top: (z.gridY - minY) * scale,
+                width: z.gridWidth * scale,
+                height: z.gridHeight * scale,
+                boxSizing: 'border-box',
+                background: isSelected ? 'color-mix(in srgb, var(--wf-accent) 28%, transparent)' : color + '40',
+                border: isSelected ? '2px solid var(--wf-accent)' : `1px solid ${color}80`,
+              }}
+            />
           );
         })}
         {/* Viewport rectangle */}
@@ -2275,8 +2424,9 @@ export function CanvasSpatialPickOverlay({
           display: 'flex',
           flexDirection: 'column',
           gap: 6,
-          minWidth: 320,
-          maxWidth: 460,
+          minWidth: 280,
+          maxWidth: 'min(460px, calc(100% - 24px))',
+          boxSizing: 'border-box',
           fontSize: 12,
           color: 'var(--wf-text-primary)',
         }}
@@ -2312,8 +2462,8 @@ export function CanvasSpatialPickOverlay({
                 data-testid="wf-sp-pick-merge-confirm"
                 onClick={onConfirmMerge}
                 style={{
-                  background: 'var(--wf-accent, #2563eb)',
-                  color: '#fff',
+                  background: 'var(--wf-accent)',
+                  color: 'var(--wf-on-accent)',
                   border: 'none',
                   borderRadius: 4,
                   padding: '2px 8px',
@@ -2372,7 +2522,6 @@ export function CanvasSpatialPickOverlay({
               borderRadius: 4,
               padding: '4px 6px',
               fontSize: 11,
-              outline: 'none',
             }}
           />
           {zoneQuery.trim() !== '' && (

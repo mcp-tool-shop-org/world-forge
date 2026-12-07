@@ -2,15 +2,17 @@
 title: Security
 description: Security model and threat boundaries
 sidebar:
-  order: 6
+  order: 11
 ---
 
 World Forge is a local-only authoring tool with a minimal threat surface.
 
 ## Data Touched
 
-- **Project files** on local disk (user-created JSON)
-- **Local dev server** (Vite on localhost:5173 during development)
+- **Project and bundle files** on local disk (user-opened or exported `.json`, `.wfproject.json`, `.wfkit.json`, and engine content packs)
+- **Browser `localStorage` (same-origin, client-side only)** — retains crash-recovery auto-save snapshots (`wf-autosave`, `wf-autosave-history`, cleared after a confirmed **Save**), custom starter kits/templates/presets (`world-forge-kits`, `world-forge-templates`, `world-forge-presets`), Speed Panel pins/recents/groups/macros/options (`wf.speedPanel.v2`, `wf.speedPanel.options.v1`), recent `Ctrl+K` searches (`wf-recent-searches`), hidden canvas object IDs (`wf-hidden-ids`), and UI preferences (`wf-theme`, `wf-show-elevation`) until removed by the user or browser site-data reset
+- **In-session File System Access handles** — in Chromium browsers supporting `showSaveFilePicker`, the user-chosen save handle is held in tab memory only so `Ctrl+S` can overwrite the selected file during that session (never persisted or transmitted, and released on tab reload or close)
+- **Local dev server** (Vite on `localhost:5173` during development)
 
 ## Data NOT Touched
 
@@ -35,6 +37,6 @@ World Forge is a local-only authoring tool with a minimal threat surface.
 
 If you discover a security issue, please email [64996768+mcp-tool-shop@users.noreply.github.com](mailto:64996768+mcp-tool-shop@users.noreply.github.com).
 
-- Supported versions: v4.x
+- Supported versions: 5.x (< 5.0 unsupported)
 - Response timeline: see [SECURITY.md](https://github.com/mcp-tool-shop-org/world-forge/blob/main/SECURITY.md) — acknowledge in 48 hours, assess in 7 days, fix in 30 days. Do not keep a second SLA here.
 - We will work with you to understand and address the issue before any public disclosure

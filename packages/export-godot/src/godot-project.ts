@@ -26,25 +26,53 @@ func _physics_process(_delta: float) -> void:
 `;
 
 /**
- * F-54831eeb: shipped Area2D consumer for hazard / gate metadata.
- * Attach to hazard Area2Ds (or autoload). Reads metadata on body_entered.
+ * F-54831eeb / F-b8bb537a: shipped runtime consumer for hazards & gated zones.
+ * Registered under [autoload] in project.godot; connects wf_hazards Area2Ds
+ * and indexes entry_gate metadata from wf_gated_zones / zone nodes.
  */
 export const WORLD_RUNTIME_SCRIPT = `extends Node
+
+var _gated_zones: Dictionary = {}
 
 func _ready() -> void:
 	for child in get_tree().get_nodes_in_group("wf_hazards"):
 		if child is Area2D and not child.body_entered.is_connected(_on_hazard_entered):
 			child.body_entered.connect(_on_hazard_entered.bind(child))
+	for node in get_tree().get_nodes_in_group("wf_gated_zones"):
+		_register_gated_zone(node)
+	var root := get_tree().current_scene
+	if root != null:
+		for node in root.get_children():
+			if node.has_meta("entry_gate"):
+				_register_gated_zone(node)
+
+func _register_gated_zone(node: Node) -> void:
+	var gate := str(node.get_meta("entry_gate", ""))
+	if gate == "":
+		return
+	var zid := str(node.get_meta("zone_id", node.name))
+	if _gated_zones.has(zid):
+		return
+	_gated_zones[zid] = {
+		"conditions": gate,
+		"mode": str(node.get_meta("entry_gate_mode", "hard")),
+		"reason": str(node.get_meta("entry_gate_reason", "")),
+	}
+
+func get_zone_gate(zone_id: String) -> Dictionary:
+	return _gated_zones.get(zone_id, {})
 
 func _on_hazard_entered(body: Node, area: Area2D) -> void:
 	if body == null:
 		return
 	var effects := str(area.get_meta("effects", ""))
-	var gate := str(area.get_meta("entry_gate", ""))
 	if effects != "":
 		print("[world_runtime] hazard ", area.name, " effects=", effects)
+	var zid := str(area.get_meta("zone_id", ""))
+	var gate_info: Dictionary = _gated_zones.get(zid, {})
+	var gate := str(gate_info.get("conditions", area.get_meta("entry_gate", "")))
 	if gate != "":
-		print("[world_runtime] gate ", area.name, " conditions=", gate)
+		print("[world_runtime] gate ", zid if zid != "" else area.name, " conditions=", gate)
 `;
 
 /** Godot Key enum values used by the generated InputMap. */
@@ -79,7 +107,7 @@ function inputAction(name: string, events: string[]): string {
 }
 
 function escapeCfg(s: string): string {
-    return s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, ' ');
+    return s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r\n?/g, ' ').replace(/\n/g, ' ');
 }
 
 export interface ProjectGodotOptions {
@@ -109,6 +137,10 @@ export function buildProjectGodot(options: ProjectGodotOptions): string {
     if (options.mainScene) {
         lines.push(`run/main_scene="${escapeCfg(options.mainScene)}"`);
     }
+    lines.push('');
+    lines.push('[autoload]');
+    lines.push('');
+    lines.push(`WorldRuntime="*${WORLD_RUNTIME_SCRIPT_PATH}"`);
     lines.push('');
     lines.push('[input]');
     lines.push('');

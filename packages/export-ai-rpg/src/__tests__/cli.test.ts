@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { execFile } from 'node:child_process';
-import { writeFile, readFile, rm, mkdtemp, access } from 'node:fs/promises';
+import { execFile, spawn } from 'node:child_process';
+import { writeFile, readFile, rename, rm, mkdtemp, access } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { splitExportFailureErrors, type ExportError } from '../export.js';
 import { minimalProject } from '../../../schema/src/__tests__/fixtures/minimal.js';
 import { invalidOrphanProject } from '../../../schema/src/__tests__/fixtures/invalid-orphan.js';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -552,6 +552,360 @@ describe('CLI: world-forge-export', () => {
     const naivePositionalSlice = reordered.errors.slice(0, reordered.errors.length - blockerCount);
     expect(naivePositionalSlice).toEqual([encounterErr, schemaErr1]);
     expect(naivePositionalSlice).not.toEqual(split.schemaOrConverterErrors);
+  });
+
+  it('F-9200cfbe: --import and --from-pack honor --strict (exit 1 on lossy pack, exit 0 on lossless WorldProject)', async () => {
+    const packDir = join(tmpDir, 'export-for-strict-import');
+    const { code: exportCode } = await runCli([aiRpgValidJsonPath, '--out', packDir]);
+    expect(exportCode).toBe(0);
+
+    const importStrictPack = await runCli(['--from-pack', packDir, '--validate-only', '--strict']);
+    expect(importStrictPack.code).toBe(1);
+    expect(importStrictPack.stderr).toContain('--strict:');
+
+    const importStrictFile = await runCli(['--import', join(packDir, 'content-pack.json'), '--dry-run', '--strict']);
+    expect(importStrictFile.code).toBe(1);
+    expect(importStrictFile.stderr).toContain('--strict:');
+
+    const losslessRes = await runCli(['--import', aiRpgValidJsonPath, '--validate-only', '--strict']);
+    expect(losslessRes.code).toBe(0);
+  });
+
+  it('F-95f622fc: --import without --out flushes large WorldProject JSON to stdout without truncation', async () => {
+    const largeProject = {
+      ...minimalProject,
+      zones: minimalProject.zones.map((z: (typeof minimalProject.zones)[number], i: number) =>
+        i === 0 ? { ...z, description: 'A'.repeat(200_000) } : z,
+      ),
+    };
+    const largePath = join(tmpDir, 'large-world.json');
+    await writeFile(largePath, JSON.stringify(largeProject));
+    const { code, stdout } = await runCli(['--import', largePath]);
+    expect(code).toBe(0);
+    expect(stdout.length).toBeGreaterThan(200_000);
+    const parsed = JSON.parse(stdout);
+    expect(parsed.zones[0].description).toHaveLength(200_000);
+  });
+
+  it('F-d470f4c5: --from-pack names the failing JSON file and rejects null content-pack cleanly', async () => {
+    const badPackDir = join(tmpDir, 'bad-pack-dir');
+    const { code: exportCode } = await runCli([aiRpgValidJsonPath, '--out', badPackDir]);
+    expect(exportCode).toBe(0);
+
+    await writeFile(join(badPackDir, 'manifest.json'), '{not-valid-json');
+    const badManifest = await runCli(['--from-pack', badPackDir, '--validate-only']);
+    expect(badManifest.code).toBe(1);
+    expect(badManifest.stderr).toContain('manifest.json');
+
+    // Restore valid manifest, put null in content-pack.json
+    await writeFile(join(badPackDir, 'manifest.json'), JSON.stringify({ id: 'x', modules: [] }));
+    await writeFile(join(badPackDir, 'content-pack.json'), 'null');
+    const nullPack = await runCli(['--from-pack', badPackDir, '--validate-only']);
+    expect(nullPack.code).toBe(1);
+    expect(nullPack.stderr).toContain('Import failed:');
+    expect(nullPack.stderr).not.toContain('TypeError');
+  });
+
+  it('F-0a33c82b: world-forge-export <null.json> --validate-only reports Validation failed instead of Fatal TypeError', async () => {
+    const nullJsonPath = join(tmpDir, 'null-project.json');
+    await writeFile(nullJsonPath, 'null');
+    const res = await runCli([nullJsonPath, '--validate-only']);
+    expect(res.code).toBe(1);
+    expect(res.stderr).toContain('Validation failed:');
+    expect(res.stderr).toContain('[project]');
+    expect(res.stderr).not.toContain('Fatal:');
+    expect(res.stderr).not.toContain('TypeError');
+  });
+
+  it('F-fed6e79f: --from-pack --validate-only surfaces post-recovery asset validation warnings and guards malformed pack arrays', async () => {
+    const packDir = join(tmpDir, 'dangling-assets-pack');
+    const { code: exportCode } = await runCli([aiRpgValidJsonPath, '--out', packDir]);
+    expect(exportCode).toBe(0);
+
+    await writeFile(
+      join(packDir, 'assets.json'),
+      JSON.stringify([null, { id: 'bg-orphan', kind: 'background', label: 'Orphan', path: 'bg.png', tags: [] }]),
+    );
+    await writeFile(
+      join(packDir, 'asset-bindings.json'),
+      JSON.stringify({ zones: { 'zone-entrance': { backgroundId: 'bg-missing' } } }),
+    );
+
+    const res = await runCli(['--from-pack', packDir, '--validate-only']);
+    expect(res.code).toBe(0);
+    expect(res.stdout).toContain('Validation: zones.zone-entrance.backgroundId');
+    expect(res.stdout).toContain('Validation: assets.bg-orphan');
+    expect(res.stderr).not.toContain('Fatal:');
+    expect(res.stderr).not.toContain('TypeError');
+  });
+
+  it('F-4ed674df: --dry-run aligns the Total byte count to the exact same column as file rows', async () => {
+    const { code, stdout } = await runCli([aiRpgValidJsonPath, '--dry-run']);
+    expect(code).toBe(0);
+
+    const lines = stdout.split(/\r?\n/);
+    const fileRows = lines.filter((line) => /^  \S+\.json\s+\d+ bytes$/.test(line));
+    const totalRows = lines.filter((line) => /^  Total:\s+\d+ bytes$/.test(line));
+
+    expect(fileRows.length).toBeGreaterThanOrEqual(4);
+    expect(totalRows).toHaveLength(1);
+
+    const byteCol = (line: string) => {
+      const match = /^(  .+\s+)(\d+ bytes)$/.exec(line);
+      expect(match).not.toBeNull();
+      return match![1].length;
+    };
+
+    const expectedCol = 25; // 2-space indent + DRY_RUN_NAME_COL (22) + 1 space
+    for (const row of fileRows) {
+      expect(byteCol(row)).toBe(expectedCol);
+    }
+    expect(byteCol(totalRows[0])).toBe(expectedCol);
+
+    const sumBytes = fileRows.reduce((acc, row) => acc + Number(/(\d+) bytes$/.exec(row)![1]), 0);
+    const totalBytes = Number(/(\d+) bytes$/.exec(totalRows[0])![1]);
+    expect(totalBytes).toBe(sumBytes);
+  });
+
+  it('F-2ea09141: printWarningsAndFidelityList indents multi-line warning continuations beneath the parent bullet', async () => {
+    const baseProject = JSON.parse(await readFile(aiRpgValidJsonPath, 'utf-8')) as typeof minimalProject;
+    const multilineProject = {
+      ...baseProject,
+      entityPlacements: baseProject.entityPlacements.map((ep, idx) =>
+        idx === 0
+          ? {
+              ...ep,
+              factionId: 'missing-faction',
+              name: 'Keeper\n  - entity detail line\n\nFollow-up guidance',
+            }
+          : ep,
+      ),
+    };
+    const multilinePath = join(tmpDir, 'multiline-warning.json');
+    await writeFile(multilinePath, JSON.stringify(multilineProject, null, 2));
+
+    const { code, stdout } = await runCli([multilinePath, '--dry-run']);
+    expect(code).toBe(0);
+
+    const lines = stdout.split(/\r?\n/);
+    const warningsIdx = lines.indexOf('Warnings:');
+    expect(warningsIdx).toBeGreaterThanOrEqual(0);
+    const fidelityIdx = lines.indexOf('Fidelity:', warningsIdx + 1);
+    const warningBlock = lines.slice(warningsIdx + 1, fidelityIdx === -1 ? undefined : fidelityIdx);
+
+    const firstBulletIdx = warningBlock.findIndex((line) => line.startsWith('  - Entity "'));
+    expect(firstBulletIdx).toBeGreaterThanOrEqual(0);
+    expect(warningBlock[firstBulletIdx]).toContain('(Keeper');
+    expect(warningBlock[firstBulletIdx + 1]).toBe('    - entity detail line');
+    expect(warningBlock[firstBulletIdx + 2]).toMatch(/^    Follow-up guidance\)/);
+  });
+
+  // AIR-FT-008: --watch flag validation and subprocess lifecycle
+  it('--help documents --watch option', async () => {
+    const { code, stdout } = await runCli(['--help']);
+    expect(code).toBe(0);
+    expect(stdout).toContain('--watch');
+  });
+
+  it('rejects --watch with missing --out, missing input, incompatible flags, or non-file inputs', async () => {
+    const outDir = join(tmpDir, 'watch-reject-out');
+
+    const missingOut = await runCli([aiRpgValidJsonPath, '--watch']);
+    expect(missingOut.code).toBe(1);
+    expect(missingOut.stderr).toContain('--out');
+
+    const missingInput = await runCli(['--watch', '--out', outDir]);
+    expect(missingInput.code).toBe(1);
+    expect(missingInput.stderr).toContain('missing input path');
+
+    const withValidateOnly = await runCli([aiRpgValidJsonPath, '--out', outDir, '--watch', '--validate-only']);
+    expect(withValidateOnly.code).toBe(1);
+    expect(withValidateOnly.stderr).toContain('mutually exclusive');
+
+    const withDryRun = await runCli([aiRpgValidJsonPath, '--out', outDir, '--watch', '--dry-run']);
+    expect(withDryRun.code).toBe(1);
+    expect(withDryRun.stderr).toContain('mutually exclusive');
+
+    const withImport = await runCli(['--import', aiRpgValidJsonPath, '--out', outDir, '--watch']);
+    expect(withImport.code).toBe(1);
+    expect(withImport.stderr).toContain('--watch cannot be used with --import');
+
+    const withFromPack = await runCli(['--from-pack', tmpDir, '--out', outDir, '--watch']);
+    expect(withFromPack.code).toBe(1);
+    expect(withFromPack.stderr).toContain('--watch cannot be used with --from-pack');
+
+    const withStdin = await runCli([aiRpgValidJsonPath, '--out', outDir, '--watch', '--stdin']);
+    expect(withStdin.code).toBe(1);
+    expect(withStdin.stderr).toContain('--stdin');
+
+    const fileAsOut = join(tmpDir, 'watch-file-as-out.txt');
+    await writeFile(fileAsOut, 'occupied');
+    const badOut = await runCli([aiRpgValidJsonPath, '--out', fileAsOut, '--watch']);
+    expect(badOut.code).toBe(1);
+    expect(badOut.stderr).toContain('already exists and is a file');
+
+    const dirAsInput = await runCli([tmpDir, '--out', outDir, '--watch']);
+    expect(dirAsInput.code).toBe(1);
+    expect(dirAsInput.stderr).toContain('is a directory');
+  });
+
+  it('runs --watch subprocess: initial compile, atomic rename rebuild, --strict/--profile debug, and clean exit 0 on SIGINT/SIGTERM', async () => {
+    const watchProjPath = join(tmpDir, 'watch-live.json');
+    const watchOutDir = join(tmpDir, 'watch-live-out');
+    const baseProj = JSON.parse(await readFile(aiRpgValidJsonPath, 'utf-8')) as typeof minimalProject;
+    await writeFile(watchProjPath, JSON.stringify(baseProj, null, 2));
+
+    // Helper script in tmpDir exercises dist/cli.js signal handlers cleanly across both POSIX and Windows
+    // (on Windows child.kill('SIGINT'|'SIGTERM') calls TerminateProcess without delivering signals to JS).
+    const signalRunnerPath = join(tmpDir, 'watch-signal-runner.mjs');
+    await writeFile(
+      signalRunnerPath,
+      [
+        `const cliUrl = ${JSON.stringify(pathToFileURL(CLI_PATH).href)};`,
+        `const sig = process.env.TEST_WATCH_SIGNAL || 'SIGINT';`,
+        `const triggerOn = process.env.TEST_WATCH_TRIGGER || 'initial';`,
+        `process.argv = ['node', 'world-forge-export', ...process.argv.slice(2)];`,
+        `const origWrite = process.stdout.write.bind(process.stdout);`,
+        `let buf = '';`,
+        `let sent = false;`,
+        `process.stdout.write = (chunk, ...rest) => {`,
+        `  buf += typeof chunk === 'string' ? chunk : chunk.toString('utf8');`,
+        `  const marker = triggerOn === 'rebuild' ? '[watch:rebuild] Exported to' : '[watch:initial] Exported to';`,
+        `  if (!sent && buf.includes(marker)) {`,
+        `    sent = true;`,
+        `    setTimeout(() => process.emit(sig, sig), 30);`,
+        `  }`,
+        `  return origWrite(chunk, ...rest);`,
+        `};`,
+        `await import(cliUrl);`,
+      ].join('\n'),
+    );
+
+    // 1. Live subprocess edit + rebuild + SIGINT clean exit 0
+    const child = spawn(
+      'node',
+      [
+        process.platform === 'win32' ? signalRunnerPath : CLI_PATH,
+        watchProjPath,
+        '--out',
+        watchOutDir,
+        '--watch',
+        '--strict',
+        '--profile',
+        'debug',
+      ],
+      {
+        env: {
+          ...process.env,
+          TEST_WATCH_SIGNAL: 'SIGINT',
+          TEST_WATCH_TRIGGER: 'rebuild',
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
+
+    let stdout = '';
+    let stderr = '';
+    let edited = false;
+    let sigintSent = false;
+
+    const maybeStopAfterRebuild = () => {
+      if (
+        !sigintSent &&
+        process.platform !== 'win32' &&
+        stdout.includes('[watch:rebuild] Exported to') &&
+        stderr.includes('[watch:--strict]')
+      ) {
+        sigintSent = true;
+        setTimeout(() => child.kill('SIGINT'), 30);
+      }
+    };
+
+    const exitResult = await new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolveExit, rejectExit) => {
+      const timer = setTimeout(() => {
+        child.kill('SIGKILL');
+        rejectExit(new Error(`watch subprocess timed out. stdout:\n${stdout}\nstderr:\n${stderr}`));
+      }, 10_000);
+
+      child.stdout.on('data', (chunk) => {
+        stdout += chunk.toString('utf8');
+        if (!edited && stdout.includes('[watch:initial] Exported to')) {
+          edited = true;
+          const updated = {
+            ...baseProj,
+            zones: baseProj.zones.map((z, idx) => (idx === 0 ? { ...z, name: 'Watch Updated Hall' } : z)),
+          };
+          const tmpSave = join(tmpDir, '.watch-live.json.tmp');
+          void writeFile(tmpSave, JSON.stringify(updated, null, 2)).then(() => rename(tmpSave, watchProjPath));
+        }
+        maybeStopAfterRebuild();
+      });
+
+      child.stderr.on('data', (chunk) => {
+        stderr += chunk.toString('utf8');
+        maybeStopAfterRebuild();
+      });
+
+      child.on('exit', (code, signal) => {
+        clearTimeout(timer);
+        resolveExit({ code, signal });
+      });
+    });
+
+    expect(exitResult.code).toBe(0);
+    expect(stdout).toContain('[watch:initial] Exported to');
+    expect(stdout).toContain('[watch:rebuild] Exported to');
+    expect(stdout).toContain('Watch stopped.');
+    expect(stderr).toContain('[watch:--strict]');
+
+    const rebuiltPack = JSON.parse(await readFile(join(watchOutDir, 'content-pack.json'), 'utf-8'));
+    expect(rebuiltPack._debug).toBeDefined();
+    expect(rebuiltPack.zones[0].name).toBe('Watch Updated Hall');
+
+    // 2. SIGTERM clean exit 0
+    const sigtermOutDir = join(tmpDir, 'watch-sigterm-out');
+    const sigtermChild = spawn(
+      'node',
+      [
+        process.platform === 'win32' ? signalRunnerPath : CLI_PATH,
+        watchProjPath,
+        '--out',
+        sigtermOutDir,
+        '--watch',
+      ],
+      {
+        env: {
+          ...process.env,
+          TEST_WATCH_SIGNAL: 'SIGTERM',
+          TEST_WATCH_TRIGGER: 'initial',
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
+
+    let termStdout = '';
+    let sigtermSent = false;
+    const termExit = await new Promise<{ code: number | null }>((resolveExit, rejectExit) => {
+      const timer = setTimeout(() => {
+        sigtermChild.kill('SIGKILL');
+        rejectExit(new Error(`SIGTERM watch subprocess timed out. stdout:\n${termStdout}`));
+      }, 10_000);
+
+      sigtermChild.stdout.on('data', (chunk) => {
+        termStdout += chunk.toString('utf8');
+        if (!sigtermSent && process.platform !== 'win32' && termStdout.includes('[watch:initial] Exported to')) {
+          sigtermSent = true;
+          setTimeout(() => sigtermChild.kill('SIGTERM'), 30);
+        }
+      });
+      sigtermChild.on('exit', (code) => {
+        clearTimeout(timer);
+        resolveExit({ code });
+      });
+    });
+
+    expect(termExit.code).toBe(0);
+    expect(termStdout).toContain('Watch stopped.');
   });
 });
 

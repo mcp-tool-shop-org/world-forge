@@ -42,13 +42,13 @@
  *   --help, -h      print this contract and exit 0
  */
 
-import { writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { writeFileSync, mkdirSync, existsSync, statSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 
 import type { WorldProject } from '@world-forge/schema';
 import { presentationAdvisories, PRESENTATION_ADVISORY_PREFIX } from '@world-forge/schema';
 import { ALLOWED_PACK_KEYS } from '@ai-rpg-engine/content-schema';
-import { exportToGodot, convertGates } from '../packages/export-godot/src/index.js';
+import { exportToGodot } from '../packages/export-godot/src/index.js';
 import { exportToEngine } from '../packages/export-ai-rpg/src/index.js';
 import { vocabularyCoverageProject } from '../packages/export-ai-rpg/src/__tests__/fixtures/vocabulary-coverage.js';
 import { proofProject } from './worlds/multi-target-proof.js';
@@ -213,17 +213,13 @@ if (!result.success) {
 
 const pack = result.contentPack;
 
-// ⚠ MEASURED, not assumed: `GodotContentPack` has NO gate channel, and
-// `GodotZoneResource` has no `entryGate` field. `convertGates` computes gates and
-// `exportToGodot` hands them straight to `buildWorldScene`, so the only place a
-// Godot consumer can read an entry gate is scene-node metadata
-// (`metadata/entry_gate*`, scene-builder.ts:176-181). This script's first draft
-// read `zone.entryGate` off the pack, got `undefined` for every zone, and printed
-// `gates 0` for a world that authors them — a field that does not exist looks
-// exactly like a field that is empty. `dogfood/` is in no tsconfig, so nothing
-// caught it. Hence: call the converter that actually produces gates, and ASSERT
-// below rather than trust a count.
-const zoneGates = convertGates(project).zoneGates;
+// `GodotZoneResource` has no `entryGate` field — reading `zone.entryGate` off
+// `pack.zones` yields `undefined` for every zone. Since Godot pack format `1.1.0`,
+// `GodotContentPack.zoneGates` (`GodotZoneGate[]`) carries the exported entry gates
+// on the JSON pack alongside the scene-node `metadata/entry_gate*` lines
+// (`scene-builder.ts`). Index `pack.zoneGates` by `zoneId` and verify against the
+// authored project gate count in the self-checks below.
+const zoneGates = Object.fromEntries(pack.zoneGates.map((g) => [g.zoneId, g]));
 
 // `timeOfDay` is authored on the PROJECT's zones and is not a field on
 // `GodotZoneResource`, so it is read from the source rather than from the pack — the
@@ -431,35 +427,53 @@ if (writeStrict) {
 
 // ── Write ────────────────────────────────────────────────────
 const dir = resolve(outDir);
-if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-
-const scenePath = resolve(dir, 'world.tscn');
-writeFileSync(scenePath, pack.worldSceneTscn, 'utf-8');
-console.log(`  → ${scenePath}`);
-
-const packPath = resolve(dir, 'pack.json');
-writeFileSync(packPath, `${JSON.stringify(wireSide, null, 2)}\n`, 'utf-8');
-console.log(`  → ${packPath}`);
-
-// ── The RED control ──────────────────────────────────────────
-if (writeDoctored) {
-    // Alter exactly one zone_id so the scene and the pack disagree in exactly one
-    // place. Any weaker doctoring (a removed node, a corrupted file) would fail
-    // for reasons unrelated to the join, and would not prove the join is checked.
-    const victim = zoneIds[0];
-    const needle = `metadata/zone_id = "${victim}"`;
-    if (!pack.worldSceneTscn.includes(needle)) {
-        console.error(`  ✗ cannot doctor: '${needle}' not found in the scene text`);
+if (existsSync(dir)) {
+    let isDir = false;
+    try {
+        isDir = statSync(dir).isDirectory();
+    } catch {
+        isDir = false;
+    }
+    if (!isDir) {
+        console.error(`error: --out path '${dir}' already exists and is not a directory`);
         process.exit(1);
     }
-    const doctored = pack.worldSceneTscn.replace(needle, `metadata/zone_id = "${victim}-DOCTORED"`);
-    if (doctored === pack.worldSceneTscn) {
-        console.error('  ✗ doctoring produced an identical file — the control would be vacuous');
-        process.exit(1);
+}
+
+try {
+    if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+
+    const scenePath = resolve(dir, 'world.tscn');
+    writeFileSync(scenePath, pack.worldSceneTscn, 'utf-8');
+    console.log(`  → ${scenePath}`);
+
+    const packPath = resolve(dir, 'pack.json');
+    writeFileSync(packPath, `${JSON.stringify(wireSide, null, 2)}\n`, 'utf-8');
+    console.log(`  → ${packPath}`);
+
+    // ── The RED control ──────────────────────────────────────────
+    if (writeDoctored) {
+        // Alter exactly one zone_id so the scene and the pack disagree in exactly one
+        // place. Any weaker doctoring (a removed node, a corrupted file) would fail
+        // for reasons unrelated to the join, and would not prove the join is checked.
+        const victim = zoneIds[0];
+        const needle = `metadata/zone_id = "${victim}"`;
+        if (!pack.worldSceneTscn.includes(needle)) {
+            console.error(`  ✗ cannot doctor: '${needle}' not found in the scene text`);
+            process.exit(1);
+        }
+        const doctored = pack.worldSceneTscn.replace(needle, `metadata/zone_id = "${victim}-DOCTORED"`);
+        if (doctored === pack.worldSceneTscn) {
+            console.error('  ✗ doctoring produced an identical file — the control would be vacuous');
+            process.exit(1);
+        }
+        const doctoredPath = resolve(dir, 'world.doctored.tscn');
+        writeFileSync(doctoredPath, doctored, 'utf-8');
+        console.log(`  → ${doctoredPath}  (zone '${victim}' → '${victim}-DOCTORED')`);
     }
-    const doctoredPath = resolve(dir, 'world.doctored.tscn');
-    writeFileSync(doctoredPath, doctored, 'utf-8');
-    console.log(`  → ${doctoredPath}  (zone '${victim}' → '${victim}-DOCTORED')`);
+} catch (err) {
+    console.error(`error: cannot write stage fixture under '${dir}': ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
 }
 
 /** Gate lines must sit on the zone node, before the next child header. */
@@ -520,12 +534,18 @@ if (engineOut !== undefined) {
         process.exit(1);
     }
     const enginePath = resolve(engineOut);
-    mkdirSync(dirname(enginePath), { recursive: true });
-    // The stage sidecar loads this file targeting the engine world-forge depends on
-    // (kept in step by the stage's paired pin bump). Its gate allowlist is narrower than
-    // ContentPack, and itemPlacements means giveItem {itemId, entityId} —
-    // a zone stand with no entity is SIDECAR_CONTENT_INVALID. Presentation
-    // stays on the stage pack.json above and is not a ContentPack key.
+    if (existsSync(enginePath)) {
+        let isDir = false;
+        try {
+            isDir = statSync(enginePath).isDirectory();
+        } catch {
+            isDir = false;
+        }
+        if (isDir) {
+            console.error(`error: --engine-out path '${enginePath}' already exists and is a directory (expected a file path)`);
+            process.exit(1);
+        }
+    }
     const lane = projectEngineLane(engineResult.contentPack);
     if (lane.dropped.length > 0 || lane.itemPlacementsOmitted > 0) {
         const bits: string[] = [];
@@ -535,7 +555,13 @@ if (engineOut !== undefined) {
         }
         console.log(`  · engine lane projected for pinned engine (paired stage pin bump): ${bits.join('; ')}`);
     }
-    writeFileSync(enginePath, `${JSON.stringify(lane.projected, null, 2)}\n`, 'utf-8');
+    try {
+        mkdirSync(dirname(enginePath), { recursive: true });
+        writeFileSync(enginePath, `${JSON.stringify(lane.projected, null, 2)}\n`, 'utf-8');
+    } catch (err) {
+        console.error(`error: cannot write engine lane to '${enginePath}': ${err instanceof Error ? err.message : String(err)}`);
+        process.exit(1);
+    }
 
     // The two lanes must agree on the zone set. Checked rather than trusted: the client
     // joins events to nodes by zone id, so a disagreement here is a silent hole later.

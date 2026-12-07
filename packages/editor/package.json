@@ -1,22 +1,29 @@
 {
   "name": "@world-forge/editor",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "description": "Web-based world authoring editor",
   "type": "module",
+  "bin": {
+    "world-forge-editor": "./bin/world-forge-editor.mjs"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "prepack": "npm run build"
   },
   "files": [
-    "public",
-    "src",
-    "!src/__tests__",
-    "index.html",
+    "dist",
+    "!dist/logo.png",
+    "!dist/**/*.map",
+    "bin",
     "README.md",
-    "LICENSE",
-    "logo.png"
+    "!README.*.md",
+    "LICENSE"
   ],
+  "engines": {
+    "node": ">=22"
+  },
   "publishConfig": {
     "access": "public"
   },

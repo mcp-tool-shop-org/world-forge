@@ -49,8 +49,8 @@ export function EconomyPanel() {
       {markets.map((m) => (
         <div key={m.id} style={card}>
           <div style={rowHead}>
-            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>{m.id}</span>
-            <button title="Remove market" style={delBtn} onClick={() => removeMarketNode(m.id)}>×</button>
+            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)', overflowWrap: 'anywhere' }}>{m.id}</span>
+            <button type="button" title="Remove market" aria-label={`Remove market ${m.id}`} style={delBtn} onClick={() => removeMarketNode(m.id)}>×</button>
           </div>
           <label style={lbl}>Supply categories (comma-separated)
             <input style={inp} value={m.supplyCategories.join(', ')}
@@ -75,14 +75,14 @@ export function EconomyPanel() {
           </label>
         </div>
       ))}
-      <button style={addBtn} onClick={() => addMarketNode({ id: `market-${Date.now()}`, zoneId, supplyCategories: [], priceModifier: 1, contrabandAvailable: false })}>+ Add market</button>
+      <button type="button" style={addBtn} onClick={() => addMarketNode({ id: `market-${Date.now()}`, zoneId, supplyCategories: [], priceModifier: 1, contrabandAvailable: false })}>+ Add market</button>
 
       <div style={section}>Crafting Stations ({stations.length})</div>
       {stations.map((c) => (
         <div key={c.id} style={card}>
           <div style={rowHead}>
-            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>{c.id}</span>
-            <button title="Remove station" style={delBtn} onClick={() => removeCraftingStation(c.id)}>×</button>
+            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)', overflowWrap: 'anywhere' }}>{c.id}</span>
+            <button type="button" title="Remove station" aria-label={`Remove crafting station ${c.id}`} style={delBtn} onClick={() => removeCraftingStation(c.id)}>×</button>
           </div>
           <label style={lbl}>Station type
             <input style={inp} value={c.stationType}
@@ -94,7 +94,7 @@ export function EconomyPanel() {
           </label>
         </div>
       ))}
-      <button style={addBtn} onClick={() => addCraftingStation({ id: `craft-${Date.now()}`, zoneId, stationType: 'general', availableRecipes: [] })}>+ Add crafting station</button>
+      <button type="button" style={addBtn} onClick={() => addCraftingStation({ id: `craft-${Date.now()}`, zoneId, stationType: 'general', availableRecipes: [] })}>+ Add crafting station</button>
     </div>
     <ItemProperties />
     <TransitionProperties />

@@ -3,10 +3,10 @@
 export { exportToGodot, GODOT_PACK_FORMAT_VERSION } from './export.js';
 export type {
     GodotContentPack, GodotPackMeta,
-    GodotExportOptions, GodotExportResult, GodotExportError, GodotAssetCopy,
+    GodotExportOptions, GodotExportResult, GodotExportError, GodotAssetCopy, AssetFsAdapter,
 } from './export.js';
 
-export { buildProjectGodot, PLAYER_SCRIPT_PATH, PLAYER_MOVE_SCRIPT } from './godot-project.js';
+export { buildProjectGodot, PLAYER_SCRIPT_PATH, PLAYER_MOVE_SCRIPT, WORLD_RUNTIME_SCRIPT_PATH, WORLD_RUNTIME_SCRIPT } from './godot-project.js';
 export type { ProjectGodotOptions } from './godot-project.js';
 
 export { planAuthoredAssetCopies, resourcePathToRel, isRemoteAssetUri } from './copy-assets.js';

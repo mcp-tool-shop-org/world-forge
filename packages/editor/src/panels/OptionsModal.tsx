@@ -13,6 +13,7 @@ import {
   useSpeedPanelOptions,
 } from '../store/speed-panel-options-store.js';
 import { useSpeedPanelPins } from '../store/speed-panel-store.js';
+import { useEditorStore } from '../store/editor-store.js';
 
 export const TRIGGER_KEY_ERROR_ID = 'wf-opt-trigger-key-error';
 
@@ -259,6 +260,7 @@ export function OptionsModal({ onClose, initialKeyError = null }: Props) {
   } = useSpeedPanelOptions();
   const showRecents = useSpeedPanelPins((s) => s.showRecents);
   const setShowRecents = useSpeedPanelPins((s) => s.setShowRecents);
+  const checklistDismissed = useEditorStore((s) => s.checklistDismissed);
 
   const [keyError, setKeyError] = useState<string | null>(initialKeyError);
   const [resetToken, setResetToken] = useState(0);
@@ -394,6 +396,38 @@ export function OptionsModal({ onClose, initialKeyError = null }: Props) {
             resetToken={resetToken}
             onCommit={setDoubleClickWindowMs}
           />
+        </div>
+
+        <div style={{ borderTop: '1px solid var(--wf-border-subtle)', paddingTop: 8 }}>
+          <div style={ROW_STYLE}>
+            <div>
+              <div style={LABEL_STYLE}>Guide &amp; Keyboard Shortcuts</div>
+              <div style={HINT_STYLE}>Show the Getting Started guide and hotkey cheat sheet tab</div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <input
+                type="checkbox"
+                aria-label="Show Guide & Keyboard Shortcuts tab"
+                data-testid="wf-opt-show-guide"
+                checked={!checklistDismissed}
+                onChange={(e) => {
+                  if (e.target.checked) useEditorStore.getState().showGuide();
+                  else useEditorStore.getState().dismissChecklist();
+                }}
+              />
+              <button
+                type="button"
+                data-testid="wf-opt-open-guide"
+                onClick={() => {
+                  useEditorStore.getState().showGuide();
+                  onClose();
+                }}
+                style={{ ...buttonBase, fontSize: 11, padding: '3px 8px' }}
+              >
+                Open Guide
+              </button>
+            </div>
+          </div>
         </div>
 
         <div

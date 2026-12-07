@@ -2,7 +2,7 @@
 title: Architecture
 description: Monorepo structure and package dependencies
 sidebar:
-  order: 3
+  order: 5
 ---
 
 World Forge is a monorepo with npm workspaces and TypeScript project references. Six packages form a clean dependency graph, each shipping today — including three real export lanes (AI RPG Engine, Unreal Engine 5, Godot 4).
@@ -49,13 +49,13 @@ The type authority. Defines every structure in a `WorldProject`:
 
 ## @world-forge/export-unreal
 
-Peer export lane that converts a `WorldProject` into an Unreal Engine 5 content pack tuned for 2.5D games. Emits `pack.json`, per-zone and per-district Primary Data Asset JSON, a grouped actor spawn manifest, level-streaming hints per connection, World Partition cell hints, and a structured fidelity report. The `world-forge-export-unreal` CLI wraps the pipeline with `--out`, `--tile-size-cm`, `--validate-only`, and `--verbose` flags.
+Peer export lane that converts a `WorldProject` into an Unreal Engine 5 content pack (`FormatVersion` `1.4.0`) tuned for 2.5D games. Emits `pack.json`, per-zone and per-district Primary Data Asset JSON, a grouped actor spawn manifest, HISM `InstancingHints` / `HismClusters` for repeated tiles and props, level-streaming hints per connection, World Partition cell hints, and a structured fidelity report. The `world-forge-export-unreal` CLI wraps the pipeline with export flags (`--out`, `--tile-size-cm`, `--sign`, `--watch`, `--validate-only`, `--verbose`, `--warnings-only`) and standalone pack-inspection subcommands (`--summary`, `--verify`, and `--diff [--detailed]`).
 
 **2.5D fields** — `Zone.elevation`, `elevationRange`, `parallaxLayers`, and `skylineRef` are preserved and converted into UE cm / Z-up coordinates.
 
 **Coordinate transform** — pure functions `pixelsToUnrealCm`, `elevationToZ`, `worldForgeToUnrealAxis`, `gridToUnrealAxis`. Default world scale is 1 tile = 100 cm. Y-down (World Forge) becomes Z-up (Unreal) with Y flipped.
 
-**Round-trip import** — `importFromUnreal` reconstructs a WorldProject from an Unreal pack; gameplay-only data (dialogues, progression, builds) is flagged as dropped in the fidelity report.
+**Round-trip import & migrations** — `migrateUnrealPack(pack, targetVersion)` migrates older v1.x packs up to `1.4.0` before `importFromUnreal()` reconstructs a `WorldProject`; gameplay-only data (dialogues, progression, builds) is flagged as dropped in the fidelity report.
 
 ## @world-forge/export-godot
 
@@ -63,17 +63,17 @@ Converts a `WorldProject` into a Godot 4 content pack with a single playable
 `.tscn` scene — per-zone `StaticBody2D` collision + `NavigationRegion2D`, a framed
 `Camera2D`, `TileMapLayer` tiles with wall collision, props, town structures,
 vertical strata (z-index banding), hazards as `Area2D` regions, and zone
-entry-gate metadata. Every node is a textureless, self-contained engine primitive,
+entry-gate metadata (`world-forge-export-godot` also supports `--watch` for live atomic rebuilds). Every node is a textureless, self-contained engine primitive,
 verified against the real Godot 4.7 engine via a headless dogfood smoke. See the
-[Godot Export Pipeline](../export-godot/) page for the full scene structure.
+[Godot Export Pipeline](/world-forge/handbook/export-godot/) page for the full scene structure.
 
 ## @world-forge/export-ai-rpg
 
 Bidirectional conversion between `WorldProject` and ai-rpg-engine's `ContentPack` format.
 
-**Export** — 9 converters transform WorldProject domains into engine types. `exportToEngine()` orchestrates validation, conversion, manifest generation, and warning collection. A CLI tool (`world-forge-export`) wraps the pipeline.
+**Export** — 9 converters transform WorldProject domains into engine types. `exportToEngine()` orchestrates validation, conversion, manifest generation, and warning collection. A CLI tool (`world-forge-export`, supporting `--watch` via `watchProjectExport`) wraps the pipeline.
 
-**Import** — 8 reverse converters reconstruct a WorldProject from exported JSON. `importProject()` auto-detects the format (WorldProject, ExportResult, or ContentPack) and orchestrates all converters. `inferMode()` recovers the authoring mode from connection kinds and grid area when importing pre-mode projects.
+**Import** — 10 reverse converters reconstruct a WorldProject from exported JSON. `importProject()` auto-detects the format (`WorldProject`, `ExportResult`, `ContentPack`, or `ProjectBundle`) and orchestrates all converters. `inferMode()` recovers the authoring mode from connection kinds and grid area when importing pre-mode projects.
 
 **Fidelity** — every import produces a structured `FidelityReport` tracking what was lossless, approximated, or dropped. Each entry has a domain, severity, and machine-stable reason key.
 
@@ -81,18 +81,20 @@ Bidirectional conversion between `WorldProject` and ai-rpg-engine's `ContentPack
 
 ## @world-forge/renderer-2d
 
-PixiJS-based 2D renderer with six sub-renderers:
+Intentionally maintained as a **lightweight, minimal 2D embeddable PixiJS v8 viewer** for external consumers (no 2.5D parity with the editor, per Director scope ruling). 2.5D parallax/skyline authoring, interactive editing, and minimap selection live in `@world-forge/editor` (which owns its own Canvas2D viewport), while engine compilation lives in the three peer exporters:
 
-- **WorldViewport** — Application wrapper with pan, zoom, grid overlay
-- **ZoneOverlayRenderer** — zone boundaries with district coloring, selection/hover
+- **WorldViewport** — PixiJS v8 Application wrapper with pan, zoom, grid overlay
+- **ZoneOverlayRenderer** — zone boundaries with district coloring, selection/hover, and optional 2.5D elevation cues
+- **ParallaxRenderer** — depth-sorted backdrop sprites behind `viewport.world`
 - **ConnectionRenderer** — lines between zones, arrows for one-way connections
 - **EntityRenderer** — role-based icons (NPC, enemy, merchant, boss)
 - **TileLayerRenderer** — z-ordered tile layers with tag-based coloring
 - **MinimapRenderer** — scaled overview with viewport indicator
+- **DiagnosticsOverlay** — developer HUD with renderer child counts and lifecycle state
 
 ## @world-forge/editor
 
-React 19 + Vite web app. State management with Zustand, supporting undo/redo (10-deep stack with action labels), auto-save (30s throttle, 3-version recovery), clipboard (copy/paste with ID remapping), and per-object visibility (localStorage-persisted). **Authoring modes** (dungeon/district/world/ocean/space/interior/wilderness) adapt grid defaults, connection vocabulary, object creation defaults (connection kind, entity role, encounter type, zone naming), preset filtering, guide text, and advisory validation to the world's scale. Canvas features include minimap overlay, viewport culling, connection preview lines, right-click context menu, performance stats, and dark/light theme toggle. Tools: select, zone-paint, connection, entity-place, encounter-place, landmark, spawn. Workspace tabs: Map, Objects, Player, Builds, Trees, Dialogue, Presets, Assets, Issues, Deps, Review, Guide, plus conditional Import (fidelity report) and Diff (semantic change tracking) tabs after importing a project.
+React 19 + Vite web app. State management with Zustand, supporting undo/redo (100-deep stack with action labels), auto-save (30s throttle, 3-version recovery), clipboard (copy/paste with ID remapping), and per-object visibility (localStorage-persisted). **Authoring modes** (dungeon/district/world/ocean/space/interior/wilderness) adapt grid defaults, connection vocabulary, object creation defaults (connection kind, entity role, encounter type, zone naming), preset filtering, guide text, and advisory validation to the world's scale. Canvas features include minimap overlay, viewport culling, connection preview lines, right-click context menu, performance stats, and dark/light theme toggle. Tools: select, zone-paint, connection, entity-place, landmark, spawn, tile-paint, prop-place, encounter-place, item-place. Workspace tabs: Map, Player, Builds, Trees, Dialogue, Objects, Presets, Assets, Issues, Deps, Review, Guide, plus conditional Import (fidelity report) and Diff (semantic change tracking) tabs after importing a project.
 
 Key editor modules:
 
@@ -107,16 +109,16 @@ Key editor modules:
 - **snap.ts** — pure snap computation for object-to-object snapping during drag and resize (edge/center matching, guide line generation)
 - **resize-handles.ts** — pure math for zone resize handles (8 handles per zone, axis-aware resizing, min-size clamping, screen-space hit detection)
 - **connection-lines.ts** — pure math for connection routing, edge anchoring (ray-rect intersection), line-segment hit-testing, kind-based visual styles (all 12 connection kinds with distinct colors and dash patterns), and display labels
-- **hotkeys.ts** — centralized keyboard shortcut registry with 13 bindings, `matchHotkey()` and `dispatchHotkey()` with input-field safety guard
+- **hotkeys.ts** — centralized keyboard shortcut registry with 29 bindings, `matchHotkey()` and `dispatchHotkey()` with input-field safety guard
 - **PresetBrowser** — preset library UI with Region/Encounter sub-tabs, merge/overwrite mode, save-from-current, built-in protection
 - **mode-profiles.ts** — `ModeProfile` interface and `MODE_PROFILES` record with grid defaults, connection kinds, zone tag suggestions, guide overrides (district, zone, spawn, player, npc), encounter types, default entity role, zone name pattern, and mode tip per authoring mode; `getModeProfile(mode)` with dungeon fallback; `getDefaultConnectionKind(mode)` returns the mode's primary connection kind
 - **presets/** — preset type definitions (`RegionPreset`, `EncounterPreset` with `modes?: AuthoringMode[]`), built-in presets (9 region, 10 encounter: 3 universal + 7 mode-specific), `filterPresetsByMode()`, Zustand + localStorage preset store
 - **kits/** — `StarterKit` type with multi-mode support, preset refs, guide hints, tags; 7 built-in kits wrapping mode starters; `useKitStore` (Zustand + localStorage CRUD with built-in protection); `filterKitsByMode()`; `validateKit()` with errors + warnings; barrel export via `index.ts`
-- **templates/** — genre starters, mode starter templates (7 hand-built projects, one per mode, derived from `BUILTIN_KITS`), sample worlds (6 intermediate), `ModeStarter` interface, `MODE_STARTERS` array, `createProjectFromModeStarter()` factory
-- **SpeedPanel** — double-right-click floating command palette with context-aware actions, pinnable favorites (reorder), recent actions, custom groups, lightweight macros, edit mode for CRUD, search filtering
-- **speed-panel-actions.ts** — action registry with `SpeedPanelAction` interface (including `macroSafe` and `modeSuggested`), group/macro types, and `filterActions()` returning 6-section `FilteredActions` (pinned, groups, recents, macros, modeSuggested, contextual)
-- **speed-panel-execute.ts** — extracted `executeAction()` and `executeMacro()` pure functions with `ExecuteStores` interface for testability
-- **speed-panel-store.ts** — Zustand + localStorage store for pins (with reorder), recents, groups CRUD, macros CRUD, step management
+- **templates/** — genre starters, mode starter templates (7 hand-built projects, one per mode, derived from `BUILTIN_KITS`), sample worlds (9 total: 1 minimal, 7 intermediate, 1 rich), `ModeStarter` interface, `MODE_STARTERS` array, `createProjectFromModeStarter()` factory
+- **SpeedPanel (`panels/SpeedPanel.tsx`)** — pointer- or selection-anchored floating command palette triggered by **`Q`** (configurable in top-bar **Options**) or upgrading the right-click context menu on double-right-click (`speed-panel-gesture.ts`), using a fixed **Four-Band Ordering Contract** (Band 1: optional Quick Fix row + fixed 4–5 slot context deck `Alt+1`–`Alt+5`; Band 2: copied reorderable pinned favorites & pinned macros; Band 3: toggleable exponential-decay recent frecency strip; Band 4: mode-suggested actions, custom groups, and canonical `Author → Connect → Populate → Inspect → View → Export` catalogue), overlapping-object scope chips (`speed-panel-scope.ts`), inline multi-step pickers (`speed-panel-steps.ts`), and tiered RPG synonym search (`speed-panel-search.ts`)
+- **command-registry.ts & speed-panel-layout.ts** — central `EditorCommand` registry, fixed per-target `CONTEXT_DECKS`, `CATALOGUE_GROUPS`, and four-band `UnsearchedSpeedPanelView` / searched view builders (alongside `speed-panel-actions.ts` action/group/macro adapters and `speed-panel-quick-fix.ts` problem-to-repair matching)
+- **speed-panel-execute.ts & speed-panel-macros.ts** — `executeAction()`, atomic parameterized `executeMacro()`, and recent-action macro promotion with `ExecuteStores` dependency injection for testability
+- **store/speed-panel-store.ts & store/speed-panel-options-store.ts** — Zustand + `localStorage` stores (`wf.speedPanel.v2`, `wf.speedPanel.options.v1`) for pins (with reorder), frecency history, custom groups CRUD, macros CRUD, trigger keybindings, gesture thresholds, and Band 3 visibility
 
 ## Design System
 
@@ -124,7 +126,7 @@ The editor uses a three-layer design system:
 
 1. **`theme.css`** — ~85 CSS custom properties (backgrounds, text, semantic colors, borders, spacing, shadows, typography, z-index, layout, transitions). Imported once in `main.tsx`
 2. **`styles.ts`** — ~27 reusable `CSSProperties` objects (`panelShell`, `buttonBase`, `buttonAccent`, `inputBase`, `overlayBackdrop`, `modalCard()`, etc.) that reference the CSS variables
-3. **`ModalFrame.tsx`** — shared modal shell (backdrop + card + title + close button) used by all 7 modals
+3. **`ModalFrame.tsx`** — shared modal shell (backdrop + card + title + close button) used by all 8 modals
 
 Panel components in `shared.tsx` (`PanelHeader`, `ConfirmButton`, `EmptyState`, `useFocusHighlight`) consume style primitives from `styles.ts`. All consumer files import styles from `styles.ts`, not from component files.
 

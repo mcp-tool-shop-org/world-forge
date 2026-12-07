@@ -154,6 +154,47 @@ export function parseProjectBundle(data: unknown): ParseProjectResult | ParsePro
     return { ok: false, error: 'Invalid project bundle: project is not a loadable WorldProject' };
   }
 
+  // F-dfc0fcf0: sanitize nested summary counts and dependencies strings/arrays
+  // so arbitrary objects/arrays (e.g. summary: { zones: {} } or dependencies: { kitName: {} })
+  // cannot crash React rendering ("Objects are not valid as a React child").
+  const isPlainObj = (v: unknown): v is Record<string, unknown> =>
+    Boolean(v && typeof v === 'object' && !Array.isArray(v));
+  const countOr = (v: unknown, fallback: number): number =>
+    typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : fallback;
+
+  const rawSummary = isPlainObj(obj.summary) ? obj.summary : null;
+  const summary: ProjectBundleSummary = {
+    zones: countOr(rawSummary?.zones, normalized.zones.length),
+    entities: countOr(rawSummary?.entities, normalized.entityPlacements.length),
+    items: countOr(rawSummary?.items, normalized.itemPlacements.length),
+    dialogues: countOr(rawSummary?.dialogues, normalized.dialogues.length),
+    districts: countOr(rawSummary?.districts, normalized.districts.length),
+    spawns: countOr(rawSummary?.spawns, normalized.spawnPoints.length),
+    connections: countOr(rawSummary?.connections, normalized.connections.length),
+    encounters: countOr(rawSummary?.encounters, normalized.encounterAnchors.length),
+    assets: countOr(rawSummary?.assets, normalized.assets.length),
+    assetPacks: countOr(rawSummary?.assetPacks, (normalized.assetPacks ?? []).length),
+  };
+
+  const rawDeps = isPlainObj(obj.dependencies) ? obj.dependencies : null;
+  const rawHealth = isPlainObj(rawDeps?.dependencyHealth) ? rawDeps.dependencyHealth : null;
+  const dependencies: ProjectBundleDependencies = {
+    kitName: typeof rawDeps?.kitName === 'string' && rawDeps.kitName.trim() ? rawDeps.kitName : undefined,
+    kitSource: typeof rawDeps?.kitSource === 'string' && rawDeps.kitSource.trim() ? rawDeps.kitSource : undefined,
+    assetPackIds: Array.isArray(rawDeps?.assetPackIds)
+      ? rawDeps.assetPackIds.filter((x): x is string => typeof x === 'string')
+      : (normalized.assetPacks ?? []).map((p) => p.id),
+    ...(rawHealth
+      ? {
+          dependencyHealth: {
+            broken: countOr(rawHealth.broken, 0),
+            mismatched: countOr(rawHealth.mismatched, 0),
+            orphaned: countOr(rawHealth.orphaned, 0),
+          },
+        }
+      : {}),
+  };
+
   const bundle: ProjectBundle = migrateBundle({
     bundleVersion: obj.bundleVersion,
     exportedAt: typeof obj.exportedAt === 'string' ? obj.exportedAt : new Date().toISOString(),
@@ -163,15 +204,8 @@ export function parseProjectBundle(data: unknown): ParseProjectResult | ParsePro
     genre: typeof obj.genre === 'string' ? obj.genre : '',
     mode: typeof obj.mode === 'string' ? obj.mode : undefined,
     project: normalized,
-    summary: obj.summary && typeof obj.summary === 'object'
-      ? obj.summary as ProjectBundleSummary
-      : {
-          zones: 0, entities: 0, items: 0, dialogues: 0, districts: 0,
-          spawns: 0, connections: 0, encounters: 0, assets: 0, assetPacks: 0,
-        },
-    dependencies: obj.dependencies && typeof obj.dependencies === 'object'
-      ? obj.dependencies as ProjectBundleDependencies
-      : { assetPackIds: [] },
+    summary,
+    dependencies,
   }, obj.bundleVersion);
 
   return { ok: true, bundle, warnings };
@@ -240,10 +274,21 @@ export function prepareProjectImport(data: unknown): ImportProjectResult | Parse
 
 /** Extract dependency info from a parsed bundle for display. */
 export function extractDependencies(bundle: ProjectBundle): DependencyReport {
+  const kitName = typeof bundle.dependencies?.kitName === 'string' && bundle.dependencies.kitName
+    ? bundle.dependencies.kitName
+    : undefined;
+  const kitSource = typeof bundle.dependencies?.kitSource === 'string' && bundle.dependencies.kitSource
+    ? bundle.dependencies.kitSource
+    : undefined;
   return {
-    kitRef: bundle.dependencies.kitName
-      ? { name: bundle.dependencies.kitName, source: bundle.dependencies.kitSource }
+    kitRef: kitName
+      ? { name: kitName, source: kitSource }
       : undefined,
-    assetPacks: (bundle.project.assetPacks ?? []).map((p) => ({ id: p.id, label: p.label })),
+    assetPacks: Array.isArray(bundle.project?.assetPacks)
+      ? bundle.project.assetPacks
+          .filter((p): p is { id: string; label: string; version: string; tags: string[] } =>
+            Boolean(p && typeof p === 'object' && typeof p.id === 'string' && typeof p.label === 'string'))
+          .map((p) => ({ id: p.id, label: p.label }))
+      : [],
   };
 }

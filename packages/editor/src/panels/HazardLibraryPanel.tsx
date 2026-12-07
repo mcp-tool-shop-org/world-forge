@@ -12,7 +12,7 @@ const inp: CSSProperties = { width: '100%', boxSizing: 'border-box', fontSize: 1
 const addBtn: CSSProperties = { ...buttonBase, padding: '3px 8px', fontSize: 11, borderRadius: 3 };
 const delBtn: CSSProperties = { ...buttonBase, padding: '0 6px', fontSize: 12 };
 const section: CSSProperties = { fontSize: 11, color: 'var(--wf-text-muted)', margin: '10px 0 4px' };
-const grid2: CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 };
+const grid2: CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 6 };
 const effectCard: CSSProperties = { border: '1px solid var(--wf-border-default)', borderRadius: 3, padding: 5, marginBottom: 4, background: 'var(--wf-bg-app)' };
 
 /** A fresh effect of the given kind, used when adding an effect or switching kinds. */
@@ -61,8 +61,8 @@ export function HazardLibraryPanel() {
       {hazards.map((h) => (
         <div key={h.id} style={card}>
           <div style={rowHead}>
-            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>{h.id}</span>
-            <button title="Remove hazard" style={delBtn} onClick={() => removeHazardDefinition(h.id)}>×</button>
+            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)', overflowWrap: 'anywhere' }}>{h.id}</span>
+            <button type="button" title="Remove hazard" aria-label={`Remove hazard ${h.name || h.id}`} style={delBtn} onClick={() => removeHazardDefinition(h.id)}>×</button>
           </div>
           <label style={lbl}>Name
             <input style={inp} value={h.name} onChange={(e) => updateHazardDefinition(h.id, { name: e.target.value })} />
@@ -112,14 +112,14 @@ export function HazardLibraryPanel() {
           {h.effects.map((eff, i) => (
             <div key={i} style={effectCard}>
               <div style={rowHead}>
-                <select style={{ ...inp, width: 'auto', marginTop: 0 }} value={eff.kind}
+                <select aria-label={`Hazard ${h.name || h.id} effect ${i + 1} kind`} style={{ ...inp, width: 'auto', marginTop: 0 }} value={eff.kind}
                   onChange={(e) => setEffects(h.id, h.effects.map((x, xi) => xi === i ? defaultEffect(e.target.value as HazardEffect['kind']) : x))}>
                   <option value="damage">damage</option>
                   <option value="status">status</option>
                   <option value="instakill">instakill</option>
                   <option value="ignite">ignite</option>
                 </select>
-                <button title="Remove effect" style={delBtn} onClick={() => setEffects(h.id, h.effects.filter((_, xi) => xi !== i))}>×</button>
+                <button type="button" title="Remove effect" aria-label={`Remove hazard effect ${i + 1}`} style={delBtn} onClick={() => setEffects(h.id, h.effects.filter((_, xi) => xi !== i))}>×</button>
               </div>
               {eff.kind === 'damage' && (
                 <div style={grid2}>
@@ -176,11 +176,11 @@ export function HazardLibraryPanel() {
               {eff.kind === 'instakill' && <div style={{ fontSize: 11, color: 'var(--wf-text-muted)' }}>Instantly defeats the occupant.</div>}
             </div>
           ))}
-          <button style={addBtn} onClick={() => setEffects(h.id, [...h.effects, defaultEffect('damage')])}>+ Add effect</button>
+          <button type="button" style={addBtn} onClick={() => setEffects(h.id, [...h.effects, defaultEffect('damage')])}>+ Add effect</button>
         </div>
       ))}
 
-      <button style={addBtn} onClick={() => addHazardDefinition({ id: `hazard-${Date.now()}`, name: 'Hazard', effects: [defaultEffect('damage')], trigger: 'on-enter', tags: [] })}>+ Add hazard</button>
+      <button type="button" style={addBtn} onClick={() => addHazardDefinition({ id: `hazard-${Date.now()}`, name: 'Hazard', effects: [defaultEffect('damage')], trigger: 'on-enter', tags: [] })}>+ Add hazard</button>
     </div>
     <LootTablePanel />
     </>

@@ -6,6 +6,7 @@
 // wire into its local React state + `markExported` store action.
 
 import type { WorldProject } from '@world-forge/schema';
+import { sanitizeFilenameSlug } from '../save-project.js';
 
 export type ExportStatus = 'idle' | 'valid' | 'invalid' | 'exported' | 'exporting';
 
@@ -96,6 +97,28 @@ export interface ExportCallbacks {
   setFallback?: (fallback: { href: string; filename: string } | null) => void;
   /** 10A: Structured export receipt shown post-download. */
   addReceipt?: (receipt: ExportReceipt) => void;
+  /** F-2204c9c1: returns true when the modal unmounted or cancelled mid-export. */
+  isCancelled?: () => boolean;
+}
+
+/** F-2204c9c1: safety upper bound before revoking an unreferenced export ObjectURL. */
+export const EXPORT_OBJECT_URL_TTL_MS = 5 * 60_000;
+
+export function revokeObjectUrlSafe(url: string | null | undefined): void {
+  if (!url || typeof URL === 'undefined' || typeof URL.revokeObjectURL !== 'function') return;
+  try {
+    URL.revokeObjectURL(url);
+  } catch {
+    // Ignore environments without revokeObjectURL support
+  }
+}
+
+function scheduleSafetyRevoke(url: string | null, ttlMs: number = EXPORT_OBJECT_URL_TTL_MS): void {
+  if (!url) return;
+  const timer = setTimeout(() => {
+    revokeObjectUrlSafe(url);
+  }, ttlMs);
+  (timer as unknown as { unref?: () => void }).unref?.();
 }
 
 /**
@@ -110,11 +133,15 @@ function clickDownloadBlob(filename: string, text: string): string | null {
   a.href = url;
   a.download = filename;
   a.click();
+  scheduleSafetyRevoke(url);
   return url;
 }
 
 /** Stringify off the UI thread when Worker is available so Playwright can still see the download. */
-export function stringifyOffMainThread(data: unknown): Promise<string> {
+export function stringifyOffMainThread(data: unknown, signal?: AbortSignal): Promise<string> {
+  if (signal?.aborted) {
+    return Promise.reject(new Error('Export cancelled'));
+  }
   if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined') {
     return Promise.resolve(JSON.stringify(data));
   }
@@ -122,9 +149,18 @@ export function stringifyOffMainThread(data: unknown): Promise<string> {
     const src = 'onmessage=function(e){try{postMessage(JSON.stringify(e.data))}catch(err){postMessage({__err:String(err)})}}';
     const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
     const worker = new Worker(url);
-    worker.onmessage = (e: MessageEvent) => {
+    const cleanup = () => {
+      if (signal) signal.removeEventListener('abort', onAbort);
       worker.terminate();
-      URL.revokeObjectURL(url);
+      revokeObjectUrlSafe(url);
+    };
+    const onAbort = () => {
+      cleanup();
+      reject(new Error('Export cancelled'));
+    };
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+    worker.onmessage = (e: MessageEvent) => {
+      cleanup();
       if (e.data && typeof e.data === 'object' && '__err' in e.data) {
         reject(new Error(String((e.data as { __err: string }).__err)));
         return;
@@ -132,18 +168,19 @@ export function stringifyOffMainThread(data: unknown): Promise<string> {
       resolve(e.data as string);
     };
     worker.onerror = (e) => {
-      worker.terminate();
-      URL.revokeObjectURL(url);
+      cleanup();
       reject(e.error ?? new Error('stringify worker failed'));
     };
     try {
       worker.postMessage(data);
     } catch (err) {
-      worker.terminate();
-      URL.revokeObjectURL(url);
+      cleanup();
       reject(err);
     }
-  }).catch(() => JSON.stringify(data));
+  }).catch((err) => {
+    if (signal?.aborted) throw err;
+    return JSON.stringify(data);
+  });
 }
 
 /** Sync download for kit/project bundles (small JSON). */
@@ -151,11 +188,71 @@ export function downloadJsonSync(filename: string, data: unknown): string | null
   return clickDownloadBlob(filename, JSON.stringify(data));
 }
 
-export async function defaultDownloadJson(filename: string, data: unknown): Promise<string | null> {
+export async function defaultDownloadJson(
+  filename: string,
+  data: unknown,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  if (signal?.aborted) return null;
   // Compact JSON + off-thread stringify: chapel Godot packs with a full
   // world.tscn used to freeze Chromium so the e2e download never fired.
-  const text = await stringifyOffMainThread(data);
+  const text = await stringifyOffMainThread(data, signal);
+  if (signal?.aborted) return null;
   return clickDownloadBlob(filename, text);
+}
+
+/**
+ * F-2204c9c1: create a mount-scoped export session so closing ExportModal
+ * while async import / worker serialization is in flight aborts the worker,
+ * suppresses post-unmount state updates, and immediately revokes any ObjectURL
+ * created right around unmount.
+ */
+export function createScopedExportSession(
+  isMounted: () => boolean,
+  baseCb: ExportCallbacks,
+  downloadImpl: (filename: string, data: unknown, signal?: AbortSignal) => string | null | Promise<string | null> = defaultDownloadJson,
+): {
+  cb: ExportCallbacks;
+  env: ExportEnv;
+  cancel: () => void;
+  isCancelled: () => boolean;
+} {
+  const controller = new AbortController();
+  const isCancelled = () => !isMounted() || controller.signal.aborted;
+  const cb: ExportCallbacks = {
+    isCancelled,
+    setErrors: (errors) => { if (!isCancelled()) baseCb.setErrors(errors); },
+    setWarnings: (warnings) => { if (!isCancelled()) baseCb.setWarnings(warnings); },
+    setStatus: (status) => { if (!isCancelled()) baseCb.setStatus(status); },
+    markExported: () => { if (!isCancelled()) baseCb.markExported(); },
+    setFallback: (next) => {
+      if (isCancelled()) {
+        if (next?.href) revokeObjectUrlSafe(next.href);
+        return;
+      }
+      baseCb.setFallback?.(next);
+    },
+    addReceipt: baseCb.addReceipt
+      ? (receipt) => { if (!isCancelled()) baseCb.addReceipt!(receipt); }
+      : undefined,
+  };
+  const env: ExportEnv = {
+    downloadJson: async (filename, data) => {
+      if (isCancelled()) return null;
+      const url = await downloadImpl(filename, data, controller.signal);
+      if (isCancelled()) {
+        revokeObjectUrlSafe(url);
+        return null;
+      }
+      return url;
+    },
+  };
+  return {
+    cb,
+    env,
+    cancel: () => controller.abort(),
+    isCancelled,
+  };
 }
 
 function failExport(cb: ExportCallbacks, message: string): void {
@@ -302,6 +399,7 @@ export async function runEngineExport(
   // unhandled rejection. This function never rejects.
   try {
     const { exportToEngine } = await import('@world-forge/export-ai-rpg');
+    if (cb.isCancelled?.()) return;
     const result = exportToEngine(project);
     if (!result.success) {
       cb.setStatus('invalid');
@@ -312,7 +410,7 @@ export async function runEngineExport(
     cb.setWarnings(result.warnings);
 
     try {
-      const filename = `${project.id}-engine-pack.json`;
+      const filename = `${sanitizeFilenameSlug(project.id)}-engine-pack.json`;
       // 10B: Apply AI RPG options to the bundle
       const contentPack = { ...result.contentPack };
       if (!opts.includeBuildCatalog) {
@@ -334,6 +432,10 @@ export async function runEngineExport(
         bundle.fidelityReport = result.fidelity;
       }
       const url = await env.downloadJson(filename, bundle);
+      if (cb.isCancelled?.()) {
+        revokeObjectUrlSafe(url);
+        return;
+      }
       cb.setStatus('exported');
       cb.markExported();
       // ED-B-002: stash a manual-download URL so the modal can render a visible
@@ -360,9 +462,11 @@ export async function runEngineExport(
         });
       }
     } catch (err) {
+      if (cb.isCancelled?.()) return;
       failExport(cb, `Failed to serialize export bundle: ${errorMessage(err)}`);
     }
   } catch (err) {
+    if (cb.isCancelled?.()) return;
     failExport(cb, `Failed to export: ${errorMessage(err)}`);
   }
 }
@@ -387,6 +491,7 @@ export async function runUnrealExport(
 
   try {
     const { exportToUnreal } = await import('@world-forge/export-unreal');
+    if (cb.isCancelled?.()) return;
     const result = exportToUnreal(project, {
       tileSizeCm: opts.tileSizeCm,
     });
@@ -403,7 +508,7 @@ export async function runUnrealExport(
     // guard required once the discriminant has narrowed.
 
     try {
-      const filename = `${project.id}-unreal-pack.json`;
+      const filename = `${sanitizeFilenameSlug(project.id)}-unreal-pack.json`;
       const contentPack = applyUnrealUiOptions(
         result.contentPack as unknown as Record<string, unknown>,
         opts,
@@ -419,6 +524,10 @@ export async function runUnrealExport(
         },
       };
       const url = await env.downloadJson(filename, bundle);
+      if (cb.isCancelled?.()) {
+        revokeObjectUrlSafe(url);
+        return;
+      }
       cb.setStatus('exported');
       cb.markExported();
       // ED-B-002: manual-download fallback — see runEngineExport for rationale.
@@ -443,9 +552,11 @@ export async function runUnrealExport(
         });
       }
     } catch (err) {
+      if (cb.isCancelled?.()) return;
       failExport(cb, `Failed to serialize Unreal export bundle: ${errorMessage(err)}`);
     }
   } catch (err) {
+    if (cb.isCancelled?.()) return;
     failExport(cb, `Failed to export: ${errorMessage(err)}`);
   }
 }
@@ -466,6 +577,7 @@ export async function runGodotExport(
 
   try {
     const { exportToGodot } = await import('@world-forge/export-godot');
+    if (cb.isCancelled?.()) return;
     const result = exportToGodot(project);
     if (!result.success) {
       cb.setStatus('invalid');
@@ -476,7 +588,7 @@ export async function runGodotExport(
     cb.setWarnings(result.warnings);
 
     try {
-      const filename = `${project.id}-godot-pack.json`;
+      const filename = `${sanitizeFilenameSlug(project.id)}-godot-pack.json`;
       const contentPack = applyGodotUiOptions(
         result.contentPack as unknown as Record<string, unknown>,
         opts,
@@ -492,6 +604,10 @@ export async function runGodotExport(
         },
       };
       const url = await env.downloadJson(filename, bundle);
+      if (cb.isCancelled?.()) {
+        revokeObjectUrlSafe(url);
+        return;
+      }
       cb.setStatus('exported');
       cb.markExported();
       if (url && cb.setFallback) cb.setFallback({ href: url, filename });
@@ -515,9 +631,11 @@ export async function runGodotExport(
         });
       }
     } catch (err) {
+      if (cb.isCancelled?.()) return;
       failExport(cb, `Failed to serialize Godot export bundle: ${errorMessage(err)}`);
     }
   } catch (err) {
+    if (cb.isCancelled?.()) return;
     failExport(cb, `Failed to export: ${errorMessage(err)}`);
   }
 }

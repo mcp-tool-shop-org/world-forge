@@ -167,6 +167,34 @@ describe('convertTileLayers — image-backed tilesets', () => {
     expect(l.cells.find((c) => c.gridX === 0)!.sourceId).toBe(0);
     expect(l.cells.find((c) => c.gridX === 1)!.sourceId).toBe(1);
   });
+
+  it('F-b4eeeeca: disambiguates tileset texturePath when a tileset AssetEntry already claims the same basename', () => {
+    const collidingTs: Tileset = {
+      id: 'town', name: 'Town', tileWidth: 32, tileHeight: 32, imagePath: 'town/atlas.png',
+      tiles: [{ id: 't-a', tilesetId: 'town', row: 0, col: 0, tags: [], walkable: true, opacity: 1 }],
+    };
+    const projectWithAsset = {
+      map: { tileSize: 32 },
+      assets: [
+        { id: 'cave-asset', kind: 'tileset', label: 'Cave Atlas', path: 'cave/atlas.png', tags: [] },
+      ],
+      tilesets: [collidingTs],
+      tileLayers: [layer([{ tileId: 't-a', gridX: 0, gridY: 0 }])],
+    } as unknown as WorldProject;
+
+    const { tileLayers } = convertTileLayers(projectWithAsset);
+    expect(tileLayers[0].atlasSources[0].texturePath).toBe('res://assets/tilesets/atlas_town.png');
+
+    // When both AssetEntry and Tileset reference the exact same sourcePath, share the path without renaming.
+    const sameSourceProject = {
+      ...projectWithAsset,
+      assets: [
+        { id: 'town-asset', kind: 'tileset', label: 'Town Atlas', path: 'town/atlas.png', tags: [] },
+      ],
+    } as unknown as WorldProject;
+    const shared = convertTileLayers(sameSourceProject);
+    expect(shared.tileLayers[0].atlasSources[0].texturePath).toBe('res://assets/tilesets/atlas.png');
+  });
 });
 
 describe('convertTileLayers — solid (non-walkable) cells', () => {

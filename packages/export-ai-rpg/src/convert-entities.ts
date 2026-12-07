@@ -4,6 +4,7 @@ import type { WorldProject, EntityRole } from '@world-forge/schema';
 import type { EntityBlueprint } from '@ai-rpg-engine/content-schema';
 import type { FidelityEntry } from './fidelity.js';
 import { safeLookup } from './safe-lookup.js';
+import { sortRecord } from './json-clone.js';
 
 const ROLE_TO_TYPE: Record<EntityRole, string> = {
   'npc': 'npc',
@@ -51,6 +52,7 @@ export function convertEntities(
   fidelity?: FidelityEntry[],
   warnings?: string[],
 ): EntityBlueprint[] {
+  const emitConsoleWarn = !warnings && !fidelity;
   // AIR-B-003: Collect known faction ids so we can flag dangling references.
   // Factions in WorldProject are identified by `factionPresences[].factionId`.
   const knownFactionIds = new Set(project.factionPresences.map((fp) => fp.factionId));
@@ -73,7 +75,7 @@ export function convertEntities(
     if (roleTags === undefined) {
       const entityLabel = ep.name || ep.entityId;
       const msg = `Entity "${ep.entityId}" (${entityLabel}) has an unrecognized role "${String(ep.role)}" — falling back to 'npc'-shaped defaults (type 'npc', no role-derived tags, aiProfile 'passive'). Valid roles: ${Object.keys(ROLE_TO_TYPE).join(', ')}.`;
-      console.warn(`[convert-entities] ${msg}`);
+      if (emitConsoleWarn) console.warn(`[convert-entities] ${msg}`);
       warnings?.push(msg);
       fidelity?.push({
         domain: 'entities',
@@ -94,12 +96,14 @@ export function convertEntities(
       }
     }
     if (ep.factionId) {
-      if (warnings && !knownFactionIds.has(ep.factionId)) {
-        const entityLabel = ep.name || ep.entityId;
-        warnings.push(
-          `Entity "${ep.entityId}" (${entityLabel}) references factionId "${ep.factionId}" which is not declared in factionPresences — tagged as faction:UNKNOWN so downstream behavior stays safe. Either add a factionPresence for "${ep.factionId}" or clear this entity's factionId.`,
-        );
-        tags.push(`faction:UNKNOWN`);
+      if (!knownFactionIds.has(ep.factionId)) {
+        if (warnings) {
+          const entityLabel = ep.name || ep.entityId;
+          warnings.push(
+            `Entity "${ep.entityId}" (${entityLabel}) references factionId "${ep.factionId}" which is not declared in factionPresences — tagged as faction:UNKNOWN so downstream behavior stays safe. Either add a factionPresence for "${ep.factionId}" or clear this entity's factionId.`,
+          );
+        }
+        tags.push('faction:UNKNOWN');
       } else {
         tags.push(`faction:${ep.factionId}`);
       }
@@ -144,27 +148,28 @@ export function convertEntities(
       aiProfile: ep.ai?.profileId || (roleAiProfile ?? 'passive'),
     };
 
-    // Pass through stats if authored
+    // Pass through stats if authored (F-9bcffb2c: sort keys + clone)
     if (ep.stats && Object.keys(ep.stats).length > 0) {
-      blueprint.baseStats = { ...ep.stats } as Record<string, number>;
+      blueprint.baseStats = sortRecord(ep.stats as Record<string, number>);
     }
 
-    // Pass through resources if authored
+    // Pass through resources if authored (F-9bcffb2c: sort keys + clone)
     if (ep.resources && Object.keys(ep.resources).length > 0) {
-      blueprint.baseResources = { ...ep.resources } as Record<string, number>;
+      blueprint.baseResources = sortRecord(ep.resources as Record<string, number>);
     }
 
     // Pass through custom fields (validate object type + JSON-serializable values)
     if (ep.custom && typeof ep.custom === 'object' && !Array.isArray(ep.custom) && Object.keys(ep.custom).length > 0) {
       const sanitized: Record<string, string> = {};
-      for (const [k, v] of Object.entries(ep.custom)) {
+      for (const k of Object.keys(ep.custom).sort()) {
+        const v = ep.custom[k];
         try {
           JSON.stringify(v);
           sanitized[k] = v;
         } catch {
           const entityLabel = ep.name || ep.entityId;
           const msg = `Entity '${entityLabel}' custom field '${k}' has a non-JSON-serializable value (likely circular reference) and was dropped from the export.`;
-          console.warn(`[convert-entities] ${msg}`);
+          if (emitConsoleWarn) console.warn(`[convert-entities] ${msg}`);
           warnings?.push(msg);
           fidelity?.push({
             domain: 'entities',
@@ -178,7 +183,7 @@ export function convertEntities(
         }
       }
       if (Object.keys(sanitized).length > 0) {
-        (blueprint as Record<string, unknown>).custom = sanitized;
+        (blueprint as Record<string, unknown>).custom = sortRecord(sanitized);
       }
     }
 

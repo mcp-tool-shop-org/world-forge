@@ -2,45 +2,10 @@
 title: Editor Workflow
 description: Step-by-step guide to authoring worlds in the editor
 sidebar:
-  order: 2
+  order: 4
 ---
 
-The World Forge editor is a React web app that provides a visual authoring surface for world projects. Here is the typical workflow from empty canvas to exported ContentPack.
-
-## The harbour you can already play
-
-Salt Road, the felt harbour, is the worked example for this whole studio. It is **not** a project you paint in the editor. It lives at `dogfood/worlds/salt-road.ts`. The sections below are how you author a world of the same shape. The harbour you can walk today is produced by one export of that file.
-
-Six zones, one continuous town: `counting-house`, `weighing-floor`, `bonded-warehouse`, `long-quay`, `customs-shed`, `crooked-stair`.
-
-One door that explains itself. `bonded-warehouse` has a hard `entryGate` whose condition is `item:guild-seal`. The reason is a person's sentence. The stage displays that sentence. The engine decides whether the door opens. Do not teach the client to evaluate the condition.
-
-How it is drawn, which is a different grid from the canvas:
-
-| Field | Salt Road |
-|---|---|
-| `presentation.view` | `dimetric-2:1` |
-| `presentation.tile` | `[256, 128]` |
-| `presentation.span` | `3` (each zone is a 3×3 of diamonds) |
-| `presentation.floor` | `long-quay` → `stone_wet` |
-| `presentation.zoneCells` | counting-house `[2,2]`, weighing-floor `[5,2]`, bonded-warehouse `[8,2]`, long-quay `[5,5]`, customs-shed `[8,5]`, crooked-stair `[5,8]` |
-
-Occupancy cells are copied onto `presentation.occupancy`. They are not computed from `entityPlacements` `gridX` / `gridY`. The full list, and which layer hears each knob, is [Authoring levers](./levers/).
-
-Export both lanes from a world-forge checkout:
-
-```bash
-npx tsx dogfood/export-stage-fixture.ts \
-  --world=salt-road \
-  --out=<ai-rpg-stage>/fixtures \
-  --doctor \
-  --strict \
-  --engine-out=dogfood/output/salt-road/pack.json
-```
-
-`--strict` refuses to write if a presentation advisory fires. The scene is a join graph: zone nodes and gate text, no play pawn. The **Export Godot 4** button in the editor (§16) is the other file — a full Godot project that includes a pawn. The stage cannot instance that pawn. Play the harbour from the stage checkout with `node tools/play.mjs`.
-
-To make your own world, follow §0 onward, then add a `presentation` block of this same shape before you export for the stage. Change one lever, export again, and look. The lever page says which repo is allowed to hear it.
+The World Forge editor is a React web app that provides a visual authoring surface for 2D and 2.5D world projects. Follow the steps below to go from a blank canvas or starter kit to a validated export for Godot 4, AI RPG Engine, or Unreal Engine 5.
 
 ## 0. Choose an Authoring Mode
 
@@ -66,7 +31,7 @@ When creating objects, the editor uses mode-appropriate defaults so new content 
 |---------|---------|-------|-------|------------|
 | Connection kind | door | channel | docking | trail |
 | Entity role | enemy | enemy | npc | enemy |
-| Encounter type | patrol | pirate | pirate | patrol |
+| Encounter type | patrol | patrol (with `pirate` in suggested list) | patrol (with `pirate` in suggested list) | patrol |
 | Zone name pattern | Chamber N | Waters N | Sector N | Area N |
 
 The Connection Properties dropdown reorders all 12 connection kinds by mode relevance — the mode's primary kinds appear first, with remaining kinds in an "Other" section. Encounter Properties shows a datalist of mode-suggested encounter types. Zone Properties displays clickable tag chips from the mode profile's suggested tags.
@@ -83,6 +48,14 @@ Zone properties you can set:
 - **Hazards** — environmental dangers like `crumbling-floor` or `toxic-spores`
 - **Interactables** — objects players can inspect or use
 - **Exits** — labeled transitions to other zones
+
+### World-Level Strata, Hazards & Loot Tables (Map Tab)
+
+Project-wide **Vertical Strata** (`StrataPanel`), **Typed Hazards** (`HazardLibraryPanel`), and **Loot Tables** (`LootTablePanel`, nested inside `HazardLibraryPanel`) also live on the right sidebar's **Map** tab rather than in separate tabs. Because selecting any canvas object swaps the **Map** tab to that object's inspector (and the Entity tool shows `EntityProperties`), these three panels **only render when nothing is selected and the active tool is not `entity-place` (`E`)**:
+
+1. Open the **Map** tab in the right sidebar.
+2. Press **Escape** to clear any active zone, connection, entity, landmark, spawn, encounter, or multi-object selection.
+3. If the Entity tool (`E`) is active, press **V** (Select) so the deselected world-level panels appear.
 
 ## 2. Connect Zones
 
@@ -227,7 +200,7 @@ The canvas uses a real camera model with pan and zoom. All content is drawn in w
 | Center on any zone | Double-click a zone on the canvas |
 | Reset to origin at 100% | Click **Reset** in viewport controls |
 
-The viewport auto-fits all content when a project first loads, so zones at any grid position are immediately visible.
+The viewport auto-fits all content once on initial Canvas mount (when zones are present), so initial zones are framed in view; click **Fit** in the viewport controls after loading another project.
 
 ### Minimap
 
@@ -243,7 +216,7 @@ Toggle the performance overlay from the tool palette to see object count, render
 
 ### Context Menu
 
-Right-click any object on the canvas for a context menu with 7 actions: properties, delete, duplicate, copy, hide, and context-specific operations like "Connect from here" or "Place entity here".
+Right-click any object (or empty canvas) for a context menu with up to 7 matching actions: Edit Properties, Delete, Duplicate, Assign District, Set Elevation, and context-specific operations like "Connect From Here", "Place Entity Here", "Place Encounter Here", or "Swap Direction".
 
 ### Per-Object Visibility
 
@@ -361,7 +334,7 @@ The Selection Actions panel also includes zone-specific batch operations when zo
 
 | Shortcut | Action |
 |----------|--------|
-| Escape | Deselect all |
+| Escape | Deselect all (reveals project-level Strata, Hazard Library, and Loot Tables on the **Map** tab when not using the Entity tool) |
 | Delete | Delete selected objects |
 | Ctrl+A | Select all objects |
 | Ctrl+C | Copy selection to clipboard |
@@ -389,7 +362,7 @@ The Selection Actions panel also includes zone-specific batch operations when zo
 | Q (configurable) | Open Speed Panel at the pointer over the canvas (or at selection/centre when canvas is focused) |
 | Double-right-click | Upgrade the compact right-click menu into the Speed Panel in place |
 
-Tool-switching keys (V/Z/C/E/L/S) are bare single keys with no modifier. They are ignored when focus is in a text input, so typing in property fields or search never triggers a tool switch.
+Tool-switching keys (V/Z/C/E/L/S/T/O/N/I) are bare single keys with no modifier. They are ignored when focus is in a text input, so typing in property fields or search never triggers a tool switch.
 
 ### Undo/Redo Labels
 
@@ -397,7 +370,17 @@ Each undo entry carries a descriptive action label (e.g., "Move 3 zones", "Delet
 
 ### Auto-Save
 
-The editor auto-saves your project to localStorage every 30 seconds (throttled — only writes when changes exist). Up to 3 recovery versions are retained. If the editor detects an auto-save on startup, a recovery prompt offers to restore the saved project or discard it. An unsaved-changes guard (`beforeunload`) prevents accidental tab closure.
+The editor auto-saves your project to localStorage every 30 seconds (throttled — only writes when changes exist) and flushes on tab hide/unload. Up to 3 recovery versions are retained. On startup, if an auto-save is present, the editor restores it automatically and displays a toast notification (or leaves a corrupted auto-save in place and shows an error toast). An unsaved-changes guard (`beforeunload`) prevents accidental tab closure.
+
+### Storage, Save Fallback & Recovery
+
+- **Browser `localStorage` (~5 MB origin cap):** All client-side persistence shares one browser origin quota (~5 MB in most browsers; restricted or cleared on window close in private/incognito modes):
+  - Crash recovery: `wf-autosave` (latest dirty snapshot) and `wf-autosave-history` (rolling 3-snapshot ring), both cleared once **Save** (`Ctrl+S`) confirms a write
+  - Reusable libraries: `world-forge-kits` (custom starter kits embedding full `WorldProject` copies), `world-forge-templates`, and `world-forge-presets`
+  - UI & command state: `wf.speedPanel.v2`, `wf.speedPanel.options.v1`, `wf-hidden-ids`, `wf-recent-searches`, `wf-theme`, and `wf-show-elevation`
+- **Quota exhaustion & 4.5 MB oversize guard:** Tile-dense worlds or multiple custom kits can fill the ~5 MB origin cap. If a single serialized auto-save exceeds **4.5 MB**, auto-save suspends and displays a persistent banner (`Project too large for auto-save — Click Save in the top bar (Ctrl+S)`). If `localStorage.setItem` throws `QuotaExceededError`, the editor rolls `wf-autosave` and `wf-autosave-history` back transactionally and shows a red alert banner. **To back up immediately and free space:** press **Ctrl+S** (**Save**) or use **Export → Export Project Bundle** (`.wfproject.json`, no validation gate), then export custom kits to `.wfkit.json` files and delete unused custom kits from the Template Manager.
+- **Clearing a stuck corrupted auto-save:** `attemptCrashRecovery()` only deletes `wf-autosave` after `loadProject()` succeeds. If a snapshot is corrupted, it stays in `localStorage` for manual salvage and shows an error toast on every startup. After copying any needed JSON from browser DevTools (**Application / Storage → Local Storage**), delete `wf-autosave` and `wf-autosave-history` (or run `localStorage.removeItem('wf-autosave'); localStorage.removeItem('wf-autosave-history');` in the DevTools console) and reload.
+- **`Ctrl+S` File System Access vs Firefox / Safari downloads:** In Chromium browsers supporting `window.showSaveFilePicker`, the first **Save** (`Ctrl+S`) prompts for a file location and caches the file handle in tab memory so subsequent `Ctrl+S` presses overwrite that file in place (use **Save ▾ → Save As…** to choose a new file; reloading the tab clears the handle). In **Firefox, Safari**, or contexts without File System Access support, every **Save** / `Ctrl+S` falls back to a standard browser download (`<project-id>.json`), creating numbered files in your Downloads directory unless your browser is set to ask where to save each file.
 
 ### Copy & Paste
 
@@ -415,13 +398,13 @@ Region presets configure an entire district in one click — tags, controlling f
 |--------|-------|---------|-------------|
 | Crypt District | dungeon, interior | undead-horde | Commerce 5, Safety 10 |
 | Market Ward | district, world | merchant-guild | Commerce 90, Safety 55 |
-| Chapel Grounds | district, dungeon | chapel-order | Commerce 15, Safety 70 |
-| Smuggler Dock | district, ocean | smuggler-ring | Commerce 70, Safety 20 |
+| Chapel Grounds | district, dungeon | clergy | Commerce 25, Safety 75 |
+| Smuggler Dock | district, ocean | smuggler-ring | Commerce 60, Safety 15 |
 | Ocean Port | ocean | harbor-master | Commerce 75, Safety 45 |
-| Space Station Hub | space | station-authority | Commerce 60, Safety 65 |
-| Wilderness Camp | wilderness | ranger-corps | Commerce 10, Safety 30 |
-| Dungeon Vault | dungeon, interior | vault-keeper | Commerce 5, Safety 15 |
-| City Slum | district, world | street-gang | Commerce 40, Safety 15 |
+| Space Station Hub | space | station-authority | Commerce 70, Safety 60 |
+| Wilderness Camp | wilderness | — | Commerce 10, Safety 25 |
+| Dungeon Vault | dungeon, interior | guardian-constructs | Commerce 0, Safety 10 |
+| City Slum | district, world | street-gang | Commerce 30, Safety 15 |
 
 Presets are **filtered by the current authoring mode** — incompatible presets are hidden, with a "N hidden by mode" count shown below the list. This keeps the preset browser relevant to what you're building.
 
@@ -594,17 +577,27 @@ Click the **▾ Scene Preview** header to collapse/expand the panel.
 
 ### Layer Toggles
 
-The **Layers** section in the tool palette provides 7 visibility toggles:
+The **Layers** section in the tool palette provides 11 layer visibility toggles and 3 editor toggles:
 
-| Toggle | Canvas Effect | Preview Effect |
-|--------|--------------|----------------|
+| Layer Toggle | Canvas Effect | Preview Effect |
+|--------------|--------------|----------------|
 | Grid | Grid lines on/off | — |
 | Connections | Connection lines on/off | — |
 | Entities | Entity circles on/off | Entity list on/off |
 | Landmarks | Diamond markers on/off | Landmark list on/off |
 | Spawns | Spawn squares on/off | Spawn list on/off |
 | Backgrounds | — | Background/tileset badges on/off |
+| Tiles | Tile layers on/off | — |
+| Props | Prop placements on/off | — |
 | Ambient | Zone tint overlays on/off | Ambient layer entries on/off |
+| Minimap | Minimap overlay on/off | — |
+| Show Elevation | Zone elevation overlays on/off | — |
+
+Below the divider, 3 editor toggles control canvas assistance and diagnostics:
+
+- **Snap to Objects** — object-to-object alignment snapping and guide lines during drag/resize
+- **Perf Stats** — object count, render time, and zoom overlay
+- **Show renderer diagnostics** — renderer diagnostics overlay
 
 ## 14. Starter Kits
 
@@ -654,50 +647,19 @@ Imported kits are tagged with a blue "imported" badge so you can tell them apart
 
 Use the mode filter pills at the top of the Starter Kits tab to show only kits compatible with a specific mode. Kits can support multiple modes — a kit tagged with both "dungeon" and "interior" appears under either filter.
 
-## 15. Layout & Dialogue Templates
-
-### Layout Templates
-
-Six prebuilt zone arrangements are available from the Speed Panel or Template Manager. Each template creates a set of connected zones in a specific pattern:
-
-| Template | Zones | Pattern |
-|----------|-------|---------|
-| Linear Corridor | 4 | Straight sequence of rooms |
-| Hub and Spoke | 5 | Central room with 4 branches |
-| Loop | 4 | Circular zone arrangement |
-| Grid Quarter | 4 | 2×2 city block layout |
-| T-Junction | 3 | Three-way intersection |
-| Grand Hall | 5 | Large central area with flanking wings |
-
-The first three are dungeon-oriented; the latter three suit district/city modes.
-
-### Dialogue Templates
-
-Five conversation starters provide ready-made dialogue trees:
-
-| Template | Nodes | Use Case |
-|----------|-------|----------|
-| Greeting | 3 | NPC introduction with friendly/suspicious branches |
-| Quest Giver | 5 | Accept/decline quest with requirements check |
-| Merchant | 4 | Buy/sell/browse with inventory conditions |
-| Warning | 3 | Danger ahead with choice to proceed or retreat |
-| Farewell | 2 | Simple goodbye with optional follow-up |
+## 15. Zone Merge & Programmatic Helpers
 
 ### Zone Merge
 
-Select 2+ zones and use **Merge Zones** (from the Selection Actions panel or Speed Panel) to combine them into one. The merge reassigns all connections, entities, items, landmarks, spawns, and encounters from the absorbed zones to the surviving zone, then removes the absorbed zones. This is a single undo step.
+Select 2+ zones (or select a zone and pick additional targets during spatial picking) and use **Merge Zones** from the **Speed Panel** or right-click **context menu** to combine them into one. The merge reassigns all connections, entities, items, landmarks, spawns, and encounters from the absorbed zones to the surviving zone, then removes the absorbed zones. This is a single undo step.
 
-### Batch Entity Placement
+### Programmatic / Internal APIs (not yet wired into UI)
 
-Place multiple entities at once using one of three patterns:
+The following helper modules exist in `@world-forge/editor` as programmatic/internal APIs and are not yet exposed in the editor UI:
 
-| Pattern | Description |
-|---------|-------------|
-| **Grid** | Evenly spaced in rows and columns within the zone |
-| **Random** | Randomly distributed positions within the zone bounds |
-| **Circle** | Arranged in a circle around the zone center |
-
-Access batch placement from the Speed Panel or Selection Actions panel.
+- **Layout Templates (`LAYOUT_TEMPLATES`)** — 6 programmatic zone-arrangement generators (`Small Room Set`, `Corridor Complex`, `Boss Arena`, `City Block`, `Market Square`, `Harbor Front`).
+- **Dialogue Templates (`DIALOGUE_TEMPLATES`)** — 5 programmatic dialogue tree starters (`Greeting`, `Quest Giver`, `Merchant`, `Warning`, `Farewell`).
+- **Batch Entity Placement (`batchPlaceEntities`)** — store action (`grid`, `random`, or `circle` placement patterns within a zone).
 
 ## 16. Export
 
@@ -735,7 +697,7 @@ Three target-specific buttons download the appropriate pack:
 
 - **Export JSON** — AI RPG Engine content pack
 - **Export Unreal Engine 5** — 2.5D-aware UE5 content pack
-- **Export Godot 4** — a full Godot project (`.tscn`, pawn, `world_data`). The stage does not instance this file. The harbour the stage plays is the join-graph command in [the worked example](#the-harbour-you-can-already-play).
+- **Export Godot 4** — downloads a standalone Godot 4 content pack JSON bundle (`<id>-godot-pack.json`, embedding `worldSceneTscn` and stamped `world_data` resources). To write an unpacked Godot 4 project folder (`project.godot`, `world.tscn`, `scripts/player.gd`, and `world_data/*.tres`) ready for **File → Open Project**, save your project (`Ctrl+S`) and run `npx world-forge-export-godot <project.json> --out ./GodotPack`. *(For the optional pawn-less join-graph fixture consumed by the external `ai-rpg-stage` dimetric client, see [§23 Advanced: External `ai-rpg-stage` Fixture Workflow](#23-advanced-external-ai-rpg-stage-fixture-workflow).)*
 
 A **Validate** button runs the validation pipeline without downloading.
 
@@ -904,37 +866,74 @@ Both files include a generation timestamp and the project name in the filename (
 
 ## §22 Accessibility
 
-World Forge supports keyboard-driven navigation, tool switching, object-tree selection, validation, review, import, export, and modal workflows. Spatial canvas operations such as placement, box-select, resize, drawing connections, and panning remain pointer-based.
+World Forge supports keyboard-driven navigation, tool switching, WAI-ARIA panel tabs, object-tree selection, validation, review, import, export, Speed Panel / spatial picking, and modal workflows. Spatial canvas operations such as grid coordinate placement, drag box-select, handle resize, freehand connection drawing, and panning remain pointer-based. See [Accessibility](/world-forge/handbook/accessibility/) for the full contract.
 
 ### Keyboard-Accessible
 
 | Area | How |
 |------|-----|
-| Tool switching | V, Z, C, E, L, S (bare keys, input-safe) |
-| Object selection | Ctrl+K search → Enter; Object tree → Tab + Enter/Space |
-| Nudge/move | Arrow keys (Shift = 5×) |
-| Duplicate/delete | Ctrl+D, Del/Backspace |
-| Open details | Enter |
-| Presets | P / Shift+P |
-| Modals | Focus trap, Escape to close, Tab cycles within |
-| Export/import | Tab to buttons, Enter to execute |
-| Validation/issues | Tab through issue list |
+| Tool switching | `V`, `Z`, `C`, `E`, `L`, `S`, `T`, `O`, `N`, `I` (bare keys, input/modal-safe) |
+| Object selection | `Ctrl+K` SearchOverlay → `Enter`; Object List → `Tab` + `Enter`/`Space` |
+| Nudge/move | `Arrow` keys (`Shift` = 5×) |
+| Duplicate/delete | `Ctrl+D`, `Del`/`Backspace` |
+| Open details | `Enter` |
+| Presets | `P` / `Shift+P` |
+| Speed Panel | `Q` (configurable) to open at pointer or selection/canvas center; `ArrowUp`/`ArrowDown`, `Alt+1`..`5`, `Tab` inline scalar / `ArrowLeft`/`ArrowRight` scope chips; `Esc` to close |
+| Canvas context menu | `Shift+F10` / `ContextMenu` key (or right-click): `role="menu"` with `ArrowUp`/`ArrowDown`/`Home`/`End` and `Esc` focus return |
+| Right-sidebar tabs | `role="tablist"` with roving `tabIndex` and `ArrowLeft` / `ArrowRight` / `Home` / `End` switching |
+| Modals | All 8 `ModalFrame` dialogs + `SearchOverlay` trap `Tab` focus, block canvas hotkeys underneath, and close on `Escape` |
+| Spatial picking HUD | `Tab` cycles connection kind, `Enter` confirms merge (`2+` zones), `Esc` cancels, and `wf-sp-pick-search` provides keyboard type-ahead zone picking |
+| Export/import | `Tab` to controls, `Enter`/`Space` to execute (`Space`-pan never hijacks focused buttons, tabs, links, or menuitems) |
+| Validation/issues | `Tab` through issue list; status-bar issue button jumps directly to the Issues tab |
 
 ### Pointer-Dependent (by design)
 
-| Operation | Why |
-|-----------|-----|
-| Object placement | Zone painting, entity/landmark/spawn placement require click coordinates on the canvas grid |
-| Box-select | Drag rectangle to multi-select (workaround: Ctrl+A, Ctrl+K, or object tree) |
-| Zone resizing | Drag resize handles |
-| Connection drawing | Click source zone → click target zone |
-| Canvas panning | Mouse wheel, spacebar+drag, or right-click drag |
-| Speed Panel | Double-right-click to open |
+| Operation | Keyboard Alternative / Notes |
+|-----------|------------------------------|
+| Object placement | Click coordinates on the canvas grid (tools switch via keyboard) |
+| Box-select | `Ctrl+A`, `Ctrl+K` SearchOverlay, or Object List tree |
+| Zone resizing | Edit `gridX`, `gridY`, `gridWidth`, and `gridHeight` in Zone Properties |
+| Connection drawing | `C` tool or Speed Panel **Connect From Here** + off-screen zone type-ahead selector (`wf-sp-pick-search`) |
+| Canvas panning | Wheel, Space+drag (canvas-focus guarded), or right-click drag; Object List / `Ctrl+K` auto-frame |
 
-### Screen Reader Support
+### Screen Reader & Assistive Support
 
-- All modals use `role="dialog"`, `aria-modal="true"`, and `aria-label`
-- Icon-only buttons carry `aria-label`
-- Unsaved-changes indicator has `role="status"` and `aria-label="Unsaved changes"`
-- Toast notifications use `role="status"`
-- Canvas has `role="img"` with `aria-label="World map canvas"`
+- **8 `ModalFrame` dialogs + `SearchOverlay`:** Export, Import Project, New Project (Template Manager), Save as Template, Save as Starter Kit, Options, Edit Kit, Import Starter Kit, and SearchOverlay all use `role="dialog"`, `aria-modal="true"`, `aria-label`, focus trapping, and `Escape` dismissal (`SearchOverlay` adds an inner `role="combobox"` + `role="listbox"`).
+- **Dual Toast live-region policy:** `info` and `success` toasts use `role="status"` + `aria-live="polite"`, while `warning` and `error` toasts use `role="alert"` + `aria-live="assertive"` (`error` toasts stay sticky with `durationMs: 0` and an explicit **Dismiss notification** button).
+- **Status & recovery banners:** Unsaved-changes indicator (`role="status"`), file-reading banner (`role="status"` / `polite`), crash-recovery rescue / autosave oversize / autosave error / file error banners (`role="alert"` / `assertive`), and scoped/root `ErrorBoundary` recovery alerts (`role="alert"` with **Download Project Backup (.json)**).
+- **WAI-ARIA tabs, menus & Speed Panel:** Right-sidebar `tablist`/`tabpanel`, Save split menu (`aria-haspopup="menu"`, `role="menu"`, `role="menuitem"`), Canvas `Shift+F10` context menu, Speed Panel `wf-sp-live-region` polite announcer, scope chips (`aria-pressed`), unavailable-row `aria-disabled="true"` reasons, and `wf-sp-pick-bar` spatial picking HUD (`role="region"` + `role="listbox"` + cursor badge).
+- **Canvas & controls:** Canvas uses `role="img"` with `aria-label="World map canvas"` and `tabIndex={0}`; icon-only and toolbar controls carry explicit `aria-label` attributes.
+
+## §23 Advanced: External `ai-rpg-stage` Fixture Workflow
+
+:::note[Optional multi-repo workflow]
+You only need this section if you are pairing **[ai-rpg-engine](https://github.com/mcp-tool-shop-org/ai-rpg-engine)** with the external **[ai-rpg-stage](https://github.com/mcp-tool-shop-org/ai-rpg-stage)** dimetric (`2:1` isometric) Godot 4 visual client. Standalone Godot 4 projects (`world-forge-export-godot`), Unreal Engine 5 projects (`world-forge-export-unreal`), and headless `ai-rpg-engine` simulations do **not** use `WorldProject.presentation` or `dogfood/export-stage-fixture.ts`.
+:::
+
+The visual editor does not expose a form for `WorldProject.presentation`; it is an optional hand-authored JSON/TypeScript block that maps zone IDs and entity placements onto a `2:1` dimetric diamond grid for `ai-rpg-stage`.
+
+The reference world for this contract is **Salt Road: The Long Quay** (`dogfood/worlds/salt-road.ts`) — a code-authored six-zone harbour town (`counting-house`, `weighing-floor`, `bonded-warehouse`, `long-quay`, `customs-shed`, `crooked-stair`). In Salt Road, `bonded-warehouse` carries a hard `entryGate` (`item:guild-seal`) with an in-character refusal line: `ai-rpg-engine` evaluates whether the gate opens, while `ai-rpg-stage` only displays the authored reason.
+
+| `presentation` Field | Salt Road Value | Purpose |
+|---|---|---|
+| `presentation.view` | `'dimetric-2:1'` | Declares a 2:1 isometric diamond projection |
+| `presentation.tile` | `[256, 128]` | Pixel footprint of one diamond cell |
+| `presentation.span` | `3` | Each zone spans a `3×3` block of diamond cells from its anchor |
+| `presentation.floor` | `{ 'long-quay': 'stone_wet', ... }` | Maps zone IDs to floor texture plate IDs in `ai-rpg-stage` |
+| `presentation.zoneCells` | `counting-house: [2,2]`, `weighing-floor: [5,2]`, `bonded-warehouse: [8,2]`, `long-quay: [5,5]`, `customs-shed: [8,5]`, `crooked-stair: [5,8]` | Anchor cell for each zone on the dimetric map |
+| `presentation.occupancy` | Explicit `{ id, character, zone, cell, facing }` rows | Standing diamond cells for the player and NPCs (never auto-computed from 2D `gridX` / `gridY`) |
+
+If you have both `world-forge` and a local checkout of [`ai-rpg-stage`](https://github.com/mcp-tool-shop-org/ai-rpg-stage), you can export both the stage join-graph fixture and the engine `ContentPack` in one command from `world-forge`:
+
+```bash
+npx tsx dogfood/export-stage-fixture.ts \
+  --world=salt-road \
+  --out=<path-to-ai-rpg-stage>/fixtures \
+  --doctor \
+  --strict \
+  --engine-out=dogfood/output/salt-road/pack.json
+```
+
+Unlike **Export Godot 4** in §16 (which emits a standalone playable Godot project with a `CharacterBody2D` player pawn and `res://world_data/` resources), `export-stage-fixture.ts` writes a **join-graph** `world.tscn` containing only zone `Node2D` anchors and entry-gate metadata so `ai-rpg-stage` can render its own actors driven by the `ai-rpg-engine` simulation (`node tools/play.mjs` inside the `ai-rpg-stage` checkout). `--strict` aborts if any `presentationAdvisories()` rule fires.
+
+To add `ai-rpg-stage` support to your own world, author and save the world normally in the editor (`Ctrl+S`), attach a `presentation` block matching your zone and entity IDs, and see [Authoring levers](/world-forge/handbook/levers/) for which repository owns each field.

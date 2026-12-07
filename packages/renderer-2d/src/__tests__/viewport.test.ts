@@ -6,18 +6,28 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('pixi.js', () => {
   class MockContainer {
     children: unknown[] = [];
+    parent: unknown = null;
     position = { set: vi.fn() };
     scale = { set: vi.fn() };
-    addChild(child: unknown) { this.children.push(child); return child; }
+    addChild(child: unknown) {
+      if (child && typeof child === 'object') (child as { parent?: unknown }).parent = this;
+      this.children.push(child);
+      return child;
+    }
     addChildAt(child: unknown, index: number) {
+      if (child && typeof child === 'object') (child as { parent?: unknown }).parent = this;
       this.children.splice(index, 0, child);
       return child;
     }
     removeChild(child: unknown) {
       const i = this.children.indexOf(child);
-      if (i >= 0) this.children.splice(i, 1);
+      if (i >= 0) {
+        if (child && typeof child === 'object') (child as { parent?: unknown }).parent = null;
+        this.children.splice(i, 1);
+      }
       return child;
     }
+    destroy = vi.fn();
   }
   class MockGraphics {
     strokes: Array<{ width?: number; color?: number; alpha?: number }> = [];
@@ -317,8 +327,9 @@ describe('WorldViewport', () => {
       warnSpy.mockRestore();
     });
 
-    it('destroy is idempotent', () => {
+    it('destroy is idempotent', async () => {
       const vp = new WorldViewport(defaultOpts);
+      await vp.init(makeContainer());
       const spy = vi.spyOn(vp.app, 'destroy');
       vp.destroy();
       vp.destroy();
@@ -326,7 +337,18 @@ describe('WorldViewport', () => {
       expect(spy).toHaveBeenCalledTimes(1);
     });
 
-    it('F-6e1b2c4d: destroy() recursively destroys stage children (this.world, gridOverlay), not just the renderer/canvas', () => {
+    it('F-41e182c6: pre-init destroy() does not call app.destroy() and destroys unparented world container', () => {
+      const vp = new WorldViewport(defaultOpts);
+      const appSpy = vi.spyOn(vp.app, 'destroy');
+      const worldSpy = vi.spyOn(vp.world, 'destroy');
+      vp.destroy();
+      vp.destroy();
+      expect(appSpy).not.toHaveBeenCalled();
+      expect(worldSpy).toHaveBeenCalledTimes(1);
+      expect(worldSpy).toHaveBeenCalledWith({ children: true });
+    });
+
+    it('F-6e1b2c4d: destroy() recursively destroys stage children (this.world, gridOverlay), not just the renderer/canvas', async () => {
       // PixiJS v8's Application.destroy(rendererDestroyOptions, options) takes
       // TWO independent params. `this.app.destroy(true)` alone leaves `options`
       // at its default `false`, so `this.stage.destroy(false)` never recurses
@@ -341,6 +363,7 @@ describe('WorldViewport', () => {
       // call-count spy, which is what this suite had before, cannot catch a
       // wrong-arguments regression — MockApplication.destroy() ignores args).
       const vp = new WorldViewport(defaultOpts);
+      await vp.init(makeContainer());
       const spy = vi.spyOn(vp.app, 'destroy');
       vp.destroy();
       expect(spy).toHaveBeenCalledTimes(1);
@@ -355,6 +378,111 @@ describe('WorldViewport', () => {
       } else {
         expect(stageDestroyOptions).toBe(true);
       }
+    });
+  });
+
+  describe('F-82b1d3b2 & F-f4d26037: zoom validation, pre-init centerOnTile, and async init guards', () => {
+    it('zoom ignores NaN, Infinity, 0, and negative factors without corrupting zoomLevel', () => {
+      const vp = new WorldViewport(defaultOpts);
+      vp.zoom(2);
+      expect(vp.zoomLevel).toBeCloseTo(2, 5);
+      for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, 0, -1]) {
+        vp.zoom(bad);
+        expect(vp.zoomLevel).toBeCloseTo(2, 5);
+      }
+    });
+
+    it('centerOnTile works safely before init() using opts dimensions', () => {
+      const vp = new WorldViewport(defaultOpts);
+      // Simulate PixiJS v8 getter throwing before init
+      Object.defineProperty(vp.app, 'screen', {
+        get() { throw new Error('Renderer not initialized'); },
+      });
+      expect(() => vp.centerOnTile(5, 5)).not.toThrow();
+      expect(vp.panX).toBe(400 - 5 * 32);
+      expect(vp.panY).toBe(300 - 5 * 32);
+    });
+
+    it('rejects concurrent init() calls while first init() is pending', async () => {
+      const vp = new WorldViewport(defaultOpts);
+      let resolveInit!: () => void;
+      (vp.app as unknown as { _initFn: () => Promise<void> })._initFn = () =>
+        new Promise<void>((res) => { resolveInit = res; });
+
+      const el = makeContainer();
+      const first = vp.init(el);
+      await expect(vp.init(el)).rejects.toThrow(/WorldViewport already initialized/);
+      resolveInit();
+      await expect(first).resolves.toBeUndefined();
+    });
+
+    it('aborts mount and tears down app if destroy() is called during in-flight init()', async () => {
+      const vp = new WorldViewport(defaultOpts);
+      let resolveInit!: () => void;
+      (vp.app as unknown as { _initFn: () => Promise<void> })._initFn = () =>
+        new Promise<void>((res) => { resolveInit = res; });
+
+      const el = makeContainer();
+      const destroySpy = vi.spyOn(vp.app, 'destroy');
+      const worldDestroySpy = vi.spyOn(vp.world, 'destroy');
+      const pending = vp.init(el);
+      vp.destroy();
+      expect(destroySpy).not.toHaveBeenCalled();
+      resolveInit();
+
+      await expect(pending).rejects.toThrow(/WorldViewport has been destroyed/);
+      expect(el.appendChild).not.toHaveBeenCalled();
+      expect(vp.app.stage.children).toHaveLength(0);
+      expect(vp.isMounted()).toBe(false);
+      expect(destroySpy).toHaveBeenCalledTimes(1);
+      expect(worldDestroySpy).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('F-52c90207: finite camera/grid guards and bounded drawGrid', () => {
+    it('pan and centerOnTile ignore non-finite values without poisoning panX/panY', () => {
+      const vp = new WorldViewport(defaultOpts);
+      vp.pan(12, -8);
+      expect(vp.panX).toBe(12);
+      expect(vp.panY).toBe(-8);
+
+      vp.pan(Number.NaN, 5);
+      vp.pan(5, Number.POSITIVE_INFINITY);
+      expect(vp.panX).toBe(12);
+      expect(vp.panY).toBe(-8);
+
+      vp.centerOnTile(Number.NaN, 3);
+      vp.centerOnTile(3, Number.NEGATIVE_INFINITY);
+      expect(vp.panX).toBe(12);
+      expect(vp.panY).toBe(-8);
+    });
+
+    it('gridAlpha ignores non-finite values and clamps to [0, 1]', async () => {
+      const vp = new WorldViewport(defaultOpts);
+      await vp.init(makeContainer());
+      vp.gridAlpha = 0.4;
+      expect(vp.gridAlpha).toBeCloseTo(0.4, 5);
+      vp.gridAlpha = Number.NaN;
+      expect(vp.gridAlpha).toBeCloseTo(0.4, 5);
+      vp.gridAlpha = 5;
+      expect(vp.gridAlpha).toBe(1);
+    });
+
+    it('drawGrid skips non-finite/non-positive dimensions and bounds extreme grid dimensions', async () => {
+      for (const bad of [
+        { ...defaultOpts, gridWidth: Number.POSITIVE_INFINITY },
+        { ...defaultOpts, gridHeight: Number.NaN },
+        { ...defaultOpts, tileSize: 0 },
+        { ...defaultOpts, gridWidth: -10 },
+      ]) {
+        const vp = new WorldViewport(bad);
+        await expect(vp.init(makeContainer())).resolves.toBeUndefined();
+        expect(vp.world.children).toHaveLength(0);
+      }
+
+      const huge = new WorldViewport({ ...defaultOpts, gridWidth: 1_000_000, gridHeight: 1_000_000 });
+      await expect(huge.init(makeContainer())).resolves.toBeUndefined();
+      expect(huge.world.children).toHaveLength(1);
     });
   });
 });

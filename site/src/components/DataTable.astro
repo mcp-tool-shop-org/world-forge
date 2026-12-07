@@ -1,0 +1,36 @@
+---
+interface Props {
+  columns: string[];
+  rows: string[][];
+  label?: string;
+}
+
+const { columns, rows, label = 'Comparison table' } = Astro.props;
+const tableMinWidth = columns.length > 2 ? 'min-w-[44rem]' : 'min-w-[28rem]';
+---
+
+<div
+  class="mt-8 overflow-x-auto rounded-2xl border border-edge-subtle"
+  tabindex="0"
+  role="region"
+  aria-label={label}
+>
+  <table class={`w-full ${tableMinWidth} text-xs text-dim`}>
+    <thead>
+      <tr>
+        {columns.map((col: string) => (
+          <th scope="col" class="border-b border-edge-subtle bg-surface p-4 text-left font-semibold text-body">{col}</th>
+        ))}
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map((row: string[]) => (
+        <tr>
+          {row.map((cell: string, i: number) => (
+            <td class={`border-b border-edge-subtle bg-surface p-4 align-top${i === 0 ? ' font-medium text-body' : ''}`}>{cell}</td>
+          ))}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>

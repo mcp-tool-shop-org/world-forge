@@ -129,12 +129,17 @@ export function ToastHost({ shiftForMinimap = false }: { shiftForMinimap?: boole
               maxWidth: 360, display: 'flex', alignItems: 'center', gap: 8,
             }}
           >
-            <span
-              style={{ flex: 1, cursor: 'pointer' }}
+            <button
+              type="button"
+              aria-label={`Dismiss notification: ${t.message}`}
               onClick={() => dismissToast(t.id)}
+              style={{
+                flex: 1, background: 'transparent', border: 'none', padding: 0,
+                textAlign: 'left', color: 'inherit', font: 'inherit', cursor: 'pointer',
+              }}
             >
               {t.message}
-            </span>
+            </button>
             {sticky && (
               <button
                 type="button"

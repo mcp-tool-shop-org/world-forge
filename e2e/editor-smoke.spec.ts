@@ -19,7 +19,6 @@
 import {
   test,
   expect,
-  CHAPEL_PROJECT,
   CHAPEL_ID,
   CHAPEL_ZONE_COUNT,
   loadChapel,
@@ -39,17 +38,11 @@ test.describe('Editor browser smoke', () => {
   });
 
   test('loads chapel project via file input', async ({ page }) => {
-    await page.goto('/');
-    // Set the hidden file input directly (no OS dialog)
-    await page.locator('input[type="file"]').setInputFiles(CHAPEL_PROJECT);
-    // After loading, the project name should appear in the top bar
-    await expect(page.locator('text=Chapel Threshold')).toBeVisible({ timeout: 5000 });
+    await loadChapel(page);
   });
 
   test('Issues tab opens and shows validation panel', async ({ page }) => {
-    await page.goto('/');
-    await page.locator('input[type="file"]').setInputFiles(CHAPEL_PROJECT);
-    await expect(page.locator('text=Chapel Threshold')).toBeVisible({ timeout: 5000 });
+    await loadChapel(page);
 
     // Click the Issues tab
     const tabBar = page.locator('[data-testid="wf-tab-bar"]');
@@ -60,9 +53,7 @@ test.describe('Editor browser smoke', () => {
   });
 
   test('Suggestions toggle is a focusable button', async ({ page }) => {
-    await page.goto('/');
-    await page.locator('input[type="file"]').setInputFiles(CHAPEL_PROJECT);
-    await expect(page.locator('text=Chapel Threshold')).toBeVisible({ timeout: 5000 });
+    await loadChapel(page);
 
     const tabBar = page.locator('[data-testid="wf-tab-bar"]');
     await tabBar.locator('text=Issues').click();
@@ -74,9 +65,7 @@ test.describe('Editor browser smoke', () => {
   });
 
   test('Export modal opens with all three target buttons', async ({ page }) => {
-    await page.goto('/');
-    await page.locator('input[type="file"]').setInputFiles(CHAPEL_PROJECT);
-    await expect(page.locator('text=Chapel Threshold')).toBeVisible({ timeout: 5000 });
+    await loadChapel(page);
 
     // Click the Export button in the top bar
     await page.locator('button', { hasText: 'Export' }).first().click();
@@ -88,9 +77,7 @@ test.describe('Editor browser smoke', () => {
   });
 
   test('Export modal shows pre-export advisories when applicable', async ({ page }) => {
-    await page.goto('/');
-    await page.locator('input[type="file"]').setInputFiles(CHAPEL_PROJECT);
-    await expect(page.locator('text=Chapel Threshold')).toBeVisible({ timeout: 5000 });
+    await loadChapel(page);
 
     await page.locator('button', { hasText: 'Export' }).first().click();
 
@@ -152,11 +139,8 @@ test.describe('Editor export downloads (F-624ed964)', () => {
     expect(asArray(pack.Zones, 'contentPack.Zones')).toHaveLength(CHAPEL_ZONE_COUNT);
   });
 
-  // Chapel Godot packs include a full world.tscn. Headless Chromium in GHA
-  // never fires the download — stringify-off-thread still leaves the page
-  // without a download event or fallback link (v4.8.0 Release run
-  // 33130551551). Unit tests cover runGodotExport + CLI --out.
-  test.skip('Export Godot 4 downloads a non-empty chapel pack with a world scene', async ({ page }) => {
+  // F-0e4859f3: Re-enabled with off-thread serialization and fast fallback race in clickExportAndDownload.
+  test('Export Godot 4 downloads a non-empty chapel pack with a world scene', async ({ page }) => {
     await loadChapel(page);
     await openExportModal(page);
 

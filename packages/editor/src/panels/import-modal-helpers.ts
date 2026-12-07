@@ -7,6 +7,26 @@
 // block Import; parse/validation warnings stay a separate, non-blocking list.
 
 import type { ImportProjectResult } from '../projects/index.js';
+import { classifyUploadedJsonEnvelope } from '../file-load.js';
+
+/**
+ * F-2af64456: reject Starter Kits (.wfkit.json) and one-way UE5/Godot export packs
+ * with explicit guidance in ImportModal before `detectImportFormat` misclassifies a
+ * kit as a `project-bundle` or `importProject` fails with cryptic AI RPG schema errors.
+ */
+export function detectUnsupportedImportEnvelope(data: unknown, fileName?: string): string | null {
+  const kind = classifyUploadedJsonEnvelope(data, fileName);
+  switch (kind) {
+    case 'starter-kit':
+      return 'This file is a Starter Kit (.wfkit.json). Open New \u2192 Starter Kits \u2192 Import Kit to install it.';
+    case 'unreal-export-pack':
+      return 'Unreal Engine 5 export packs (*-unreal-pack.json) are one-way engine outputs and cannot be imported back into World Forge. Open your original .json or .wfproject.json project file instead.';
+    case 'godot-export-pack':
+      return 'Godot 4 export packs (*-godot-pack.json) are one-way engine outputs and cannot be imported back into World Forge. Open your original .json or .wfproject.json project file instead.';
+    default:
+      return null;
+  }
+}
 
 /** JSON.parse failure message. SyntaxError.message names the token/position. */
 export function jsonFileParseError(err: unknown, fileName?: string): string {
@@ -65,8 +85,19 @@ export function safeExtractDependencies(
   if (!bundle) return null;
   try {
     const deps = extract(bundle);
-    const assetPacks = Array.isArray(deps?.assetPacks) ? deps.assetPacks : [];
-    return { kitRef: deps?.kitRef, assetPacks };
+    const rawPacks = Array.isArray(deps?.assetPacks) ? deps.assetPacks : [];
+    const assetPacks = rawPacks.filter(
+      (p): p is { id: string; label: string } =>
+        Boolean(p && typeof p === 'object' && typeof p.id === 'string' && typeof p.label === 'string'),
+    );
+    const rawKitRef = deps?.kitRef;
+    const kitRef = rawKitRef && typeof rawKitRef === 'object' && typeof rawKitRef.name === 'string' && rawKitRef.name
+      ? {
+          name: rawKitRef.name,
+          source: typeof rawKitRef.source === 'string' ? rawKitRef.source : undefined,
+        }
+      : undefined;
+    return { kitRef, assetPacks };
   } catch {
     return null;
   }

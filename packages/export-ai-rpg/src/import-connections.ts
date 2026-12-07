@@ -28,11 +28,28 @@ export function importConnections(
     return { connections: [], fidelity, fromPack: true };
   }
 
-  const connections: ZoneConnection[] = exported.map((c) => {
-    const fromZoneId = c.fromZoneId ?? (c as { from?: string }).from ?? '';
-    const toZoneId = c.toZoneId ?? (c as { to?: string }).to ?? '';
+  const connections: ZoneConnection[] = [];
+  for (let i = 0; i < exported.length; i++) {
+    const c = exported[i];
+    if (!c || typeof c !== 'object' || Array.isArray(c)) {
+      fidelity.push({
+        level: 'dropped', domain: 'world', severity: 'warning',
+        fieldPath: `connections[${i}]`,
+        message: `Connection entry at connections[${i}] is not an object — dropped on import.`,
+        reason: 'malformed-connection-dropped',
+      });
+      continue;
+    }
+    const rawFrom = c.fromZoneId ?? (c as { from?: unknown }).from;
+    const rawTo = c.toZoneId ?? (c as { to?: unknown }).to;
+    const fromZoneId = typeof rawFrom === 'string' ? rawFrom : rawFrom !== undefined && rawFrom !== null ? String(rawFrom) : '';
+    const toZoneId = typeof rawTo === 'string' ? rawTo : rawTo !== undefined && rawTo !== null ? String(rawTo) : '';
     const kind: ConnectionKind | undefined =
-      c.kind && VALID_CONNECTION_KINDS.has(c.kind) ? c.kind : c.kind ? undefined : 'passage';
+      typeof c.kind === 'string' && VALID_CONNECTION_KINDS.has(c.kind)
+        ? c.kind
+        : c.kind
+          ? undefined
+          : 'passage';
 
     const conn: ZoneConnection = {
       fromZoneId,
@@ -40,8 +57,8 @@ export function importConnections(
       bidirectional: c.bidirectional !== false,
     };
     if (kind) conn.kind = kind;
-    if (c.label) conn.label = c.label;
-    if (c.condition) {
+    if (typeof c.label === 'string' && c.label.length > 0) conn.label = c.label;
+    if (c.condition && typeof c.condition === 'object' && !Array.isArray(c.condition)) {
       const decompiled = formatConditionSpec(c.condition);
       if (decompiled !== null) {
         conn.condition = decompiled;
@@ -53,15 +70,24 @@ export function importConnections(
           reason: 'connection-condition-not-expressible-in-grammar',
         });
       }
+    } else if (c.condition !== undefined && c.condition !== null) {
+      fidelity.push({
+        level: 'approximated', domain: 'world', severity: 'warning',
+        fieldPath: `connections.${fromZoneId}->${toZoneId}.condition`,
+        message: `Connection ${fromZoneId} → ${toZoneId} condition (type '${String(c.condition)}') could not be decompiled back into SpawnCondition grammar — dropped on import.`,
+        reason: 'connection-condition-not-expressible-in-grammar',
+      });
     }
-    return conn;
-  });
+    connections.push(conn);
+  }
 
-  fidelity.push({
-    level: 'lossless', domain: 'world', severity: 'info',
-    message: `${connections.length} connection(s) restored from pack connections[] data`,
-    reason: 'connections-from-pack',
-  });
+  if (connections.length > 0) {
+    fidelity.push({
+      level: 'lossless', domain: 'world', severity: 'info',
+      message: `${connections.length} connection(s) restored from pack connections[] data`,
+      reason: 'connections-from-pack',
+    });
+  }
 
   return { connections, fidelity, fromPack: true };
 }

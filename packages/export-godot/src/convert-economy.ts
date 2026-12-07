@@ -11,7 +11,7 @@
 import type { WorldProject } from '@world-forge/schema';
 import { formatDroppedIdentities, type FidelityEntry } from './fidelity.js';
 import { resolveTileSize, type GodotVec2 } from './coordinate-transform.js';
-import { sanitizeNodeName } from './node-naming.js';
+import { uniqueSiblingName } from './node-naming.js';
 
 export interface GodotMarketNode {
     nodeName: string;
@@ -59,12 +59,7 @@ export function convertEconomy(project: WorldProject): ConvertEconomyResult {
     let droppedMarkets = 0;
     let droppedStations = 0;
 
-    const uniqueName = (base: string): string => {
-        const safe = sanitizeNodeName(base) || 'Node';
-        const n = seen.get(safe) ?? 0;
-        seen.set(safe, n + 1);
-        return n === 0 ? safe : `${safe}_${n + 1}`;
-    };
+    const uniqueName = (base: string): string => uniqueSiblingName(seen, base, 'Node');
 
     for (const m of project.marketNodes ?? []) {
         const center = zoneCenter.get(m.zoneId);

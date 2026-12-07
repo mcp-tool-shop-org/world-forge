@@ -1,6 +1,6 @@
 {
   "name": "@world-forge/export-godot",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "description": "Godot 4 export pipeline for World Forge — zones, entities, items, dialogues, navigation, and .tscn scene generation.",
   "type": "module",
   "main": "dist/index.js",
@@ -10,13 +10,19 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./copy-assets": {
+      "types": "./dist/copy-assets-node.d.ts",
+      "import": "./dist/copy-assets-node.js",
+      "default": "./dist/copy-assets-node.js"
     }
   },
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
-    "build": "tsc"
+    "build": "tsc",
+    "test": "vitest run"
   },
   "bin": {
     "world-forge-export-godot": "dist/cli.js"
@@ -25,8 +31,8 @@
     "dist",
     "!dist/__tests__",
     "README.md",
-    "LICENSE",
-    "logo.png"
+    "!README.*.md",
+    "LICENSE"
   ],
   "engines": {
     "node": ">=22"

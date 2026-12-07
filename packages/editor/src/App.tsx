@@ -9,19 +9,30 @@ import {
   flushAutoSaveIfDirty,
   AUTOSAVE_SAVE_HINT,
 } from './store/project-store.js';
-import { saveProjectFile } from './save-project.js';
-import { resetFileInput } from './file-load.js';
+import { saveProjectFile, defaultDownloadViaAnchor } from './save-project.js';
+import {
+  resetFileInput,
+  validateJsonUploadFile,
+  classifyUploadedJsonEnvelope,
+  getLoadEnvelopeGuidanceError,
+  readRawAutoSaveForRescue,
+} from './file-load.js';
+import { ScopedErrorBoundary } from './ErrorBoundary.js';
 import { validateProject } from '@world-forge/schema';
-import { useEditorStore, getSelectedZoneId, getSelectionCount, type RightTab } from './store/editor-store.js';
+import { buildFidelityReport } from '@world-forge/export-ai-rpg';
+import { prepareProjectImport } from './projects/index.js';
+import { useEditorStore, getSelectedZoneId, getSelectionCount, type EditorTool, type RightTab } from './store/editor-store.js';
 import { notifySpeedPanelLoadWarnings } from './store/speed-panel-store.js';
 import { ToastHost, pushToast } from './ui/Toast.js';
 import { useModalStore } from './store/modal-store.js';
-import { ToolPalette } from './panels/ToolPalette.js';
+import { ToolPalette, TOOL_PALETTE_TOOLS } from './panels/ToolPalette.js';
 import { TilePalette } from './panels/TilePalette.js';
 import { PropPalette } from './panels/PropPalette.js';
 import { ZoneProperties } from './panels/ZoneProperties.js';
 import { EconomyPanel } from './panels/EconomyPanel.js';
 import { TownStructuresPanel } from './panels/TownStructuresPanel.js';
+import { ItemProperties } from './panels/ItemProperties.js';
+import { ExtendedSelectionInspector } from './panels/ExtendedSelectionInspector.js';
 import { StrataPanel } from './panels/StrataPanel.js';
 import { HazardLibraryPanel } from './panels/HazardLibraryPanel.js';
 import { DistrictPanel } from './panels/DistrictPanel.js';
@@ -46,11 +57,45 @@ import { SpeedPanel } from './panels/SpeedPanel.js';
 import { DependencyPanel, useDependencyCount } from './panels/DependencyPanel.js';
 import { ReviewPanel } from './panels/ReviewPanel.js';
 import { ModalLayer } from './panels/ModalLayer.js';
+import { requestTemplateManagerTab } from './panels/TemplateManager.js';
 import { Canvas } from './Canvas.js';
 import { getModeProfile } from './mode-profiles.js';
 import { confirmDiscard } from './modal-guards.js';
 import { buttonBase, buttonPrimary, toolbarRow } from './ui/styles.js';
 import { SAMPLE_WORLDS } from './templates/samples.js';
+import { hasNonEmptyStorageSlot, resolveZeroInstallBootAction } from './boot-sample.js';
+
+const MARK_SRC = (() => {
+  const baseUrl = import.meta.env?.BASE_URL;
+  return baseUrl ? `${baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`}mark.svg` : './mark.svg';
+})();
+
+const RIGHT_TAB_SURFACE_LABELS: Record<RightTab, string> = {
+  map: 'Map',
+  player: 'Player',
+  builds: 'Builds',
+  trees: 'Trees',
+  dialogue: 'Dialogue',
+  objects: 'Objects',
+  presets: 'Presets',
+  assets: 'Assets',
+  issues: 'Issues',
+  deps: 'Dependencies',
+  review: 'Review',
+  guide: 'Guide',
+  'import-summary': 'Import Summary',
+  diff: 'Diff',
+};
+
+/** F-f2433ae8: map raw EditorTool enum slug to human Tool Palette label for the status bar. */
+export function formatActiveToolLabel(tool: EditorTool): string {
+  return TOOL_PALETTE_TOOLS.find((t) => t.id === tool)?.label ?? tool;
+}
+
+/** F-f2433ae8: map raw RightTab id to human-readable panel surface name for ScopedErrorBoundary. */
+export function formatRightTabSurfaceName(tab: RightTab): string {
+  return `${RIGHT_TAB_SURFACE_LABELS[tab] ?? tab} panel`;
+}
 
 /** FT-030: persisted theme, else prefers-color-scheme, else dark. */
 export function getInitialTheme(): 'dark' | 'light' {
@@ -68,19 +113,31 @@ export function getInitialTheme(): 'dark' | 'light' {
 
 export function App() {
   const { project, dirty, loadProject, markClean, undo, redo, getUndoCount, getRedoCount, getUndoLabel, getRedoLabel } = useProjectStore();
-  const { activeTool, selection, selectedConnection, rightTab, setRightTab, rightCollapsed, setRightCollapsed, viewport, checklistDismissed, showSpeedPanel, showMinimap } = useEditorStore();
+  const {
+    activeTool, setTool, selection, selectedConnection, clearSelection,
+    leftCollapsed, setLeftCollapsed,
+    rightTab, setRightTab, rightCollapsed, setRightCollapsed,
+    viewport, checklistDismissed, showSpeedPanel, showMinimap,
+  } = useEditorStore();
   const selectedZoneId = getSelectedZoneId(selection);
   const selectionCount = getSelectionCount(selection);
   const importFidelity = useEditorStore((s) => s.importFidelity);
   const importSnapshot = useEditorStore((s) => s.importSnapshot);
+  const showSearch = useEditorStore((s) => s.showSearch);
   const openModal = useModalStore((s) => s.openModal);
-  const [leftCollapsed, setLeftCollapsed] = useState(false);
+  const activeModal = useModalStore((s) => s.activeModal);
+  const closeModal = useModalStore((s) => s.closeModal);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [recoveryRescueAvailable, setRecoveryRescueAvailable] = useState(false);
   const [fileLoading, setFileLoading] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveMenuOpen, setSaveMenuOpen] = useState(false);
   const savingRef = useRef(false);
+  const saveMenuToggleRef = useRef<HTMLButtonElement>(null);
+  const saveMenuRef = useRef<HTMLDivElement>(null);
+  const saveMenuFocusEdgeRef = useRef<'first' | 'last'>('first');
   const fileInput = useRef<HTMLInputElement>(null);
+  const activeReaderRef = useRef<FileReader | null>(null);
   const issueCount = useIssueCount();
   const depsCount = useDependencyCount();
 
@@ -115,15 +172,43 @@ export function App() {
       if (outcome.loaded) {
         pushToast('Recovered unsaved project from last session', 'success', 4000);
       } else {
+        setRecoveryRescueAvailable(true);
         pushToast(
-          'Could not recover the last session — the autosave looked corrupted and was left in place for troubleshooting.',
-          'error', 6000,
+          'Could not recover the last session — raw autosave was preserved in localStorage["wf-autosave"]. Download it from the banner above before New, Load, or Save clears it.',
+          'error', 8000,
         );
+      }
+    } else {
+      const bootAction = resolveZeroInstallBootAction({
+        search: typeof window !== 'undefined' ? window.location?.search ?? '' : '',
+        crashOutcome: outcome,
+        hasAutoSaveSlot: hasNonEmptyStorageSlot('wf-autosave'),
+        hasAutoSaveHistory: hasNonEmptyStorageSlot('wf-autosave-history'),
+      });
+      if (bootAction.kind === 'load-sample') {
+        if (loadProject(bootAction.project)) {
+          useEditorStore.getState().resetChecklist();
+          pushToast(`Loaded sample "${bootAction.project.name}"`, 'info', 3000);
+        }
+      } else if (bootAction.kind === 'load-kit') {
+        if (loadProject(bootAction.project)) {
+          const ed = useEditorStore.getState();
+          ed.resetChecklist();
+          ed.setActiveKitId(bootAction.kitId);
+          pushToast(`Loaded starter kit "${bootAction.kit.name}"`, 'info', 3000);
+        }
       }
     }
     notifySpeedPanelLoadWarnings(pushToast);
     startAutoSave();
-    return () => stopAutoSave();
+    return () => {
+      flushAutoSaveIfDirty();
+      stopAutoSave();
+      if (activeReaderRef.current) {
+        try { activeReaderRef.current.abort(); } catch { /* ignore */ }
+        activeReaderRef.current = null;
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -181,7 +266,7 @@ export function App() {
     { id: 'deps', label: 'Deps', badge: depsCount > 0 ? `${depsCount}` : undefined, badgeColor: 'var(--wf-warning)', badgeFg: 'var(--wf-on-warning)' },
     { id: 'review', label: 'Review' },
     ...(!checklistDismissed ? [{ id: 'guide' as RightTab, label: 'Guide' }] : []),
-    ...(importFidelity ? [{ id: 'import-summary' as RightTab, label: 'Import', badge: `${losslessPct}%`, badgeColor: losslessPct === 100 ? 'var(--wf-success)' : 'var(--wf-warning)', badgeFg: losslessPct === 100 ? 'var(--wf-on-success)' : 'var(--wf-on-warning)' }] : []),
+    ...(importFidelity ? [{ id: 'import-summary' as RightTab, label: 'Import', badge: losslessPct != null ? `${losslessPct}%` : undefined, badgeColor: losslessPct === 100 ? 'var(--wf-success)' : 'var(--wf-warning)', badgeFg: losslessPct === 100 ? 'var(--wf-on-success)' : 'var(--wf-on-warning)' }] : []),
     ...(importSnapshot ? [{ id: 'diff' as RightTab, label: 'Diff' }] : []),
   ];
 
@@ -196,16 +281,70 @@ export function App() {
     // (success, parse error, and empty-file paths).
     resetFileInput(e.target);
     if (!file) return;
+    // F-bafc18ff: abort any superseded FileReader so a stale larger file read
+    // cannot resolve second and overwrite a newer project.
+    if (activeReaderRef.current) {
+      try { activeReaderRef.current.abort(); } catch { /* ignore */ }
+      activeReaderRef.current = null;
+    }
+    setFileLoading(null);
     setFileError(null);
+    const sizeErr = validateJsonUploadFile(file);
+    if (sizeErr) {
+      setFileError(sizeErr);
+      pushToast(sizeErr, 'error', 5000);
+      return;
+    }
     setFileLoading(`Reading ${file.name}\u2026`);
     const reader = new FileReader();
+    activeReaderRef.current = reader;
     const clearLoading = () => setFileLoading(null);
-    reader.onloadstart = () => setFileLoading(`Reading ${file.name}\u2026`);
+    reader.onloadstart = () => {
+      if (activeReaderRef.current === reader) setFileLoading(`Reading ${file.name}\u2026`);
+    };
     reader.onload = () => {
+      if (activeReaderRef.current !== reader) return;
+      activeReaderRef.current = null;
       clearLoading();
       const raw = reader.result;
       try {
         const p = JSON.parse(raw as string);
+        // F-2af64456: intercept non-WorldProject envelopes before loadProject()
+        // so Starter Kits (.wfkit.json) and engine export packs never wipe the
+        // active canvas + wf-autosave into an empty 0-zone project, while valid
+        // .wfproject.json bundles unwrap cleanly with provenance.
+        const envelopeKind = classifyUploadedJsonEnvelope(p, file.name);
+        const envelopeGuidance = getLoadEnvelopeGuidanceError(envelopeKind);
+        if (envelopeGuidance) {
+          setFileError(envelopeGuidance);
+          return;
+        }
+        if (envelopeKind === 'project-bundle') {
+          const bundleRes = prepareProjectImport(p);
+          if (!bundleRes.ok) {
+            setFileError(`Cannot load project bundle: ${bundleRes.error} Click Import in the top bar for bundle diagnostics.`);
+            return;
+          }
+          if (!bundleRes.isValid) {
+            const firstErr = bundleRes.validationErrors[0] ?? 'schema validation failed';
+            setFileError(
+              `Project bundle has ${bundleRes.validationErrors.length} validation error${bundleRes.validationErrors.length === 1 ? '' : 's'} (${firstErr}). Click Import in the top bar to inspect all errors.`,
+            );
+            return;
+          }
+          const bundleLoaded = loadProject(bundleRes.project);
+          if (!bundleLoaded) {
+            setFileError('Failed to load project bundle.');
+            return;
+          }
+          setRecoveryRescueAvailable(false);
+          useEditorStore.getState().resetChecklist();
+          useEditorStore.getState().setImportFidelity(buildFidelityReport([]), 'project-bundle');
+          useEditorStore.getState().setImportSnapshot(structuredClone(bundleRes.project));
+          useEditorStore.getState().setProjectBundleSource('imported');
+          pushToast(`Loaded project bundle "${bundleRes.bundle.name}".`, 'success', 3500);
+          return;
+        }
         // EU-010 / F-b7d3a887: loadProject() now structurally normalizes the
         // incoming project (backfilling every array/object field it expects)
         // and reports failure via its boolean return instead of throwing —
@@ -216,6 +355,7 @@ export function App() {
           if (!ok) {
             setFileError('Failed to load project: the file does not look like a World Forge project (expected a JSON object with project fields).');
           } else {
+            setRecoveryRescueAvailable(false);
             const validation = validateProject(useProjectStore.getState().project);
             if (!validation.valid) {
               pushToast(
@@ -237,14 +377,21 @@ export function App() {
     };
     // EU-002: Handle FileReader error and abort events
     reader.onerror = () => {
+      const supplanted = activeReaderRef.current !== reader;
+      if (!supplanted) activeReaderRef.current = null;
+      if (supplanted) return;
       // EUB-002: log full reader.error for debugging
       console.error('[WorldForge] FileReader error:', reader.error);
       clearLoading();
       setFileError(`Failed to read file: ${reader.error?.message ?? 'unknown error'}`);
     };
     reader.onabort = () => {
-      clearLoading();
-      setFileError('File reading was aborted.');
+      const supplanted = activeReaderRef.current !== reader;
+      if (!supplanted) {
+        activeReaderRef.current = null;
+        clearLoading();
+        setFileError('File reading was aborted.');
+      }
     };
     reader.readAsText(file);
   }, [loadProject]);
@@ -266,21 +413,55 @@ export function App() {
     loadProject(SAMPLE_WORLDS[0].project);
   }, [dirty, loadProject]);
 
+  const handleOpenChapelThreshold = useCallback(() => {
+    if (dirty && !confirmDiscard()) return;
+    const chapel = SAMPLE_WORLDS.find((s) => s.id === 'chapel-threshold')?.project;
+    if (chapel) {
+      loadProject(structuredClone(chapel));
+      useEditorStore.getState().resetChecklist();
+    }
+  }, [dirty, loadProject]);
+
   useEffect(() => {
     if (!saveMenuOpen) return;
+    const menuEl = saveMenuRef.current;
+    if (menuEl && typeof menuEl.querySelectorAll === 'function') {
+      const items = Array.from(menuEl.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+      const target = saveMenuFocusEdgeRef.current === 'last' ? items[items.length - 1] : items[0];
+      target?.focus?.();
+    }
+    saveMenuFocusEdgeRef.current = 'first';
     const close = () => setSaveMenuOpen(false);
+    const onWinKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSaveMenuOpen(false);
+        saveMenuToggleRef.current?.focus?.();
+      }
+    };
     window.addEventListener('click', close);
-    return () => window.removeEventListener('click', close);
+    window.addEventListener('keydown', onWinKeyDown);
+    return () => {
+      window.removeEventListener('click', close);
+      window.removeEventListener('keydown', onWinKeyDown);
+    };
   }, [saveMenuOpen]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
       {/* Top bar — F-4ba7e396: toolbarRow + layout tokens; Save menu; wrap; pin Export. */}
       <div style={toolbarRow}>
-        <img src="/mark.svg" alt="World Forge" width={24} height={24} style={{ height: 24, width: 24 }} />
-        <strong style={{ color: 'var(--wf-accent)' }}>World Forge</strong>
-        <span style={{ color: 'var(--wf-text-muted)', fontSize: 12 }}>
-          {project.name}
+        <img src={MARK_SRC} alt="World Forge" width={24} height={24} style={{ height: 24, width: 24, flexShrink: 0 }} />
+        <strong style={{ color: 'var(--wf-accent-text)', whiteSpace: 'nowrap', flexShrink: 0 }}>World Forge</strong>
+        <span
+          title={project.name}
+          style={{
+            display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--wf-text-muted)',
+            fontSize: 12, minWidth: 0, maxWidth: 200,
+          }}
+        >
+          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {project.name}
+          </span>
           {dirty && (
             <span
               title="Unsaved changes"
@@ -288,12 +469,12 @@ export function App() {
               role="status"
               style={{
                 display: 'inline-block', width: 8, height: 8, borderRadius: '50%',
-                background: 'var(--wf-warning-text)', marginLeft: 6, verticalAlign: 'middle',
+                background: 'var(--wf-warning-text)', flexShrink: 0,
               }}
             />
           )}
         </span>
-        <span style={{ fontSize: 11, color: 'var(--wf-text-muted)', background: 'var(--wf-bg-control)', borderRadius: 8, padding: '1px 6px' }}>
+        <span style={{ fontSize: 11, color: 'var(--wf-text-muted)', background: 'var(--wf-bg-control)', borderRadius: 8, padding: '1px 6px', whiteSpace: 'nowrap', flexShrink: 0 }}>
           {getModeProfile(project.mode).icon} {getModeProfile(project.mode).label}
         </span>
         <div style={{ flex: 1, minWidth: 8 }} />
@@ -339,20 +520,70 @@ export function App() {
             {saving ? 'Saving\u2026' : 'Save'}
           </button>
           <button
+            ref={saveMenuToggleRef}
+            id="wf-save-menu-toggle"
             type="button"
             aria-label="More save options"
             aria-haspopup="menu"
             aria-expanded={saveMenuOpen}
+            aria-controls="wf-save-menu"
             data-testid="wf-save-menu-toggle"
-            onClick={() => setSaveMenuOpen((o) => !o)}
+            onClick={() => {
+              saveMenuFocusEdgeRef.current = 'first';
+              setSaveMenuOpen((o) => !o);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                e.stopPropagation();
+                saveMenuFocusEdgeRef.current = 'first';
+                setSaveMenuOpen(true);
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                e.stopPropagation();
+                saveMenuFocusEdgeRef.current = 'last';
+                setSaveMenuOpen(true);
+              } else if (e.key === 'Escape' && saveMenuOpen) {
+                e.preventDefault();
+                e.stopPropagation();
+                setSaveMenuOpen(false);
+              }
+            }}
             style={{ ...buttonBase, borderTopLeftRadius: 0, borderBottomLeftRadius: 0, borderLeft: 'none', padding: '4px 6px' }}
           >
             {'\u25BE'}
           </button>
           {saveMenuOpen && (
             <div
+              ref={saveMenuRef}
+              id="wf-save-menu"
               role="menu"
+              aria-labelledby="wf-save-menu-toggle"
               data-testid="wf-save-menu"
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+                const idx = items.indexOf(document.activeElement as HTMLElement);
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  items[(idx + 1 + items.length) % items.length]?.focus();
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  items[(idx - 1 + items.length) % items.length]?.focus();
+                } else if (e.key === 'Home') {
+                  e.preventDefault();
+                  items[0]?.focus();
+                } else if (e.key === 'End') {
+                  e.preventDefault();
+                  items[items.length - 1]?.focus();
+                } else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  setSaveMenuOpen(false);
+                  saveMenuToggleRef.current?.focus?.();
+                } else if (e.key === 'Tab') {
+                  setSaveMenuOpen(false);
+                }
+              }}
               style={{
                 position: 'absolute', top: '100%', right: 0, zIndex: 20, marginTop: 4,
                 background: 'var(--wf-bg-elevated)', border: '1px solid var(--wf-border-default)',
@@ -360,7 +591,9 @@ export function App() {
               }}
             >
               <button
+                type="button"
                 role="menuitem"
+                tabIndex={-1}
                 onClick={() => {
                   setSaveMenuOpen(false);
                   if (savingRef.current) return;
@@ -376,14 +609,18 @@ export function App() {
                 Save As…
               </button>
               <button
+                type="button"
                 role="menuitem"
+                tabIndex={-1}
                 onClick={() => { setSaveMenuOpen(false); openModal('save-template'); }}
                 style={{ ...buttonBase, display: 'block', width: '100%', border: 'none', borderRadius: 0, textAlign: 'left' }}
               >
                 Save as Template
               </button>
               <button
+                type="button"
                 role="menuitem"
+                tabIndex={-1}
                 onClick={() => { setSaveMenuOpen(false); openModal('save-kit'); }}
                 style={{ ...buttonBase, display: 'block', width: '100%', border: 'none', borderRadius: 0, textAlign: 'left' }}
               >
@@ -409,8 +646,50 @@ export function App() {
           Redo{getRedoCount() > 0 ? ` (${getRedoCount()})` : ''}
         </button>
         <button onClick={() => openModal('export')} style={{ ...buttonPrimary, marginLeft: 'auto' }}>Export</button>
-        <input ref={fileInput} type="file" accept=".json" style={{ display: 'none' }} onChange={handleFileChange} />
+        <input ref={fileInput} type="file" accept=".json,.wfproject.json" style={{ display: 'none' }} onChange={handleFileChange} />
       </div>
+
+      {/* F-2af64456: actionable rescue banner when boot crash recovery fails so the user can save raw wf-autosave JSON before New/Load/Save clears it */}
+      {recoveryRescueAvailable && (
+        <div
+          data-testid="wf-recovery-failed-banner"
+          role="alert"
+          aria-live="assertive"
+          style={{
+            display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px',
+            background: 'var(--wf-danger-bg, #3d1214)', borderBottom: '1px solid var(--wf-danger)',
+            color: 'var(--wf-danger-text)', fontSize: 12,
+          }}
+        >
+          <span style={{ flex: 1 }}>
+            Crash recovery failed — raw snapshot kept in <code>localStorage[&apos;wf-autosave&apos;]</code>. Download a copy now (using New, Load, or Save will overwrite it).
+          </span>
+          <button
+            type="button"
+            data-testid="wf-download-raw-autosave"
+            onClick={() => {
+              const raw = readRawAutoSaveForRescue();
+              if (!raw) {
+                pushToast('No raw autosave data found in localStorage["wf-autosave"].', 'warning', 3500);
+                setRecoveryRescueAvailable(false);
+                return;
+              }
+              void defaultDownloadViaAnchor(raw, 'wf-autosave-recovery.json', 1000, 'application/json');
+            }}
+            style={{ ...buttonBase, fontSize: 11, padding: '2px 8px' }}
+          >
+            Download raw autosave JSON
+          </button>
+          <button
+            type="button"
+            onClick={() => setRecoveryRescueAvailable(false)}
+            aria-label="Dismiss crash recovery warning"
+            style={{ background: 'none', border: 'none', color: 'var(--wf-danger-text)', cursor: 'pointer', fontSize: 14 }}
+          >
+            {'\u2715'}
+          </button>
+        </div>
+      )}
 
       {/* ED-B-008: oversize auto-save warning. Persistent (no dismiss) since the
           suspension is structural — it ends when the project shrinks. */}
@@ -421,14 +700,14 @@ export function App() {
           aria-live="assertive"
           style={{
             display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px',
-            background: 'var(--wf-danger-bg, #3d1214)', borderBottom: '1px solid var(--wf-warning, #d29922)',
-            color: 'var(--wf-warning, #d29922)', fontSize: 12,
+            background: 'var(--wf-danger-bg, #3d1214)', borderBottom: '1px solid var(--wf-warning)',
+            color: 'var(--wf-warning-text)', fontSize: 12,
           }}
         >
           <span style={{ flex: 1 }}>
             Project too large for auto-save — {AUTOSAVE_SAVE_HINT}. Auto-save will resume if the project shrinks.
             {autoSaveHealth.lastBytes > 0 && (
-              <span style={{ color: 'var(--wf-text-hint)', marginLeft: 6 }}>
+              <span style={{ color: 'var(--wf-text-muted)', marginLeft: 6 }}>
                 ({Math.round(autoSaveHealth.lastBytes / 1024 / 1024 * 10) / 10} MB /
                 {' '}{Math.round(autoSaveHealth.limitBytes / 1024 / 1024 * 10) / 10} MB)
               </span>
@@ -447,15 +726,16 @@ export function App() {
           aria-live="assertive"
           style={{
             display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px',
-            background: 'var(--wf-danger-bg, #3d1214)', borderBottom: '1px solid var(--wf-danger, #f85149)',
-            color: 'var(--wf-danger, #f85149)', fontSize: 12,
+            background: 'var(--wf-danger-bg, #3d1214)', borderBottom: '1px solid var(--wf-danger)',
+            color: 'var(--wf-danger-text)', fontSize: 12,
           }}
         >
           <span style={{ flex: 1 }}>{autoSaveErr}</span>
           <button
+            type="button"
             onClick={() => { clearLastAutoSaveError(); setAutoSaveErr(null); }}
             aria-label="Dismiss auto-save error"
-            style={{ background: 'none', border: 'none', color: 'var(--wf-danger, #f85149)', cursor: 'pointer', fontSize: 14 }}
+            style={{ background: 'none', border: 'none', color: 'var(--wf-danger-text)', cursor: 'pointer', fontSize: 14 }}
           >
             {'\u2715'}
           </button>
@@ -485,14 +765,15 @@ export function App() {
           data-testid="wf-file-error-banner"
           style={{
           display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px',
-          background: 'var(--wf-danger-bg, #3d1214)', borderBottom: '1px solid var(--wf-danger, #f85149)',
-          color: 'var(--wf-danger, #f85149)', fontSize: 12,
+          background: 'var(--wf-danger-bg, #3d1214)', borderBottom: '1px solid var(--wf-danger)',
+          color: 'var(--wf-danger-text)', fontSize: 12,
         }}>
           <span style={{ flex: 1 }}>{fileError}</span>
           <button
+            type="button"
             onClick={() => setFileError(null)}
             aria-label="Dismiss file error"
-            style={{ background: 'none', border: 'none', color: 'var(--wf-danger, #f85149)', cursor: 'pointer', fontSize: 14 }}
+            style={{ background: 'none', border: 'none', color: 'var(--wf-danger-text)', cursor: 'pointer', fontSize: 14 }}
           >
             {'\u2715'}
           </button>
@@ -510,7 +791,7 @@ export function App() {
           position: 'relative', zIndex: 1, flexShrink: 0,
         }}>
           <button
-            onClick={() => setLeftCollapsed((c) => !c)}
+            onClick={() => setLeftCollapsed(!leftCollapsed)}
             title={leftCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-label={leftCollapsed ? 'Expand left sidebar' : 'Collapse left sidebar'}
             style={{
@@ -533,7 +814,9 @@ export function App() {
 
         {/* Canvas */}
         <div style={{ flex: 1, position: 'relative', minWidth: 0, overflow: 'hidden' }}>
-          <Canvas onSave={handleSave} />
+          <ScopedErrorBoundary variant="panel" surfaceName="Canvas" resetKey={project.id}>
+            <Canvas onSave={handleSave} />
+          </ScopedErrorBoundary>
           {project.zones.length === 0 && (
             <div
               data-testid="wf-first-run-welcome"
@@ -551,10 +834,10 @@ export function App() {
                   borderRadius: 'var(--wf-radius-lg)',
                   boxShadow: 'var(--wf-shadow-panel)',
                   padding: 'var(--wf-space-6) var(--wf-space-5)',
-                  maxWidth: 360,
+                  maxWidth: 420,
                 }}
               >
-                <img src="/mark.svg" alt="" width={32} height={32} style={{ display: 'block', margin: '0 auto 12px' }} />
+                <img src={MARK_SRC} alt="" width={32} height={32} style={{ display: 'block', margin: '0 auto 12px' }} />
                 <div style={{ fontSize: 'var(--wf-font-2xl)', fontWeight: 600, color: 'var(--wf-text-primary)', marginBottom: 6 }}>
                   World Forge
                 </div>
@@ -562,7 +845,19 @@ export function App() {
                   Author a world, then export it to a game engine.
                 </p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
-                  <button type="button" onClick={() => openModal('template-manager')} style={buttonPrimary}>New template</button>
+                  <button type="button" onClick={handleOpenChapelThreshold} style={buttonPrimary} data-testid="wf-open-chapel-threshold">Open Chapel Threshold</button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      requestTemplateManagerTab('starters');
+                      openModal('template-manager');
+                    }}
+                    style={buttonBase}
+                    data-testid="wf-open-starter-kits"
+                  >
+                    Starter Kits
+                  </button>
+                  <button type="button" onClick={() => openModal('template-manager')} style={buttonBase}>New template</button>
                   <button type="button" onClick={handleLoad} style={buttonBase}>Load</button>
                   <button type="button" onClick={() => openModal('import')} style={buttonBase}>Import</button>
                   <button type="button" onClick={handleOpenSample} style={buttonBase} data-testid="wf-open-sample">Open sample</button>
@@ -635,7 +930,7 @@ export function App() {
                     style={{
                       flexShrink: 0, padding: '6px 8px', fontSize: 11, cursor: 'pointer', whiteSpace: 'nowrap',
                       background: rightTab === t.id ? 'var(--wf-bg-app)' : 'transparent',
-                      color: rightTab === t.id ? 'var(--wf-accent)' : 'var(--wf-text-muted)',
+                      color: rightTab === t.id ? 'var(--wf-accent-text)' : 'var(--wf-text-muted)',
                       border: 'none',
                       borderBottom: rightTab === t.id ? '2px solid var(--wf-accent)' : '2px solid transparent',
                     }}
@@ -680,26 +975,57 @@ export function App() {
                 aria-labelledby={`wf-tab-${rightTab}`}
                 style={{ flex: 1, overflow: 'auto', padding: 8 }}
               >
-                {rightTab === 'map' && (
-                  <>
-                    {getSelectionCount(selection) >= 2 && <SelectionActionsPanel />}
-                    {selectedConnection && <ConnectionProperties />}
-                    {selection.encounters.length === 1 && <EncounterProperties />}
-                    {selection.landmarks.length === 1 && <LandmarkProperties />}
-                    {selection.spawns.length === 1 && <SpawnProperties />}
-                    {selectedZoneId && <ZoneProperties />}
-                    {selectedZoneId && <EconomyPanel />}
-                    {selectedZoneId && <TownStructuresPanel />}
-                    {(activeTool === 'entity-place' || selection.entities.length === 1) && <EntityProperties />}
-                    {!selectedZoneId && getSelectionCount(selection) < 2 && activeTool !== 'entity-place' && selection.entities.length !== 1 && selection.landmarks.length !== 1 && selection.spawns.length !== 1 && selection.encounters.length !== 1 && !selectedConnection && <StrataPanel />}
-                    {!selectedZoneId && getSelectionCount(selection) < 2 && activeTool !== 'entity-place' && selection.entities.length !== 1 && selection.landmarks.length !== 1 && selection.spawns.length !== 1 && selection.encounters.length !== 1 && !selectedConnection && <HazardLibraryPanel />}
-                    {!selectedZoneId && selection.zones.length <= 1 && activeTool !== 'entity-place' && selection.entities.length !== 1 && selection.landmarks.length !== 1 && selection.spawns.length !== 1 && selection.encounters.length !== 1 && !selectedConnection && (
-                      <div style={{ fontSize: 12, color: 'var(--wf-text-muted)', padding: '8px 0' }}>
-                        Select a zone or use a tool to see properties.
-                      </div>
-                    )}
-                  </>
-                )}
+                <ScopedErrorBoundary variant="panel" surfaceName={formatRightTabSurfaceName(rightTab)} resetKey={`${project.id}:${rightTab}`}>
+                {rightTab === 'map' && (() => {
+                  const hasMapTarget = selectionCount > 0 || Boolean(selectedConnection) || activeTool === 'entity-place';
+                  return (
+                    <>
+                      {hasMapTarget && (
+                        <div
+                          data-testid="wf-world-settings-bar"
+                          style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6,
+                            padding: '4px 6px', marginBottom: 8, borderRadius: 4,
+                            background: 'var(--wf-bg-panel)', border: '1px solid var(--wf-border-default)',
+                            fontSize: 11, color: 'var(--wf-text-muted)',
+                          }}
+                        >
+                          <span>Strata, Hazards &amp; Loot</span>
+                          <button
+                            type="button"
+                            data-testid="wf-world-settings-btn"
+                            onClick={() => {
+                              clearSelection();
+                              if (activeTool === 'entity-place') setTool('select');
+                            }}
+                            style={{ ...buttonBase, padding: '2px 6px', fontSize: 10 }}
+                            title="Deselect to edit Strata, Hazards & Loot Tables (Esc)"
+                          >
+                            World Settings (Esc)
+                          </button>
+                        </div>
+                      )}
+                      {getSelectionCount(selection) >= 2 && <SelectionActionsPanel />}
+                      {selectedConnection && <ConnectionProperties />}
+                      {selection.encounters.length === 1 && <EncounterProperties />}
+                      {selection.landmarks.length === 1 && <LandmarkProperties />}
+                      {selection.spawns.length === 1 && <SpawnProperties />}
+                      {selectedZoneId && <ZoneProperties />}
+                      {selectedZoneId && <EconomyPanel />}
+                      {selectedZoneId && <TownStructuresPanel />}
+                      {(activeTool === 'entity-place' || selection.entities.length === 1) && <EntityProperties />}
+                      {!selectedZoneId && selectionCount === 1 && (selection.items?.length ?? 0) === 1 && <ItemProperties />}
+                      {selectionCount === 1 && <ExtendedSelectionInspector />}
+                      {!hasMapTarget && <StrataPanel />}
+                      {!hasMapTarget && <HazardLibraryPanel />}
+                      {!hasMapTarget && (
+                        <div style={{ fontSize: 12, color: 'var(--wf-text-muted)', padding: '8px 0' }}>
+                          Select a zone or use a tool to see properties.
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
                 {rightTab === 'player' && <PlayerTemplatePanel />}
                 {rightTab === 'builds' && <BuildCatalogPanel />}
                 {rightTab === 'trees' && <ProgressionPanel />}
@@ -713,6 +1039,7 @@ export function App() {
                 {rightTab === 'guide' && <ChecklistPanel />}
                 {rightTab === 'import-summary' && <ImportSummaryPanel />}
                 {rightTab === 'diff' && <DiffPanel />}
+                </ScopedErrorBoundary>
               </div>
             </>
           )}
@@ -725,16 +1052,17 @@ export function App() {
         style={{
         display: 'flex', alignItems: 'center', gap: 12, padding: '4px 12px',
         height: 'var(--wf-bottombar-height)', boxSizing: 'border-box',
+        overflow: 'hidden', whiteSpace: 'nowrap',
         background: 'var(--wf-bg-panel)', borderTop: '1px solid var(--wf-border-default)', fontSize: 11, color: 'var(--wf-text-muted)',
       }}>
-        <span>Mode: {getModeProfile(project.mode).icon} {getModeProfile(project.mode).label}</span>
-        <span>Tool: {activeTool}</span>
-        <span>Zones: {project.zones.length}</span>
-        <span>Entities: {project.entityPlacements.length}</span>
-        <span>Assets: {project.assets.length}</span>
-        <span>Zoom: {Math.round(viewport.zoom * 100)}%</span>
-        {selectionCount > 0 && <span>Selected: {selectionCount}</span>}
-        <div style={{ flex: 1 }} />
+        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>Mode: {getModeProfile(project.mode).icon} {getModeProfile(project.mode).label}</span>
+        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>Tool: {formatActiveToolLabel(activeTool)}</span>
+        <span style={{ flexShrink: 0 }}>Zones: {project.zones.length}</span>
+        <span style={{ flexShrink: 0 }}>Entities: {project.entityPlacements.length}</span>
+        <span style={{ flexShrink: 0 }}>Assets: {project.assets.length}</span>
+        <span style={{ flexShrink: 0 }}>Zoom: {Math.round(viewport.zoom * 100)}%</span>
+        {selectionCount > 0 && <span style={{ flexShrink: 0 }}>Selected: {selectionCount}</span>}
+        <div style={{ flex: 1, minWidth: 4 }} />
         {issueCount > 0 ? (
           <button
             type="button"
@@ -742,17 +1070,27 @@ export function App() {
             aria-label={`${issueCount} issue${issueCount !== 1 ? 's' : ''} — open Issues tab`}
             style={{
               background: 'none', border: 'none', padding: 0, font: 'inherit',
-              color: 'var(--wf-danger-text)', cursor: 'pointer',
+              color: 'var(--wf-danger-text)', cursor: 'pointer', flexShrink: 0,
             }}
           >
             {issueCount} issue{issueCount !== 1 ? 's' : ''}
           </button>
         ) : (
-          <span style={{ color: 'var(--wf-success-text)' }}>Valid</span>
+          <span style={{ color: 'var(--wf-success-text)', flexShrink: 0 }}>Valid</span>
         )}
       </div>
 
-      <ModalLayer />
+      <ScopedErrorBoundary
+        variant="panel"
+        surfaceName="Modal dialog"
+        resetKey={`${activeModal ?? 'none'}:${showSearch ? 'search' : ''}`}
+        onDismiss={() => {
+          closeModal();
+          useEditorStore.getState().setShowSearch(false);
+        }}
+      >
+        <ModalLayer />
+      </ScopedErrorBoundary>
     </div>
   );
 }

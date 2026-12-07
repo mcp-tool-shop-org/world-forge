@@ -48,10 +48,14 @@ export interface UnrealPackMeta {
    */
   FormatVersion: string;
   /**
-   * UE-FT-007: optional integrity hash over the pack Meta. Present only when
-   * export was run with the `signing` option (`--sign` on the CLI). Importers
-   * do NOT auto-verify — callers use `verifyPackSignature(meta)` explicitly
-   * (see signing.ts).
+   * UE-FT-007: optional integrity hash over the pack `Meta` and (for on-disk
+   * signed packs via CLI `--sign` or `applyPackSigning(..., { packDir })`)
+   * every exported payload file under `Signature.files`. Importers do NOT
+   * auto-verify — Node callers verifying an on-disk pack should call
+   * `verifyPackSignature(meta, { packDir })` or `await verifyPackPayloadOnDisk(meta, packDir)`
+   * from `@world-forge/export-unreal/signing` (calling `verifyPackSignature(meta)`
+   * without `{ packDir }` verifies only in-memory `Meta` and the embedded
+   * `Signature.files` map without hashing payload files on disk).
    */
   Signature?: PackSignature;
 }
@@ -69,8 +73,9 @@ export interface UnrealPackMeta {
  * v1.0.0 → v1.1.0 (UE-FT-007): optional `Signature` Meta field added.
  * v1.1.0 → v1.2.0: additive pack arrays for strata, tiles, props, hazards.
  * v1.2.0 → v1.3.0: additive Spawns[] PlayerStart locations (F-dd8da467).
+ * v1.3.0 → v1.4.0: additive HISM InstancingHints on Props/Tiles (UE-FT-006) + full-pack migrateUnrealPack (UE-FT-008).
  */
-export const UNREAL_PACK_FORMAT_VERSION = '1.3.0';
+export const UNREAL_PACK_FORMAT_VERSION = '1.4.0';
 
 export interface UnrealContentPack {
   Meta: UnrealPackMeta;
@@ -95,6 +100,15 @@ export interface UnrealContentPack {
   Spawns?: UnrealPlayerStart[];
 }
 
+export interface UnrealHismOptions {
+  /** Override minimum repeated prop placements per zone to emit prop InstancingHints (default: 2). */
+  propThreshold?: number;
+  /** Override minimum tiles per zone to emit tile HismClusters + InstancingHints (default: HISM_TILE_THRESHOLD = 50). */
+  tileThreshold?: number;
+  /** Set false to suppress additive InstancingHints on Props and Tiles manifests (default: true). */
+  enabled?: boolean;
+}
+
 export interface UnrealExportOptions {
   /** Override the default world scale (100 cm/tile). */
   tileSizeCm?: number;
@@ -104,6 +118,8 @@ export interface UnrealExportOptions {
    * pack unsigned for backward compatibility.
    */
   signing?: { algorithm: SigningAlgorithm };
+  /** UE-FT-006: configure additive HISM instancing hint thresholds for Props and Tiles. */
+  hism?: UnrealHismOptions;
 }
 
 export interface UnrealExportResult {
@@ -170,8 +186,14 @@ export function exportToUnreal(
     parallaxResult = convertParallax(project, tileSizeCm);
     transitionsResult = convertTransitions(project, tileSizeCm);
     strataResult = convertStrata(project, tileSizeCm);
-    tilesResult = convertTileLayers(project, tileSizeCm);
-    propsResult = convertProps(project, tileSizeCm);
+    tilesResult = convertTileLayers(project, tileSizeCm, {
+      hismThreshold: options?.hism?.tileThreshold,
+      emitInstancingHints: options?.hism?.enabled,
+    });
+    propsResult = convertProps(project, tileSizeCm, {
+      hismThreshold: options?.hism?.propThreshold,
+      emitInstancingHints: options?.hism?.enabled,
+    });
     hazardsResult = convertHazards(project, tileSizeCm);
     spawnsResult = convertSpawnPoints(project, tileSizeCm);
   } catch (err) {
@@ -309,8 +331,11 @@ function buildMeta(
  */
 export async function applyPackSigning(
   meta: UnrealPackMeta,
-  signing: { algorithm: SigningAlgorithm },
+  signing: { algorithm: SigningAlgorithm; packDir?: string },
 ): Promise<UnrealPackMeta> {
-  const { composeSignedMeta } = await import('./signing.js');
+  const { composeSignedMeta, signPackDirectory } = await import('./signing.js');
+  if (signing.packDir) {
+    return signPackDirectory(meta, signing.packDir, { algorithm: signing.algorithm });
+  }
   return composeSignedMeta(meta, signing);
 }

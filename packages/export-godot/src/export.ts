@@ -26,14 +26,14 @@ import { convertStructures, type GodotBuilding, type GodotHub, type GodotStrongh
 import { convertStrata, type GodotStratum, type GodotStratumLink } from './convert-strata.js';
 import { convertHazards, type GodotHazardPlacement } from './convert-hazards.js';
 import { convertGates, type GodotZoneGate } from './convert-gates.js';
-import { buildWorldScene } from './scene-builder.js';
+import { buildWorldScene, uniquifyRootNodeNames } from './scene-builder.js';
 import { buildFidelityReport, type FidelityEntry, type FidelityReport } from './fidelity.js';
 import { collectDroppedFieldFidelity } from './field-coverage.js';
 import { serializeResource } from './tres-serializer.js';
-import { planAuthoredAssetCopies, type GodotAssetCopy } from './copy-assets.js';
+import { planAuthoredAssetCopies, type AssetFsAdapter, type GodotAssetCopy } from './copy-assets.js';
 import { PLAYER_MOVE_SCRIPT, PLAYER_SCRIPT_PATH, WORLD_RUNTIME_SCRIPT, WORLD_RUNTIME_SCRIPT_PATH } from './godot-project.js';
 
-export type { GodotAssetCopy } from './copy-assets.js';
+export type { GodotAssetCopy, AssetFsAdapter } from './copy-assets.js';
 
 /**
  * Pack format version (semver). Bump rules:
@@ -108,6 +108,13 @@ export interface GodotExportOptions {
      */
     assetBaseDir?: string;
     /**
+     * Optional filesystem adapter for local asset probing (injected by Node CLI;
+     * omitted in browser builds so the browser bundle stays free of node:fs/node:path).
+     */
+    assetFs?: AssetFsAdapter;
+    /** Opt-in to allow copying authored asset files outside assetBaseDir. */
+    allowOutsideBaseDir?: boolean;
+    /**
      * Emit the stage join graph instead of the playable pawn scene.
      * See SceneBuildInput.joinGraph. Default false — a Godot project export
      * still writes the pawn, player.gd, and world_data.
@@ -171,7 +178,7 @@ export function exportToGodot(
         lootResult = convertLootTables(project);
         spawnResult = convertSpawnPoints(project);
         transitionsResult = convertTransitions(project);
-        tileLayersResult = convertTileLayers(project);
+        tileLayersResult = convertTileLayers(project, assetsResult.assets);
         propsResult = convertProps(project);
         economyResult = convertEconomy(project);
         structuresResult = convertStructures(project);
@@ -213,6 +220,8 @@ export function exportToGodot(
             tilesets: project.tilesets ?? [],
             props: project.props ?? [],
             baseDir: options.assetBaseDir,
+            fs: options.assetFs,
+            allowOutsideBaseDir: options.allowOutsideBaseDir,
         });
         assetCopies = planned.copies;
         fidelityEntries.push(...planned.fidelity);
@@ -239,6 +248,11 @@ export function exportToGodot(
     // off the fixture pack; a person drawn in the wrong room is an export defect,
     // surfaced here so every lane that wraps exportToGodot sees it.
     warnings.push(...presentationAdvisories(project));
+
+    // Run root-level node-name deduplication unconditionally before the
+    // includeWorldTscn branch so pack.json (zones[].nodeName, tileLayers[].nodeName)
+    // and fidelity.json stay identical regardless of --no-world-tscn.
+    uniquifyRootNodeNames(zonesResult.zones, tileLayersResult.tileLayers, fidelityEntries);
 
     let worldSceneTscn = '';
     if (options?.includeWorldTscn !== false) {
@@ -305,6 +319,23 @@ export function exportToGodot(
         gridHeight: project.map.gridHeight,
     };
 
+    let tresFiles: Record<string, string>;
+    try {
+        tresFiles = collectTresFiles({
+            zones: zonesResult.zones,
+            districts: districtsResult.districts,
+            dialogues: dialoguesResult.dialogues,
+            lootTables: lootResult.lootTables,
+            items: itemsResult.items,
+        });
+    } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        return {
+            success: false,
+            errors: [{ path: 'tres', message }],
+        };
+    }
+
     const contentPack: GodotContentPack = {
         meta,
         zones: zonesResult.zones,
@@ -329,13 +360,7 @@ export function exportToGodot(
         hazards: hazardsResult.placements,
         zoneGates: Object.values(gatesResult.zoneGates),
         files: {
-            ...collectTresFiles({
-                zones: zonesResult.zones,
-                districts: districtsResult.districts,
-                dialogues: dialoguesResult.dialogues,
-                lootTables: lootResult.lootTables,
-                items: itemsResult.items,
-            }),
+            ...tresFiles,
             [PLAYER_SCRIPT_PATH]: PLAYER_MOVE_SCRIPT,
             [WORLD_RUNTIME_SCRIPT_PATH]: WORLD_RUNTIME_SCRIPT,
         },

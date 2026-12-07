@@ -2,13 +2,13 @@
 title: AI RPG Export & Import Pipeline
 description: How WorldProject becomes an ai-rpg-engine ContentPack and back
 sidebar:
-  order: 5
+  order: 7
 ---
 
 The `@world-forge/export-ai-rpg` package converts a `WorldProject` into a set of JSON files that ai-rpg-engine can load directly.
 
 :::note[Other export targets]
-World Forge also exports to **[Unreal Engine 5](/docs/handbook/export-unreal/)** and **[Godot 4](/docs/handbook/export-godot/)**. This page covers the AI RPG Engine pipeline.
+World Forge also exports to **[Unreal Engine 5](/world-forge/handbook/export-unreal/)** and **[Godot 4](/world-forge/handbook/export-godot/)**. This page covers the AI RPG Engine pipeline.
 :::
 
 ## Pipeline Steps
@@ -39,19 +39,29 @@ type ContentPack = {
   entities: EntityBlueprint[];
   placements: ExportedPlacement[];    // where entities stand (not on the blueprint)
   zones: ExportedZone[];              // includes entryGate, not bare ZoneDefinition
-  districts: DistrictDefinition[];
+  connections: ExportedConnection[];
+  districts: ExportedDistrict[];
   dialogues: DialogueDefinition[];
   items: ItemDefinition[];
+  itemPlacements: ExportedItemPlacement[];
   playerTemplate?: ExportedPlayerTemplate;
+  spawnPoints: ExportedSpawnPoint[];
   buildCatalog?: ExportedBuildCatalog;
   progressionTrees: ProgressionTreeDefinition[];
   encounterAnchors: EncounterAnchor[];
   factionPresences: FactionPresence[];
   pressureHotspots: PressureHotspot[];
   hazardDefinitions: HazardDefinition[];
-  lootTables: LootTable[];
+  lootTables: ExportedLootTable[];
+  landmarks: ExportedLandmark[];
+  strata: Stratum[];
+  stratumLinks: StratumLink[];
+  transitions: TransitionEntity[];
   craftingStations: CraftingStation[];
   marketNodes: MarketNode[];
+  buildings: Building[];
+  hubs: Hub[];
+  strongholds: Stronghold[];
 };
 ```
 
@@ -60,6 +70,9 @@ type ContentPack = {
 ```bash
 # Export to directory
 npx world-forge-export project.json --out ./my-pack
+
+# Watch project.json and rebuild atomically on save (AIR-FT-008)
+npx world-forge-export project.json --out ./my-pack --watch
 
 # Validate only (no output files)
 npx world-forge-export project.json --validate-only
@@ -82,6 +95,35 @@ npx world-forge-export --import ./my-pack --out ./round-trip
 # Import content-pack.json + pack-meta.json + manifest.json (and sidecars)
 npx world-forge-export --from-pack ./my-pack --out ./round-trip
 ```
+
+### Emitted Files (`--out`)
+
+When exporting (`world-forge-export <project.json> [--out <dir>]`, default `./export`), the CLI writes:
+
+| File | Emitted When | Contents |
+|------|--------------|----------|
+| `content-pack.json` | Always on export | Engine `ContentPack` (adds `_debug` with `--profile debug`; omits `schemaVersion` with `--no-emit-schema-version` or `WORLD_FORGE_EMIT_SCHEMA_VERSION=0`) |
+| `manifest.json` | Always on export | `GameManifest` (`engineVersion`, content-gated `modules`, `contentHash`) |
+| `pack-meta.json` | Always on export | `PackMetadata` (genres, tones, difficulty, narrator tone, `mode:<mode>` tag) |
+| `fidelity.json` | Always on export | `FidelityReport` (lossless / approximated / dropped entries) |
+| `assets.json` | `project.assets` is non-empty | `AssetEntry[]` sidecar for lossless round-trip import |
+| `asset-bindings.json` | Any zone, entity, item, or landmark binds an asset | Asset reference map preserved across round-trip import |
+| `asset-packs.json` | `project.assetPacks` is non-empty | `AssetPack[]` sidecar definitions |
+| `world-project.json` | `--import` or `--from-pack` with `--out <dir>` | Reconstructed `WorldProject` JSON (omitting `--out` prints `WorldProject` JSON to `stdout` and warnings/fidelity to `stderr`) |
+
+### `--import` vs `--from-pack` Input Contract
+
+- **`--import <file-or-dir>`** — accepts either a single JSON file (`WorldProject`, `ExportResult`, `ContentPack`, or `.wfproject.json` `ProjectBundle`, auto-detected via `detectImportFormat()`) **or** an exported pack directory.
+- **`--from-pack <dir>`** — forces pack-directory loading (`importFromExportResult`). `<dir>` **must** contain `content-pack.json`, `manifest.json`, and `pack-meta.json`. Optional sidecars (`assets.json`, `asset-bindings.json`, `asset-packs.json`) are loaded automatically when present; missing sidecars (`ENOENT`) are skipped cleanly, whereas malformed JSON or unreadable permissions in any required or sidecar file abort with exit `1`.
+
+### CLI Exit Codes & Failure Modes
+
+| Exit Code | Condition |
+|-----------|-----------|
+| `0` | Export, import, `--validate-only`, `--dry-run`, or `--watch` (clean `SIGINT`/`SIGTERM` shutdown after initial compile) succeeded (and under `--strict`, `warnings.length === 0` with zero `dropped` or `approximated` fidelity entries; under `--watch`, `--strict` logs per-rebuild status without exiting) |
+| `1` | Conflicting flags (`--dry-run` with `--out`, `--validate-only` with `--out`, `--import` with `--from-pack`, `<project.json>` combined with `--import`/`--from-pack`, or `--watch` combined with `--import`, `--from-pack`, `--validate-only`, `--dry-run`, `--stdin`, or missing `--out` / `<project.json>`), unknown flags, invalid `--profile`, missing/unreadable input or required pack file (`content-pack.json`, `manifest.json`, `pack-meta.json`), invalid JSON (prints file name and parser offset on `stderr`), `validateProject()` errors, AI RPG blockers (unmapped custom encounter types or unresolved dialogue speakers), write failures, or `--strict` tripped by warnings / `dropped` / `approximated` fidelity entries |
+
+All three exporter CLIs (`world-forge-export`, `world-forge-export-unreal`, and `world-forge-export-godot`) share debounced `--watch` mode (`~120 ms` parent-directory watching resilient to atomic rename-on-save editors, single-flight atomic rebuilds, transient error survival, and clean `SIGINT`/`SIGTERM` exit `0`). Programmatically, `@world-forge/export-ai-rpg` exports `watchProjectExport` driven by an `AbortSignal`.
 
 ## Programmatic Usage
 
@@ -108,6 +150,7 @@ Role-based defaults are applied when the author hasn't specified values:
 | npc | npc | passive | — |
 | enemy | enemy | aggressive | hostile |
 | merchant | npc | passive | merchant, trader |
+| quest-giver | npc | passive | quest-giver |
 | companion | npc | follower | recruitable, companion |
 | boss | enemy | territorial | hostile, boss, elite |
 
@@ -138,25 +181,27 @@ When running `world-forge-export --validate-only`, mapped and dropped types pass
 
 ## Import Pipeline
 
-World Forge can import exported JSON back into the editor. The import pipeline reverses the export process with 8 converters:
+World Forge can import exported JSON back into the editor. The import pipeline reverses the export process with 10 converters:
 
 | Converter | Input | Output |
 |-----------|-------|--------|
-| `importZones` | ZoneDefinition[] | Zone[] |
-| `importDistricts` | DistrictDefinition[] | District[] |
+| `importZones` | ExportedZone[] / ZoneDefinition[] | Zone[] |
+| `importDistricts` | ExportedDistrict[] | District[] |
 | `importEntities` | EntityBlueprint[] | EntityPlacement[] |
 | `importItems` | ItemDefinition[] | ItemPlacement[] |
 | `importDialogues` | DialogueDefinition[] | DialogueDefinition[] |
 | `importPlayerTemplate` | ExportedPlayerTemplate | PlayerTemplate |
 | `importBuildCatalog` | ExportedBuildCatalog | BuildCatalogDefinition |
 | `importProgressionTrees` | ProgressionTreeDefinition[] | ProgressionTreeDefinition[] |
+| `importConnections` | ExportedConnection[] | ZoneConnection[] |
+| `importSpawnPoints` | ExportedSpawnPoint[] | SpawnPoint[] |
 
-The `importProject()` function auto-detects the input format (WorldProject, ExportResult, or ContentPack) and orchestrates all converters.
+The `importProject()` function auto-detects the input format (`WorldProject`, `ExportResult`, `ContentPack`, or `ProjectBundle`), parses object inputs, and orchestrates all converters.
 
 ```typescript
 import { importProject } from '@world-forge/export-ai-rpg';
 
-const result = importProject(jsonString);
+const result = importProject(JSON.parse(jsonString));
 
 if (result.success) {
   const { project, format, lossless, fidelityReport } = result;
@@ -177,11 +222,7 @@ difference measurable instead of assumed.
 
 ### The alignment audit
 
-`docs/c0-alignment/` holds a generated, checked-in **export table**: a leaf-path
-differ walks every authored field in a fixture project, exports it, and records
-which fields actually arrive in the ContentPack — lossless, approximated, or
-dropped. It is regenerated and verified on every test run, so a converter that
-silently stops carrying a field fails a test rather than going unnoticed.
+`docs/c0-alignment/` holds a generated, checked-in **export table** (see `docs/c0-alignment/README.md` in the repository for the column legend and historical row notes): a field-by-field differ walks every authored path in a full-coverage fixture project, exports it, and records which fields actually arrive in the ContentPack — lossless, approximated, or lacking an export channel. It is regenerated and verified on every test run, so a converter that silently stops carrying a field fails a test rather than going unnoticed.
 
 This exists because the alternative had already happened. Two required fields —
 `craftingStations` and `marketNodes` — were dropped by the exporter with no warning
@@ -287,6 +328,9 @@ The export pipeline stores the project's authoring mode as a `mode:<value>` tag 
 
 Inferred modes generate a `mode-inferred` fidelity entry at the `approximated` level.
 
-## Dogfood: Chapel Threshold
+## Dogfood: Chapel Threshold & Multi-Mode Proofs
 
-The `dogfood/` directory contains a full export test using the Chapel Threshold fixture — 5 zones, 2 districts, 4 entities, 3 items, 1 dialogue, 1 player template, 1 build catalog, 2 progression trees. Running `npx tsx dogfood/chapel-threshold.ts` exports the fixture and performs a gap analysis against engine expectations. As of v1.2, the gap analysis reports zero gaps — full engine handshake.
+The `dogfood/` directory contains runnable end-to-end proofs across modes and target engines:
+
+- **Chapel Threshold (`dogfood/chapel-threshold.ts`):** Exports `chapelExportableProject` (5 zones, 2 districts, 4 entities, 3 items, 1 dialogue, 1 player template, 1 build catalog, 2 progression trees) via `npx tsx dogfood/chapel-threshold.ts` and validates against engine expectations.
+- **Multi-Mode Proof Harnesses (`dogfood/multi-mode-export-proof.ts`, `INF-FT-010`):** Registered under `npm run dogfood`, verifying **`space-port`** (`mode: 'space'`, zero-G EVA gantry, orbital/deck strata, docking/warp links, vacuum hazards) and **`wilderness-trail`** (`mode: 'wilderness'`, multi-elevation ridge/valley/cliff zones, aquatic river crossing, weather-gated hazards, valid AI RPG encounter anchors) across AI RPG Engine, Godot 4, and UE5 export + round-trip fidelity.

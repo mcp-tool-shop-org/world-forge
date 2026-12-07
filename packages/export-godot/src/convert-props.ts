@@ -13,8 +13,8 @@
 import type { WorldProject } from '@world-forge/schema';
 import { formatDroppedIdentities, type FidelityEntry } from './fidelity.js';
 import { gridToGodot2D, resolveTileSize, type GodotVec2 } from './coordinate-transform.js';
-import { sanitizeNodeName } from './node-naming.js';
-import { deriveGodotFilename } from './convert-assets.js';
+import { uniqueSiblingName } from './node-naming.js';
+import { deriveGodotFilename, disambiguateAssetPath } from './convert-assets.js';
 
 /** Godot dest for a prop image — copied under --out when the authored file is local. */
 export function propTexturePath(propId: string, imagePath: string): string {
@@ -51,6 +51,15 @@ export function convertProps(project: WorldProject): ConvertPropsResult {
     const tileSize = resolveTileSize(project);
     const fidelity: FidelityEntry[] = [];
     const defs = new Map((project.props ?? []).map((p) => [p.id, p]));
+    const claimedPropPaths = new Map<string, string>();
+    const texPathByPropId = new Map<string, string>();
+    for (const p of project.props ?? []) {
+        if (!p.imagePath) continue;
+        texPathByPropId.set(
+            p.id,
+            disambiguateAssetPath('res://assets/props', p.id, p.imagePath, claimedPropPaths),
+        );
+    }
 
     const props: GodotPropNode[] = [];
     const seenNames = new Map<string, number>();
@@ -63,10 +72,7 @@ export function convertProps(project: WorldProject): ConvertPropsResult {
             continue;
         }
         // Unique sibling node name within the Props container.
-        const base = sanitizeNodeName(def.name || pl.propId) || 'Prop';
-        const n = seenNames.get(base) ?? 0;
-        seenNames.set(base, n + 1);
-        const nodeName = n === 0 ? base : `${base}_${n + 1}`;
+        const nodeName = uniqueSiblingName(seenNames, def.name || pl.propId, 'Prop');
 
         props.push({
             nodeName,
@@ -79,7 +85,7 @@ export function convertProps(project: WorldProject): ConvertPropsResult {
             walkable: def.walkable,
             interactable: def.interactable,
             imagePath: def.imagePath,
-            godotPath: def.imagePath ? propTexturePath(pl.propId, def.imagePath) : undefined,
+            godotPath: def.imagePath ? (texPathByPropId.get(pl.propId) ?? propTexturePath(pl.propId, def.imagePath)) : undefined,
             zoneId: pl.zoneId,
         });
     }

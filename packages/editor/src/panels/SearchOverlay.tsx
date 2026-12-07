@@ -13,9 +13,10 @@ import { pushToast } from '../ui/Toast.js';
 import { useModalStore } from '../store/modal-store.js';
 import { requestTemplateManagerTab } from './TemplateManager.js';
 import { reviewSnapshotToMarkdown, summaryFilename } from '../review/export-summary.js';
+import { defaultDownloadViaAnchor } from '../save-project.js';
 
 export interface SearchResult {
-  type: 'zone' | 'entity' | 'landmark' | 'spawn' | 'district' | 'dialogue' | 'tree' | 'connection' | 'encounter' | 'item' | 'loot' | 'transition' | 'region-preset' | 'encounter-preset' | 'starter-kit' | 'dependency' | 'review';
+  type: 'zone' | 'entity' | 'landmark' | 'spawn' | 'district' | 'dialogue' | 'tree' | 'connection' | 'encounter' | 'item' | 'loot' | 'transition' | 'region-preset' | 'encounter-preset' | 'starter-kit' | 'dependency' | 'review' | 'guide';
   id: string;
   label: string;
   detail: string;
@@ -26,7 +27,7 @@ const TYPE_CATEGORY: Record<SearchResult['type'], string> = {
   district: 'Places', dialogue: 'People', tree: 'Review', connection: 'Places',
   encounter: 'People', item: 'Places', loot: 'Places', transition: 'Places',
   'region-preset': 'Kits', 'encounter-preset': 'Kits',
-  'starter-kit': 'Kits', dependency: 'Review', review: 'Review',
+  'starter-kit': 'Kits', dependency: 'Review', review: 'Review', guide: 'Review',
 };
 
 const TYPE_ICONS: Record<SearchResult['type'], string> = {
@@ -47,13 +48,14 @@ const TYPE_ICONS: Record<SearchResult['type'], string> = {
   'starter-kit': '\u25A8',
   dependency: '\u26A0',
   review: '\u2630',
+  guide: '?',
 };
 
 const TYPE_COLORS: Record<SearchResult['type'], string> = {
-  zone: 'var(--wf-accent)', entity: 'var(--wf-success-text)', landmark: 'var(--wf-accent)', spawn: 'var(--wf-warning)',
-  district: 'var(--wf-accent)', dialogue: 'var(--wf-warning)', tree: 'var(--wf-accent)', connection: 'var(--wf-text-muted)', encounter: 'var(--wf-danger)',
-  item: 'var(--wf-warning)', loot: 'var(--wf-accent)', transition: 'var(--wf-text-muted)',
-  'region-preset': 'var(--wf-accent)', 'encounter-preset': 'var(--wf-danger)', 'starter-kit': 'var(--wf-warning)', dependency: 'var(--wf-warning)', review: 'var(--wf-accent)',
+  zone: 'var(--wf-accent-text)', entity: 'var(--wf-success-text)', landmark: 'var(--wf-accent-text)', spawn: 'var(--wf-warning-text)',
+  district: 'var(--wf-accent-text)', dialogue: 'var(--wf-warning-text)', tree: 'var(--wf-accent-text)', connection: 'var(--wf-text-muted)', encounter: 'var(--wf-danger-text)',
+  item: 'var(--wf-warning-text)', loot: 'var(--wf-accent-text)', transition: 'var(--wf-text-muted)',
+  'region-preset': 'var(--wf-accent-text)', 'encounter-preset': 'var(--wf-danger-text)', 'starter-kit': 'var(--wf-warning-text)', dependency: 'var(--wf-warning-text)', review: 'var(--wf-accent-text)', guide: 'var(--wf-accent-text)',
 };
 
 export function buildSearchIndex(project: WorldProject): SearchResult[] {
@@ -147,9 +149,10 @@ export function buildSearchIndex(project: WorldProject): SearchResult[] {
     results.push({ type: 'dependency', id: `dep-${edge.sourceId}-${edge.fieldName}`, label: edge.message, detail: edge.domain });
   }
 
-  // Review actions
+  // Review & Guide actions
   results.push({ type: 'review', id: 'open-review', label: 'Project Review', detail: 'Open review panel' });
   results.push({ type: 'review', id: 'export-summary', label: 'Export Summary', detail: 'Download review summary (Markdown)' });
+  results.push({ type: 'guide', id: 'open-guide', label: 'Guide & Keyboard Shortcuts', detail: 'Open getting started guide and hotkey cheat sheet' });
 
   return results;
 }
@@ -214,18 +217,21 @@ function navCategory(item: NavItem): string {
   return item.kind === 'recent' ? 'Recent' : TYPE_CATEGORY[item.result.type];
 }
 
-function downloadReviewMarkdown(project: WorldProject): string {
-  const snapshot = { ...buildReviewSnapshot(project), hasExported: false };
+export async function downloadReviewMarkdown(
+  project: WorldProject,
+  downloader: (content: string, filename: string, holdMs?: number, mimeType?: string) => Promise<boolean> = defaultDownloadViaAnchor,
+  toast: typeof pushToast = pushToast,
+): Promise<{ filename: string; ok: boolean }> {
+  const snapshot = { ...buildReviewSnapshot(project), hasExported: useEditorStore.getState().hasExported };
   const markdown = reviewSnapshotToMarkdown(snapshot);
   const filename = summaryFilename(project.name, 'md');
-  const blob = new Blob([markdown], { type: 'text/markdown' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-  return filename;
+  const ok = await downloader(markdown, filename, 1000, 'text/markdown');
+  if (ok) {
+    toast(`Downloading ${filename}`, 'success', 3000);
+  } else {
+    toast('Download was blocked or aborted. Open the Review tab to try again.', 'error', 4000);
+  }
+  return { filename, ok };
 }
 
 export function SearchOverlay() {
@@ -279,7 +285,7 @@ export function SearchOverlay() {
     if (query.trim()) return results.map((result) => ({ kind: 'result' as const, result }));
     const recents: NavItem[] = recentSearches.map((term) => ({ kind: 'recent' as const, term }));
     const catalog: NavItem[] = searchIndex
-      .filter((r) => r.type === 'review' || r.type === 'starter-kit')
+      .filter((r) => r.type === 'review' || r.type === 'guide' || r.type === 'starter-kit')
       .slice(0, 10)
       .map((result) => ({ kind: 'result' as const, result }));
     return [...recents, ...catalog];
@@ -397,11 +403,12 @@ export function SearchOverlay() {
       setRightTab('deps');
     } else if (result.type === 'review') {
       if (result.id === 'export-summary') {
-        const filename = downloadReviewMarkdown(project);
-        pushToast(`Downloading ${filename}`, 'success', 3000);
+        void downloadReviewMarkdown(project);
       } else {
         setRightTab('review');
       }
+    } else if (result.type === 'guide') {
+      useEditorStore.getState().showGuide();
     }
   }, [query, project, dismiss, selectZone, selectEntity, selectLandmark, selectSpawn, selectEncounter, selectConnection, setSelection, setViewport, setRightTab, setFocusTarget]);
 
@@ -515,9 +522,8 @@ export function SearchOverlay() {
             aria-controls={SEARCH_LISTBOX_ID}
             aria-activedescendant={activeOptionId}
             style={{
-              width: '100%', background: 'var(--wf-bg-app)', border: '1px solid var(--wf-border-default)',
+              width: '100%', boxSizing: 'border-box', background: 'var(--wf-bg-app)', border: '1px solid var(--wf-border-default)',
               borderRadius: 4, padding: '8px 10px', color: 'var(--wf-text-primary)', fontSize: 13,
-              outline: 'none',
             }}
           />
         </div>
@@ -546,12 +552,12 @@ export function SearchOverlay() {
                     onClick={() => activateNavItem(item)}
                     style={{
                       padding: 'var(--wf-space-1) var(--wf-space-3)', cursor: 'pointer', fontSize: 12,
-                      color: 'var(--wf-text-muted)', display: 'flex', alignItems: 'center', gap: 6,
+                      color: 'var(--wf-text-muted)', display: 'flex', alignItems: 'center', gap: 6, minWidth: 0,
                       background: i === activeIdx ? 'var(--wf-bg-elevated)' : 'transparent',
                     }}
                   >
-                    <span style={{ fontSize: 14, width: 16, textAlign: 'center', color: 'var(--wf-text-muted)' }}>{'\u23F0'}</span>
-                    {item.term}
+                    <span style={{ fontSize: 14, width: 16, textAlign: 'center', color: 'var(--wf-text-muted)', flexShrink: 0 }}>{'\u23F0'}</span>
+                    <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.term}</span>
                   </div>
                 </Fragment>
               );
@@ -566,7 +572,7 @@ export function SearchOverlay() {
                   aria-selected={i === activeIdx}
                   onClick={() => handleSelect(r)}
                   style={{
-                    padding: 'var(--wf-space-2) var(--wf-space-3)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8,
+                    padding: 'var(--wf-space-2) var(--wf-space-3)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, minWidth: 0,
                     background: i === activeIdx ? 'var(--wf-bg-elevated)' : 'transparent',
                   }}
                 >
@@ -576,8 +582,8 @@ export function SearchOverlay() {
                   }} title={r.type}>
                     {TYPE_ICONS[r.type]}
                   </span>
-                  <span style={{ color: 'var(--wf-text-primary)', fontSize: 12 }}>{r.label}</span>
-                  <span style={{ color: 'var(--wf-text-muted)', fontSize: 11, marginLeft: 'auto' }}>{r.detail}</span>
+                  <span style={{ color: 'var(--wf-text-primary)', fontSize: 12, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{r.label}</span>
+                  <span style={{ color: 'var(--wf-text-muted)', fontSize: 11, marginLeft: 'auto', minWidth: 0, maxWidth: '45%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flexShrink: 0 }}>{r.detail}</span>
                 </div>
               </Fragment>
             );

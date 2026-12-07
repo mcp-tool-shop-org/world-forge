@@ -4,8 +4,9 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
 import {
-  runEngineExport, runUnrealExport, runGodotExport, downloadJsonSync,
-  type ExportReceipt, type ExportStatus, type AiRpgExportOptions, type UnrealExportOptions, type GodotExportUIOptions,
+  runEngineExport, runUnrealExport, runGodotExport, downloadJsonSync, createScopedExportSession,
+  type ExportCallbacks, type ExportEnv, type ExportReceipt, type ExportStatus,
+  type AiRpgExportOptions, type UnrealExportOptions, type GodotExportUIOptions,
   DEFAULT_AI_RPG_OPTIONS, DEFAULT_UNREAL_OPTIONS, DEFAULT_GODOT_OPTIONS,
 } from './export-handlers.js';
 import { validateProject, scanDependencies, type WorldProject } from '@world-forge/schema';
@@ -21,6 +22,23 @@ function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   const kb = bytes / 1024;
   return kb < 1024 ? `${kb.toFixed(1)} KB` : `${(kb / 1024).toFixed(1)} MB`;
+}
+
+/** F-f2433ae8: expand Export History receipt counts into human-readable labels matching Export Contents. */
+export function formatExportReceiptCounts(
+  r: Pick<ExportReceipt, 'zones' | 'entities' | 'items' | 'dialogues' | 'trees' | 'assets'>,
+): string[] {
+  const parts = [
+    `${r.zones} zone${r.zones === 1 ? '' : 's'}`,
+    `${r.entities} ${r.entities === 1 ? 'entity' : 'entities'}`,
+    `${r.items} item${r.items === 1 ? '' : 's'}`,
+    `${r.dialogues} dialogue${r.dialogues === 1 ? '' : 's'}`,
+    `${r.trees} tree${r.trees === 1 ? '' : 's'}`,
+  ];
+  if (r.assets > 0) {
+    parts.push(`${r.assets} asset${r.assets === 1 ? '' : 's'}`);
+  }
+  return parts;
 }
 
 export type TargetReadinessInfo = {
@@ -83,6 +101,9 @@ export function computeTargetReadiness(project: WorldProject, precheckValid: boo
         aiRpgReady = false;
         aiRpgBlockers.push(...probe.errors.map((e) => e.message));
       }
+    } catch (err) {
+      aiRpgReady = false;
+      aiRpgBlockers.push(err instanceof Error ? err.message : String(err));
     } finally {
       console.warn = prevWarn;
     }
@@ -96,7 +117,15 @@ export function computeTargetReadiness(project: WorldProject, precheckValid: boo
 }
 
 /** Per-target readiness banner shared by ExportModal and logic-level tests. */
-export function TargetReadinessSummary({ targetReadiness }: { targetReadiness: TargetReadiness }) {
+export function TargetReadinessSummary({
+  targetReadiness,
+  onOpenDialogueBlocker,
+  onOpenEncounterBlocker,
+}: {
+  targetReadiness: TargetReadiness;
+  onOpenDialogueBlocker?: () => void;
+  onOpenEncounterBlocker?: () => void;
+}) {
   const targets = [
     { label: 'AI RPG', info: targetReadiness.aiRpg },
     { label: 'UE5', info: targetReadiness.unreal },
@@ -120,7 +149,7 @@ export function TargetReadinessSummary({ targetReadiness }: { targetReadiness: T
                 {info.ready ? '\u2713' : '\u2717'}
               </span>
               <span style={{ color: 'var(--wf-text-primary)', fontWeight: 500, minWidth: 52 }}>{label}:</span>
-              <span style={{ color: !info.ready ? 'var(--wf-danger-text)' : info.advisories.length > 0 ? 'var(--wf-warning)' : 'var(--wf-success-text)' }}>
+              <span style={{ color: !info.ready ? 'var(--wf-danger-text)' : info.advisories.length > 0 ? 'var(--wf-warning-text)' : 'var(--wf-success-text)' }}>
                 {!info.ready
                   ? `Not ready (${info.blockers.length} blocker${info.blockers.length !== 1 ? 's' : ''})`
                   : info.advisories.length > 0
@@ -133,11 +162,37 @@ export function TargetReadinessSummary({ targetReadiness }: { targetReadiness: T
                 {info.blockers.map((b, i) => (
                   <div key={i}>{b}</div>
                 ))}
+                {label === 'AI RPG' && (onOpenDialogueBlocker || onOpenEncounterBlocker) && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 4 }}>
+                    {onOpenDialogueBlocker && (
+                      <button
+                        type="button"
+                        data-testid="wf-export-open-dialogue"
+                        onClick={onOpenDialogueBlocker}
+                        style={{ background: 'none', border: 'none', padding: 0, color: 'var(--wf-accent-text)', fontSize: 11, cursor: 'pointer', textDecoration: 'underline' }}
+                      >
+                        Open Dialogue tab
+                      </button>
+                    )}
+                    {onOpenEncounterBlocker && (
+                      <button
+                        type="button"
+                        data-testid="wf-export-open-encounter"
+                        onClick={onOpenEncounterBlocker}
+                        style={{ background: 'none', border: 'none', padding: 0, color: 'var(--wf-accent-text)', fontSize: 11, cursor: 'pointer', textDecoration: 'underline' }}
+                      >
+                        Inspect blocked encounter
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             )}
             {info.advisories.length > 0 && (
               <div style={{ paddingLeft: 18, marginTop: 2, fontSize: 11, color: 'var(--wf-warning-text)' }}>
-                {!info.ready && (
+                {info.ready ? (
+                  <div style={{ fontWeight: 500 }}>Advisories</div>
+                ) : (
                   <div style={{ fontWeight: 500 }}>Advisories once blockers are fixed:</div>
                 )}
                 {info.advisories.map((a, i) => (
@@ -165,6 +220,8 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
   const [bundleExported, setBundleExported] = useState(false);
   const [status, setStatus] = useState<ExportStatus>('idle');
   const exportInFlight = useRef(false);
+  const mountedRef = useRef(true);
+  const activeSessionCancelRef = useRef<(() => void) | null>(null);
   const exporting = status === 'exporting';
   const [errors, setErrors] = useState<string[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -177,6 +234,16 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
   // ED-B-002: manual-download fallback anchor — populated after a successful
   // export so the user can click it if the synthetic download was blocked.
   const [fallback, setFallback] = useState<{ href: string; filename: string } | null>(null);
+  const [bundleFallback, setBundleFallback] = useState<{ href: string; filename: string } | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      activeSessionCancelRef.current?.();
+      activeSessionCancelRef.current = null;
+    };
+  }, []);
 
   // Revoke the fallback URL when it's cleared or the modal unmounts so we
   // don't leak object URLs across sessions.
@@ -188,7 +255,16 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
     };
   }, [fallback]);
 
+  useEffect(() => {
+    return () => {
+      if (bundleFallback?.href) {
+        try { URL.revokeObjectURL(bundleFallback.href); } catch { /* ignore */ }
+      }
+    };
+  }, [bundleFallback]);
+
   const precheck = useMemo(() => validateProject(project), [project]);
+  const aiRpgCheck = useMemo(() => checkAiRpgExportReadiness(project), [project]);
   // Per-target readiness with target-specific advisory counts and AI RPG blockers.
   const targetReadiness = useMemo(
     () => computeTargetReadiness(project, precheck.valid),
@@ -208,32 +284,44 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
 
   const addReceipt = (r: ExportReceipt) => setReceipts((prev) => [r, ...prev.filter((p) => p.target !== r.target)]);
 
-  const runExport = (fn: () => Promise<void>) => {
+  const runExport = (fn: (cb: ExportCallbacks, env: ExportEnv) => Promise<void>) => {
     if (exportInFlight.current) return;
     exportInFlight.current = true;
     setFallback(null);
-    void fn()
+    const session = createScopedExportSession(
+      () => mountedRef.current,
+      { setErrors, setWarnings, setStatus, markExported, setFallback, addReceipt },
+    );
+    activeSessionCancelRef.current = session.cancel;
+    void fn(session.cb, session.env)
       .catch((err) => {
+        if (session.isCancelled()) return;
         setStatus('invalid');
         setErrors([err instanceof Error ? err.message : String(err)]);
       })
-      .finally(() => { exportInFlight.current = false; });
+      .finally(() => {
+        exportInFlight.current = false;
+        if (activeSessionCancelRef.current === session.cancel) {
+          activeSessionCancelRef.current = null;
+        }
+      });
   };
 
   const handleExport = () => {
     if (!precheck.valid || !targetReadiness.aiRpg.ready) return;
-    runExport(() => runEngineExport(project, { setErrors, setWarnings, setStatus, markExported, setFallback, addReceipt }, undefined, aiRpgOpts));
+    runExport((cb, env) => runEngineExport(project, cb, env, aiRpgOpts));
   };
 
   const handleExportUnreal = () => {
-    runExport(() => runUnrealExport(project, { setErrors, setWarnings, setStatus, markExported, setFallback, addReceipt }, undefined, unrealOpts));
+    runExport((cb, env) => runUnrealExport(project, cb, env, unrealOpts));
   };
 
   const handleExportGodot = () => {
-    runExport(() => runGodotExport(project, { setErrors, setWarnings, setStatus, markExported, setFallback, addReceipt }, undefined, godotOpts));
+    runExport((cb, env) => runGodotExport(project, cb, env, godotOpts));
   };
 
-  // F-c28f6fa5: keep the object URL and reuse the ED-B-002 fallback anchor.
+  // F-c28f6fa5: keep the object URL in dedicated bundleFallback state so
+  // engine exports and bundle exports do not overwrite each other's link.
   // A blocked synthetic click must not report "saved" against a revoked URL.
   const handleExportBundle = () => {
     const activeKit = activeKitId ? kits.find((k) => k.id === activeKitId) : undefined;
@@ -247,17 +335,25 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
         : true;
       if (!proceed) return;
     }
-    const bundle = serializeProject(
-      project,
-      activeKit ? { name: activeKit.name, source: activeKit.builtIn ? 'built-in' : activeKit.source } : null,
-    );
-    if (fallback?.href) {
-      try { URL.revokeObjectURL(fallback.href); } catch { /* ignore */ }
+    try {
+      const bundle = serializeProject(
+        project,
+        activeKit ? { name: activeKit.name, source: activeKit.builtIn ? 'built-in' : activeKit.source } : null,
+      );
+      if (bundleFallback?.href) {
+        try { URL.revokeObjectURL(bundleFallback.href); } catch { /* ignore */ }
+      }
+      const filename = projectFilename(project.name);
+      const url = downloadJsonSync(filename, bundle);
+      setBundleFallback(url ? { href: url, filename } : null);
+      setBundleExported(true);
+      setErrors([]);
+    } catch (err) {
+      setBundleExported(false);
+      setBundleFallback(null);
+      const msg = err instanceof Error ? err.message : String(err);
+      setErrors([`Failed to export project bundle: ${msg}`]);
     }
-    const filename = projectFilename(project.name);
-    const url = downloadJsonSync(filename, bundle);
-    if (url) setFallback({ href: url, filename });
-    setBundleExported(true);
   };
 
   // F-001: routing now goes through the single shared navigationForError
@@ -324,9 +420,43 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
 
       {/* 10C: Per-target readiness */}
       {precheck.valid ? (
-        <TargetReadinessSummary targetReadiness={targetReadiness} />
+        <TargetReadinessSummary
+          targetReadiness={targetReadiness}
+          onOpenDialogueBlocker={
+            !targetReadiness.aiRpg.ready && aiRpgCheck.speakerBlockers.length > 0
+              ? () => {
+                  setRightTab('dialogue');
+                  setFocusTarget({
+                    domain: 'dialogue',
+                    subPath: aiRpgCheck.speakerBlockers[0]?.dialogueId,
+                    timestamp: Date.now(),
+                  });
+                  onClose();
+                }
+              : undefined
+          }
+          onOpenEncounterBlocker={
+            !targetReadiness.aiRpg.ready && aiRpgCheck.encounterBlockers.length > 0
+              ? () => {
+                  const anchorId = aiRpgCheck.encounterBlockers[0]?.anchorId;
+                  if (anchorId) {
+                    useEditorStore.getState().selectEncounter(anchorId, false);
+                    setRightTab('map');
+                  } else {
+                    setRightTab('objects');
+                  }
+                  onClose();
+                }
+              : !targetReadiness.aiRpg.ready && aiRpgCheck.speakerBlockers.length === 0
+                ? () => {
+                    setRightTab('objects');
+                    onClose();
+                  }
+                : undefined
+          }
+        />
       ) : (
-        <div style={{ padding: '8px 12px', borderRadius: 4, marginBottom: 12, background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', border: '1px solid var(--wf-warning)', fontSize: 12, color: 'var(--wf-warning)' }}>
+        <div style={{ padding: '8px 12px', borderRadius: 4, marginBottom: 12, background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', border: '1px solid var(--wf-warning)', fontSize: 12, color: 'var(--wf-warning-text)' }}>
           Not ready — {precheck.errors.length} issue{precheck.errors.length !== 1 ? 's' : ''} must be fixed first.
           <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginTop: 4 }}>
             {precheck.errors.slice(0, 3).map((e, i) => (
@@ -357,7 +487,7 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
               Imported from {importSourceFormat === 'export-result' ? 'ExportResult' : importSourceFormat === 'content-pack' ? 'ContentPack' : importSourceFormat === 'project-bundle' ? 'ProjectBundle' : 'WorldProject'}.
               {totalChanges === 0
                 ? <span style={{ color: 'var(--wf-success-text)' }}> No changes since import.</span>
-                : <span> Since import: <span style={{ color: 'var(--wf-accent)' }}>{diff.totalModified} modified</span>, <span style={{ color: 'var(--wf-success-text)' }}>{diff.totalAdded} added</span>, <span style={{ color: 'var(--wf-danger-text)' }}>{diff.totalRemoved} removed</span>.</span>
+                : <span> Since import: <span style={{ color: 'var(--wf-accent-text)' }}>{diff.totalModified} modified</span>, <span style={{ color: 'var(--wf-success-text)' }}>{diff.totalAdded} added</span>, <span style={{ color: 'var(--wf-danger-text)' }}>{diff.totalRemoved} removed</span>.</span>
               }
             </div>
             {totalChanges > 0 && (
@@ -370,7 +500,7 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
               </div>
             )}
             {caveats.length > 0 && (
-              <div style={{ marginTop: 6, fontSize: 11, color: 'var(--wf-warning)' }}>
+              <div style={{ marginTop: 6, fontSize: 11, color: 'var(--wf-warning-text)' }}>
                 Import caveats:
                 {caveats.slice(0, 4).map((c, i) => (
                   <div key={i} style={{ paddingLeft: 8 }}>{'\u2022'} {c}</div>
@@ -437,7 +567,7 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
             </div>
             {/* UE5 Options */}
             <div style={{ marginBottom: 8, borderTop: '1px solid var(--wf-bg-control)', paddingTop: 8 }}>
-              <div style={{ fontWeight: 600, color: 'var(--wf-accent)', marginBottom: 4 }}>Unreal Engine 5</div>
+              <div style={{ fontWeight: 600, color: 'var(--wf-accent-text)', marginBottom: 4 }}>Unreal Engine 5</div>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--wf-text-primary)', marginBottom: 2 }}>
                 <span style={{ minWidth: 90 }}>Tile size (cm):</span>
                 <input
@@ -447,13 +577,13 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
                   style={{ width: 60, background: 'var(--wf-bg-panel)', border: '1px solid var(--wf-border-default)', color: 'var(--wf-text-primary)', borderRadius: 3, padding: '1px 4px' }}
                 />
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--wf-text-primary)', marginBottom: 2 }}>
-                <span style={{ minWidth: 90 }}>Blueprint prefix:</span>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--wf-text-primary)', marginBottom: 2, minWidth: 0 }}>
+                <span style={{ minWidth: 90, flexShrink: 0 }}>Blueprint prefix:</span>
                 <input
                   type="text"
                   value={unrealOpts.blueprintPathPrefix}
                   onChange={(e) => setUnrealOpts({ ...unrealOpts, blueprintPathPrefix: e.target.value })}
-                  style={{ flex: 1, background: 'var(--wf-bg-panel)', border: '1px solid var(--wf-border-default)', color: 'var(--wf-text-primary)', borderRadius: 3, padding: '1px 4px', fontFamily: 'monospace', fontSize: 10 }}
+                  style={{ flex: 1, minWidth: 0, background: 'var(--wf-bg-panel)', border: '1px solid var(--wf-border-default)', color: 'var(--wf-text-primary)', borderRadius: 3, padding: '1px 4px', fontFamily: 'monospace', fontSize: 10 }}
                 />
               </label>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--wf-text-primary)', cursor: 'pointer', marginBottom: 2 }}>
@@ -464,23 +594,23 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
             </div>
             {/* Godot Options */}
             <div style={{ borderTop: '1px solid var(--wf-bg-control)', paddingTop: 8 }}>
-              <div style={{ fontWeight: 600, color: 'var(--wf-accent)', marginBottom: 4 }}>Godot 4</div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--wf-text-primary)', marginBottom: 2 }}>
-                <span style={{ minWidth: 100 }}>Entity prefix:</span>
+              <div style={{ fontWeight: 600, color: 'var(--wf-accent-text)', marginBottom: 4 }}>Godot 4</div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--wf-text-primary)', marginBottom: 2, minWidth: 0 }}>
+                <span style={{ minWidth: 100, flexShrink: 0 }}>Entity prefix:</span>
                 <input
                   type="text"
                   value={godotOpts.entityScenePrefix}
                   onChange={(e) => setGodotOpts({ ...godotOpts, entityScenePrefix: e.target.value })}
-                  style={{ flex: 1, background: 'var(--wf-bg-panel)', border: '1px solid var(--wf-border-default)', color: 'var(--wf-text-primary)', borderRadius: 3, padding: '1px 4px', fontFamily: 'monospace', fontSize: 10 }}
+                  style={{ flex: 1, minWidth: 0, background: 'var(--wf-bg-panel)', border: '1px solid var(--wf-border-default)', color: 'var(--wf-text-primary)', borderRadius: 3, padding: '1px 4px', fontFamily: 'monospace', fontSize: 10 }}
                 />
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--wf-text-primary)', marginBottom: 2 }}>
-                <span style={{ minWidth: 100 }}>Transition prefix:</span>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--wf-text-primary)', marginBottom: 2, minWidth: 0 }}>
+                <span style={{ minWidth: 100, flexShrink: 0 }}>Transition prefix:</span>
                 <input
                   type="text"
                   value={godotOpts.transitionScenePrefix}
                   onChange={(e) => setGodotOpts({ ...godotOpts, transitionScenePrefix: e.target.value })}
-                  style={{ flex: 1, background: 'var(--wf-bg-panel)', border: '1px solid var(--wf-border-default)', color: 'var(--wf-text-primary)', borderRadius: 3, padding: '1px 4px', fontFamily: 'monospace', fontSize: 10 }}
+                  style={{ flex: 1, minWidth: 0, background: 'var(--wf-bg-panel)', border: '1px solid var(--wf-border-default)', color: 'var(--wf-text-primary)', borderRadius: 3, padding: '1px 4px', fontFamily: 'monospace', fontSize: 10 }}
                 />
               </label>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--wf-text-primary)', cursor: 'pointer', marginBottom: 2 }}>
@@ -506,9 +636,9 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
         )}
       </div>
 
-      {/* Pre-export advisories */}
-      {advisories.length > 0 && (
-        <div style={{ padding: '8px 12px', borderRadius: 4, marginBottom: 12, background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', border: '1px solid var(--wf-warning)', fontSize: 11, color: 'var(--wf-warning)' }}>
+      {/* Pre-export advisories (fallback only when TargetReadinessSummary is hidden by validation errors) */}
+      {!precheck.valid && advisories.length > 0 && (
+        <div style={{ padding: '8px 12px', borderRadius: 4, marginBottom: 12, background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', border: '1px solid var(--wf-warning)', fontSize: 11, color: 'var(--wf-warning-text)' }}>
           <div style={{ fontWeight: 600, marginBottom: 4, fontSize: 12 }}>Advisories</div>
           {advisories.map((a, i) => (
             <div key={i} style={{ padding: '1px 0' }}>{'\u26A0'} {a}</div>
@@ -517,22 +647,23 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
       )}
 
       {/* Action buttons */}
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }} aria-busy={exporting || undefined}>
-        <button onClick={handleValidate} style={buttonBase} disabled={exporting}>Validate</button>
-        <button onClick={handleExport} style={{
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }} aria-busy={exporting || undefined}>
+        <button type="button" onClick={handleValidate} style={buttonBase} disabled={exporting}>Validate</button>
+        <button type="button" onClick={handleExport} style={{
           ...buttonBase,
           background: aiRpgCanExport ? 'var(--wf-success)' : 'var(--wf-bg-control)',
-          color: aiRpgCanExport ? '#fff' : 'var(--wf-text-hint)',
+          color: aiRpgCanExport ? 'var(--wf-on-success)' : 'var(--wf-text-muted)',
           cursor: aiRpgCanExport ? 'pointer' : 'not-allowed',
           opacity: aiRpgCanExport ? 1 : 0.6,
         }} disabled={!precheck.valid || !targetReadiness.aiRpg.ready || exporting}>{exporting ? 'Exporting…' : 'Export JSON'}</button>
         <button
+          type="button"
           onClick={handleExportUnreal}
           title="Export a 2.5D-aware Unreal Engine 5 content pack"
           style={{
             ...buttonBase,
             background: precheck.valid && !exporting ? 'var(--wf-accent)' : 'var(--wf-bg-control)',
-            color: precheck.valid && !exporting ? '#fff' : 'var(--wf-text-hint)',
+            color: precheck.valid && !exporting ? 'var(--wf-on-accent)' : 'var(--wf-text-muted)',
             cursor: precheck.valid && !exporting ? 'pointer' : 'not-allowed',
             opacity: precheck.valid && !exporting ? 1 : 0.6,
           }}
@@ -541,12 +672,13 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
           {exporting ? 'Exporting…' : 'Export Unreal Engine 5'}
         </button>
         <button
+          type="button"
           onClick={handleExportGodot}
           title="Export a Godot 4 content pack with .tscn scenes"
           style={{
             ...buttonBase,
             background: precheck.valid && !exporting ? 'var(--wf-accent)' : 'var(--wf-bg-control)',
-            color: precheck.valid && !exporting ? '#fff' : 'var(--wf-text-hint)',
+            color: precheck.valid && !exporting ? 'var(--wf-on-accent)' : 'var(--wf-text-muted)',
             cursor: precheck.valid && !exporting ? 'pointer' : 'not-allowed',
             opacity: precheck.valid && !exporting ? 1 : 0.6,
           }}
@@ -555,12 +687,12 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
           {exporting ? 'Exporting…' : 'Export Godot 4'}
         </button>
         {!precheck.valid && precheck.errors.length > 0 && (
-          <button onClick={handleGoToFirstIssue} style={buttonAccent}>Fix first issue</button>
+          <button type="button" onClick={handleGoToFirstIssue} style={buttonAccent}>Fix first issue</button>
         )}
-        <button onClick={onClose} style={buttonBase}>Close</button>
+        <button type="button" onClick={onClose} style={buttonBase}>Close</button>
       </div>
 
-      {status === 'exporting' && <div style={{ color: 'var(--wf-accent)', fontSize: 13 }} role="status">Exporting…</div>}
+      {status === 'exporting' && <div style={{ color: 'var(--wf-accent-text)', fontSize: 13 }} role="status">Exporting…</div>}
       {status === 'valid' && <div style={{ color: 'var(--wf-success-text)', fontSize: 13 }}>Validation passed!</div>}
       {(status === 'exported' || fallback) && (
         <div style={{ color: 'var(--wf-success-text)', fontSize: 13 }}>
@@ -574,7 +706,7 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
                 href={fallback.href}
                 download={fallback.filename}
                 data-testid="wf-export-fallback-link"
-                style={{ color: 'var(--wf-accent)', textDecoration: 'underline' }}
+                style={{ color: 'var(--wf-accent-text)', textDecoration: 'underline', overflowWrap: 'anywhere' }}
               >
                 click here to save {fallback.filename}
               </a>
@@ -596,17 +728,12 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
                 </span>
                 <span style={{ fontSize: 10 }}>{formatSize(r.sizeEstimate)}</span>
               </div>
-              <div style={{ fontFamily: 'monospace', fontSize: 10, color: 'var(--wf-accent)', marginBottom: 2 }}>{r.filename}</div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <span>{r.zones}z</span>
-                <span>{r.entities}e</span>
-                <span>{r.items}i</span>
-                <span>{r.dialogues}d</span>
-                <span>{r.trees}t</span>
-                {r.assets > 0 && <span>{r.assets}a</span>}
-                {r.warnings > 0 && <span style={{ color: 'var(--wf-warning)' }}>{r.warnings} warning{r.warnings !== 1 ? 's' : ''}</span>}
-                <span style={{ color: r.fidelity === 'preserved' ? 'var(--wf-success-text)' : r.fidelity === 'approximated' ? 'var(--wf-warning)' : 'var(--wf-danger-text)' }}>
-                  {r.fidelity}
+              <div style={{ fontFamily: 'monospace', fontSize: 10, color: 'var(--wf-accent-text)', marginBottom: 2, overflowWrap: 'anywhere' }}>{r.filename}</div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                <span>{formatExportReceiptCounts(r).join(' \u00B7 ')}</span>
+                {r.warnings > 0 && <span style={{ color: 'var(--wf-warning-text)' }}>{'\u00B7'} {r.warnings} warning{r.warnings !== 1 ? 's' : ''}</span>}
+                <span style={{ color: r.fidelity === 'preserved' ? 'var(--wf-success-text)' : r.fidelity === 'approximated' ? 'var(--wf-warning-text)' : 'var(--wf-danger-text)' }}>
+                  {'\u00B7'} {r.fidelity}
                 </span>
               </div>
             </div>
@@ -623,8 +750,8 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
 
       {warnings.length > 0 && (
         <div style={{ marginTop: 8 }}>
-          <div style={{ color: 'var(--wf-warning)', fontSize: 12, fontWeight: 'bold' }}>Warnings:</div>
-          {warnings.map((w, i) => <div key={i} style={{ color: 'var(--wf-warning)', fontSize: 11, padding: '2px 0' }}>{w}</div>)}
+          <div style={{ color: 'var(--wf-warning-text)', fontSize: 12, fontWeight: 'bold' }}>Warnings:</div>
+          {warnings.map((w, i) => <div key={i} style={{ color: 'var(--wf-warning-text)', fontSize: 11, padding: '2px 0' }}>{w}</div>)}
         </div>
       )}
 
@@ -632,10 +759,10 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
       <div style={{ borderTop: '1px solid var(--wf-border-default)', marginTop: 16, paddingTop: 12 }}>
         <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--wf-text-primary)', marginBottom: 4 }}>Export Project Bundle</div>
         <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 8 }}>
-          Save a portable <code style={{ color: 'var(--wf-accent)' }}>.wfproject.json</code> file that can be imported in another World Forge instance. Includes all project data and provenance metadata.
+          Save a portable <code style={{ color: 'var(--wf-accent-text)' }}>.wfproject.json</code> file that can be imported in another World Forge instance. Includes all project data and provenance metadata.
         </div>
         {projectBundleSource === 'imported' && (
-          <div style={{ fontSize: 11, color: 'var(--wf-accent)', marginBottom: 8 }}>
+          <div style={{ fontSize: 11, color: 'var(--wf-accent-text)', marginBottom: 8 }}>
             This project was imported from a project bundle.
           </div>
         )}
@@ -643,25 +770,31 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
           const depReport = scanDependencies(project);
           const broken = depReport.summary.broken + depReport.summary.mismatched;
           if (broken > 0) return (
-            <div
+            <button
+              type="button"
               onClick={() => { setRightTab('deps'); onClose(); }}
-              style={{ fontSize: 11, color: 'var(--wf-warning)', marginBottom: 8, cursor: 'pointer' }}
+              style={{
+                background: 'transparent', border: 'none', padding: 0, textAlign: 'left',
+                fontSize: 11, color: 'var(--wf-warning-text)', marginBottom: 8, cursor: 'pointer',
+                textDecoration: 'underline', display: 'block',
+              }}
             >
               This project has {broken} broken reference{broken !== 1 ? 's' : ''}. Open Deps tab to repair before exporting.
-            </div>
+            </button>
           );
           return null;
         })()}
-        <button onClick={handleExportBundle} style={{ ...buttonBase, background: activeTabBg, color: '#fff' }}>
+        <button type="button" onClick={handleExportBundle} style={{ ...buttonBase, background: activeTabBg, color: 'var(--wf-on-accent)' }}>
           Export Project Bundle
         </button>
-        {bundleExported && fallback && (
+        {bundleExported && bundleFallback && (
           <a
-            href={fallback.href}
-            download={fallback.filename}
-            style={{ color: 'var(--wf-accent)', fontSize: 12, marginLeft: 8, textDecoration: 'underline' }}
+            href={bundleFallback.href}
+            download={bundleFallback.filename}
+            data-testid="wf-bundle-fallback-link"
+            style={{ color: 'var(--wf-accent-text)', fontSize: 12, marginLeft: 8, textDecoration: 'underline', overflowWrap: 'anywhere' }}
           >
-            If nothing appears, click here
+            If nothing appears, click here to save {bundleFallback.filename}
           </a>
         )}
         {/* FT-018: Multi-user documentation hint */}

@@ -17,3 +17,65 @@ export function resolveCssColor(value: string, fallback: string): string {
   const innerFallback = (m[2] ?? fallback).trim();
   return readCssVar(m[1], innerFallback);
 }
+
+const NAMED_CSS_RGB: Record<string, [number, number, number]> = {
+  black: [0, 0, 0], white: [255, 255, 255], red: [255, 0, 0], green: [0, 128, 0],
+  blue: [0, 0, 255], yellow: [255, 255, 0], cyan: [0, 255, 255], aqua: [0, 255, 255],
+  magenta: [255, 0, 255], fuchsia: [255, 0, 255], gray: [128, 128, 128], grey: [128, 128, 128],
+  silver: [192, 192, 192], maroon: [128, 0, 0], olive: [128, 128, 0], lime: [0, 255, 0],
+  teal: [0, 128, 128], navy: [0, 0, 128], purple: [128, 0, 128], orange: [255, 165, 0],
+  gold: [255, 215, 0], pink: [255, 192, 203], brown: [165, 42, 42], transparent: [0, 0, 0],
+};
+
+function parseHexRgb(hex: string): [number, number, number] | null {
+  if (!hex.startsWith('#')) return null;
+  const h = hex.slice(1);
+  if (/^[0-9a-fA-F]{3,4}$/.test(h)) {
+    return [
+      parseInt(h[0] + h[0], 16),
+      parseInt(h[1] + h[1], 16),
+      parseInt(h[2] + h[2], 16),
+    ];
+  }
+  if (/^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(h)) {
+    return [
+      parseInt(h.slice(0, 2), 16),
+      parseInt(h.slice(2, 4), 16),
+      parseInt(h.slice(4, 6), 16),
+    ];
+  }
+  return null;
+}
+
+/** Convert a CSS color (#RGB, #RRGGBB, rgb/rgba, named, or var(--token)) to `rgba(r,g,b,alpha)` without NaN. */
+export function colorToRgba(color: string | undefined, alpha: number, fallbackHex = '#888888'): string {
+  const safeAlpha = Number.isFinite(alpha) ? Math.max(0, Math.min(1, alpha)) : 0;
+  let resolved = resolveCssColor(color ?? fallbackHex, fallbackHex).trim();
+  let rgb = parseHexRgb(resolved);
+  if (!rgb) {
+    const rgbMatch = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i.exec(resolved);
+    if (rgbMatch) {
+      const r = Number(rgbMatch[1]);
+      const g = Number(rgbMatch[2]);
+      const b = Number(rgbMatch[3]);
+      if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) rgb = [r, g, b];
+    }
+  }
+  if (!rgb && typeof document !== 'undefined') {
+    try {
+      const probe = document.createElement('canvas').getContext('2d');
+      if (probe) {
+        probe.fillStyle = '#010203';
+        probe.fillStyle = resolved;
+        if (probe.fillStyle !== '#010203' || resolved.toLowerCase() === '#010203') {
+          resolved = probe.fillStyle;
+          rgb = parseHexRgb(resolved);
+        }
+      }
+    } catch { /* ignore */ }
+  }
+  if (!rgb) {
+    rgb = NAMED_CSS_RGB[resolved.toLowerCase()] ?? parseHexRgb(fallbackHex) ?? [136, 136, 136];
+  }
+  return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${safeAlpha})`;
+}

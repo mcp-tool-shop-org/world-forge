@@ -13,6 +13,8 @@ import { usePresetStore } from '../presets/preset-store.js';
 import { applyPresetFromSelection, savePresetFromSelection } from '../preset-actions.js';
 import { saveProjectFile } from '../save-project.js';
 import { pushToast } from '../ui/Toast.js';
+import { getCanvasSize } from '../frame-helpers.js';
+import { centerOnZone } from '../viewport.js';
 import type { ExecuteStores } from '../speed-panel-execute.js';
 import type { HotkeyContext } from '../command-registry.js';
 import type { StepExecutionStores } from '../speed-panel-steps.js';
@@ -50,6 +52,7 @@ export function productionExecuteStores(): ExecuteStores {
     updateProject: project.updateProject,
     regionPresets: usePresetStore.getState().regionPresets,
     encounterPresets: usePresetStore.getState().encounterPresets,
+    hasExported: editor.hasExported,
   };
 }
 
@@ -98,6 +101,9 @@ export function productionHotkeyContext(onSave?: () => void): HotkeyContext {
     showLandmarks: editor.showLandmarks,
     showSpawns: editor.showSpawns,
     showTown: editor.showTown,
+    showProps: editor.showProps,
+    showTiles: editor.showTiles,
+    hiddenIds: editor.hiddenIds,
     activeModal: useModalStore.getState().activeModal,
     showSearch: editor.showSearch,
     clearSelection: editor.clearSelection,
@@ -120,6 +126,17 @@ export function productionHotkeyContext(onSave?: () => void): HotkeyContext {
     showSpeedPanel: editor.showSpeedPanel,
     closeSpeedPanel: editor.closeSpeedPanel,
     setConnectionStart: editor.setConnectionStart,
+    focusZone: (zoneId: string) => {
+      const ed = useEditorStore.getState();
+      const ps = useProjectStore.getState();
+      const zone = ps.project.zones.find((z) => z.id === zoneId);
+      if (!zone) return;
+      ed.selectZone(zoneId, false);
+      const size = typeof document !== 'undefined' ? getCanvasSize() : null;
+      const cw = size?.cw ?? 800;
+      const ch = size?.ch ?? 600;
+      ed.setViewport(centerOnZone(zone, ps.project.map.tileSize, cw, ch));
+    },
     save: onSave ?? (() => {
       const p = useProjectStore.getState();
       void saveProjectFile(p.project, { markClean: p.markClean, toast: pushToast });

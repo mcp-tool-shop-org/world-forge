@@ -965,6 +965,8 @@ describe('Speed Panel Quick Fix Row & Problem Attribution', () => {
       'wf-sp-opt-cat-Inspect-0-select-all',
       'wf-sp-opt-cat-Inspect-1-escape',
       'wf-sp-opt-cat-Inspect-2-open-details',
+      'wf-sp-opt-cat-Inspect-3-cycle-zone-prev',
+      'wf-sp-opt-cat-Inspect-4-cycle-zone-next',
       'wf-sp-opt-cat-View-0-search',
       'wf-sp-opt-cat-View-1-tool-select',
       'wf-sp-opt-cat-View-2-tool-zone',

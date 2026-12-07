@@ -1,6 +1,7 @@
 // convert-player-template.ts — WorldProject player template → engine player setup
 
 import type { WorldProject } from '@world-forge/schema';
+import { sortRecord } from './json-clone.js';
 
 /** Exported player template for the engine to use at character creation. */
 export type ExportedPlayerTemplate = {
@@ -54,12 +55,12 @@ export function convertPlayerTemplate(
     name: pt.name,
     defaultArchetypeId: pt.defaultArchetypeId,
     defaultBackgroundId: pt.defaultBackgroundId,
-    baseStats: { ...pt.baseStats },
-    baseResources: { ...pt.baseResources },
+    baseStats: sortRecord(pt.baseStats),
+    baseResources: sortRecord(pt.baseResources),
     startingInventory: [...pt.startingInventory],
-    startingEquipment: { ...pt.startingEquipment },
+    startingEquipment: sortRecord(pt.startingEquipment),
     spawnPointId: pt.spawnPointId,
     tags: [...pt.tags],
-    custom: { ...pt.custom },
+    custom: sortRecord(pt.custom),
   };
 }

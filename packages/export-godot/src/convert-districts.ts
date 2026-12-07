@@ -7,6 +7,7 @@
 
 import type { WorldProject, District } from '@world-forge/schema';
 import type { FidelityEntry } from './fidelity.js';
+import { uniqueResourcePath } from './node-naming.js';
 
 export interface GodotDistrictResource {
     /** Resource path: res://world_data/districts/<id>.tres */
@@ -35,13 +36,18 @@ export interface ConvertDistrictsResult {
 
 export function convertDistricts(project: WorldProject): ConvertDistrictsResult {
     const fidelity: FidelityEntry[] = [];
-    const districts = project.districts.map((d) => convertDistrict(d, fidelity));
+    const seenResourcePaths = new Set<string>();
+    const districts = project.districts.map((d) => convertDistrict(d, fidelity, seenResourcePaths));
     return { districts, fidelity };
 }
 
-function convertDistrict(d: District, _fidelity: FidelityEntry[]): GodotDistrictResource {
+function convertDistrict(
+    d: District,
+    _fidelity: FidelityEntry[],
+    seenResourcePaths: Set<string>,
+): GodotDistrictResource {
     return {
-        resourcePath: `res://world_data/districts/${d.id}.tres`,
+        resourcePath: uniqueResourcePath(seenResourcePaths, 'res://world_data/districts', d.id, 'district'),
         id: d.id,
         displayName: d.name,
         zoneIds: d.zoneIds.slice(),

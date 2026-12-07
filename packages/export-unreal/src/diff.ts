@@ -13,12 +13,23 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { UnrealPackMeta } from './export.js';
+import { UNREAL_PACK_FORMAT_VERSION, type UnrealContentPack, type UnrealPackMeta } from './export.js';
+import { compareSemVer, parseSemVer, migrateUnrealPack, isMigrationError } from './migrations.js';
 
 export interface CategoryDiff {
   added: string[];
   removed: string[];
   changed: string[];
+}
+
+export interface FormatCompatibility {
+  compatible: boolean;
+  sameMajor: boolean;
+  relation: 'identical' | 'upgrade' | 'downgrade' | 'major-mismatch' | 'malformed';
+  prevSupported: boolean;
+  nextSupported: boolean;
+  migrationSteps?: Array<{ from: string; to: string }>;
+  warning?: string;
 }
 
 export interface PackDiff {
@@ -29,7 +40,9 @@ export interface PackDiff {
   actors: CategoryDiff;
   parallax: CategoryDiff;
   transitions: CategoryDiff;
+  spawns: CategoryDiff;
   formatVersion: { prev: string; next: string; changed: boolean };
+  formatCompatibility: FormatCompatibility;
   signature: { prev: boolean; next: boolean; changed: boolean };
 }
 
@@ -38,9 +51,13 @@ export interface DiffError {
   hint?: string;
 }
 
+function stripUtf8Bom(raw: string): string {
+  return raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw;
+}
+
 async function readJson<T>(path: string): Promise<T> {
   const raw = await readFile(path, 'utf-8');
-  return JSON.parse(raw) as T;
+  return JSON.parse(stripUtf8Bom(raw)) as T;
 }
 
 async function readDirSafe(dir: string): Promise<Record<string, string>> {
@@ -52,8 +69,11 @@ async function readDirSafe(dir: string): Promise<Record<string, string>> {
       const full = join(dir, entry.name);
       try {
         const raw = await readFile(full, 'utf-8');
-        const parsed = JSON.parse(raw) as { Id?: string };
-        const id = typeof parsed.Id === 'string' ? parsed.Id : entry.name.replace(/\.json$/, '');
+        const parsed = JSON.parse(stripUtf8Bom(raw)) as { Id?: string } | null;
+        const id =
+          parsed !== null && typeof parsed === 'object' && typeof parsed.Id === 'string'
+            ? parsed.Id
+            : entry.name.replace(/\.json$/, '');
         // Canonicalize for change-detection: sorted-key JSON.
         out[id] = canonicalStringify(parsed);
       } catch {
@@ -108,13 +128,13 @@ function categoryDiff(prev: Record<string, string>, next: Record<string, string>
 async function collectActors(dir: string): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   try {
-    const manifest = await readJson<{ All?: Array<{ ActorId?: string } & Record<string, unknown>> }>(
+    const manifest = await readJson<{ All?: unknown[] } | null>(
       join(dir, 'actors', 'manifest.json'),
     );
-    if (Array.isArray(manifest.All)) {
+    if (manifest && typeof manifest === 'object' && Array.isArray(manifest.All)) {
       for (const actor of manifest.All) {
-        if (typeof actor.ActorId === 'string') {
-          out[actor.ActorId] = canonicalStringify(actor);
+        if (actor !== null && typeof actor === 'object' && typeof (actor as { ActorId?: unknown }).ActorId === 'string') {
+          out[(actor as { ActorId: string }).ActorId] = canonicalStringify(actor);
         }
       }
     }
@@ -127,13 +147,19 @@ async function collectActors(dir: string): Promise<Record<string, string>> {
 async function collectParallax(dir: string): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   try {
-    const manifest = await readJson<{ Actors?: Array<{ ZoneId?: string; LayerId?: string } & Record<string, unknown>> }>(
+    const manifest = await readJson<{ Actors?: unknown[] } | null>(
       join(dir, 'actors', 'parallax-manifest.json'),
     );
-    if (Array.isArray(manifest.Actors)) {
+    if (manifest && typeof manifest === 'object' && Array.isArray(manifest.Actors)) {
       for (const actor of manifest.Actors) {
-        if (typeof actor.ZoneId === 'string' && typeof actor.LayerId === 'string') {
-          out[`${actor.ZoneId}+${actor.LayerId}`] = canonicalStringify(actor);
+        if (
+          actor !== null &&
+          typeof actor === 'object' &&
+          typeof (actor as { ZoneId?: unknown }).ZoneId === 'string' &&
+          typeof (actor as { LayerId?: unknown }).LayerId === 'string'
+        ) {
+          const rec = actor as { ZoneId: string; LayerId: string };
+          out[`${rec.ZoneId}+${rec.LayerId}`] = canonicalStringify(actor);
         }
       }
     }
@@ -146,18 +172,37 @@ async function collectParallax(dir: string): Promise<Record<string, string>> {
 async function collectTransitions(dir: string): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   try {
-    const list = await readJson<Array<{ Id?: string } & Record<string, unknown>>>(
+    const list = await readJson<unknown[]>(
       join(dir, 'actors', 'transitions.json'),
     );
     if (Array.isArray(list)) {
       for (const t of list) {
-        if (typeof t.Id === 'string') {
-          out[t.Id] = canonicalStringify(t);
+        if (t !== null && typeof t === 'object' && typeof (t as { Id?: unknown }).Id === 'string') {
+          out[(t as { Id: string }).Id] = canonicalStringify(t);
         }
       }
     }
   } catch {
     // Missing actors/transitions.json → no transition diff entries.
+  }
+  return out;
+}
+
+async function collectSpawns(dir: string): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  try {
+    const list = await readJson<unknown[]>(
+      join(dir, 'actors', 'spawns.json'),
+    );
+    if (Array.isArray(list)) {
+      for (const s of list) {
+        if (s !== null && typeof s === 'object' && typeof (s as { Id?: unknown }).Id === 'string') {
+          out[(s as { Id: string }).Id] = canonicalStringify(s);
+        }
+      }
+    }
+  } catch {
+    // Missing actors/spawns.json (pre-1.3 pack) → no spawn diff entries.
   }
   return out;
 }
@@ -174,12 +219,24 @@ export async function diffPacks(prevDir: string, newDir: string): Promise<PackDi
       hint: `Check that ${prevDir} is a pack directory (contains pack.json).`,
     };
   }
+  if (!prevMeta || typeof prevMeta !== 'object' || Array.isArray(prevMeta)) {
+    return {
+      error: `pack.json at ${prevDir} is not a JSON object — is this a world-forge Unreal pack?`,
+      hint: `Re-export ${prevDir} from the editor or CLI to regenerate a well-formed pack.`,
+    };
+  }
   try {
     nextMeta = await readJson<UnrealPackMeta>(join(newDir, 'pack.json'));
   } catch (err) {
     return {
       error: `Cannot read pack.json at ${newDir}: ${err instanceof Error ? err.message : String(err)}`,
       hint: `Check that ${newDir} is a pack directory (contains pack.json).`,
+    };
+  }
+  if (!nextMeta || typeof nextMeta !== 'object' || Array.isArray(nextMeta)) {
+    return {
+      error: `pack.json at ${newDir} is not a JSON object — is this a world-forge Unreal pack?`,
+      hint: `Re-export ${newDir} from the editor or CLI to regenerate a well-formed pack.`,
     };
   }
 
@@ -203,11 +260,16 @@ export async function diffPacks(prevDir: string, newDir: string): Promise<PackDi
     collectTransitions(prevDir),
     collectTransitions(newDir),
   ]);
+  const [prevSpawns, nextSpawns] = await Promise.all([
+    collectSpawns(prevDir),
+    collectSpawns(newDir),
+  ]);
 
   const prevFmt = prevMeta.FormatVersion;
   const nextFmt = nextMeta.FormatVersion;
   const prevSigned = !!prevMeta.Signature;
   const nextSigned = !!nextMeta.Signature;
+  const formatCompatibility = evaluateFormatCompatibility(prevMeta, nextMeta);
 
   return {
     prevDir,
@@ -217,8 +279,115 @@ export async function diffPacks(prevDir: string, newDir: string): Promise<PackDi
     actors: categoryDiff(prevActors, nextActors),
     parallax: categoryDiff(prevParallax, nextParallax),
     transitions: categoryDiff(prevTransitions, nextTransitions),
+    spawns: categoryDiff(prevSpawns, nextSpawns),
     formatVersion: { prev: prevFmt, next: nextFmt, changed: prevFmt !== nextFmt },
+    formatCompatibility,
     signature: { prev: prevSigned, next: nextSigned, changed: prevSigned !== nextSigned },
+  };
+}
+
+function minimalEnvelopeForDiff(meta: UnrealPackMeta): UnrealContentPack {
+  return {
+    Meta: meta,
+    Zones: [],
+    Districts: [],
+    Actors: { ByZone: {}, All: [], Dropped: [], Incomplete: false },
+    Connections: [],
+    WorldPartition: {
+      CellSizeCm: 12800,
+      CellsX: 1,
+      CellsY: 1,
+      ExtentCm: { WidthCm: 100, DepthCm: 100 },
+      SourceMode: 'dungeon',
+      TileSizeCm: meta.TileSizeCm ?? 100,
+    },
+    Parallax: { Actors: [] },
+    Transitions: [],
+    Strata: { Strata: [], Links: [] },
+    Tiles: { Layers: [], CollisionBoxes: [], HismClusters: [] },
+    Props: { Actors: [], CollisionBoxes: [] },
+    Hazards: { Volumes: [], Definitions: [] },
+    Spawns: [],
+  };
+}
+
+function evaluateFormatCompatibility(prevMeta: UnrealPackMeta, nextMeta: UnrealPackMeta): FormatCompatibility {
+  const prevFmt = prevMeta.FormatVersion;
+  const nextFmt = nextMeta.FormatVersion;
+  const prevSem = parseSemVer(prevFmt);
+  const nextSem = parseSemVer(nextFmt);
+
+  const prevCheck = migrateUnrealPack(minimalEnvelopeForDiff(prevMeta), UNREAL_PACK_FORMAT_VERSION);
+  const nextCheck = migrateUnrealPack(minimalEnvelopeForDiff(nextMeta), UNREAL_PACK_FORMAT_VERSION);
+  const prevSupported = !isMigrationError(prevCheck);
+  const nextSupported = !isMigrationError(nextCheck);
+
+  if (!prevSem || !nextSem) {
+    return {
+      compatible: false,
+      sameMajor: false,
+      relation: 'malformed',
+      prevSupported,
+      nextSupported,
+      warning: `Malformed FormatVersion detected (prev="${String(prevFmt)}", next="${String(nextFmt)}").`,
+    };
+  }
+
+  const cmp = compareSemVer(prevSem, nextSem);
+  if (!cmp.sameMajor) {
+    return {
+      compatible: false,
+      sameMajor: false,
+      relation: 'major-mismatch',
+      prevSupported,
+      nextSupported,
+      warning: `Incompatible major FormatVersion change: ${prevFmt} -> ${nextFmt} (cross-major packs cannot be compared or migrated safely).`,
+    };
+  }
+
+  const unsupportedNotes: string[] = [];
+  if (!prevSupported) unsupportedNotes.push(`prev ${prevFmt} is an unsupported major`);
+  if (!nextSupported) unsupportedNotes.push(`next ${nextFmt} is an unsupported major`);
+
+  if (cmp.cmp === 0) {
+    return {
+      compatible: prevSupported && nextSupported,
+      sameMajor: true,
+      relation: 'identical',
+      prevSupported,
+      nextSupported,
+      ...(unsupportedNotes.length > 0
+        ? { warning: `Unsupported major FormatVersion (${unsupportedNotes.join('; ')}; loader supports ${UNREAL_PACK_FORMAT_VERSION}).` }
+        : {}),
+    };
+  }
+
+  if (cmp.cmp < 0) {
+    const crossMig = migrateUnrealPack(minimalEnvelopeForDiff(prevMeta), nextFmt);
+    const migrationSteps = !isMigrationError(crossMig) ? crossMig.appliedSteps : undefined;
+    return {
+      compatible: prevSupported && nextSupported,
+      sameMajor: true,
+      relation: 'upgrade',
+      prevSupported,
+      nextSupported,
+      ...(migrationSteps && migrationSteps.length > 0 ? { migrationSteps } : {}),
+      ...(unsupportedNotes.length > 0
+        ? { warning: `Unsupported major FormatVersion (${unsupportedNotes.join('; ')}; loader supports ${UNREAL_PACK_FORMAT_VERSION}).` }
+        : {}),
+    };
+  }
+
+  return {
+    compatible: prevSupported && nextSupported,
+    sameMajor: true,
+    relation: 'downgrade',
+    prevSupported,
+    nextSupported,
+    warning:
+      unsupportedNotes.length > 0
+        ? `Incompatible FormatVersion downgrade ${prevFmt} -> ${nextFmt} (${unsupportedNotes.join('; ')}).`
+        : `FormatVersion downgraded from ${prevFmt} to ${nextFmt} — newer fields may be absent in target pack.`,
   };
 }
 
@@ -239,11 +408,23 @@ export function formatDiff(diff: PackDiff, detailed = false): string {
   if (detailed) lines.push(...detailLines(diff.parallax));
   lines.push(categoryLine('Transitions:', diff.transitions));
   if (detailed) lines.push(...detailLines(diff.transitions));
+  lines.push(categoryLine('Spawns:', diff.spawns));
+  if (detailed) lines.push(...detailLines(diff.spawns));
 
   if (diff.formatVersion.changed) {
     lines.push(`FormatVersion: ${diff.formatVersion.prev} -> ${diff.formatVersion.next}`);
   } else {
     lines.push(`FormatVersion: ${diff.formatVersion.next} (unchanged)`);
+  }
+  if (diff.formatCompatibility.migrationSteps && diff.formatCompatibility.migrationSteps.length > 0) {
+    const chain = [
+      diff.formatCompatibility.migrationSteps[0].from,
+      ...diff.formatCompatibility.migrationSteps.map((s) => s.to),
+    ].join(' -> ');
+    lines.push(`FormatMigration: ${chain}`);
+  }
+  if (diff.formatCompatibility.warning) {
+    lines.push(`FormatWarning: ${diff.formatCompatibility.warning}`);
   }
 
   if (diff.signature.changed) {

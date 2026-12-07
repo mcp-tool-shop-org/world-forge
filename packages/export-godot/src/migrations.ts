@@ -105,6 +105,22 @@ export function migrateGodotPack(
     pack: GodotContentPack,
     targetVersion: string = GODOT_PACK_FORMAT_VERSION,
 ): MigrationResult | MigrationError {
+    if (
+        !pack
+        || typeof pack !== 'object'
+        || Array.isArray(pack)
+        || !pack.meta
+        || typeof pack.meta !== 'object'
+        || Array.isArray(pack.meta)
+    ) {
+        return {
+            code: 'MALFORMED_VERSION',
+            fromVersion: String((pack as { meta?: { formatVersion?: unknown } } | null | undefined)?.meta?.formatVersion),
+            toVersion: String(targetVersion),
+            message: 'Pack metadata is missing or not an object.',
+        };
+    }
+
     const target = parseSemVer(targetVersion);
     if (!target) {
         return {

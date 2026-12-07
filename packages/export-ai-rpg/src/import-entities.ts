@@ -6,23 +6,33 @@ import type { EntityBlueprint } from '@ai-rpg-engine/content-schema';
 import type { FidelityEntry } from './fidelity.js';
 import type { ExportedPlacement } from './convert-placements.js';
 
-/** Tags injected by role during export — must be stripped on import to avoid accumulation. */
-const ROLE_INJECTED_TAGS: ReadonlySet<string> = new Set([
-  'hostile', 'boss', 'elite', 'merchant', 'trader',
-  'quest-giver', 'recruitable', 'companion',
-]);
+/** Tags injected per authored role during export — only tags injected by the resolved role are stripped on import. */
+const ROLE_INJECTED_TAGS_BY_ROLE: Record<EntityRole, ReadonlySet<string>> = {
+  'npc': new Set(),
+  'enemy': new Set(['hostile']),
+  'merchant': new Set(['merchant', 'trader']),
+  'quest-giver': new Set(['quest-giver']),
+  'companion': new Set(['recruitable', 'companion']),
+  'boss': new Set(['hostile', 'boss', 'elite']),
+};
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
 
 /**
  * Reverse-map engine type + tags → author EntityRole.
- * Priority: boss > companion > merchant > quest-giver > npc > enemy
+ * F-7c0e49af: Check `type === 'enemy'` before NPC-only role tags so an authored
+ * enemy carrying a tag like `'trader'` does not flip to `role: 'merchant'`.
  */
 function reverseRole(type: string, tags: string[]): EntityRole {
   const tagSet = new Set(tags);
-  if (type === 'enemy' && tagSet.has('boss')) return 'boss';
+  if (type === 'enemy') {
+    return tagSet.has('boss') ? 'boss' : 'enemy';
+  }
   if (tagSet.has('companion') || tagSet.has('recruitable')) return 'companion';
   if (tagSet.has('merchant') || tagSet.has('trader')) return 'merchant';
   if (tagSet.has('quest-giver')) return 'quest-giver';
-  if (type === 'enemy') return 'enemy';
   return 'npc';
 }
 
@@ -42,10 +52,75 @@ export function importEntities(
   const warnings: string[] = [];
   const fidelity: FidelityEntry[] = [];
   const placementResults: EntityPlacement[] = [];
-  const placementsById = new Map((placements ?? []).map((p) => [p.entityId, p]));
+
+  const validEntities: EntityBlueprint[] = [];
+  const rawEntities = Array.isArray(engineEntities) ? engineEntities : [];
+  for (let i = 0; i < rawEntities.length; i++) {
+    const entry = rawEntities[i];
+    if (isPlainObject(entry)) {
+      validEntities.push(entry as EntityBlueprint);
+    } else {
+      fidelity.push({
+        level: 'dropped',
+        domain: 'entities',
+        severity: 'warning',
+        fieldPath: `entities[${i}]`,
+        message: `Malformed non-object entry at entities[${i}] dropped on import.`,
+        reason: 'malformed-entry-dropped',
+      });
+    }
+  }
+
+  const knownEntityIds = new Set<string>();
+  const blueprintCountById = new Map<string, number>();
+  for (const eb of validEntities) {
+    const id = typeof eb.id === 'string' ? eb.id : eb.id !== undefined && eb.id !== null ? String(eb.id) : '';
+    knownEntityIds.add(id);
+    blueprintCountById.set(id, (blueprintCountById.get(id) ?? 0) + 1);
+  }
+
+  // F-56ad2937: Group placements[] by entityId so 1 blueprint -> N placements
+  // expands into N EntityPlacements, and report orphan placements referencing
+  // unknown blueprint IDs as dropped instead of silently discarding them.
+  const placementsById = new Map<string, ExportedPlacement[]>();
+  if (Array.isArray(placements)) {
+    for (let idx = 0; idx < placements.length; idx++) {
+      const p = placements[idx];
+      if (!isPlainObject(p)) {
+        fidelity.push({
+          level: 'dropped',
+          domain: 'entities',
+          severity: 'warning',
+          fieldPath: `placements[${idx}]`,
+          message: `Malformed non-object entry at placements[${idx}] dropped on import.`,
+          reason: 'malformed-entry-dropped',
+        });
+        continue;
+      }
+      const pEntityId = typeof p.entityId === 'string' ? p.entityId : p.entityId !== undefined && p.entityId !== null ? String(p.entityId) : '';
+      if (!pEntityId || !knownEntityIds.has(pEntityId)) {
+        const pZone = typeof p.zoneId === 'string' ? p.zoneId : String(p.zoneId ?? '');
+        const msg = `Placement at placements[${idx}] references unknown entityId '${pEntityId || '(missing)'}' (zone '${pZone}') — dropped on import because no matching blueprint exists in entities[].`;
+        warnings.push(msg);
+        fidelity.push({
+          level: 'dropped',
+          domain: 'entities',
+          severity: 'warning',
+          ...(pEntityId ? { entityId: pEntityId } : {}),
+          fieldPath: `placements[${idx}]`,
+          message: msg,
+          reason: 'orphan-entity-placement-dropped',
+        });
+        continue;
+      }
+      const group = placementsById.get(pEntityId);
+      if (group) group.push(p as unknown as ExportedPlacement);
+      else placementsById.set(pEntityId, [p as unknown as ExportedPlacement]);
+    }
+  }
 
   // EB-008: Informational fidelity entry when no entities to import
-  if (engineEntities.length === 0) {
+  if (validEntities.length === 0) {
     fidelity.push({
       level: 'lossless', domain: 'entities', severity: 'info',
       message: 'No entities in content pack — imported world will have no NPCs or encounters.',
@@ -53,109 +128,151 @@ export function importEntities(
     });
   }
 
-  for (let i = 0; i < engineEntities.length; i++) {
-    const eb = engineEntities[i];
-    const role = reverseRole(eb.type, eb.tags ?? []);
+  const seenBlueprintsById = new Map<string, number>();
 
-    // Strip role-injected tags and faction:* / dialogue:* tags to recover author tags
+  for (let i = 0; i < validEntities.length; i++) {
+    const eb = validEntities[i];
+    const ebId = typeof eb.id === 'string' ? eb.id : eb.id !== undefined && eb.id !== null ? String(eb.id) : '';
+    const ebName = typeof eb.name === 'string' ? eb.name : eb.name !== undefined && eb.name !== null ? String(eb.name) : ebId;
+    const ebType = typeof eb.type === 'string' ? eb.type : 'npc';
+    const rawTags = Array.isArray(eb.tags) ? eb.tags.filter((t): t is string => typeof t === 'string') : [];
+    const role = reverseRole(ebType, rawTags);
+    const injectedForRole = ROLE_INJECTED_TAGS_BY_ROLE[role];
+
+    // Strip role-injected tags (for the resolved role only) and faction:* / dialogue:* tags
     let factionId: string | undefined;
+    let unknownFactionDropped = false;
     let dialogueIdFromTag: string | undefined;
     const authorTags: string[] = [];
-    for (const tag of eb.tags ?? []) {
+    for (const tag of rawTags) {
       if (tag.startsWith('faction:')) {
-        factionId = tag.slice(8);
+        const rawFaction = tag.slice(8);
+        if (rawFaction === 'UNKNOWN' || rawFaction === '') {
+          unknownFactionDropped = true;
+        } else {
+          factionId = rawFaction;
+        }
       } else if (tag.startsWith('dialogue:')) {
         dialogueIdFromTag = tag.slice(9);
-      } else if (!ROLE_INJECTED_TAGS.has(tag)) {
+      } else if (!injectedForRole.has(tag)) {
         authorTags.push(tag);
       }
     }
 
-    // Per-entity: use the pack's own placement record when this SPECIFIC
-    // entity has one, falling back to round-robin only for entities the
-    // record does not cover (an empty/absent `placements` array falls back
-    // for every entity, which is the legacy-pack case).
-    const placementRecord = placementsById.get(eb.id);
-    let zoneId: string;
-    if (placementRecord) {
-      zoneId = placementRecord.zoneId;
-      fidelity.push({
-        level: 'lossless', domain: 'entities', severity: 'info',
-        entityId: eb.id, fieldPath: 'zoneId',
-        message: `Entity '${eb.name}' zone restored from pack placements[] data: '${zoneId}'`,
-        reason: 'zone-placement-from-pack',
-      });
-    } else {
-      // Round-robin zone assignment — only warn when zoneIds is empty (a real problem),
-      // not for every entity placement (EB-004: reduce warning noise)
-      zoneId = zoneIds.length > 0 ? zoneIds[i % zoneIds.length] : 'unplaced';
-      if (zoneIds.length === 0) {
-        warnings.push(`Entity '${eb.name}' has no zones available for placement — assigned to 'unplaced'. Import zones first or create at least one zone.`);
+    const queue = placementsById.get(ebId);
+    const totalBlueprintsForId = blueprintCountById.get(ebId) ?? 1;
+    const seenCount = (seenBlueprintsById.get(ebId) ?? 0) + 1;
+    seenBlueprintsById.set(ebId, seenCount);
+
+    let recordsForEntity: Array<ExportedPlacement | undefined>;
+    if (queue && queue.length > 0) {
+      if (totalBlueprintsForId > 1 && seenCount < totalBlueprintsForId) {
+        recordsForEntity = [queue.shift()!];
+      } else {
+        recordsForEntity = queue.splice(0, queue.length);
       }
-      fidelity.push({
-        level: 'approximated', domain: 'entities', severity: 'warning',
-        entityId: eb.id, fieldPath: 'zoneId',
-        message: `Entity '${eb.name}' zone round-robin assigned to '${zoneId}' (no placement data available for this entity)`,
-        reason: 'zone-placement-round-robin',
-      });
+    } else {
+      recordsForEntity = [undefined];
     }
 
-    fidelity.push({
-      level: 'approximated', domain: 'entities', severity: 'info',
-      entityId: eb.id, fieldPath: 'role',
-      message: `Entity '${eb.name}' role '${role}' reverse-mapped from type '${eb.type}'`,
-      reason: 'role-reverse-mapped',
-    });
-
-    const dialogueId = placementRecord?.dialogueId || dialogueIdFromTag;
-    const placement: EntityPlacement = {
-      entityId: eb.id,
-      name: eb.name,
-      zoneId,
-      role,
-      tags: authorTags.length > 0 ? authorTags : undefined,
-      factionId,
-    };
-    if (dialogueId) placement.dialogueId = dialogueId;
-
-    // Decompile the placement's compiled spawnCondition back into
-    // SpawnCondition-grammar, the same codec `import-zones.ts` uses for exits
-    // and entry gates. A spec the grammar cannot express is dropped with a
-    // fidelity entry rather than passed through malformed.
-    if (placementRecord?.spawnCondition) {
-      const decompiled = formatConditionSpec(placementRecord.spawnCondition);
-      if (decompiled !== null) {
-        placement.spawnCondition = decompiled;
+    for (const placementRecord of recordsForEntity) {
+      let zoneId: string;
+      if (placementRecord) {
+        zoneId = typeof placementRecord.zoneId === 'string' ? placementRecord.zoneId : String(placementRecord.zoneId ?? '');
+        fidelity.push({
+          level: 'lossless', domain: 'entities', severity: 'info',
+          entityId: ebId, fieldPath: 'zoneId',
+          message: `Entity '${ebName}' zone restored from pack placements[] data: '${zoneId}'`,
+          reason: 'zone-placement-from-pack',
+        });
       } else {
-        const label = eb.name || eb.id;
+        // Round-robin zone assignment — only warn when zoneIds is empty (a real problem),
+        // not for every entity placement (EB-004: reduce warning noise)
+        zoneId = zoneIds.length > 0 ? zoneIds[i % zoneIds.length] : 'unplaced';
+        if (zoneIds.length === 0) {
+          warnings.push(`Entity '${ebName}' has no zones available for placement — assigned to 'unplaced'. Import zones first or create at least one zone.`);
+        }
         fidelity.push({
           level: 'approximated', domain: 'entities', severity: 'warning',
-          entityId: eb.id, fieldPath: 'spawnCondition',
-          message: `Entity '${label}' placements[] spawnCondition (type '${String(placementRecord.spawnCondition.type)}') could not be decompiled back into SpawnCondition grammar — dropped on import.`,
-          reason: 'spawn-condition-not-expressible-in-grammar',
+          entityId: ebId, fieldPath: 'zoneId',
+          message: `Entity '${ebName}' zone round-robin assigned to '${zoneId}' (no placement data available for this entity)`,
+          reason: 'zone-placement-round-robin',
         });
       }
-    }
 
-    if (eb.baseStats && typeof eb.baseStats === 'object' && Object.keys(eb.baseStats).length > 0) {
-      placement.stats = { ...(eb.baseStats as Record<string, number>) };
-    }
-    if (eb.baseResources && typeof eb.baseResources === 'object' && Object.keys(eb.baseResources).length > 0) {
-      placement.resources = { ...(eb.baseResources as Record<string, number>) };
-    }
-    const customField = (eb as Record<string, unknown>).custom;
-    if (customField && typeof customField === 'object' && !Array.isArray(customField)) {
-      const validated: Record<string, string> = {};
-      for (const [k, v] of Object.entries(customField as Record<string, unknown>)) {
-        validated[k] = typeof v === 'string' ? v : String(v);
+      if (unknownFactionDropped) {
+        fidelity.push({
+          level: 'dropped', domain: 'entities', severity: 'warning',
+          entityId: ebId, fieldPath: 'factionId',
+          message: `Entity '${ebName}' carried sentinel tag 'faction:UNKNOWN' (unmapped faction on export) — factionId omitted on import.`,
+          reason: 'unknown-faction-dropped',
+        });
       }
-      placement.custom = validated;
-    }
-    if (eb.aiProfile) {
-      placement.ai = { profileId: eb.aiProfile };
-    }
 
-    placementResults.push(placement);
+      fidelity.push({
+        level: 'approximated', domain: 'entities', severity: 'info',
+        entityId: ebId, fieldPath: 'role',
+        message: `Entity '${ebName}' role '${role}' reverse-mapped from type '${ebType}'`,
+        reason: 'role-reverse-mapped',
+      });
+
+      const dialogueId =
+        (typeof placementRecord?.dialogueId === 'string' && placementRecord.dialogueId.length > 0
+          ? placementRecord.dialogueId
+          : undefined) || dialogueIdFromTag;
+      const placement: EntityPlacement = {
+        entityId: ebId,
+        name: ebName,
+        zoneId,
+        role,
+        tags: authorTags.length > 0 ? [...authorTags] : undefined,
+        factionId,
+      };
+      if (dialogueId) placement.dialogueId = dialogueId;
+
+      // Decompile the placement's compiled spawnCondition back into
+      // SpawnCondition-grammar, the same codec `import-zones.ts` uses for exits
+      // and entry gates. A spec the grammar cannot express is dropped with a
+      // fidelity entry rather than passed through malformed.
+      if (placementRecord?.spawnCondition !== undefined && placementRecord.spawnCondition !== null) {
+        const rawCond = placementRecord.spawnCondition as unknown;
+        const decompiled = isPlainObject(rawCond)
+          ? formatConditionSpec(rawCond as { type?: unknown; params?: unknown })
+          : null;
+        if (decompiled !== null) {
+          placement.spawnCondition = decompiled;
+        } else {
+          const label = ebName || ebId;
+          const typeLabel = isPlainObject(rawCond) ? String(rawCond.type) : String(rawCond);
+          fidelity.push({
+            level: 'approximated', domain: 'entities', severity: 'warning',
+            entityId: ebId, fieldPath: 'spawnCondition',
+            message: `Entity '${label}' placements[] spawnCondition (type '${typeLabel}') could not be decompiled back into SpawnCondition grammar — dropped on import.`,
+            reason: 'spawn-condition-not-expressible-in-grammar',
+          });
+        }
+      }
+
+      if (eb.baseStats && isPlainObject(eb.baseStats) && Object.keys(eb.baseStats).length > 0) {
+        placement.stats = { ...(eb.baseStats as Record<string, number>) };
+      }
+      if (eb.baseResources && isPlainObject(eb.baseResources) && Object.keys(eb.baseResources).length > 0) {
+        placement.resources = { ...(eb.baseResources as Record<string, number>) };
+      }
+      const customField = (eb as Record<string, unknown>).custom;
+      if (isPlainObject(customField)) {
+        const validated: Record<string, string> = {};
+        for (const [k, v] of Object.entries(customField)) {
+          validated[k] = typeof v === 'string' ? v : String(v);
+        }
+        placement.custom = validated;
+      }
+      if (typeof eb.aiProfile === 'string' && eb.aiProfile.length > 0) {
+        placement.ai = { profileId: eb.aiProfile };
+      }
+
+      placementResults.push(placement);
+    }
   }
 
   return { placements: placementResults, warnings, fidelity };

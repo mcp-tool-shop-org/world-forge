@@ -9,7 +9,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-import { exportToUnreal } from '../export.js';
+import { exportToUnreal, UNREAL_PACK_FORMAT_VERSION } from '../export.js';
 import { composeSignedMeta } from '../signing.js';
 import { summarizePack, formatSummary } from '../summary.js';
 import { diffPacks, formatDiff } from '../diff.js';
@@ -37,6 +37,11 @@ async function writePack(root: string, name: string, pack: UnrealContentPack): P
     JSON.stringify(pack.Parallax, null, 2),
   );
   await writeFile(join(dir, 'actors', 'transitions.json'), JSON.stringify(pack.Transitions, null, 2));
+  await writeFile(join(dir, 'actors', 'tiles.json'), JSON.stringify(pack.Tiles, null, 2));
+  await writeFile(join(dir, 'actors', 'props.json'), JSON.stringify(pack.Props, null, 2));
+  if (pack.Spawns !== undefined) {
+    await writeFile(join(dir, 'actors', 'spawns.json'), JSON.stringify(pack.Spawns, null, 2));
+  }
   for (const zone of pack.Zones) {
     await writeFile(join(dir, 'zones', `${zone.Id}.json`), JSON.stringify(zone, null, 2));
   }
@@ -75,8 +80,10 @@ describe('summarizePack', () => {
     expect(result.counts.zones).toBe(pack.Zones.length);
     expect(result.counts.districts).toBe(pack.Districts.length);
     expect(result.counts.actors).toBe(pack.Actors.All.length);
+    expect(result.counts.spawns).toBe((pack.Spawns ?? []).length);
     expect(result.counts.connections).toBe(pack.Connections.length);
-    expect(result.meta.formatVersion).toBe('1.3.0');
+    expect(result.meta.formatVersion).toBe(UNREAL_PACK_FORMAT_VERSION);
+    expect(result.meta.formatStatus).toBe('current');
     expect(result.meta.signed).toBe(false);
     expect(result.sizeBytes).toBeGreaterThan(0);
   });
@@ -114,7 +121,7 @@ describe('summarizePack', () => {
     if ('error' in result) throw new Error(result.error);
     const text = formatSummary(result);
     expect(text).toContain('Pack:');
-    expect(text).toContain('FormatVersion: 1.3.0');
+    expect(text).toContain(`FormatVersion: ${UNREAL_PACK_FORMAT_VERSION}`);
     expect(text).toContain('Zones:');
     expect(text).toContain('Signed:');
   });
@@ -153,6 +160,7 @@ describe('diffPacks', () => {
     expect(result.actors).toEqual({ added: [], removed: [], changed: [] });
     expect(result.parallax).toEqual({ added: [], removed: [], changed: [] });
     expect(result.transitions).toEqual({ added: [], removed: [], changed: [] });
+    expect(result.spawns).toEqual({ added: [], removed: [], changed: [] });
     expect(result.formatVersion.changed).toBe(false);
     expect(result.signature.changed).toBe(false);
   });
@@ -222,7 +230,7 @@ describe('diffPacks', () => {
     const result = await diffPacks(a, b);
     if ('error' in result) throw new Error(result.error);
     expect(result.formatVersion.changed).toBe(true);
-    expect(result.formatVersion.prev).toBe('1.3.0');
+    expect(result.formatVersion.prev).toBe(UNREAL_PACK_FORMAT_VERSION);
     expect(result.formatVersion.next).toBe('1.0.0');
     const formatted = formatDiff(result);
     expect(formatted).toContain('FormatVersion');
@@ -314,5 +322,80 @@ describe('diffPacks', () => {
       expect(result.error).toContain('pack.json');
       expect(result.hint).toBeDefined();
     }
+  });
+
+  it('F-c5cb5ee4: handles 1.2.0 packs without actors/spawns.json and diffs spawns against 1.3.0 packs', async () => {
+    const pack13 = await buildPack();
+    const pack12: UnrealContentPack = {
+      ...pack13,
+      Meta: { ...pack13.Meta, FormatVersion: '1.2.0' },
+      Spawns: undefined,
+    };
+    const dir12 = await writePack(root, 'legacy-1-2', pack12);
+    const dir13 = await writePack(root, 'current-1-3', pack13);
+
+    const sum12 = await summarizePack(dir12);
+    if ('error' in sum12) throw new Error(sum12.error);
+    expect(sum12.counts.spawns).toBe(0);
+    expect(sum12.meta.formatVersion).toBe('1.2.0');
+
+    const diff = await diffPacks(dir12, dir13);
+    if ('error' in diff) throw new Error(diff.error);
+    expect(diff.spawns.added).toEqual((pack13.Spawns ?? []).map((s) => s.Id).sort());
+    expect(diff.spawns.removed).toEqual([]);
+    expect(formatDiff(diff, true)).toContain('Spawns:');
+  });
+
+  it('UE-FT-008: reports FormatStatus (migratable, forward-compat, incompatible, malformed), HISM counts, and cross-major diff warnings', async () => {
+    const base = await buildPack();
+    const withHism: UnrealContentPack = {
+      ...base,
+      Props: {
+        ...base.Props,
+        InstancingHints: [
+          {
+            BatchKey: 'z1:prop:crate',
+            ZoneId: 'z1',
+            AssetId: 'crate',
+            AssetKind: 'prop',
+            InstanceCount: 4,
+            InstanceTransforms: [{ X: 0, Y: 0, Z: 0 }],
+          },
+        ],
+      },
+    };
+    const hDir = await writePack(root, 'hism-counts', withHism);
+    const hSum = await summarizePack(hDir);
+    if ('error' in hSum) throw new Error(hSum.error);
+    expect(hSum.counts.hismPropHints).toBe(1);
+    expect(hSum.counts.hismTotalInstances).toBe(4);
+    expect(formatSummary(hSum)).toContain('HISM batches:');
+
+    const migDir = await writePack(root, 'mig-1-1', { ...base, Meta: { ...base.Meta, FormatVersion: '1.1.0' } });
+    const migSum = await summarizePack(migDir);
+    if ('error' in migSum) throw new Error(migSum.error);
+    expect(migSum.meta.formatStatus).toBe('migratable');
+    expect(migSum.meta.migrationSteps.length).toBe(3);
+
+    const fwdDir = await writePack(root, 'fwd-1-9', { ...base, Meta: { ...base.Meta, FormatVersion: '1.9.0' } });
+    const fwdSum = await summarizePack(fwdDir);
+    if ('error' in fwdSum) throw new Error(fwdSum.error);
+    expect(fwdSum.meta.formatStatus).toBe('forward-compat');
+
+    const v2Dir = await writePack(root, 'v2-incompat', { ...base, Meta: { ...base.Meta, FormatVersion: '2.0.0' } });
+    const v2Sum = await summarizePack(v2Dir);
+    if ('error' in v2Sum) throw new Error(v2Sum.error);
+    expect(v2Sum.meta.formatStatus).toBe('incompatible');
+
+    const badDir = await writePack(root, 'bad-fmt', { ...base, Meta: { ...base.Meta, FormatVersion: 'oops' } });
+    const badSum = await summarizePack(badDir);
+    if ('error' in badSum) throw new Error(badSum.error);
+    expect(badSum.meta.formatStatus).toBe('malformed');
+
+    const crossDiff = await diffPacks(hDir, v2Dir);
+    if ('error' in crossDiff) throw new Error(crossDiff.error);
+    expect(crossDiff.formatCompatibility.compatible).toBe(false);
+    expect(crossDiff.formatCompatibility.relation).toBe('major-mismatch');
+    expect(formatDiff(crossDiff)).toContain('FormatWarning:');
   });
 });

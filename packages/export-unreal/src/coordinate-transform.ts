@@ -63,7 +63,7 @@ export interface WorldForgePoint {
  * is `100 / tileSize`. A 32px tile produces `100/32 = 3.125 cm per pixel`.
  */
 export function pixelsToUnrealCm(pixels: number, tileSize: number, tileSizeCm: number = DEFAULT_TILE_SIZE_CM): number {
-  if (tileSize <= 0) {
+  if (!Number.isFinite(tileSize) || tileSize <= 0) {
     throw new RangeError(`pixelsToUnrealCm: tileSize must be > 0 (got ${tileSize})`);
   }
   // UE-B-002: guard tileSizeCm the same way. Non-finite or non-positive scale
@@ -167,7 +167,7 @@ export function unrealAxisToGrid(
     throw new RangeError(`unrealAxisToGrid: tileSizeCm must be a positive finite number (got ${tileSizeCm})`);
   }
   return {
-    gridX: Math.round(xCm / tileSizeCm),
-    gridY: Math.round(-yCm / tileSizeCm),
+    gridX: Math.round(xCm / tileSizeCm) || 0,
+    gridY: Math.round(-yCm / tileSizeCm) || 0,
   };
 }

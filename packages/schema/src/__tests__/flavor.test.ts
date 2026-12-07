@@ -39,4 +39,11 @@ describe('F-1fbf61d2: schema owns flavor vocabularies', () => {
     const ok = advisoryValidation(aliased);
     expect(ok.items.filter((i) => i.path === 'genre' || i.path === 'tones' || i.path === 'difficulty')).toEqual([]);
   });
+
+  it('F-78d34a7f: ignores Object.prototype keys in genre and difficulty checks', () => {
+    for (const protoKey of ['toString', 'constructor', '__proto__', 'valueOf']) {
+      expect(isValidGenre(protoKey)).toBe(false);
+      expect(isValidDifficulty(protoKey)).toBe(false);
+    }
+  });
 });

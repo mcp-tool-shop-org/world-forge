@@ -1,6 +1,6 @@
 // command-registry.ts — single declarative command registry for the editor
 
-import type { HitResult } from './hit-testing.js';
+import { tileHitId, type HitResult } from './hit-testing.js';
 import type { AuthoringMode, WorldProject, ZoneConnection, Zone, ConnectionKind } from '@world-forge/schema';
 import { buildReviewSnapshot } from '@world-forge/schema';
 import type { ViewportState } from './viewport.js';
@@ -9,6 +9,7 @@ import {
   emptySelection,
   getSelectionCount,
   SELECTION_KIND_KEY,
+  useEditorStore,
   type EditorTool,
   type FocusTarget,
   type RightTab,
@@ -19,6 +20,7 @@ import type { ModalId } from './store/modal-store.js';
 import type { EnrichedReviewSnapshot } from './panels/ReviewPanel.js';
 import { reviewSnapshotToMarkdown, summaryFilename } from './review/export-summary.js';
 import type { EncounterPreset, RegionPreset } from './presets/types.js';
+import { resolveCycleZone } from './minimap.js';
 
 /** Closed icon enum so the palette/context menu can style a 16px glyph from tokens. */
 export type SpeedPanelIconId =
@@ -99,6 +101,7 @@ export interface ExecuteStores {
   updateProject?: (updater: (p: WorldProject) => WorldProject, label?: string) => void;
   regionPresets?: readonly RegionPreset[];
   encounterPresets?: readonly EncounterPreset[];
+  hasExported?: boolean;
 
   project: WorldProject;
 }
@@ -126,6 +129,9 @@ export interface HotkeyContext {
   showLandmarks: boolean;
   showSpawns: boolean;
   showTown?: boolean;
+  showProps?: boolean;
+  showTiles?: boolean;
+  hiddenIds?: ReadonlySet<string>;
   activeModal: ModalId;
   showSearch: boolean;
   clearSelection: () => void;
@@ -148,6 +154,7 @@ export interface HotkeyContext {
   applyPreset?: () => void;
   savePreset?: () => void;
   setConnectionStart?: (zoneId: string | null) => void;
+  focusZone?: (zoneId: string) => void;
 }
 
 export type HotkeyResult =
@@ -295,7 +302,7 @@ function selectFromContext(ctx: HitResult, stores: ExecuteStores): boolean {
 }
 
 const hasDuplicateHit = (h: HitResult | null) =>
-  h?.type === 'zone' || h?.type === 'entity' || h?.type === 'landmark';
+  h?.type === 'zone' || h?.type === 'entity' || h?.type === 'landmark' || h?.type === 'spawn' || h?.type === 'encounter';
 
 function effectiveHit(ctx: CommandContext): HitResult | null {
   return ctx.hit ?? null;
@@ -451,6 +458,60 @@ const TOOL_COMMANDS: readonly EditorCommand[] = [
   createToolCommand({ id: 'tool-encounter',  title: 'Encounter Place Tool', tool: 'encounter-place', toolLabel: 'Encounter', toolKey: 'N', toolIcon: '\u2694', key: 'KeyN', description: 'Switch to Encounter Place tool', keywords: ['skirmish', 'monster', 'wave', 'trap', 'danger'],                  order: 27 }),
   createToolCommand({ id: 'tool-item',       title: 'Item Place Tool',      tool: 'item-place',      toolLabel: 'Item',      toolKey: 'I', toolIcon: '\u2726', key: 'KeyI', description: 'Switch to Item Place tool',      keywords: ['loot', 'chest', 'treasure', 'pickup', 'potion', 'weapon'],        order: 28 }),
 ];
+
+function createCycleZoneCommand(spec: {
+  id: 'cycle-zone-prev' | 'cycle-zone-next';
+  title: string;
+  key: 'BracketLeft' | 'BracketRight';
+  label: '[' | ']';
+  description: string;
+  direction: -1 | 1;
+  order: number;
+}): EditorCommand {
+  return {
+    id: spec.id,
+    title: spec.title,
+    category: 'selection',
+    surfaces: ['hotkey'],
+    keywords: ['zone', 'cycle', 'navigate', 'jump', 'focus', spec.direction === 1 ? 'next' : 'previous'],
+    hotkeyId: spec.id,
+    hotkeyBindings: [{
+      key: spec.key,
+      label: spec.label,
+      description: spec.description,
+      order: spec.order,
+    }],
+    when: (ctx) => {
+      const project = ctx.hotkeyCtx?.project ?? ctx.project ?? ctx.stores?.project;
+      if (!project) return true;
+      const hidden = ctx.hotkeyCtx?.hiddenIds;
+      return project.zones.some((z) => !hidden?.has(z.id));
+    },
+    disabledReason: (ctx) => {
+      const project = ctx.hotkeyCtx?.project ?? ctx.project ?? ctx.stores?.project;
+      if (!project) return null;
+      const hidden = ctx.hotkeyCtx?.hiddenIds;
+      return project.zones.some((z) => !hidden?.has(z.id)) ? null : 'No visible zones to cycle';
+    },
+    run: ({ hotkeyCtx, event }) => {
+      if (!hotkeyCtx) return fail('hotkeyCtx unavailable');
+      const target = resolveCycleZone(
+        hotkeyCtx.project.zones,
+        hotkeyCtx.selection,
+        spec.direction,
+        hotkeyCtx.hiddenIds,
+      );
+      if (!target) return { executed: false, handled: false, reason: 'no visible zones' };
+      event?.preventDefault();
+      if (hotkeyCtx.focusZone) {
+        hotkeyCtx.focusZone(target.id);
+      } else {
+        hotkeyCtx.selectAll({ ...emptySelection(), zones: [target.id] }, false);
+      }
+      return { executed: true, handled: true, action: spec.id };
+    },
+  };
+}
 
 /**
  * Single declarative registry of all Speed Panel, right-click context menu,
@@ -610,7 +671,7 @@ export const COMMAND_REGISTRY: readonly EditorCommand[] = [
     },
     disabledReason: (ctx) => {
       if (ctx.hit !== undefined) {
-        return hasDuplicateHit(ctx.hit) ? null : 'Only zones, entities, and landmarks can be duplicated';
+        return hasDuplicateHit(ctx.hit) ? null : 'Only zones, entities, landmarks, spawns, and encounters can be duplicated';
       }
       const sel = effectiveSelection(ctx);
       return sel && getSelectionCount(sel) > 0 ? null : 'Select at least one object to duplicate';
@@ -621,7 +682,11 @@ export const COMMAND_REGISTRY: readonly EditorCommand[] = [
         if (!hit || !hasDuplicateHit(hit)) return fail('context mismatch');
         if (!selectFromContext(hit, ctx.stores)) return fail('context mismatch');
         const sel = emptySelection();
-        const key = hit.type === 'zone' ? 'zones' : hit.type === 'entity' ? 'entities' : 'landmarks';
+        const key = hit.type === 'zone' ? 'zones'
+          : hit.type === 'entity' ? 'entities'
+          : hit.type === 'landmark' ? 'landmarks'
+          : hit.type === 'spawn' ? 'spawns'
+          : 'encounters';
         sel[key] = [hit.id];
         ctx.stores.duplicateSelected(sel);
         return { executed: true };
@@ -631,7 +696,9 @@ export const COMMAND_REGISTRY: readonly EditorCommand[] = [
         ctx.event?.preventDefault();
         if (getSelectionCount(hctx.selection) > 0) {
           const newSel = hctx.duplicateSelected(hctx.selection);
-          hctx.selectAll(newSel, false);
+          if (getSelectionCount(newSel) > 0) {
+            hctx.selectAll(newSel, false);
+          }
         }
         return { executed: true, handled: true, action: 'duplicate' };
       }
@@ -902,7 +969,16 @@ export const COMMAND_REGISTRY: readonly EditorCommand[] = [
     run: ({ stores }) => {
       if (!stores) return fail('stores unavailable');
       if (!stores.downloadFile) return fail('downloadFile unavailable');
-      const snapshot: EnrichedReviewSnapshot = { ...buildReviewSnapshot(stores.project), hasExported: false };
+      const editor = useEditorStore.getState();
+      const hasExported = stores.hasExported ?? editor.hasExported;
+      const snapshot: EnrichedReviewSnapshot = {
+        ...buildReviewSnapshot(stores.project),
+        kitName: editor.activeKitId ?? undefined,
+        importFormat: editor.importSourceFormat ?? undefined,
+        bundleSource: editor.projectBundleSource ?? undefined,
+        importFidelityPercent: editor.importFidelity?.summary.losslessPercent ?? undefined,
+        hasExported,
+      };
       const markdown = reviewSnapshotToMarkdown(snapshot);
       const filename = summaryFilename(stores.project.name, 'md');
       stores.downloadFile(filename, markdown, 'text/markdown');
@@ -1035,19 +1111,31 @@ export const COMMAND_REGISTRY: readonly EditorCommand[] = [
     run: ({ hotkeyCtx, event }) => {
       if (!hotkeyCtx) return fail('hotkeyCtx unavailable');
       event?.preventDefault();
-      const zones = hotkeyCtx.project.zones.map((z) => z.id);
-      const entities = hotkeyCtx.showEntities ? hotkeyCtx.project.entityPlacements.map((ent) => ent.entityId) : [];
-      const landmarks = hotkeyCtx.showLandmarks ? hotkeyCtx.project.landmarks.map((l) => l.id) : [];
-      const spawns = hotkeyCtx.showSpawns ? hotkeyCtx.project.spawnPoints.map((s) => s.id) : [];
-      const encounters = hotkeyCtx.project.encounterAnchors.map((enc) => enc.id);
-      const items = (hotkeyCtx.project.itemPlacements ?? []).map((i) => i.itemId);
+      const hidden = hotkeyCtx.hiddenIds;
+      const notHidden = (id: string) => !hidden?.has(id);
+      const zones = hotkeyCtx.project.zones.map((z) => z.id).filter(notHidden);
+      const entities = hotkeyCtx.showEntities ? hotkeyCtx.project.entityPlacements.map((ent) => ent.entityId).filter(notHidden) : [];
+      const landmarks = hotkeyCtx.showLandmarks ? hotkeyCtx.project.landmarks.map((l) => l.id).filter(notHidden) : [];
+      const spawns = hotkeyCtx.showSpawns ? hotkeyCtx.project.spawnPoints.map((s) => s.id).filter(notHidden) : [];
+      const encounters = hotkeyCtx.project.encounterAnchors.map((enc) => enc.id).filter(notHidden);
+      const items = (hotkeyCtx.project.itemPlacements ?? []).map((i) => i.itemId).filter(notHidden);
       const showTown = hotkeyCtx.showTown !== false;
-      const markets = showTown ? (hotkeyCtx.project.marketNodes ?? []).map((m) => m.id) : [];
-      const stations = showTown ? (hotkeyCtx.project.craftingStations ?? []).map((s) => s.id) : [];
-      const buildings = showTown ? (hotkeyCtx.project.buildings ?? []).map((b) => b.id) : [];
-      const hubs = showTown ? (hotkeyCtx.project.hubs ?? []).map((h) => h.id) : [];
-      const strongholds = showTown ? (hotkeyCtx.project.strongholds ?? []).map((s) => s.id) : [];
-      hotkeyCtx.selectAll({ zones, entities, landmarks, spawns, encounters, items, markets, stations, buildings, hubs, strongholds }, false);
+      const markets = showTown ? (hotkeyCtx.project.marketNodes ?? []).map((m) => m.id).filter(notHidden) : [];
+      const stations = showTown ? (hotkeyCtx.project.craftingStations ?? []).map((s) => s.id).filter(notHidden) : [];
+      const buildings = showTown ? (hotkeyCtx.project.buildings ?? []).map((b) => b.id).filter(notHidden) : [];
+      const hubs = showTown ? (hotkeyCtx.project.hubs ?? []).map((h) => h.id).filter(notHidden) : [];
+      const strongholds = showTown ? (hotkeyCtx.project.strongholds ?? []).map((s) => s.id).filter(notHidden) : [];
+      const showProps = hotkeyCtx.showProps !== false;
+      const props = showProps ? (hotkeyCtx.project.propPlacements ?? []).map((p) => p.id).filter(notHidden) : [];
+      const showTiles = hotkeyCtx.showTiles !== false;
+      const tiles = showTiles
+        ? (hotkeyCtx.project.tileLayers ?? []).flatMap((layer) =>
+            (Array.isArray(layer.tiles) ? layer.tiles : [])
+              .map((t) => tileHitId(layer.id, t))
+              .filter(notHidden),
+          )
+        : [];
+      hotkeyCtx.selectAll({ zones, entities, landmarks, spawns, encounters, items, markets, stations, buildings, hubs, strongholds, props, tiles }, false);
       return { executed: true, handled: true, action: 'select-all' };
     },
   },
@@ -1130,6 +1218,24 @@ export const COMMAND_REGISTRY: readonly EditorCommand[] = [
       return { executed: true, handled: true, action: 'save-preset' };
     },
   },
+  createCycleZoneCommand({
+    id: 'cycle-zone-prev',
+    title: 'Select Previous Zone',
+    key: 'BracketLeft',
+    label: '[',
+    description: 'Select and center previous zone',
+    direction: -1,
+    order: 29,
+  }),
+  createCycleZoneCommand({
+    id: 'cycle-zone-next',
+    title: 'Select Next Zone',
+    key: 'BracketRight',
+    label: ']',
+    description: 'Select and center next zone',
+    direction: 1,
+    order: 30,
+  }),
 
   // -- 10 Tool-switch Commands (unified hotkey + ToolPalette) --
   ...TOOL_COMMANDS,

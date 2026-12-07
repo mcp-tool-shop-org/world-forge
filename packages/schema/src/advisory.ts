@@ -17,9 +17,17 @@ export interface AdvisoryResult {
   items: AdvisoryItem[];
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 /** Same helper as review.ts — omitted or non-array values walk as empty. */
 function asArray<T>(value: T[] | undefined | null): T[] {
   return Array.isArray(value) ? value : [];
+}
+
+function asObjectArray<T>(value: T[] | undefined | null): T[] {
+  return Array.isArray(value) ? value.filter((item): item is T => isPlainObject(item)) : [];
 }
 
 /**
@@ -37,17 +45,22 @@ function isTrapHotspot(h: PressureHotspot): boolean {
 
 /** Mode-specific advisory rules that return suggestions — never hard errors, never block export. */
 export function advisoryValidation(project: WorldProject): AdvisoryResult {
-  const mode: AuthoringMode = project.mode ?? DEFAULT_MODE;
+  if (!isPlainObject(project)) {
+    return { items: [] };
+  }
+  const mode: AuthoringMode = typeof project.mode === 'string'
+    ? (project.mode as AuthoringMode)
+    : DEFAULT_MODE;
   const items: AdvisoryItem[] = [];
 
-  // Defensive: omitted or non-array collections walk as empty
-  const zones = asArray(project.zones);
-  const connections = asArray(project.connections);
-  const districts = asArray(project.districts);
-  const assets = asArray(project.assets);
-  const factionPresences = asArray(project.factionPresences);
-  const pressureHotspots = asArray(project.pressureHotspots);
-  const encounterAnchors = asArray(project.encounterAnchors);
+  // Defensive (F-69aa8401): omitted, non-array, or null-containing collections walk safely
+  const zones = asObjectArray(project.zones);
+  const connections = asObjectArray(project.connections);
+  const districts = asObjectArray(project.districts);
+  const assets = asObjectArray(project.assets);
+  const factionPresences = asObjectArray(project.factionPresences);
+  const pressureHotspots = asObjectArray(project.pressureHotspots);
+  const encounterAnchors = asObjectArray(project.encounterAnchors);
 
   // ── Project metadata advisories ────────────────────────────
   // Type guards: defensively handle callers that hand us `{ author: null }` or
@@ -135,7 +148,7 @@ export function advisoryValidation(project: WorldProject): AdvisoryResult {
     if (isGeneric) {
       items.push({
         path: `assets[${asset.id}].label`,
-        message: `Asset '${label}' has a generic name — consider something descriptive like 'npc-merchant-portrait'`,
+        message: `Asset '${label}' has a generic name (id "${asset.id}") — consider something descriptive like 'npc-merchant-portrait'`,
         severity: 'suggestion',
       });
     }
@@ -225,7 +238,7 @@ export function advisoryValidation(project: WorldProject): AdvisoryResult {
       if (factionPresences.length === 0) {
         items.push({ path: 'factionPresences', message: 'District tip: faction presences add political depth to wards.', severity: 'suggestion' });
       }
-      if (districts.length > 0 && districts.every((d) => (d.baseMetrics?.commerce ?? 0) === 0)) {
+      if (districts.length > 0 && districts.every((d) => ((isPlainObject(d.baseMetrics) ? d.baseMetrics.commerce : undefined) ?? 0) === 0)) {
         items.push({ path: 'districts', message: 'District tip: set commerce metrics to enable market dynamics.', severity: 'suggestion' });
       }
       break;

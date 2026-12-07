@@ -105,9 +105,23 @@ function run(): void {
             exported.Zones = exported.Zones.filter((z: UnrealZoneDataAsset) => z.Id !== 'zone-cellar');
         }
 
-        // Step 2: Pack structure
+        // Step 2: Pack structure (v1.4.0: 13 top-level keys)
         console.log('\n── 2. Pack structure ──');
-        const expectedKeys = ['Meta', 'Zones', 'Districts', 'Actors', 'Connections', 'WorldPartition', 'Parallax', 'Transitions'];
+        const expectedKeys = [
+            'Meta',
+            'Zones',
+            'Districts',
+            'Actors',
+            'Connections',
+            'WorldPartition',
+            'Parallax',
+            'Transitions',
+            'Strata',
+            'Tiles',
+            'Props',
+            'Hazards',
+            'Spawns',
+        ];
         const packKeys = Object.keys(exported);
         assert(
             expectedKeys.every((k) => packKeys.includes(k)),
@@ -333,7 +347,7 @@ function writeReceipt(): void {
 ## Pipeline
 
 1. World Forge export → UnrealContentPack
-2. Pack structure validation (8 top-level keys)
+2. Pack structure validation (13 top-level keys)
 3. Meta integrity (FormatVersion, TileSizeCm, SourceProjectId)
 4. Coordinate transform (Y-axis negation, elevation→Z, scale)
 5. ID/reference preservation (zones, actors, connections, transitions)

@@ -1,71 +1,11 @@
-import { readFileSync } from 'node:fs';
-import { test, expect, loadChapel, CHAPEL_PROJECT } from './helpers';
-
-function computeFittedChapelZoneAnchor(
-  zoneId: string,
-  canvasBox: { width: number; height: number },
-): { sx: number; sy: number } {
-  const chapel = JSON.parse(readFileSync(CHAPEL_PROJECT, 'utf-8')) as {
-    map: { tileSize: number };
-    zones: Array<{ id: string; gridX: number; gridY: number; gridWidth: number; gridHeight: number }>;
-    entityPlacements: Array<{ zoneId: string; gridX?: number; gridY?: number }>;
-    landmarks: Array<{ gridX: number; gridY: number }>;
-    spawnPoints: Array<{ gridX: number; gridY: number }>;
-  };
-  const tileSize = chapel.map.tileSize;
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const z of chapel.zones) {
-    minX = Math.min(minX, z.gridX * tileSize);
-    minY = Math.min(minY, z.gridY * tileSize);
-    maxX = Math.max(maxX, (z.gridX + z.gridWidth) * tileSize);
-    maxY = Math.max(maxY, (z.gridY + z.gridHeight) * tileSize);
-  }
-  for (const ep of chapel.entityPlacements) {
-    const z = chapel.zones.find((zn) => zn.id === ep.zoneId);
-    if (!z) continue;
-    const ex = (ep.gridX ?? z.gridX + 2) * tileSize;
-    const ey = (ep.gridY ?? z.gridY + 2) * tileSize;
-    minX = Math.min(minX, ex);
-    minY = Math.min(minY, ey);
-    maxX = Math.max(maxX, ex);
-    maxY = Math.max(maxY, ey);
-  }
-  for (const lm of chapel.landmarks) {
-    minX = Math.min(minX, lm.gridX * tileSize);
-    minY = Math.min(minY, lm.gridY * tileSize);
-    maxX = Math.max(maxX, lm.gridX * tileSize);
-    maxY = Math.max(maxY, lm.gridY * tileSize);
-  }
-  for (const sp of chapel.spawnPoints) {
-    minX = Math.min(minX, sp.gridX * tileSize);
-    minY = Math.min(minY, sp.gridY * tileSize);
-    maxX = Math.max(maxX, sp.gridX * tileSize);
-    maxY = Math.max(maxY, sp.gridY * tileSize);
-  }
-  const pad = 64;
-  minX -= pad;
-  minY -= pad;
-  maxX += pad;
-  maxY += pad;
-  const bw = maxX - minX;
-  const bh = maxY - minY;
-  const zoom = Math.min(Math.max(Math.min(canvasBox.width / bw, canvasBox.height / bh), 0.1), 5.0);
-  const panX = minX - (canvasBox.width / zoom - bw) / 2;
-  const panY = minY - (canvasBox.height / zoom - bh) / 2;
-
-  const zone = chapel.zones.find((z) => z.id === zoneId)!;
-  const rawSX = ((zone.gridX + zone.gridWidth / 2) * tileSize - panX) * zoom;
-  const rawSY = ((zone.gridY + zone.gridHeight / 2) * tileSize - panY) * zoom;
-  const maxW = Math.max(16, canvasBox.width - 8);
-  const maxH = Math.max(16, canvasBox.height - 8);
-  return {
-    sx: Math.min(maxW, Math.max(8, rawSX)),
-    sy: Math.min(maxH, Math.max(8, rawSY)),
-  };
-}
+import {
+  test,
+  expect,
+  loadChapel,
+  CHAPEL_PROJECT,
+  computeFittedChapelZoneAnchor,
+  waitForCanvasReady,
+} from './helpers';
 
 test.describe('Speed Panel layout & search (C3)', () => {
   test('changed: Four-Band layout fixes Band 1 deck order, copies pins into Band 2, and persists Alt+ArrowDown reorder across reload', async ({ page }) => {
@@ -106,8 +46,8 @@ test.describe('Speed Panel layout & search (C3)', () => {
     await expect(mergeRow).toBeVisible();
 
     // Pin Edit Properties (in Band 1) and Delete (in Band 4) -> copied into Band 2, originals stay
-    await band1.getByTestId('wf-sp-row-edit-props').getByRole('button', { name: 'Pin Edit Properties' }).click();
-    await band4.getByTestId('wf-sp-row-delete').getByRole('button', { name: 'Pin Delete' }).click();
+    await band1.getByTestId('wf-sp-item-edit-props').getByRole('button', { name: 'Pin Edit Properties' }).click();
+    await band4.getByTestId('wf-sp-item-delete').getByRole('button', { name: 'Pin Delete' }).click();
 
     const band2 = panel.getByTestId('wf-sp-band-2');
     await expect(band2).toBeVisible();
@@ -135,10 +75,11 @@ test.describe('Speed Panel layout & search (C3)', () => {
     await page.reload();
     await page.locator('input[type="file"]').first().setInputFiles(CHAPEL_PROJECT);
     await expect(page.locator('text=Chapel Threshold')).toBeVisible({ timeout: 5000 });
-    const reloadedBox = await page.locator('canvas').boundingBox();
-    const reloadedAlcove = computeFittedChapelZoneAnchor('chapel-alcove', reloadedBox!);
-    await page.mouse.click(reloadedBox!.x + reloadedAlcove.sx, reloadedBox!.y + reloadedAlcove.sy);
-    await page.mouse.move(reloadedBox!.x + reloadedAlcove.sx, reloadedBox!.y + reloadedAlcove.sy);
+    const reloadedBox = await waitForCanvasReady(page);
+    const reloadedAlcove = computeFittedChapelZoneAnchor('chapel-alcove', reloadedBox);
+    await page.mouse.click(reloadedBox.x + reloadedAlcove.sx, reloadedBox.y + reloadedAlcove.sy);
+    await expect(page.getByText('Zone Properties')).toBeVisible();
+    await page.mouse.move(reloadedBox.x + reloadedAlcove.sx, reloadedBox.y + reloadedAlcove.sy);
     await page.keyboard.press('q');
 
     const reloadedBand2 = page.getByTestId('wf-speed-panel').getByTestId('wf-sp-band-2');
@@ -334,8 +275,8 @@ test.describe('Speed Panel layout & search (C3)', () => {
     await page.mouse.move(box!.x + 12, box!.y + 12);
     await page.keyboard.press('q');
     await expect(panel).toBeVisible();
-    await band1.getByTestId('wf-sp-row-new-zone').getByRole('button', { name: 'Pin New Zone' }).click();
-    await band1.getByTestId('wf-sp-row-fit-content').getByRole('button', { name: 'Pin Fit to Content' }).click();
+    await band1.getByTestId('wf-sp-item-new-zone').getByRole('button', { name: 'Pin New Zone' }).click();
+    await band1.getByTestId('wf-sp-item-fit-content').getByRole('button', { name: 'Pin Fit to Content' }).click();
 
     const band2 = panel.getByTestId('wf-sp-band-2');
     await search.focus();

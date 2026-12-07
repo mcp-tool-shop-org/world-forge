@@ -69,7 +69,7 @@ export function ModalFrame({ title, width = 520, onClose, children, cardStyle }:
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        style={{ ...modalCard(width), ...cardStyle, outline: 'none' }}
+        style={{ ...modalCard(width), ...cardStyle }}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >

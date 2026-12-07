@@ -5,11 +5,12 @@ import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
 import { assembleSceneData } from './scene-preview-utils.js';
 import { EmptyState, ROLE_TOKEN } from './shared.js';
+import { colorToRgba } from '../ui/css-var.js';
 
 const roleColors: Record<string, string> = ROLE_TOKEN;
 
 const rarityColors: Record<string, string> = {
-  common: 'var(--wf-text-muted)', uncommon: 'var(--wf-success-text)', rare: 'var(--wf-accent)', legendary: 'var(--wf-accent)',
+  common: 'var(--wf-text-muted)', uncommon: 'var(--wf-success-text)', rare: 'var(--wf-accent-text)', legendary: 'var(--wf-accent-text)',
 };
 
 function KindBadge({ kind }: { kind: string }) {
@@ -44,7 +45,7 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
         <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 4 }}>Scene Preview</div>
         <div style={{
           padding: 12, background: 'var(--wf-bg-app)', border: '1px solid var(--wf-border-default)', borderRadius: 4,
-          fontSize: 11, color: 'var(--wf-warning)', textAlign: 'center',
+          fontSize: 11, color: 'var(--wf-warning-text)', textAlign: 'center',
         }}>
           Preview unavailable for this zone.
         </div>
@@ -58,17 +59,20 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
 
   return (
     <div style={{ marginBottom: 8 }}>
-      <div
+      <button
+        type="button"
+        aria-expanded={!collapsed}
         onClick={() => setCollapsed(!collapsed)}
         style={{
+          width: '100%', background: 'transparent', border: 'none', padding: 0,
           fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 4, cursor: 'pointer',
           display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-          userSelect: 'none',
+          userSelect: 'none', textAlign: 'left', font: 'inherit',
         }}
       >
         <span>{collapsed ? '▸' : '▾'} Scene Preview</span>
         <span style={{ fontSize: 10 }}>☀ {data.light}/10</span>
-      </div>
+      </button>
 
       {!collapsed && (
         <div style={{
@@ -119,23 +123,17 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
           )}
 
           {/* Ambient overlay */}
-          {showAmbient && data.ambient.map((al) => {
-            const color = al.color ?? 'var(--wf-text-muted)';
-            const r = parseInt(color.slice(1, 3), 16);
-            const g = parseInt(color.slice(3, 5), 16);
-            const b = parseInt(color.slice(5, 7), 16);
-            return (
+          {showAmbient && data.ambient.map((al) => (
               <div key={al.id} style={{
                 padding: '4px 8px', marginBottom: 4, borderRadius: 3,
-                background: `rgba(${r},${g},${b},${al.intensity * 0.3})`,
+                background: colorToRgba(al.color, al.intensity * 0.3, '#888888'),
                 border: '1px solid var(--wf-border-default)',
               }}>
                 <span style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>
                   {al.name} ({al.type}, {Math.round(al.intensity * 100)}%)
                 </span>
               </div>
-            );
-          })}
+          ))}
 
           {/* Entities */}
           {showEntities && data.entities.length > 0 && (
@@ -175,7 +173,7 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
                     width: 8, height: 8, background: 'var(--wf-warning)',
                     transform: 'rotate(45deg)', flexShrink: 0,
                   }} />
-                  <span style={{ color: 'var(--wf-warning)' }}>{l.landmark.name}</span>
+                  <span style={{ color: 'var(--wf-warning-text)' }}>{l.landmark.name}</span>
                   {l.icon && <KindBadge kind="icon" />}
                   {l.missingIcon && <MissingLabel id={l.landmark.iconId!} />}
                 </div>
@@ -221,7 +219,7 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
                     width: 8, height: 8, background: 'var(--wf-success-text)', flexShrink: 0,
                   }} />
                   <span style={{ color: 'var(--wf-success-text)' }}>SPAWN</span>
-                  {sp.isDefault && <span style={{ fontSize: 9, color: 'var(--wf-warning)' }}>★ default</span>}
+                  {sp.isDefault && <span style={{ fontSize: 9, color: 'var(--wf-warning-text)' }}>★ default</span>}
                 </div>
               ))}
             </div>

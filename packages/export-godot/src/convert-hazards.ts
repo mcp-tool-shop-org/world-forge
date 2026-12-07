@@ -12,7 +12,7 @@
 import type { WorldProject, HazardEffect } from '@world-forge/schema';
 import { formatDroppedIdentities, type FidelityEntry } from './fidelity.js';
 import { resolveTileSize, type GodotVec2 } from './coordinate-transform.js';
-import { sanitizeNodeName } from './node-naming.js';
+import { uniqueSiblingName } from './node-naming.js';
 
 export interface GodotHazardPlacement {
     nodeName: string;
@@ -62,12 +62,7 @@ export function convertHazards(project: WorldProject): ConvertHazardsResult {
     const hazardById = new Map((project.hazardDefinitions ?? []).map((h) => [h.id, h]));
 
     const seen = new Map<string, number>();
-    const uniqueName = (base: string): string => {
-        const safe = sanitizeNodeName(base) || 'Node';
-        const n = seen.get(safe) ?? 0;
-        seen.set(safe, n + 1);
-        return n === 0 ? safe : `${safe}_${n + 1}`;
-    };
+    const uniqueName = (base: string): string => uniqueSiblingName(seen, base, 'Node');
 
     const placements: GodotHazardPlacement[] = [];
     const droppedRefs: string[] = [];

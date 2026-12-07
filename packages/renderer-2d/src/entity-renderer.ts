@@ -9,6 +9,8 @@ export interface EntityRenderOptions {
   selectedEntityId?: string;
 }
 
+export type EntityMarkerShape = 'circle' | 'hexagon' | 'square' | 'triangle' | 'diamond' | 'boss-diamond';
+
 const ROLE_COLORS: Record<EntityRole, number> = {
   'npc': 0x4a9eff,
   'enemy': 0xff4444,
@@ -18,14 +20,20 @@ const ROLE_COLORS: Record<EntityRole, number> = {
   'boss': 0xff2222,
 };
 
-const ROLE_SHAPES: Record<EntityRole, 'circle' | 'diamond' | 'square' | 'triangle'> = {
+const ROLE_SHAPES: Record<EntityRole, EntityMarkerShape> = {
   'npc': 'circle',
   'enemy': 'diamond',
   'merchant': 'square',
   'quest-giver': 'triangle',
-  'companion': 'circle',
-  'boss': 'diamond',
+  'companion': 'hexagon',
+  'boss': 'boss-diamond',
 };
+
+const MARKER_BORDER_STYLE = { width: 1.5, color: 0x0d1117, alpha: 0.9 };
+const LABEL_FONT_SIZE = 11;
+const LABEL_CHAR_ADVANCE = 0.6;
+const CHIP_PAD_X = 4;
+const CHIP_PAD_Y = 2;
 
 export class EntityRenderer {
   container: Container;
@@ -82,6 +90,13 @@ export class EntityRenderer {
     // diagnostics.
     const missingByZone = new Map<string, string[]>();
     const { hoveredEntityId, selectedEntityId } = this.opts;
+    const pendingLabels: Array<{
+      x: number;
+      y: number;
+      size: number;
+      text: string;
+      isSelected: boolean;
+    }> = [];
 
     for (const ep of entities) {
       const zonePos = zonePositions.get(ep.zoneId);
@@ -96,45 +111,106 @@ export class EntityRenderer {
       }
 
       const x = (ep.gridX ?? zonePos.x + 2) * this.tileSize;
-      const elev = zonePos.elevation ?? 0;
+      const elev = typeof zonePos.elevation === 'number' && Number.isFinite(zonePos.elevation)
+        ? zonePos.elevation
+        : 0;
       const y = (ep.gridY ?? zonePos.y + 2) * this.tileSize - Math.min(Math.max(elev, -10), 10) * 0.8;
       const color = ROLE_COLORS[ep.role] ?? 0xcccccc;
       const shape = ROLE_SHAPES[ep.role] ?? 'circle';
       const size = ep.role === 'boss' ? 10 : 6;
+      const isSelected = ep.entityId === selectedEntityId;
+      const isHovered = ep.entityId === hoveredEntityId;
 
       const g = new Graphics();
 
+      if (isSelected || isHovered) {
+        const ringR = size + (isSelected ? 4 : 3);
+        g.circle(x, y, ringR).stroke({ width: 3.5, color: 0x0d1117, alpha: 0.75 });
+        g.circle(x, y, ringR).stroke({
+          width: isSelected ? 2 : 1.5,
+          color: isSelected ? 0xf0f6fc : 0x79c0ff,
+          alpha: isSelected ? 0.95 : 0.9,
+        });
+      }
+
       if (shape === 'circle') {
-        g.circle(x, y, size).fill(color);
-      } else if (shape === 'diamond') {
+        g.circle(x, y, size).fill(color).stroke(MARKER_BORDER_STYLE);
+      } else if (shape === 'hexagon') {
+        const hexR = size + 1;
+        for (let i = 0; i < 6; i++) {
+          const angle = (i * Math.PI) / 3 - Math.PI / 2;
+          const vx = x + hexR * Math.cos(angle);
+          const vy = y + hexR * Math.sin(angle);
+          if (i === 0) g.moveTo(vx, vy);
+          else g.lineTo(vx, vy);
+        }
+        g.closePath();
+        g.fill(color).stroke(MARKER_BORDER_STYLE);
+      } else if (shape === 'diamond' || shape === 'boss-diamond') {
         g.moveTo(x, y - size);
         g.lineTo(x + size, y);
         g.lineTo(x, y + size);
         g.lineTo(x - size, y);
         g.closePath();
-        g.fill(color);
+        g.fill(color).stroke(MARKER_BORDER_STYLE);
+        if (shape === 'boss-diamond') {
+          const inner = size * 0.55;
+          g.moveTo(x, y - inner);
+          g.lineTo(x + inner, y);
+          g.lineTo(x, y + inner);
+          g.lineTo(x - inner, y);
+          g.closePath();
+          g.stroke({ width: 1.5, color: 0xf0f6fc, alpha: 0.9 });
+        }
       } else if (shape === 'triangle') {
         // F-9347649b: quest-giver vs companion by shape, not only hue.
         g.moveTo(x, y - size);
         g.lineTo(x + size, y + size);
         g.lineTo(x - size, y + size);
         g.closePath();
-        g.fill(color);
+        g.fill(color).stroke(MARKER_BORDER_STYLE);
       } else {
-        g.rect(x - size, y - size, size * 2, size * 2).fill(color);
+        g.rect(x - size, y - size, size * 2, size * 2).fill(color).stroke(MARKER_BORDER_STYLE);
       }
 
       this.container.addChild(g);
 
-      const showLabel = ep.entityId === hoveredEntityId || ep.entityId === selectedEntityId;
-      if (showLabel) {
-        const label = new Text({
-          text: ep.name ?? ep.entityId,
-          style: { fontSize: 9, fill: 0xaaaaaa, fontFamily: 'monospace' },
-        });
-        label.position.set(x + size + 2, y - 4);
-        this.container.addChild(label);
+      if (isHovered || isSelected) {
+        const trimmedName = typeof ep.name === 'string' ? ep.name.trim() : '';
+        const text = trimmedName.length > 0 ? trimmedName : ep.entityId;
+        pendingLabels.push({ x, y, size, text, isSelected });
       }
+    }
+
+    // F-33d7fd17: Render hovered/selected label chips in a foreground pass after
+    // all entity markers so sibling glyphs never occlude labels.
+    for (const item of pendingLabels) {
+      const label = new Text({
+        text: item.text,
+        style: { fontSize: LABEL_FONT_SIZE, fill: 0xf0f6fc, fontFamily: 'monospace' },
+      });
+      const pixiW = typeof (label as { width?: number }).width === 'number'
+        && Number.isFinite((label as { width?: number }).width)
+        && (label as { width: number }).width > 0
+        ? (label as { width: number }).width
+        : 0;
+      const textW = Math.max(pixiW, item.text.length * LABEL_FONT_SIZE * LABEL_CHAR_ADVANCE);
+      const chipW = textW + CHIP_PAD_X * 2;
+      const chipH = LABEL_FONT_SIZE + CHIP_PAD_Y * 2 + 2;
+      const chipX = item.x + item.size + 4;
+      const chipY = item.y - chipH / 2;
+
+      const chipBg = new Graphics();
+      chipBg.rect(chipX, chipY, chipW, chipH).fill({ color: 0x000000, alpha: 0.8 });
+      chipBg.rect(chipX, chipY, chipW, chipH).stroke({
+        width: 1,
+        color: item.isSelected ? 0xf0f6fc : 0x30363d,
+        alpha: 0.9,
+      });
+      this.container.addChild(chipBg);
+
+      label.position.set(chipX + CHIP_PAD_X, chipY + CHIP_PAD_Y);
+      this.container.addChild(label);
     }
 
     // R2D-B-002: emit one consolidated warning summarising all orphan entities.

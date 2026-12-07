@@ -2,6 +2,7 @@
 
 import type { WorldProject } from '@world-forge/schema';
 import type { BuildCatalogDefinition, TraitEffect } from '@world-forge/schema';
+import { cloneAndSortJson, sortRecord } from './json-clone.js';
 
 /** Engine-compatible BuildCatalog with packId. */
 export type ExportedBuildCatalog = {
@@ -64,11 +65,39 @@ export function convertBuildCatalog(project: WorldProject): ExportedBuildCatalog
     statBudget: bc.statBudget,
     maxTraits: bc.maxTraits,
     requiredFlaws: bc.requiredFlaws,
-    archetypes: bc.archetypes.map((a) => ({ ...a })),
-    backgrounds: bc.backgrounds.map((b) => ({ ...b })),
-    traits: bc.traits.map((t) => ({ ...t })),
-    disciplines: bc.disciplines.map((d) => ({ ...d })),
-    crossTitles: bc.crossTitles.map((ct) => ({ ...ct })),
-    entanglements: bc.entanglements.map((e) => ({ ...e })),
+    archetypes: bc.archetypes.map((a) => ({
+      ...cloneAndSortJson(a),
+      statPriorities: sortRecord(a.statPriorities),
+      ...(a.resourceOverrides ? { resourceOverrides: sortRecord(a.resourceOverrides) } : {}),
+      startingTags: [...a.startingTags],
+      ...(a.startingInventory ? { startingInventory: [...a.startingInventory] } : {}),
+      ...(a.grantedVerbs ? { grantedVerbs: [...a.grantedVerbs] } : {}),
+    })),
+    backgrounds: bc.backgrounds.map((b) => ({
+      ...cloneAndSortJson(b),
+      statModifiers: sortRecord(b.statModifiers),
+      startingTags: [...b.startingTags],
+      ...(b.startingInventory ? { startingInventory: [...b.startingInventory] } : {}),
+      ...(b.factionModifiers ? { factionModifiers: sortRecord(b.factionModifiers) } : {}),
+    })),
+    traits: bc.traits.map((t) => ({
+      ...cloneAndSortJson(t),
+      effects: t.effects.map((ef) => cloneAndSortJson(ef)),
+      ...(t.incompatibleWith ? { incompatibleWith: [...t.incompatibleWith] } : {}),
+    })),
+    disciplines: bc.disciplines.map((d) => ({
+      ...cloneAndSortJson(d),
+      passive: cloneAndSortJson(d.passive),
+      drawback: cloneAndSortJson(d.drawback),
+      ...(d.requiredTags ? { requiredTags: [...d.requiredTags] } : {}),
+    })),
+    crossTitles: bc.crossTitles.map((ct) => ({
+      ...cloneAndSortJson(ct),
+      tags: [...ct.tags],
+    })),
+    entanglements: bc.entanglements.map((e) => ({
+      ...cloneAndSortJson(e),
+      effects: e.effects.map((ef) => cloneAndSortJson(ef)),
+    })),
   };
 }

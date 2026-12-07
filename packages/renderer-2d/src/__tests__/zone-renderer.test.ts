@@ -8,6 +8,8 @@ const destroyCalls: Array<{ kind: string; opts: unknown }> = [];
 const fillCalls: Array<{ color: unknown; alpha: unknown }> = [];
 const strokeCalls: Array<{ width: unknown; color: unknown; alpha: unknown }> = [];
 const rectCalls: Array<{ x: number; y: number; w: number; h: number }> = [];
+let moveToCalls = 0;
+let lineToCalls = 0;
 
 vi.mock('pixi.js', () => {
   class MockContainer {
@@ -33,8 +35,8 @@ vi.mock('pixi.js', () => {
       strokeCalls.push({ width: arg.width, color: arg.color, alpha: arg.alpha });
       return this;
     }
-    moveTo() { return this; }
-    lineTo() { return this; }
+    moveTo() { moveToCalls += 1; return this; }
+    lineTo() { lineToCalls += 1; return this; }
     destroy(opts?: unknown) { destroyCalls.push({ kind: 'Graphics', opts }); }
   }
   class MockText {
@@ -77,6 +79,8 @@ describe('ZoneOverlayRenderer', () => {
     fillCalls.length = 0;
     strokeCalls.length = 0;
     rectCalls.length = 0;
+    moveToCalls = 0;
+    lineToCalls = 0;
     renderer = new ZoneOverlayRenderer({ tileSize: 32 });
   });
 
@@ -134,17 +138,18 @@ describe('ZoneOverlayRenderer', () => {
     expect((hoverStroke?.alpha as number)).toBeGreaterThanOrEqual(0.9);
   });
 
-  it('F-8a7e82c7: long zone name does not exceed zone pixel width', () => {
+  it('F-8a7e82c7 / F-aa244e3b: long zone name stays single-line and does not exceed zone pixel width', () => {
     const z = zone('z1');
     z.name = 'A Very Long Zone Name That Would Overflow Into The Neighbor Cell';
     z.gridWidth = 3;
     renderer.update([z], districts);
     const label = renderer.container.children.find(
       (c) => typeof (c as { text?: unknown }).text === 'string',
-    ) as unknown as { text: string; style: { wordWrapWidth?: number } } | undefined;
+    ) as unknown as { text: string; style: { wordWrap?: boolean; fill?: number } } | undefined;
     expect(label).toBeTruthy();
     const zonePx = 3 * 32;
-    expect(label!.style.wordWrapWidth).toBeLessThanOrEqual(zonePx - 8);
+    expect(label!.style.wordWrap).toBe(false);
+    expect(label!.style.fill).toBe(0xf0f6fc);
     const est = label!.text.length * 11 * 0.6;
     expect(est).toBeLessThanOrEqual(zonePx);
   });
@@ -223,14 +228,29 @@ describe('ZoneOverlayRenderer', () => {
       expect(tintFill, 'expected a dark tint overlay at alpha 0.12').toBeTruthy();
     });
 
-    it('draws a dashed outline when elevationRange.floor !== elevationRange.ceiling', () => {
+    it('draws a dashed outline when elevationRange.floor !== elevationRange.ceiling (F-52c90207 batched stroke)', () => {
       renderer.update(
         [zoneAt('multi', { elevationRange: { floor: 0, ceiling: 5 } } as Partial<Zone>)],
         districts,
       );
-      // A solid single-rect outline for a non-multi-level zone would produce
-      // exactly 1 stroke call for the border. A dashed outline produces many.
-      expect(strokeCalls.length).toBeGreaterThan(4);
+      // F-52c90207: drawDashedRect accumulates all dash segments along the 4 sides
+      // and issues a single batched stroke() call.
+      expect(moveToCalls).toBeGreaterThan(4);
+      expect(moveToCalls).toBe(lineToCalls);
+      expect(strokeCalls.length).toBe(1);
+    });
+
+    it('F-52c90207: bounds dashed rect segments on extreme/non-finite dimensions without hanging', () => {
+      renderer.update(
+        [
+          zoneAt('inf', { gridWidth: Number.POSITIVE_INFINITY, elevationRange: { floor: 0, ceiling: 5 } } as Partial<Zone>),
+          zoneAt('huge', { gridWidth: 1_000_000, gridHeight: 1_000_000, elevationRange: { floor: 0, ceiling: 5 } } as Partial<Zone>),
+        ],
+        districts,
+      );
+      expect(moveToCalls).toBeGreaterThan(0);
+      expect(moveToCalls).toBeLessThanOrEqual(2048 * 4);
+      expect(strokeCalls.length).toBe(1);
     });
 
     it('does not dash when elevationRange floor equals ceiling', () => {

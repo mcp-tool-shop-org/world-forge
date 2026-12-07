@@ -4,6 +4,9 @@ import { Container, Graphics } from 'pixi.js';
 import type { Zone, ZoneConnection } from '@world-forge/schema';
 import type { DiagnosticInfo } from './diagnostics.js';
 
+/** F-52c90207: upper bound on dash segments per connection line. */
+const MAX_DASH_SEGMENTS = 4096;
+
 export class ConnectionRenderer {
   container: Container;
   private tileSize: number;
@@ -70,12 +73,17 @@ export class ConnectionRenderer {
 
       const g = new Graphics();
       const isDashed = !!conn.condition;
-      // F-8a7e82c7: unconditional stroke ≥3:1 on navy 0x1a1a2e; keep orange dash.
+      // F-8a7e82c7 / F-77f54440: unconditional stroke >=3:1 on navy 0x1a1a2e;
+      // conditional amber-gold stroke at 2px / 0.9 alpha for >=3:1 visibility over walls/doors.
       const style = {
-        width: 1,
-        color: isDashed ? 0xffaa00 : 0xb0b0b0,
-        alpha: isDashed ? 0.6 : 0.9,
+        width: isDashed ? 2 : 1,
+        color: isDashed ? 0xffcc33 : 0xb0b0b0,
+        alpha: 0.9,
       };
+
+      const dx = tx - fx;
+      const dy = ty - fy;
+      const dist = Math.hypot(dx, dy);
 
       if (isDashed) {
         // F-7f5f8d32: PixiJS v8 Graphics has no setLineDash — draw dash
@@ -89,19 +97,25 @@ export class ConnectionRenderer {
         g.stroke(style);
       }
 
-      // Arrowhead for one-way connections
-      if (!conn.bidirectional) {
-        const angle = Math.atan2(ty - fy, tx - fx);
-        const headLen = 8;
-        g.moveTo(tx, ty);
+      // F-77f54440: Arrowhead for one-way connections, pulled back from target
+      // center so converging arrows remain legible, and skipped on self-connections.
+      if (!conn.bidirectional && Number.isFinite(dist) && dist > 0) {
+        const ux = dx / dist;
+        const uy = dy / dist;
+        const tipBack = Math.min(Math.max(this.tileSize * 0.45, 10), dist * 0.35);
+        const ax = tx - ux * tipBack;
+        const ay = ty - uy * tipBack;
+        const angle = Math.atan2(dy, dx);
+        const headLen = Math.min(8, dist * 0.35);
+        g.moveTo(ax, ay);
         g.lineTo(
-          tx - headLen * Math.cos(angle - Math.PI / 6),
-          ty - headLen * Math.sin(angle - Math.PI / 6),
+          ax - headLen * Math.cos(angle - Math.PI / 6),
+          ay - headLen * Math.sin(angle - Math.PI / 6),
         );
-        g.moveTo(tx, ty);
+        g.moveTo(ax, ay);
         g.lineTo(
-          tx - headLen * Math.cos(angle + Math.PI / 6),
-          ty - headLen * Math.sin(angle + Math.PI / 6),
+          ax - headLen * Math.cos(angle + Math.PI / 6),
+          ay - headLen * Math.sin(angle + Math.PI / 6),
         );
         g.stroke(style);
       }
@@ -134,22 +148,39 @@ export class ConnectionRenderer {
     gapLen: number,
     style: { width: number; color: number; alpha: number },
   ): void {
+    if (
+      !Number.isFinite(x1) || !Number.isFinite(y1)
+      || !Number.isFinite(x2) || !Number.isFinite(y2)
+      || !Number.isFinite(dashLen) || dashLen <= 0
+      || !Number.isFinite(gapLen) || gapLen < 0
+    ) {
+      return;
+    }
     const dx = x2 - x1;
     const dy = y2 - y1;
     const len = Math.hypot(dx, dy);
-    if (len === 0) return;
+    if (!Number.isFinite(len) || len <= 0) return;
+    const stride = dashLen + gapLen;
+    if (!Number.isFinite(stride) || stride <= 0) return;
     const ux = dx / len;
     const uy = dy / len;
-    const stride = dashLen + gapLen;
-    let d = 0;
-    while (d < len) {
-      const segLen = Math.min(dashLen, len - d);
+    const scale = len / stride > MAX_DASH_SEGMENTS
+      ? (len / MAX_DASH_SEGMENTS) / stride
+      : 1;
+    const effDash = dashLen * scale;
+    const effStride = stride * scale;
+    let drew = false;
+    for (let i = 0, d = 0; d < len && i < MAX_DASH_SEGMENTS; i++, d += effStride) {
+      const segLen = Math.min(effDash, len - d);
       const sx = x1 + ux * d;
       const sy = y1 + uy * d;
       const ex = x1 + ux * (d + segLen);
       const ey = y1 + uy * (d + segLen);
-      g.moveTo(sx, sy).lineTo(ex, ey).stroke(style);
-      d += stride;
+      g.moveTo(sx, sy).lineTo(ex, ey);
+      drew = true;
+    }
+    if (drew) {
+      g.stroke(style);
     }
   }
 }

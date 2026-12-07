@@ -19,9 +19,14 @@ import type {
 } from '@world-forge/schema';
 import { DEFAULT_MODE, isValidMode, VALID_CONNECTION_KINDS } from '@world-forge/schema';
 import { KNOWN_DROPPED } from './field-coverage.js';
-import type { UnrealContentPack, UnrealPackMeta } from './export.js';
+import type { UnrealContentPack } from './export.js';
 import { UNREAL_PACK_FORMAT_VERSION } from './export.js';
-import { migratePack, parseSemVer, compareSemVer, type MigrationWarning } from './migrations.js';
+import {
+  migrateUnrealPack,
+  isMigrationError,
+  parseSemVer,
+  type MigrationWarning,
+} from './migrations.js';
 import type { UnrealZoneDataAsset, UnrealEntryGate } from './convert-zones.js';
 import type { UnrealDistrictDataAsset } from './convert-districts.js';
 import type { UnrealActorSpawnEntry } from './convert-entities.js';
@@ -80,42 +85,48 @@ const VERSION_DISPATCHERS: Record<string, PackDeserializer> = {
 export function importFromUnreal(pack: UnrealContentPack): UnrealImportResult | UnrealImportError {
   // UE-B-006 / UE-FT-008: version-aware dispatch. Steps:
   //   1. Extract FormatVersion from Meta.
-  //   2. If parseable, run `migratePack` to rewrite older minors up to the
-  //      current version (or capture forward-compat warnings / hard errors).
-  //   3. Dispatch by semver major. Unknown majors are rejected with a clear
-  //      error naming the version.
-  //   4. If FormatVersion is missing / unparseable, fall through to V1 (legacy
-  //      behavior — keeps pre-UE-A-001 packs loadable with a fidelity warning
-  //      already emitted by deserializeV1).
+  //   2. If missing/unparseable (or non-object Meta), fall through to V1
+  //      (legacy behavior — preserves pre-UE-A-001 packs and null-Meta error contract).
+  //   3. Otherwise run `migrateUnrealPack` to normalize older minors up to
+  //      UNREAL_PACK_FORMAT_VERSION, surface forward-compat warnings, or reject
+  //      unsupported major versions with a clear error naming the version.
+  //   4. Dispatch by semver major to the registered deserializer.
   const metaUnknown: unknown = pack?.Meta;
-  const formatVersion = typeof metaUnknown === 'object' && metaUnknown !== null
+  const formatVersion = typeof metaUnknown === 'object' && metaUnknown !== null && !Array.isArray(metaUnknown)
     ? (metaUnknown as { FormatVersion?: unknown }).FormatVersion
     : undefined;
   const parsed = parseSemVer(formatVersion);
   if (!parsed) {
     // Legacy / hand-edited pack — fall through to V1 dispatcher. deserializeV1
-    // will push a `dropped` fidelity entry flagging the guess.
+    // will emit a structured error on non-object Meta or a fidelity warning on
+    // non-semver FormatVersion.
     return V1_DESERIALIZER(pack);
   }
 
   const current = parseSemVer(UNREAL_PACK_FORMAT_VERSION);
-  // `current` is a constant; if it ever fails to parse it's a programmer bug,
-  // not user input — fall through to V1 rather than throw.
   if (!current) return V1_DESERIALIZER(pack);
 
-  const sameMajor = compareSemVer(parsed, current).sameMajor;
-  let migrated: UnrealPackMeta = pack.Meta;
-  let migrationWarnings: MigrationWarning[] = [];
-  if (sameMajor) {
-    const result = migratePack(pack.Meta, UNREAL_PACK_FORMAT_VERSION);
-    if ('code' in result) {
+  const migration = migrateUnrealPack(pack, UNREAL_PACK_FORMAT_VERSION);
+  if (isMigrationError(migration)) {
+    const major = String(parsed.major);
+    if (migration.code === 'UNKNOWN_MAJOR') {
       return {
         success: false,
-        errors: [{ path: 'Meta.FormatVersion', message: `Migration failed (${result.code}): ${result.message}` }],
+        errors: [{
+          path: 'Meta.FormatVersion',
+          message: `Unsupported pack FormatVersion "${pack.Meta.FormatVersion}" (major ${major}). ` +
+            `This loader supports major ${current.major}.x. Re-export the pack with a compatible exporter ` +
+            `or update the loader.`,
+        }],
       };
     }
-    migrated = result.meta;
-    migrationWarnings = result.warnings;
+    return {
+      success: false,
+      errors: [{
+        path: 'Meta.FormatVersion',
+        message: `Migration failed (${migration.code}): ${migration.message}`,
+      }],
+    };
   }
 
   const major = String(parsed.major);
@@ -132,12 +143,8 @@ export function importFromUnreal(pack: UnrealContentPack): UnrealImportResult | 
     };
   }
 
-  // Dispatch with the migrated Meta swapped in so deserializers always see the
-  // current minor's shape.
-  const packForDispatch: UnrealContentPack = migrated === pack.Meta
-    ? pack
-    : { ...pack, Meta: migrated };
-  const result = deserializer(packForDispatch);
+  const result = deserializer(migration.pack);
+  const migrationWarnings: MigrationWarning[] = migration.warnings;
 
   // Thread forward-compat warnings into the fidelity report. They're info-
   // level: loading succeeded, but the caller should know a newer-minor pack
@@ -153,6 +160,10 @@ export function importFromUnreal(pack: UnrealContentPack): UnrealImportResult | 
         reason: `Pack at ${w.fromVersion}, loader at ${w.toVersion} — forward-compat load.`,
       });
     }
+    result.fidelity = buildFidelityReport(result.fidelity.entries, {
+      droppedEntityCount: result.fidelity.summary.droppedEntityCount,
+      incomplete: result.fidelity.summary.incomplete,
+    });
   }
 
   return result;
@@ -226,6 +237,35 @@ function deserializeV1Unchecked(pack: UnrealContentPack): UnrealImportResult | U
   const zoneList = Array.isArray(pack.Zones) ? pack.Zones : [];
   const districtList = Array.isArray(pack.Districts) ? pack.Districts : [];
   const actorList = Array.isArray(pack.Actors?.All) ? pack.Actors.All : [];
+  const droppedActors = Array.isArray(pack.Actors?.Dropped) ? pack.Actors.Dropped : [];
+  const packActorsIncomplete = pack.Actors?.Incomplete === true || droppedActors.length > 0;
+  let droppedEntityCount = 0;
+  for (const d of droppedActors) {
+    if (!d || typeof d !== 'object') continue;
+    droppedEntityCount++;
+    const actorId = typeof d.ActorId === 'string' && d.ActorId.length > 0 ? d.ActorId : '(unknown)';
+    const zoneId = typeof d.ZoneId === 'string' && d.ZoneId.length > 0 ? d.ZoneId : '(unknown)';
+    const reason = typeof d.Reason === 'string' && d.Reason.length > 0 ? d.Reason : 'Dropped during Unreal export.';
+    fidelity.push({
+      level: 'dropped',
+      domain: 'entities',
+      severity: 'warning',
+      entityId: actorId,
+      fieldPath: `Actors.Dropped.${actorId}`,
+      message: `Pack actor "${actorId}" (zone "${zoneId}") was dropped at export time: ${reason}`,
+      reason: 'Orphan or unconvertible actor recorded in pack.Actors.Dropped cannot be recovered on import.',
+    });
+  }
+  if (pack.Actors?.Incomplete === true && droppedEntityCount === 0) {
+    fidelity.push({
+      level: 'dropped',
+      domain: 'entities',
+      severity: 'warning',
+      fieldPath: 'Actors.Incomplete',
+      message: 'Pack Actors.Incomplete is true — entity manifest was marked incomplete at export time.',
+      reason: 'UnrealActorManifest.Incomplete flagged missing entities even though Dropped is empty.',
+    });
+  }
   const connectionList = Array.isArray(pack.Connections) ? pack.Connections : [];
   const transitionList = Array.isArray(pack.Transitions) ? pack.Transitions : [];
   const strataManifest: UnrealStrataManifest = pack.Strata && typeof pack.Strata === 'object'
@@ -279,8 +319,12 @@ function deserializeV1Unchecked(pack: UnrealContentPack): UnrealImportResult | U
       });
     }
   }
-  const wpWidthCm = wp?.ExtentCm?.WidthCm ?? tileSizeCm;
-  const wpDepthCm = wp?.ExtentCm?.DepthCm ?? tileSizeCm;
+  const rawWpWidth = wp?.ExtentCm?.WidthCm;
+  const rawWpDepth = wp?.ExtentCm?.DepthCm;
+  const wpWidthValid = typeof rawWpWidth === 'number' && Number.isFinite(rawWpWidth) && rawWpWidth > 0;
+  const wpDepthValid = typeof rawWpDepth === 'number' && Number.isFinite(rawWpDepth) && rawWpDepth > 0;
+  const wpWidthCm = wpWidthValid ? rawWpWidth : tileSizeCm;
+  const wpDepthCm = wpDepthValid ? rawWpDepth : tileSizeCm;
   if (!wp) {
     fidelity.push({
       level: 'dropped',
@@ -289,6 +333,15 @@ function deserializeV1Unchecked(pack: UnrealContentPack): UnrealImportResult | U
       fieldPath: 'WorldPartition',
       message: 'Pack is missing WorldPartition data — grid size defaults to 1×1.',
       reason: 'Pre-WorldPartition pack format; SourceMode and ExtentCm unavailable.',
+    });
+  } else if (!wpWidthValid || !wpDepthValid) {
+    fidelity.push({
+      level: 'approximated',
+      domain: 'world-partition',
+      severity: 'warning',
+      fieldPath: 'WorldPartition.ExtentCm',
+      message: `Pack WorldPartition.ExtentCm is invalid (${String(rawWpWidth)}×${String(rawWpDepth)}) — defaulting invalid dimension(s) to 1 tile.`,
+      reason: 'WorldPartition.ExtentCm.WidthCm and DepthCm must be positive finite numbers.',
     });
   }
 
@@ -332,15 +385,15 @@ function deserializeV1Unchecked(pack: UnrealContentPack): UnrealImportResult | U
     entityPlacements,
     itemPlacements: [],
     encounterAnchors: [],
-    spawnPoints: spawnPointsFromUnreal(pack.Spawns ?? [], tileSizeCm),
+    spawnPoints: spawnPointsFromUnreal(Array.isArray(pack.Spawns) ? pack.Spawns : [], tileSizeCm, fidelity),
     craftingStations: [],
     marketNodes: [],
     transitions,
 
-    tilesets: tilesetsFromUnreal(tilesManifest),
+    tilesets: tilesetsFromUnreal(tilesManifest, tileSizePx),
     tileLayers: tileLayersFromUnreal(tilesManifest),
     props: propsFromUnreal(propsManifest),
-    propPlacements: propPlacementsFromUnreal(propsManifest, tileSizeCm),
+    propPlacements: propPlacementsFromUnreal(propsManifest, tileSizeCm, fidelity),
     ambientLayers: [],
     assets: [],
     assetPacks: [],
@@ -365,7 +418,14 @@ function deserializeV1Unchecked(pack: UnrealContentPack): UnrealImportResult | U
       'authoring, and flavor fields are owned by the UE5 project, not this pack.',
   });
 
-  return { success: true, project, fidelity: buildFidelityReport(fidelity) };
+  return {
+    success: true,
+    project,
+    fidelity: buildFidelityReport(fidelity, {
+      droppedEntityCount,
+      incomplete: packActorsIncomplete,
+    }),
+  };
 }
 
 function zoneFromUnreal(u: UnrealZoneDataAsset, tileSizeCm: number, fidelity: FidelityEntry[]): Zone {
@@ -419,14 +479,44 @@ function zoneFromUnreal(u: UnrealZoneDataAsset, tileSizeCm: number, fidelity: Fi
     skylineRef: u.SkylineAssetId,
   };
 
-  if (u.ElevationCm !== 0 || u.ElevationRangeCm) {
-    zone.elevation = zToElevationMeters(u.ElevationCm);
+  const hasValidElevationRange =
+    u.ElevationRangeCm !== undefined &&
+    u.ElevationRangeCm !== null &&
+    typeof u.ElevationRangeCm === 'object' &&
+    typeof u.ElevationRangeCm.FloorCm === 'number' &&
+    Number.isFinite(u.ElevationRangeCm.FloorCm) &&
+    typeof u.ElevationRangeCm.CeilingCm === 'number' &&
+    Number.isFinite(u.ElevationRangeCm.CeilingCm);
+  if (typeof u.ElevationCm === 'number' && Number.isFinite(u.ElevationCm)) {
+    if (u.ElevationCm !== 0 || hasValidElevationRange) {
+      zone.elevation = zToElevationMeters(u.ElevationCm);
+    }
+  } else if (u.ElevationCm !== undefined) {
+    fidelity.push({
+      level: 'approximated',
+      domain: 'elevation',
+      severity: 'warning',
+      entityId: u.Id,
+      fieldPath: `zones.${u.Id}.elevation`,
+      message: `Zone "${u.Id}" has non-finite ElevationCm (${String(u.ElevationCm)}) — omitted on import.`,
+      reason: 'ElevationCm must be a finite number.',
+    });
   }
-  if (u.ElevationRangeCm) {
+  if (hasValidElevationRange) {
     zone.elevationRange = {
-      floor: zToElevationMeters(u.ElevationRangeCm.FloorCm),
-      ceiling: zToElevationMeters(u.ElevationRangeCm.CeilingCm),
+      floor: zToElevationMeters(u.ElevationRangeCm!.FloorCm),
+      ceiling: zToElevationMeters(u.ElevationRangeCm!.CeilingCm),
     };
+  } else if (u.ElevationRangeCm !== undefined) {
+    fidelity.push({
+      level: 'approximated',
+      domain: 'elevation',
+      severity: 'warning',
+      entityId: u.Id,
+      fieldPath: `zones.${u.Id}.elevationRange`,
+      message: `Zone "${u.Id}" has malformed ElevationRangeCm — omitted on import.`,
+      reason: 'ElevationRangeCm.FloorCm and CeilingCm must both be finite numbers.',
+    });
   }
   if (Array.isArray(u.ParallaxLayers) && u.ParallaxLayers.length > 0) {
     zone.parallaxLayers = u.ParallaxLayers.map<ParallaxLayer>((p) => ({
@@ -468,7 +558,19 @@ function zoneFromUnreal(u: UnrealZoneDataAsset, tileSizeCm: number, fidelity: Fi
   }
 
   // ── Gravity + physicsMode (SCH-FT-006) — round-trip fix ─────────────────
-  if (u.GravityCmPerSec2 !== undefined) zone.gravityOverride = u.GravityCmPerSec2 / 100; // cm/s² → m/s²
+  if (typeof u.GravityCmPerSec2 === 'number' && Number.isFinite(u.GravityCmPerSec2)) {
+    zone.gravityOverride = u.GravityCmPerSec2 / 100; // cm/s² → m/s²
+  } else if (u.GravityCmPerSec2 !== undefined) {
+    fidelity.push({
+      level: 'approximated',
+      domain: 'physics',
+      severity: 'warning',
+      entityId: u.Id,
+      fieldPath: `zones.${u.Id}.gravityOverride`,
+      message: `Zone "${u.Id}" has non-finite GravityCmPerSec2 (${String(u.GravityCmPerSec2)}) — omitted on import.`,
+      reason: 'GravityCmPerSec2 must be a finite number.',
+    });
+  }
   if (u.GravityDirection !== undefined) {
     if (isGravityDirection(u.GravityDirection)) {
       zone.gravityDirection = u.GravityDirection;
@@ -566,7 +668,14 @@ function strataFromUnreal(manifest: UnrealStrataManifest): Stratum[] {
       order: s.Order,
       tags: Array.isArray(s.Tags) ? s.Tags.slice() : [],
     };
-    if (s.ZRangeCm) {
+    if (
+      s.ZRangeCm &&
+      typeof s.ZRangeCm === 'object' &&
+      typeof s.ZRangeCm.FloorCm === 'number' &&
+      Number.isFinite(s.ZRangeCm.FloorCm) &&
+      typeof s.ZRangeCm.CeilingCm === 'number' &&
+      Number.isFinite(s.ZRangeCm.CeilingCm)
+    ) {
       out.zRange = {
         floor: zToElevationMeters(s.ZRangeCm.FloorCm),
         ceiling: zToElevationMeters(s.ZRangeCm.CeilingCm),
@@ -599,7 +708,7 @@ function colorToTags(color: string | undefined): string[] {
   return [];
 }
 
-function tilesetsFromUnreal(manifest: UnrealTileManifest): Tileset[] {
+function tilesetsFromUnreal(manifest: UnrealTileManifest, tileSizePx: number = 32): Tileset[] {
   const layers = Array.isArray(manifest.Layers) ? manifest.Layers : [];
   const byTileset = new Map<string, Map<string, TileDefinition>>();
   for (const layer of layers as UnrealTileLayer[]) {
@@ -627,8 +736,8 @@ function tilesetsFromUnreal(manifest: UnrealTileManifest): Tileset[] {
   return [...byTileset.entries()].map(([id, tiles]) => ({
     id,
     name: id,
-    tileWidth: 32,
-    tileHeight: 32,
+    tileWidth: tileSizePx,
+    tileHeight: tileSizePx,
     tiles: [...tiles.values()],
   }));
 }
@@ -666,10 +775,15 @@ function propsFromUnreal(manifest: UnrealPropManifest): PropDefinition[] {
   return [...byId.values()];
 }
 
-function propPlacementsFromUnreal(manifest: UnrealPropManifest, tileSizeCm: number): PropPlacement[] {
+function propPlacementsFromUnreal(
+  manifest: UnrealPropManifest,
+  tileSizeCm: number,
+  fidelity: FidelityEntry[],
+): PropPlacement[] {
   const actors = Array.isArray(manifest.Actors) ? manifest.Actors : [];
   return actors.map((a: UnrealPropActor): PropPlacement => {
-    const { gridX, gridY } = unrealAxisToGrid(a.LocationCm?.X ?? 0, a.LocationCm?.Y ?? 0, tileSizeCm);
+    const loc = readCmVec(a.LocationCm, a.Id, `propPlacements.${a.Id}.LocationCm`, fidelity);
+    const { gridX, gridY } = unrealAxisToGrid(loc.X, loc.Y, tileSizeCm);
     const out: PropPlacement = {
       id: a.Id,
       propId: a.PropId,
@@ -737,9 +851,10 @@ function isPhysicsMode(value: string): value is NonNullable<Zone['physicsMode']>
   return value === 'normal' || value === 'platformer' || value === 'zero-g' || value === 'aquatic';
 }
 
-function spawnPointsFromUnreal(spawns: UnrealPlayerStart[], tileSizeCm: number): SpawnPoint[] {
+function spawnPointsFromUnreal(spawns: UnrealPlayerStart[], tileSizeCm: number, fidelity: FidelityEntry[]): SpawnPoint[] {
   return spawns.map((s) => {
-    const grid = unrealAxisToGrid(s.LocationCm.X, s.LocationCm.Y, tileSizeCm);
+    const location = readCmVec(s.LocationCm, s.Id, `spawnPoints.${s.Id}.LocationCm`, fidelity);
+    const grid = unrealAxisToGrid(location.X, location.Y, tileSizeCm);
     return {
       id: s.Id,
       zoneId: s.ZoneId,
@@ -976,12 +1091,25 @@ function readCmVec(
 ): { X: number; Y: number; Z: number } {
   if (raw && typeof raw === 'object') {
     const rec = raw as Record<string, unknown>;
-    const X = typeof rec.X === 'number' && Number.isFinite(rec.X) ? rec.X : 0;
-    const Y = typeof rec.Y === 'number' && Number.isFinite(rec.Y) ? rec.Y : 0;
+    const xOk = typeof rec.X === 'number' && Number.isFinite(rec.X);
+    const yOk = typeof rec.Y === 'number' && Number.isFinite(rec.Y);
+    const zOk = rec.Z === undefined || (typeof rec.Z === 'number' && Number.isFinite(rec.Z));
+    const X = xOk ? (rec.X as number) : 0;
+    const Y = yOk ? (rec.Y as number) : 0;
     const Z = typeof rec.Z === 'number' && Number.isFinite(rec.Z) ? rec.Z : 0;
-    if (typeof rec.X === 'number' && typeof rec.Y === 'number') {
+    if (xOk && yOk && zOk) {
       return { X, Y, Z };
     }
+    fidelity.push({
+      level: 'approximated',
+      domain: 'world',
+      severity: 'warning',
+      entityId,
+      fieldPath,
+      message: `${fieldPath} has missing or non-finite coordinates — defaulting invalid component(s) to 0.`,
+      reason: 'Hand-edited pack contained missing or non-finite centimetre vector coordinate(s).',
+    });
+    return { X, Y, Z };
   }
   fidelity.push({
     level: 'approximated',

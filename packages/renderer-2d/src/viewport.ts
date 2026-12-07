@@ -8,6 +8,8 @@ export const DEFAULT_GRID_COLOR = 0x6e7681;
 export const DEFAULT_GRID_ALPHA = 0.9;
 /** Major grid line every N cells. */
 export const GRID_MAJOR_EVERY = 8;
+/** F-52c90207: cap rendered grid lines per axis so extreme dimensions stay bounded. */
+const MAX_GRID_LINES = 4096;
 
 export interface ViewportOptions {
   width: number;
@@ -20,6 +22,10 @@ export interface ViewportOptions {
   gridColor?: number;
   /** Grid overlay stroke alpha. Default 0.9. Major lines use min(1, alpha + 0.1). */
   gridAlpha?: number;
+  /** Device pixel ratio / render resolution. Defaults to window.devicePixelRatio (or 1). */
+  resolution?: number;
+  /** Accessible label applied to the canvas element when unset. */
+  ariaLabel?: string;
 }
 
 export class WorldViewport {
@@ -32,8 +38,10 @@ export class WorldViewport {
   private _panY = 0;
   private opts: ViewportOptions;
   private _initialized = false;
+  private _initializing = false;
   private _destroyed = false;
   private _destroyedWarned = false;
+  private _worldDestroyed = false;
 
   constructor(opts: ViewportOptions) {
     this.opts = opts;
@@ -68,45 +76,101 @@ export class WorldViewport {
     }
     // INF-B-002: init() is one-shot — double-init leaks the PixiJS Application
     // and re-parents the world container, producing subtle, hard-to-debug bugs.
-    if (this._initialized) {
+    if (this._initialized || this._initializing) {
       throw new Error(
         'WorldViewport already initialized — call destroy() first or instantiate a new viewport.',
       );
     }
+    this._initializing = true;
     try {
-      await this.app.init({
-        width: this.opts.width,
-        height: this.opts.height,
-        backgroundColor: this.opts.backgroundColor ?? 0x1a1a2e,
-        antialias: true,
-        resizeTo: container,
-      });
-    } catch (err) {
-      // F-fd76f08c: callers that print err.message never saw the WebGL/GPU
-      // reason when it lived only on Error.cause.
-      const causeMessage = err instanceof Error ? err.message : String(err);
-      throw new Error(
-        `WorldViewport failed to initialize PixiJS Application (${this.opts.width}x${this.opts.height}): ${causeMessage}. Check WebGL/GPU availability and that the container is in the document.`,
-        { cause: err },
-      );
+      const rawResolution = this.opts.resolution;
+      const defaultResolution =
+        typeof window !== 'undefined' && Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0
+          ? window.devicePixelRatio
+          : 1;
+      const resolution = typeof rawResolution === 'number' && Number.isFinite(rawResolution) && rawResolution > 0
+        ? rawResolution
+        : defaultResolution;
+      try {
+        await this.app.init({
+          width: this.opts.width,
+          height: this.opts.height,
+          backgroundColor: this.opts.backgroundColor ?? 0x1a1a2e,
+          antialias: true,
+          resolution,
+          autoDensity: true,
+          resizeTo: container,
+        });
+      } catch (err) {
+        // F-fd76f08c: callers that print err.message never saw the WebGL/GPU
+        // reason when it lived only on Error.cause.
+        const causeMessage = err instanceof Error ? err.message : String(err);
+        throw new Error(
+          `WorldViewport failed to initialize PixiJS Application (${this.opts.width}x${this.opts.height}): ${causeMessage}. Check WebGL/GPU availability and that the container is in the document.`,
+          { cause: err },
+        );
+      }
+      if (this._destroyed) {
+        this.app.destroy(true, { children: true, texture: true, textureSource: true });
+        this.destroyUnparentedWorld();
+        throw new Error(
+          'WorldViewport has been destroyed — construct a new WorldViewport to continue.',
+        );
+      }
+      const canvasEl = this.app.canvas as HTMLCanvasElement | undefined;
+      if (canvasEl) {
+        if (canvasEl.style) {
+          canvasEl.style.display = 'block';
+        }
+        const ariaLabel = this.opts.ariaLabel ?? 'World Forge 2D map viewport';
+        if (typeof canvasEl.getAttribute === 'function' && typeof canvasEl.setAttribute === 'function') {
+          if (!canvasEl.getAttribute('role')) {
+            canvasEl.setAttribute('role', 'img');
+          }
+          if (!canvasEl.getAttribute('aria-label')) {
+            canvasEl.setAttribute('aria-label', ariaLabel);
+          }
+        } else {
+          const fallbackCanvas = canvasEl as unknown as { role?: string; ariaLabel?: string };
+          if (!fallbackCanvas.role) {
+            fallbackCanvas.role = 'img';
+          }
+          if (!fallbackCanvas.ariaLabel) {
+            fallbackCanvas.ariaLabel = ariaLabel;
+          }
+        }
+      }
+      try {
+        container.appendChild(this.app.canvas as HTMLCanvasElement);
+      } catch (err) {
+        // F-99bd3aa5: app.init() succeeded but mount failed. Tear down the live
+        // Application so a retry of init() does not call app.init() twice (the
+        // INF-B-002 one-shot guard only looks at _initialized, which is still
+        // false here) and so GPU/canvas resources are not leaked until destroy().
+        this.app.destroy(true, { children: true, texture: true, textureSource: true });
+        this.app = new Application();
+        throw new Error(
+          'Failed to mount World Forge viewport — check that the container element is attached to the DOM.',
+          { cause: err },
+        );
+      }
+      if (this._destroyed) {
+        const canvasEl = this.app.canvas as HTMLCanvasElement | undefined;
+        if (canvasEl?.parentNode === container) {
+          container.removeChild(canvasEl);
+        }
+        this.app.destroy(true, { children: true, texture: true, textureSource: true });
+        this.destroyUnparentedWorld();
+        throw new Error(
+          'WorldViewport has been destroyed — construct a new WorldViewport to continue.',
+        );
+      }
+      this.app.stage.addChild(this.world);
+      this.drawGrid();
+      this._initialized = true;
+    } finally {
+      this._initializing = false;
     }
-    try {
-      container.appendChild(this.app.canvas as HTMLCanvasElement);
-    } catch (err) {
-      // F-99bd3aa5: app.init() succeeded but mount failed. Tear down the live
-      // Application so a retry of init() does not call app.init() twice (the
-      // INF-B-002 one-shot guard only looks at _initialized, which is still
-      // false here) and so GPU/canvas resources are not leaked until destroy().
-      this.app.destroy(true, { children: true, texture: true, textureSource: true });
-      this.app = new Application();
-      throw new Error(
-        'Failed to mount World Forge viewport — check that the container element is attached to the DOM.',
-        { cause: err },
-      );
-    }
-    this.app.stage.addChild(this.world);
-    this.drawGrid();
-    this._initialized = true;
   }
 
   /**
@@ -125,7 +189,7 @@ export class WorldViewport {
     return {
       className: 'WorldViewport',
       destroyed: this._destroyed,
-      childCount: this.world.children.length,
+      childCount: Array.isArray(this.world.children) ? this.world.children.length : 0,
     };
   }
 
@@ -137,40 +201,77 @@ export class WorldViewport {
     }
     if (!this._showGrid) return;
 
-    const g = new Graphics();
     const { gridWidth, gridHeight, tileSize } = this.opts;
+    // F-52c90207: skip grid rendering on non-finite or non-positive dimensions.
+    if (
+      !Number.isFinite(gridWidth) || gridWidth <= 0
+      || !Number.isFinite(gridHeight) || gridHeight <= 0
+      || !Number.isFinite(tileSize) || tileSize <= 0
+    ) {
+      return;
+    }
+
+    const g = new Graphics();
     const color = this.opts.gridColor ?? DEFAULT_GRID_COLOR;
-    const alpha = this.opts.gridAlpha ?? DEFAULT_GRID_ALPHA;
+    const rawAlpha = this.opts.gridAlpha;
+    const alpha = typeof rawAlpha === 'number' && Number.isFinite(rawAlpha)
+      ? Math.max(0, Math.min(1, rawAlpha))
+      : DEFAULT_GRID_ALPHA;
     // F-87de2dd9: screen-space hairline so zoom does not hide or fatten lines.
     const hairline = 1 / this._zoom;
     const majorAlpha = Math.min(1, alpha + 0.1);
 
+    const stepX = Math.max(1, Math.ceil(gridWidth / MAX_GRID_LINES));
+    const stepY = Math.max(1, Math.ceil(gridHeight / MAX_GRID_LINES));
+    const maxW = gridWidth * tileSize;
+    const maxH = gridHeight * tileSize;
+
     const isMajor = (i: number, max: number): boolean =>
       i === 0 || i === max || i % GRID_MAJOR_EVERY === 0;
 
-    for (let x = 0; x <= gridWidth; x++) {
+    let drewMinor = false;
+    for (let x = 0; x <= gridWidth; x += stepX) {
       if (isMajor(x, gridWidth)) continue;
       g.moveTo(x * tileSize, 0);
-      g.lineTo(x * tileSize, gridHeight * tileSize);
+      g.lineTo(x * tileSize, maxH);
+      drewMinor = true;
     }
-    for (let y = 0; y <= gridHeight; y++) {
+    for (let y = 0; y <= gridHeight; y += stepY) {
       if (isMajor(y, gridHeight)) continue;
       g.moveTo(0, y * tileSize);
-      g.lineTo(gridWidth * tileSize, y * tileSize);
+      g.lineTo(maxW, y * tileSize);
+      drewMinor = true;
     }
-    g.stroke({ width: hairline, color, alpha });
+    if (drewMinor) {
+      g.stroke({ width: hairline, color, alpha });
+    }
 
-    for (let x = 0; x <= gridWidth; x++) {
+    let drewMajor = false;
+    for (let x = 0; x <= gridWidth; x += stepX) {
       if (!isMajor(x, gridWidth)) continue;
       g.moveTo(x * tileSize, 0);
-      g.lineTo(x * tileSize, gridHeight * tileSize);
+      g.lineTo(x * tileSize, maxH);
+      drewMajor = true;
     }
-    for (let y = 0; y <= gridHeight; y++) {
+    if ((gridWidth % stepX) !== 0) {
+      g.moveTo(maxW, 0);
+      g.lineTo(maxW, maxH);
+      drewMajor = true;
+    }
+    for (let y = 0; y <= gridHeight; y += stepY) {
       if (!isMajor(y, gridHeight)) continue;
       g.moveTo(0, y * tileSize);
-      g.lineTo(gridWidth * tileSize, y * tileSize);
+      g.lineTo(maxW, y * tileSize);
+      drewMajor = true;
     }
-    g.stroke({ width: hairline, color, alpha: majorAlpha });
+    if ((gridHeight % stepY) !== 0) {
+      g.moveTo(0, maxH);
+      g.lineTo(maxW, maxH);
+      drewMajor = true;
+    }
+    if (drewMajor) {
+      g.stroke({ width: hairline, color, alpha: majorAlpha });
+    }
 
     this.gridOverlay = g;
     this.world.addChildAt(g, 0);
@@ -178,6 +279,7 @@ export class WorldViewport {
 
   pan(dx: number, dy: number): void {
     if (this.warnIfDestroyed('pan')) return;
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
     this._panX += dx;
     this._panY += dy;
     this.world.position.set(this._panX, this._panY);
@@ -195,6 +297,7 @@ export class WorldViewport {
 
   zoom(factor: number): void {
     if (this.warnIfDestroyed('zoom')) return;
+    if (!Number.isFinite(factor) || factor <= 0) return;
     this._zoom = Math.max(0.1, Math.min(5, this._zoom * factor));
     this.world.scale.set(this._zoom);
     // Hairline width is 1/zoom — redraw so the overlay stays 1px on screen.
@@ -203,9 +306,14 @@ export class WorldViewport {
 
   centerOnTile(gridX: number, gridY: number): void {
     if (this.warnIfDestroyed('centerOnTile')) return;
+    if (!Number.isFinite(gridX) || !Number.isFinite(gridY)) return;
     const { tileSize } = this.opts;
-    const cx = this.app.screen.width / 2;
-    const cy = this.app.screen.height / 2;
+    if (!Number.isFinite(tileSize) || tileSize <= 0) return;
+    const screenW = this._initialized ? this.app.screen.width : this.opts.width;
+    const screenH = this._initialized ? this.app.screen.height : this.opts.height;
+    if (!Number.isFinite(screenW) || !Number.isFinite(screenH)) return;
+    const cx = screenW / 2;
+    const cy = screenH / 2;
     this._panX = cx - gridX * tileSize * this._zoom;
     this._panY = cy - gridY * tileSize * this._zoom;
     this.world.position.set(this._panX, this._panY);
@@ -234,12 +342,14 @@ export class WorldViewport {
 
   set gridAlpha(v: number) {
     if (this.warnIfDestroyed('gridAlpha')) return;
-    this.opts.gridAlpha = v;
+    if (!Number.isFinite(v)) return;
+    this.opts.gridAlpha = Math.max(0, Math.min(1, v));
     this.drawGrid();
   }
 
   get gridAlpha(): number {
-    return this.opts.gridAlpha ?? DEFAULT_GRID_ALPHA;
+    const raw = this.opts.gridAlpha;
+    return typeof raw === 'number' && Number.isFinite(raw) ? raw : DEFAULT_GRID_ALPHA;
   }
 
   get zoomLevel(): number {
@@ -260,9 +370,31 @@ export class WorldViewport {
    * `this.container.destroy({ children: true })` — this is the equivalent
    * for the Application-level destroy.
    */
+  private destroyUnparentedWorld(): void {
+    if (this._worldDestroyed) return;
+    if (!this.world.parent) {
+      this._worldDestroyed = true;
+      this.world.destroy({ children: true });
+    }
+  }
+
   destroy(): void {
     if (this._destroyed) return;
     this._destroyed = true;
-    this.app.destroy(true, { children: true, texture: true, textureSource: true });
+    // F-41e182c6: PixiJS v8 Application.destroy() throws TypeError (_cancelResize)
+    // when called before app.init() completes. Only destroy `this.app` once
+    // initialized (in-flight init() tears down `this.app` in its post-await
+    // `if (this._destroyed)` guard), and always release `this.world` when it
+    // was never parented onto `this.app.stage`.
+    if (this._initialized) {
+      const worldDetached = this.world.parent === null;
+      this._worldDestroyed = true;
+      this.app.destroy(true, { children: true, texture: true, textureSource: true });
+      if (worldDetached) {
+        this.world.destroy({ children: true });
+      }
+    } else {
+      this.destroyUnparentedWorld();
+    }
   }
 }

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
 import { usePresetStore, StoragePersistError } from '../presets/preset-store.js';
@@ -16,12 +16,23 @@ import {
 
 export { filterPresetsByMode } from '../preset-actions.js';
 
+/** F-f2433ae8: distinguish an unassigned selected zone from having no zone selected at all. */
+export function regionPresetApplyLabel(
+  selectedZoneId: string | null,
+  selectedDistrict: { name: string } | null | undefined,
+): string {
+  if (selectedDistrict) return `Apply to ${selectedDistrict.name}`;
+  if (selectedZoneId) return 'Assign zone to a district first';
+  return 'Select a district zone';
+}
+
 type SubTab = 'region' | 'encounter';
 
 export function PresetBrowser() {
   const [subTab, setSubTab] = useState<SubTab>('region');
   const [applyMode, setApplyMode] = useState<'merge' | 'overwrite'>('merge');
   const [confirmTarget, setConfirmTarget] = useState<{ preset: RegionPreset | EncounterPreset; type: SubTab } | null>(null);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const { project, applyRegionPreset, createEncounterFromPreset } = useProjectStore();
   const { selection } = useEditorStore();
@@ -63,6 +74,7 @@ export function PresetBrowser() {
     applyRegionPreset(selectedDistrict.id, preset, applyMode);
     rememberAppliedRegionPreset(preset.id);
     setConfirmTarget(null);
+    pushToast(`Applied preset "${preset.name}" to ${selectedDistrict.name} (${applyMode}).`, 'success', 3000);
   };
 
   const handleApplyEncounter = (preset: EncounterPreset) => {
@@ -71,12 +83,14 @@ export function PresetBrowser() {
     rememberAppliedEncounterPreset(preset.id);
     selectEncounter(id, false);
     setConfirmTarget(null);
+    pushToast(`Placed "${preset.name}" encounter in zone.`, 'success', 3000);
   };
 
   const handleSaveRegionFromCurrent = () => {
     if (!selectedDistrict) return;
     try {
       saveRegionPreset(buildRegionPresetFromDistrict(project, selectedDistrict));
+      pushToast(`Saved "${selectedDistrict.name}" to browser presets (Presets \u2192 Region).`, 'success', 3500);
     } catch (err) {
       const msg = err instanceof StoragePersistError
         ? 'Could not save region preset — browser storage is full or blocked.'
@@ -89,6 +103,7 @@ export function PresetBrowser() {
     if (!selectedEnc) return;
     try {
       saveEncounterPreset(buildEncounterPresetFromAnchor(selectedEnc));
+      pushToast(`Saved "${selectedEnc.encounterType}" to browser presets (Presets \u2192 Encounter).`, 'success', 3500);
     } catch (err) {
       const msg = err instanceof StoragePersistError
         ? 'Could not save encounter preset — browser storage is full or blocked.'
@@ -100,29 +115,57 @@ export function PresetBrowser() {
   return (
     <div>
       {/* Sub-tab bar */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
-        {(['region', 'encounter'] as SubTab[]).map((t) => (
-          <button key={t} onClick={() => setSubTab(t)} style={{
-            flex: 1, padding: '4px 0', fontSize: 11, cursor: 'pointer',
-            background: subTab === t ? 'var(--wf-bg-control)' : 'transparent',
-            color: subTab === t ? 'var(--wf-accent)' : 'var(--wf-text-muted)',
-            border: subTab === t ? '1px solid var(--wf-border-default)' : '1px solid transparent',
-            borderRadius: 3,
-          }}>
-            {t === 'region' ? 'Region' : 'Encounter'}
-          </button>
-        ))}
+      <div role="tablist" aria-label="Preset categories" style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+        {(['region', 'encounter'] as SubTab[]).map((t, i, arr) => {
+          const active = subTab === t;
+          return (
+            <button
+              key={t}
+              ref={(el) => { tabRefs.current[t] = el; }}
+              id={`wf-preset-tab-${t}`}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-controls="wf-preset-tabpanel"
+              tabIndex={active ? 0 : -1}
+              onClick={() => setSubTab(t)}
+              onKeyDown={(e) => {
+                let nextIdx: number | null = null;
+                if (e.key === 'ArrowRight') nextIdx = (i + 1) % arr.length;
+                else if (e.key === 'ArrowLeft') nextIdx = (i - 1 + arr.length) % arr.length;
+                else if (e.key === 'Home') nextIdx = 0;
+                else if (e.key === 'End') nextIdx = arr.length - 1;
+                if (nextIdx !== null) {
+                  e.preventDefault();
+                  const nextTab = arr[nextIdx];
+                  setSubTab(nextTab);
+                  tabRefs.current[nextTab]?.focus();
+                }
+              }}
+              style={{
+                flex: 1, padding: '4px 0', fontSize: 11, cursor: 'pointer',
+                background: active ? 'var(--wf-bg-control)' : 'transparent',
+                color: active ? 'var(--wf-accent-text)' : 'var(--wf-text-muted)',
+                border: active ? '1px solid var(--wf-border-default)' : '1px solid transparent',
+                borderRadius: 3,
+              }}
+            >
+              {t === 'region' ? 'Region' : 'Encounter'}
+            </button>
+          );
+        })}
       </div>
 
+      <div id="wf-preset-tabpanel" role="tabpanel" aria-labelledby={`wf-preset-tab-${subTab}`}>
       {/* Mode toggle */}
       {subTab === 'region' && (
         <div style={{ display: 'flex', gap: 4, marginBottom: 8, alignItems: 'center' }}>
           <span style={{ fontSize: 11, color: 'var(--wf-text-muted)' }}>Mode:</span>
           {(['merge', 'overwrite'] as const).map((m) => (
-            <button key={m} onClick={() => setApplyMode(m)} style={{
+            <button key={m} type="button" onClick={() => setApplyMode(m)} style={{
               fontSize: 10, padding: '2px 6px', cursor: 'pointer',
               background: applyMode === m ? 'var(--wf-success)' : 'var(--wf-bg-control)',
-              color: applyMode === m ? '#fff' : 'var(--wf-text-muted)',
+              color: applyMode === m ? 'var(--wf-on-success)' : 'var(--wf-text-muted)',
               border: '1px solid var(--wf-border-default)', borderRadius: 3,
             }}>
               {m}
@@ -133,12 +176,12 @@ export function PresetBrowser() {
 
       {/* Save current */}
       {subTab === 'region' && selectedDistrict && (
-        <button onClick={handleSaveRegionFromCurrent} style={saveBtn}>
+        <button type="button" onClick={handleSaveRegionFromCurrent} style={saveBtn}>
           Save &quot;{selectedDistrict.name}&quot; as Preset
         </button>
       )}
       {subTab === 'encounter' && selectedEnc && (
-        <button onClick={handleSaveEncounterFromCurrent} style={saveBtn}>
+        <button type="button" onClick={handleSaveEncounterFromCurrent} style={saveBtn}>
           Save &quot;{selectedEnc.encounterType}&quot; as Preset
         </button>
       )}
@@ -164,7 +207,7 @@ export function PresetBrowser() {
           tags={p.tags}
           builtIn={p.builtIn}
           canApply={!!selectedDistrict}
-          applyLabel={selectedDistrict ? `Apply to ${selectedDistrict.name}` : 'Select a district zone'}
+          applyLabel={regionPresetApplyLabel(selectedZoneId, selectedDistrict)}
           onApply={() => {
             if (confirmTarget?.preset.id === p.id) {
               handleApplyRegion(p);
@@ -229,6 +272,7 @@ export function PresetBrowser() {
           ].filter(Boolean)}
         />
       ))}
+      </div>
     </div>
   );
 }
@@ -250,11 +294,11 @@ function PresetCard({ name, description, tags, builtIn, canApply, applyLabel, on
 }) {
   return (
     <div style={cardStyle}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 4 }}>
-        {builtIn && <span style={{ fontSize: 10, color: 'var(--wf-text-muted)' }} title="Built-in preset">&#128274;</span>}
-        <strong style={{ fontSize: 12, color: 'var(--wf-text-primary)' }}>{name}</strong>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 4, minWidth: 0 }}>
+        {builtIn && <span style={{ fontSize: 10, color: 'var(--wf-text-muted)', flexShrink: 0 }} title="Built-in preset">&#128274;</span>}
+        <strong style={{ fontSize: 12, color: 'var(--wf-text-primary)', overflowWrap: 'anywhere' }}>{name}</strong>
       </div>
-      <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 4 }}>{description}</div>
+      <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 4, overflowWrap: 'anywhere' }}>{description}</div>
       {tags.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginBottom: 6 }}>
           {tags.map((t) => (
@@ -264,23 +308,24 @@ function PresetCard({ name, description, tags, builtIn, canApply, applyLabel, on
       )}
       {/* Preview */}
       <div style={{ fontSize: 10, color: 'var(--wf-text-muted)', marginBottom: 6 }}>
-        {previewLines.map((line, i) => <div key={i}>{line}</div>)}
+        {previewLines.map((line, i) => <div key={i} style={{ overflowWrap: 'anywhere' }}>{line}</div>)}
       </div>
       {/* Actions */}
-      <div style={{ display: 'flex', gap: 4 }}>
+      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
         <button
+          type="button"
           onClick={onApply}
           disabled={!canApply}
           style={{
             ...smallBtn,
             background: isConfirming ? 'var(--wf-success)' : 'var(--wf-bg-control)',
-            color: isConfirming ? '#fff' : canApply ? 'var(--wf-accent)' : 'var(--wf-text-muted)',
+            color: isConfirming ? 'var(--wf-on-success)' : canApply ? 'var(--wf-accent-text)' : 'var(--wf-text-muted)',
             cursor: canApply ? 'pointer' : 'not-allowed',
           }}
         >
           {isConfirming ? 'Confirm' : applyLabel}
         </button>
-        <button onClick={onDuplicate} style={smallBtn}>Dup</button>
+        <button type="button" onClick={onDuplicate} style={smallBtn}>Duplicate</button>
         {/* F-92ae872e: preset-store.ts has no undo/redo at all, so an
             unconfirmed delete here is genuinely, permanently irreversible —
             unlike most deletes in the app, which sit on the project undo
@@ -290,7 +335,7 @@ function PresetCard({ name, description, tags, builtIn, canApply, applyLabel, on
             single-click onClick={onDelete}. */}
         {onDelete && (
           <ConfirmButton
-            label="Del"
+            label="Delete"
             onConfirm={onDelete}
             style={{ fontSize: 10, padding: '2px 8px', width: 'auto', marginTop: 0 }}
           />

@@ -8,6 +8,7 @@ import type { ImportKitResult } from '../kits/bundle.js';
 import { countContent } from './TemplateManager.js';
 import { ModalFrame } from '../ui/ModalFrame.js';
 import { buttonBase, buttonPrimary, modalFooter } from '../ui/styles.js';
+import { validateJsonUploadFile } from '../file-load.js';
 import { readerOutcomeMessage } from './import-kit-modal-helpers.js';
 import { jsonFileParseError } from './import-modal-helpers.js';
 
@@ -43,10 +44,17 @@ export function ImportKitModal({ onClose, initialResult = null }: Props) {
       activeReaderRef.current = null;
     }
     setFileName(file.name);
-    setReading(true);
     setError(null);
     setResult(null);
     setCollision(null);
+    const sizeErr = validateJsonUploadFile(file);
+    if (sizeErr) {
+      setReading(false);
+      setError(sizeErr);
+      pushToast(sizeErr, 'error', 5000);
+      return;
+    }
+    setReading(true);
 
     const reader = new FileReader();
     activeReaderRef.current = reader;
@@ -54,6 +62,7 @@ export function ImportKitModal({ onClose, initialResult = null }: Props) {
       if (activeReaderRef.current === reader) activeReaderRef.current = null;
     };
     reader.onload = () => {
+      if (activeReaderRef.current !== reader) return;
       clearActive();
       setReading(false);
       try {
@@ -76,6 +85,7 @@ export function ImportKitModal({ onClose, initialResult = null }: Props) {
     // F-005: surface read errors/aborts instead of leaving the modal looking
     // stuck (fileName updates but result/error never populate).
     reader.onerror = () => {
+      if (activeReaderRef.current !== reader) return;
       clearActive();
       setReading(false);
       setError(readerOutcomeMessage('error', false, reader.error?.message));
@@ -118,7 +128,7 @@ export function ImportKitModal({ onClose, initialResult = null }: Props) {
     persistImport(() => { importKit(result.kit); });
   }, [result, importKit, persistImport]);
 
-  const c = result ? countContent(result.kit.project) : null;
+  const c = result && result.isValid ? countContent(result.kit.project) : null;
   const allWarnings = result
     ? [...result.parseWarnings, ...result.validationWarnings]
     : [];
@@ -175,7 +185,7 @@ export function ImportKitModal({ onClose, initialResult = null }: Props) {
 
         {/* Warnings */}
         {allWarnings.length > 0 && (
-          <div style={{ marginTop: 8, padding: 8, background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', border: '1px solid var(--wf-warning)', borderRadius: 4, color: 'var(--wf-warning)', fontSize: 11 }}>
+          <div style={{ marginTop: 8, padding: 8, background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', border: '1px solid var(--wf-warning)', borderRadius: 4, color: 'var(--wf-warning-text)', fontSize: 11 }}>
             <strong>Warnings:</strong>
             <ul style={{ margin: '4px 0 0', paddingLeft: 16 }}>
               {allWarnings.map((w, i) => <li key={i}>{w}</li>)}
@@ -185,7 +195,7 @@ export function ImportKitModal({ onClose, initialResult = null }: Props) {
 
         {/* Collision UI */}
         {result && result.isValid && collision && (
-          <div style={{ marginTop: 12, padding: 10, background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', border: '1px solid var(--wf-warning)', borderRadius: 4, color: 'var(--wf-warning)', fontSize: 12 }}>
+          <div style={{ marginTop: 12, padding: 10, background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', border: '1px solid var(--wf-warning)', borderRadius: 4, color: 'var(--wf-warning-text)', fontSize: 12 }}>
             A kit named &ldquo;{result.kit.name}&rdquo; already exists.
           </div>
         )}
@@ -194,16 +204,16 @@ export function ImportKitModal({ onClose, initialResult = null }: Props) {
         <div style={modalFooter}>
           {result && result.isValid && collision && (
             <>
-              <button onClick={handleImportAsCopy} style={buttonPrimary} disabled={reading}>Import as Copy</button>
+              <button type="button" onClick={handleImportAsCopy} style={buttonPrimary} disabled={reading}>Import as Copy</button>
               {!collision.isBuiltIn && (
-                <button onClick={handleReplace} style={{ ...buttonBase, color: 'var(--wf-warning)' }} disabled={reading}>Replace Existing</button>
+                <button type="button" onClick={handleReplace} style={{ ...buttonBase, color: 'var(--wf-warning-text)' }} disabled={reading}>Replace Existing</button>
               )}
             </>
           )}
           {result && result.isValid && !collision && (
-            <button onClick={handleImport} style={buttonPrimary} disabled={reading}>Import</button>
+            <button type="button" onClick={handleImport} style={buttonPrimary} disabled={reading}>Import</button>
           )}
-          <button onClick={onClose} style={buttonBase}>Cancel</button>
+          <button type="button" onClick={onClose} style={buttonBase}>Cancel</button>
         </div>
       </div>
     </ModalFrame>

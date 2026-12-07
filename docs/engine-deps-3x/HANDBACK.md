@@ -1,5 +1,8 @@
 # HANDBACK — world-forge engine deps 2.x → 3.x (2026-07-29)
 
+> **Status: Historical snapshot (superseded by v5.0.0).**
+> This handback records a point-in-time `2026-07-29` migration from `@ai-rpg-engine/*` `2.x` to `^3.8.0`. Both PRs referenced below are closed/superseded, and `@world-forge/export-ai-rpg` v5.0.0 now targets `@ai-rpg-engine/*` `^4.0.0` (`engineVersion: ">=4.0.0 <5.0.0"`). For current live dependency contracts and repository documentation, see [`docs/README.md`](../README.md) and [`packages/export-ai-rpg/src/ENGINE_CONTRACT.md`](../../packages/export-ai-rpg/src/ENGINE_CONTRACT.md).
+
 Short, because this was an errand. Two PRs open and unmerged, advisor gate.
 
 | | |

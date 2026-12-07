@@ -251,9 +251,11 @@ describe('Speed Panel C1 snapshots and state compatibility (unchanged)', () => {
       { key: 'KeyO', action: 'tool-prop', label: 'O', description: 'Switch to Prop Place tool' },
       { key: 'KeyN', action: 'tool-encounter', label: 'N', description: 'Switch to Encounter Place tool' },
       { key: 'KeyI', action: 'tool-item', label: 'I', description: 'Switch to Item Place tool' },
+      { key: 'BracketLeft', action: 'cycle-zone-prev', label: '[', description: 'Select and center previous zone' },
+      { key: 'BracketRight', action: 'cycle-zone-next', label: ']', description: 'Select and center next zone' },
     ]);
 
-    expect(getHotkeyList()).toHaveLength(29);
+    expect(getHotkeyList()).toHaveLength(31);
     expect(TOOL_PALETTE_TOOLS).toEqual([
       { id: 'select', label: 'Select', key: 'V', icon: '◇' },
       { id: 'zone-paint', label: 'Zone', key: 'Z', icon: '▦' },

@@ -2,7 +2,7 @@
   "audit": "C0 — Forge→Engine export truth table",
   "direction": "WorldProject → export artifacts",
   "generatedBy": "packages/export-ai-rpg/src/__tests__/c0-export-table.test.ts",
-  "schemaVersion": "5.0.0",
+  "schemaVersion": "5.1.0",
   "forgeCommit": "feat/c0-alignment-audit",
   "engineDepVersions": {
     "@ai-rpg-engine/content-schema": "2.0.1",
@@ -183,7 +183,7 @@
       "absenceProof": null,
       "verified": true,
       "evidence": "1 authored values match assetPacks:assetPacks[].compatibility.engineVersion exactly",
-      "note": "The AUTHOR-declared engine version, distinct from the hard-coded `2.0.0` the exporter writes into the manifest."
+      "note": "The AUTHOR-declared engine version, distinct from the hard-coded `>=4.0.0 <5.0.0` range the exporter writes into the manifest."
     },
     {
       "path": "assetPacks[].compatibility.minSchemaVersion",

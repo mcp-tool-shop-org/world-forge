@@ -32,6 +32,14 @@ export function convertDistricts(project: WorldProject): ConvertDistrictsResult 
   return { districts, fidelity };
 }
 
+function sortNumberRecord(source: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const k of Object.keys(source).sort()) {
+    out[k] = source[k];
+  }
+  return out;
+}
+
 function convertDistrict(d: District, _fidelity: FidelityEntry[]): UnrealDistrictDataAsset {
   return {
     Id: d.id,
@@ -47,7 +55,7 @@ function convertDistrict(d: District, _fidelity: FidelityEntry[]): UnrealDistric
     },
     EconomyProfile: {
       SupplyCategories: d.economyProfile.supplyCategories.slice(),
-      ScarcityDefaults: { ...d.economyProfile.scarcityDefaults },
+      ScarcityDefaults: sortNumberRecord(d.economyProfile.scarcityDefaults),
     },
   };
 }

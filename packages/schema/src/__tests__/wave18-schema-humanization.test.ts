@@ -1,6 +1,6 @@
 // wave18-schema-humanization.test.ts — Stage C HUMANIZATION (swarm wave 18).
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateProject, VALID_CONNECTION_KINDS, VALID_ASSET_KINDS } from '../validate.js';
@@ -153,8 +153,9 @@ describe('F-b3e85e15: player-template inventory and spawn copy', () => {
   });
 });
 
-describe('F-78ad82a9: translated READMEs match English type map', () => {
-  const dir = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+describe('F-78ad82a9: schema README type map and root translated README links', () => {
+  const pkgDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const rootDir = join(pkgDir, '..', '..');
   const files = [
     'README.ja.md',
     'README.zh.md',
@@ -165,9 +166,12 @@ describe('F-78ad82a9: translated READMEs match English type map', () => {
     'README.pt-BR.md',
   ];
 
-  it.each(files)('%s drops frozen 54/78/89 counts and lists Town + World modeling types', (file) => {
-    const body = readFileSync(join(dir, file), 'utf8');
-    expect(body).not.toMatch(/54\s*(structural|structure|構造|结构性|estructural|structurelles|संरचनात्मक|strutturali|estruturais)/i);
+  it('keeps package directory free of README.*.md tarball bloat while linking intact root translations', () => {
+    const localizedInPkg = readdirSync(pkgDir).filter((f) => /^README\..+\.md$/.test(f));
+    expect(localizedInPkg).toEqual([]);
+
+    const body = readFileSync(join(pkgDir, 'README.md'), 'utf8');
+    expect(body).not.toMatch(/54\s*(structural|structure)/i);
     expect(body).toContain('src/validate.ts');
     expect(body).toContain('Building');
     expect(body).toContain('Hub');
@@ -176,5 +180,9 @@ describe('F-78ad82a9: translated READMEs match English type map', () => {
     expect(body).toContain('StratumLink');
     expect(body).toContain('HazardDefinition');
     expect(body).toContain('ZoneEntryGate');
+    for (const file of files) {
+      expect(body).toContain(`https://github.com/mcp-tool-shop-org/world-forge/blob/main/${file}`);
+      expect(existsSync(join(rootDir, file))).toBe(true);
+    }
   });
 });

@@ -811,5 +811,5 @@ export const EXPLICIT_ROWS: ExportRow[] = [
   { path: 'assetPacks[].license', class: 'carried-lossless', channel: 'assetPacks', packPath: 'assetPacks[].license', note: '' },
   { path: 'assetPacks[].author', class: 'carried-lossless', channel: 'assetPacks', packPath: 'assetPacks[].author', note: '' },
   { path: 'assetPacks[].compatibility.minSchemaVersion', class: 'carried-lossless', channel: 'assetPacks', packPath: 'assetPacks[].compatibility.minSchemaVersion', note: '' },
-  { path: 'assetPacks[].compatibility.engineVersion', class: 'carried-lossless', channel: 'assetPacks', packPath: 'assetPacks[].compatibility.engineVersion', note: 'The AUTHOR-declared engine version, distinct from the hard-coded `2.0.0` the exporter writes into the manifest.' },
+  { path: 'assetPacks[].compatibility.engineVersion', class: 'carried-lossless', channel: 'assetPacks', packPath: 'assetPacks[].compatibility.engineVersion', note: 'The AUTHOR-declared engine version, distinct from the hard-coded `>=4.0.0 <5.0.0` range the exporter writes into the manifest.' },
 ];

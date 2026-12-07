@@ -6,39 +6,17 @@
 // Each FORCE-env here is checked only by the script, never set in a normal run.
 
 import { describe, it, expect, beforeAll } from 'vitest';
-import { execFile } from 'node:child_process';
-import { access } from 'node:fs/promises';
-import { mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, relative, resolve } from 'node:path';
+import { ensureDogfoodPrereqs, REPO_ROOT, runTsxScript } from './tsx-runner.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-const REPO_ROOT = resolve(__dirname, '../..');
-const SCHEMA_DIST = resolve(REPO_ROOT, 'packages/schema/dist/index.js');
 
 beforeAll(async () => {
-    try {
-        await access(SCHEMA_DIST);
-    } catch {
-        throw new Error(
-            `${SCHEMA_DIST} not found. Run "npm run build" first — ` +
-            `dogfood runners transitively import @world-forge/schema's built output.`,
-        );
-    }
-    await new Promise<void>((resolvePromise, reject) => {
-        execFile('npx', ['--no-install', 'tsx', '--version'], { shell: true, timeout: 15_000 }, (error) => {
-            if (error) {
-                reject(new Error(
-                    'tsx is not available via `npx --no-install tsx`. ' +
-                    'This suite spawns the real dogfood scripts via `npx tsx`.',
-                ));
-            } else {
-                resolvePromise();
-            }
-        });
-    });
+    await ensureDogfoodPrereqs(`dogfood runners transitively import @world-forge/schema's built output.`);
 }, 20_000);
 
 function runScript(
@@ -46,27 +24,7 @@ function runScript(
     extraEnv: Record<string, string> = {},
     extraArgs: string[] = [],
 ): Promise<{ code: number; stdout: string; stderr: string }> {
-    return new Promise((resolvePromise) => {
-        execFile(
-            'npx',
-            ['tsx', scriptPath, ...extraArgs],
-            {
-                cwd: REPO_ROOT,
-                shell: true,
-                timeout: 60_000,
-                maxBuffer: 20 * 1024 * 1024,
-                env: { ...process.env, ...extraEnv },
-            },
-            (error, stdout, stderr) => {
-                const code = error
-                    ? (typeof (error as NodeJS.ErrnoException & { code?: unknown }).code === 'number'
-                        ? (error as unknown as { code: number }).code
-                        : 1)
-                    : 0;
-                resolvePromise({ code, stdout: String(stdout), stderr: String(stderr) });
-            },
-        );
-    });
+    return runTsxScript(scriptPath, extraEnv, extraArgs);
 }
 
 describe('run-godot-smoke.ts exit gates (F-66a22d53 / F-6551ab6c)', () => {
@@ -243,5 +201,34 @@ describe('export-stage-fixture.ts operator CLI (F-e430ef33 / F-aa8332da)', () =>
         expect(stderr).not.toMatch(/unknown flag/);
         expect(stdout).not.toContain('done.');
         expect(code).toBe(1);
+    }, 60_000);
+
+    it('F-556da0cc: exits 1 cleanly (no raw stack trace) when --out points at an existing regular file', async () => {
+        const tmp = mkdtempSync(join(tmpdir(), 'wf-fixture-file-'));
+        const blockerFile = join(tmp, 'regular-file.txt');
+        writeFileSync(blockerFile, 'not a directory');
+        const { code, stderr, stdout } = await runScript(
+            SCRIPT,
+            {},
+            ['--world=proof', `--out=${blockerFile}`],
+        );
+        expect(code).toBe(1);
+        expect(stderr).toContain('not a directory');
+        expect(stderr).not.toContain('at Object.writeFileSync');
+        expect(stdout).not.toContain('done.');
+    }, 60_000);
+
+    it('F-225c7e6a: handles --out directory paths containing spaces with zero DEP0190 warnings', async () => {
+        const tmp = mkdtempSync(join(tmpdir(), 'wf-space-test-'));
+        const spacedOut = join(tmp, 'dir with spaces');
+        const { code, stderr, stdout } = await runScript(
+            SCRIPT,
+            {},
+            ['--world=proof', `--out=${spacedOut}`],
+        );
+        expect(code).toBe(0);
+        expect(stderr).not.toContain('DEP0190');
+        expect(stdout).toContain('done.');
+        expect(statSync(join(spacedOut, 'pack.json')).isFile()).toBe(true);
     }, 60_000);
 });

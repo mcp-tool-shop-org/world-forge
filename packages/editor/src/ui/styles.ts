@@ -74,7 +74,7 @@ export const buttonDanger: CSSProperties = {
 
 export const buttonAccent: CSSProperties = {
   ...buttonBase,
-  color: 'var(--wf-accent)',
+  color: 'var(--wf-accent-text)',
 };
 
 export const buttonGhost: CSSProperties = {
@@ -128,6 +128,7 @@ export const activeTabBg = 'var(--wf-accent)';
 export const inputBase: CSSProperties = {
   display: 'block',
   width: '100%',
+  boxSizing: 'border-box',
   background: 'var(--wf-bg-input)',
   color: 'var(--wf-text-primary)',
   border: '1px solid var(--wf-border-default)',
@@ -135,7 +136,6 @@ export const inputBase: CSSProperties = {
   padding: '4px 8px',
   fontSize: 'var(--wf-font-md)',
   marginTop: 3,
-  outline: 'none',
 };
 
 export const labelText: CSSProperties = {
@@ -175,6 +175,8 @@ export function modalCard(width: number): CSSProperties {
     borderRadius: 'var(--wf-radius-lg)',
     padding: 'var(--wf-space-5)',
     width,
+    maxWidth: 'calc(100vw - 32px)',
+    boxSizing: 'border-box',
     maxHeight: '85vh',
     overflow: 'auto',
   };
@@ -195,6 +197,7 @@ export const modalTitle: CSSProperties = {
 
 export const modalFooter: CSSProperties = {
   display: 'flex',
+  flexWrap: 'wrap',
   justifyContent: 'flex-end',
   gap: 'var(--wf-space-2)',
   marginTop: 'var(--wf-space-4)',
@@ -231,7 +234,7 @@ export const cardItem: CSSProperties = {
 
 export const hintText: CSSProperties = {
   fontSize: 'var(--wf-font-xs)',
-  color: 'var(--wf-text-hint)',
+  color: 'var(--wf-text-muted)',
   marginTop: 2,
   fontStyle: 'italic',
 };

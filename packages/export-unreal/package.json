@@ -1,6 +1,6 @@
 {
   "name": "@world-forge/export-unreal",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "description": "Export pipeline between WorldProject and an Unreal Engine 5 ContentPack (2.5D aware).",
   "type": "module",
   "main": "dist/index.js",
@@ -38,8 +38,8 @@
     "dist",
     "!dist/__tests__",
     "README.md",
-    "LICENSE",
-    "logo.png"
+    "!README.*.md",
+    "LICENSE"
   ],
   "publishConfig": {
     "access": "public"

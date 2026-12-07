@@ -70,16 +70,84 @@
  * and `--sync-tests` is the explicit manual trigger for the write side. An
  * honest gated number beats an ungated one either way.
  */
-import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, realpathSync } from 'node:fs';
 import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const repoRoot = resolve(here, '..');
+const thisFile = fileURLToPath(import.meta.url);
+const here = dirname(thisFile);
+const repoRoot = process.env.WORLD_FORGE_SYNC_VERSION_ROOT
+  ? resolve(process.env.WORLD_FORGE_SYNC_VERSION_ROOT)
+  : resolve(here, '..');
 const pkgPath = resolve(repoRoot, 'package.json');
 const readmePath = resolve(repoRoot, 'README.md');
 
+/**
+ * F-36fb1605: Verify that a Vitest JSON report represents a clean, passing run
+ * before trusting `numTotalTests` for `--check` or `--sync-tests`.
+ */
+export function evaluateVitestReport(report, exitStatus = 0) {
+  if (!report || typeof report !== 'object' || typeof report.numTotalTests !== 'number') {
+    return {
+      ok: false,
+      exitCode: 2,
+      error: '[sync-version] vitest JSON report had no numeric numTotalTests field.',
+    };
+  }
+  const failedTests = typeof report.numFailedTests === 'number' ? report.numFailedTests : 0;
+  const failedSuites = typeof report.numFailedTestSuites === 'number' ? report.numFailedTestSuites : 0;
+  if (exitStatus !== 0 || report.success === false || failedTests > 0 || failedSuites > 0) {
+    return {
+      ok: false,
+      exitCode: 1,
+      error:
+        `[sync-version] vitest suite failed while measuring test count ` +
+        `(exit=${exitStatus}, success=${String(report.success)}, ` +
+        `failedTests=${failedTests}, failedSuites=${failedSuites}). ` +
+        `Refusing to trust or stamp test count from a failing run.`,
+    };
+  }
+  return { ok: true, count: report.numTotalTests };
+}
+
+/**
+ * F-6599865e: Build actionable remediation hints for `sync-version --check`
+ * failures, including when only sub-package manifests drifted from root.
+ */
+export function formatDriftRemediation({
+  version,
+  versionDrifted,
+  testCountDrifted,
+  subPackageMismatches,
+}) {
+  const hints = [];
+  if (versionDrifted || testCountDrifted) {
+    hints.push(`Run: node scripts/sync-version.mjs${testCountDrifted ? ' --sync-tests' : ''}`);
+  }
+  if (Array.isArray(subPackageMismatches) && subPackageMismatches.length > 0) {
+    hints.push(
+      `Align the mismatched packages/*/package.json "version" field(s) to match root v${version} ` +
+        `(sync-version.mjs only updates README.md).`
+    );
+  }
+  return hints;
+}
+
+function isExecutedDirectly() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(resolve(process.argv[1])) === realpathSync(thisFile);
+  } catch {
+    return resolve(process.argv[1]) === resolve(thisFile);
+  }
+}
+
+if (isExecutedDirectly()) {
+  runCli();
+}
+
+function runCli() {
 const argv = process.argv.slice(2);
 const CHECK = argv.includes('--check');
 const SYNC_TESTS = argv.includes('--sync-tests');
@@ -121,6 +189,13 @@ if (argv.includes('--help') || argv.includes('-h')) {
 const unknownFlags = argv.filter((a) => a.startsWith('-') && !KNOWN_FLAGS.has(a));
 if (unknownFlags.length > 0) {
   console.error(`[sync-version] unknown flag: ${unknownFlags.join(', ')}`);
+  console.error(USAGE);
+  process.exit(2);
+}
+
+// F-36fb1605: --check (read-only gate) and --sync-tests (write) are mutually exclusive.
+if (CHECK && SYNC_TESTS) {
+  console.error('[sync-version] --check and --sync-tests cannot be combined.');
   console.error(USAGE);
   process.exit(2);
 }
@@ -215,11 +290,15 @@ if (CHECK) {
 
   console.error('[sync-version] drift detected:');
   for (const p of problems) console.error(`  - ${p}`);
-  console.error(
-    versionDrifted || testCountDrifted
-      ? '\nRun: node scripts/sync-version.mjs' + (testCountDrifted ? ' --sync-tests' : '')
-      : ''
-  );
+  const hints = formatDriftRemediation({
+    version,
+    versionDrifted,
+    testCountDrifted,
+    subPackageMismatches,
+  });
+  if (hints.length > 0) {
+    console.error(`\n${hints.join('\n')}`);
+  }
   process.exit(1);
 }
 
@@ -273,17 +352,18 @@ function measureTestCount() {
   }
 
   let stdout;
+  let exitStatus = 0;
+  const configPath = existsSync(resolve(repoRoot, 'vitest.config.ts'))
+    ? resolve(repoRoot, 'vitest.config.ts')
+    : resolve(repoRoot, 'vitest.config.mjs');
   try {
     stdout = execFileSync(
       process.execPath,
-      [vitestBin, 'run', '--reporter=json', '--config', resolve(repoRoot, 'vitest.config.ts')],
+      [vitestBin, 'run', '--reporter=json', '--config', configPath],
       { cwd: repoRoot, encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024 }
     );
   } catch (err) {
-    // vitest exits non-zero when tests fail, but still emits a full JSON
-    // report on stdout — a failing suite still HAS a real test count, so
-    // fall back to whatever stdout the failed run produced rather than
-    // treating a red suite as "could not measure."
+    exitStatus = typeof err.status === 'number' && err.status !== 0 ? err.status : 1;
     stdout = err.stdout;
     if (!stdout) {
       console.error(`[sync-version] running vitest to measure the test count failed with no output: ${err.message}`);
@@ -298,11 +378,12 @@ function measureTestCount() {
     console.error('[sync-version] could not parse vitest --reporter=json output while measuring the test count.');
     process.exit(2);
   }
-  if (typeof report.numTotalTests !== 'number') {
-    console.error('[sync-version] vitest JSON report had no numeric numTotalTests field.');
-    process.exit(2);
+  const verdict = evaluateVitestReport(report, exitStatus);
+  if (!verdict.ok) {
+    console.error(verdict.error);
+    process.exit(verdict.exitCode);
   }
-  return report.numTotalTests;
+  return verdict.count;
 }
 
 /** Read-only: list packages/*\/package.json versions that don't match root. */
@@ -327,4 +408,5 @@ function checkSubPackageVersions() {
     }
   }
   return mismatches;
+}
 }

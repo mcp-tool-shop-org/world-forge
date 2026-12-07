@@ -20,6 +20,7 @@ describe('sync-version.mjs CI write guard (F-adf9c645)', () => {
         const stdout = execFileSync(process.execPath, [SCRIPT], {
             cwd: REPO_ROOT,
             encoding: 'utf-8',
+            timeout: 15_000,
             env: { ...process.env, CI: 'true', GITHUB_ACTIONS: 'true' },
         });
         expect(stdout).toMatch(/refusing to write README/);
@@ -32,6 +33,7 @@ describe('sync-version.mjs CI write guard (F-adf9c645)', () => {
         const stdout = execFileSync(process.execPath, [SCRIPT], {
             cwd: REPO_ROOT,
             encoding: 'utf-8',
+            timeout: 15_000,
             env,
         });
         expect(stdout).toMatch(/refusing to write README/);
@@ -51,6 +53,7 @@ describe('sync-version.mjs help / unknown flags (F-2c5673a7)', () => {
         const stdout = execFileSync(process.execPath, [SCRIPT, '--help'], {
             cwd: REPO_ROOT,
             encoding: 'utf-8',
+            timeout: 15_000,
             env: localEnv(),
         });
         expect(stdout).toMatch(/node scripts\/sync-version\.mjs --check/);
@@ -64,6 +67,7 @@ describe('sync-version.mjs help / unknown flags (F-2c5673a7)', () => {
         const stdout = execFileSync(process.execPath, [SCRIPT, '-h'], {
             cwd: REPO_ROOT,
             encoding: 'utf-8',
+            timeout: 15_000,
             env: localEnv(),
         });
         expect(stdout).toMatch(/--check/);
@@ -76,6 +80,7 @@ describe('sync-version.mjs help / unknown flags (F-2c5673a7)', () => {
             execFileSync(process.execPath, [SCRIPT, '--not-a-real-flag'], {
                 cwd: REPO_ROOT,
                 encoding: 'utf-8',
+                timeout: 15_000,
                 env: localEnv(),
             });
             throw new Error('expected exit 2');

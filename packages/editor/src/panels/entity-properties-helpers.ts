@@ -13,7 +13,7 @@ export function formatCsv(values?: string[]): string {
   return (values ?? []).join(', ');
 }
 
-/** Parse "vigor:3, hp:10" into a number record. Unknown tokens are skipped. */
+/** Parse "vigor:3, hp:10" into a number record. Unknown or incomplete tokens are skipped. */
 export function parseNamedNumbers(s: string): Record<string, number> {
   const out: Record<string, number> = {};
   for (const part of s.split(',')) {
@@ -22,8 +22,10 @@ export function parseNamedNumbers(s: string): Record<string, number> {
     const colon = trimmed.indexOf(':');
     if (colon <= 0) continue;
     const key = trimmed.slice(0, colon).trim();
-    const n = Number(trimmed.slice(colon + 1).trim());
-    if (key && Number.isFinite(n)) out[key] = n;
+    const rawVal = trimmed.slice(colon + 1).trim();
+    if (!key || rawVal === '') continue;
+    const n = Number(rawVal);
+    if (Number.isFinite(n)) out[key] = n;
   }
   return out;
 }

@@ -26,7 +26,7 @@ export function EncounterTypeInput({
         ))}
       </datalist>
       {!aiRpgLoadable && (
-        <span style={{ color: 'var(--wf-warning)', fontSize: 11 }}>not loadable by AI RPG Engine</span>
+        <span style={{ color: 'var(--wf-warning-text)', fontSize: 11 }}>not loadable by AI RPG Engine</span>
       )}
     </label>
   );

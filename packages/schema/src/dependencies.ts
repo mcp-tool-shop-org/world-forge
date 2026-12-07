@@ -59,6 +59,25 @@ function addToSummary(summary: DependencySummary, status: DepStatus): void {
   summary[status]++;
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function asObjectArray<T>(value: T[] | undefined | null): T[] {
+  return Array.isArray(value) ? value.filter((item): item is T => isPlainObject(item)) : [];
+}
+
+/** Return trimmed label/name when non-empty, otherwise fall back to trimmed id so draft records stay identifiable. */
+function displayLabel(label: unknown, fallbackId: unknown): string {
+  if (typeof label === 'string' && label.trim().length > 0) {
+    return label.trim();
+  }
+  if (typeof fallbackId === 'string' && fallbackId.trim().length > 0) {
+    return fallbackId.trim();
+  }
+  return '(unnamed)';
+}
+
 /**
  * Collect all asset IDs referenced by zones, entities, items, and landmarks.
  *
@@ -68,7 +87,7 @@ function addToSummary(summary: DependencySummary, status: DepStatus): void {
  */
 function collectReferencedAssetIds(project: WorldProject): Set<string> {
   const ids = new Set<string>();
-  for (const z of project.zones ?? []) {
+  for (const z of asObjectArray(project.zones)) {
     if (z.backgroundId) ids.add(z.backgroundId);
     if (z.tilesetId) ids.add(z.tilesetId);
     // 2.5D (v4.2.0): skyline + parallax assetRefs also count as valid references.
@@ -76,18 +95,18 @@ function collectReferencedAssetIds(project: WorldProject): Set<string> {
     // get false-flagged as orphans even though parallax/skyline layers use them.
     if (z.skylineRef) ids.add(z.skylineRef);
     if (z.skyAtmosphereRef) ids.add(z.skyAtmosphereRef);
-    for (const layer of Array.isArray(z.parallaxLayers) ? z.parallaxLayers : []) {
+    for (const layer of asObjectArray(z.parallaxLayers)) {
       if (layer.assetRef) ids.add(layer.assetRef);
     }
   }
-  for (const ep of project.entityPlacements ?? []) {
+  for (const ep of asObjectArray(project.entityPlacements)) {
     if (ep.portraitId) ids.add(ep.portraitId);
     if (ep.spriteId) ids.add(ep.spriteId);
   }
-  for (const ip of project.itemPlacements ?? []) {
+  for (const ip of asObjectArray(project.itemPlacements)) {
     if (ip.iconId) ids.add(ip.iconId);
   }
-  for (const lm of project.landmarks ?? []) {
+  for (const lm of asObjectArray(project.landmarks)) {
     if (lm.iconId) ids.add(lm.iconId);
   }
   return ids;
@@ -134,7 +153,33 @@ export function scanDependencies(
   project: WorldProject,
   prebuilt?: ScanDependenciesLookups,
 ): DependencyReport {
+  if (!isPlainObject(project)) {
+    return { edges: [], summary: emptySummary(), byDomain: {} };
+  }
   const edges: DependencyEdge[] = [];
+
+  const zones = asObjectArray(project.zones);
+  const assets = asObjectArray(project.assets);
+  const assetPacks = asObjectArray(project.assetPacks);
+  const dialogues = asObjectArray(project.dialogues);
+  const entityPlacements = asObjectArray(project.entityPlacements);
+  const itemPlacements = asObjectArray(project.itemPlacements);
+  const landmarks = asObjectArray(project.landmarks);
+  const connections = asObjectArray(project.connections);
+  const districts = asObjectArray(project.districts);
+  const spawnPoints = asObjectArray(project.spawnPoints);
+  const encounterAnchors = asObjectArray(project.encounterAnchors);
+  const craftingStations = asObjectArray(project.craftingStations);
+  const marketNodes = asObjectArray(project.marketNodes);
+  const buildings = asObjectArray(project.buildings);
+  const hubs = asObjectArray(project.hubs);
+  const strongholds = asObjectArray(project.strongholds);
+  const transitions = asObjectArray(project.transitions);
+  const propPlacements = asObjectArray(project.propPlacements);
+  const pressureHotspots = asObjectArray(project.pressureHotspots);
+  const factionPresences = asObjectArray(project.factionPresences);
+  const ambientLayers = asObjectArray(project.ambientLayers);
+  const stratumLinks = asObjectArray(project.stratumLinks);
 
   // Build lookup maps (or reuse prebuilt ones from the caller).
   // SCH-B-006: callers like buildReviewSnapshot that also run validateProject
@@ -142,11 +187,15 @@ export function scanDependencies(
   // rebuilding four maps per validator pass.
   const assetMap: Map<string, { kind: string; label: string }> =
     prebuilt?.assetMap ??
-    new Map((project.assets ?? []).map((a) => [a.id, { kind: a.kind, label: a.label }]));
+    new Map(
+      assets
+        .filter((a) => typeof a.id === 'string')
+        .map((a) => [a.id, { kind: a.kind, label: a.label }]),
+    );
 
-  const packIds = prebuilt?.packIds ?? new Set((project.assetPacks ?? []).map((p) => p.id));
-  const zoneIds = prebuilt?.zoneIds ?? new Set((project.zones ?? []).map((z) => z.id));
-  const dialogueIds = prebuilt?.dialogueIds ?? new Set((project.dialogues ?? []).map((d) => d.id));
+  const packIds = prebuilt?.packIds ?? new Set(assetPacks.filter((p) => typeof p.id === 'string').map((p) => p.id));
+  const zoneIds = prebuilt?.zoneIds ?? new Set(zones.filter((z) => typeof z.id === 'string').map((z) => z.id));
+  const dialogueIds = prebuilt?.dialogueIds ?? new Set(dialogues.filter((d) => typeof d.id === 'string').map((d) => d.id));
 
   // Helper: check an asset ref field.
   // When refId is null/undefined, the ref is optional and unset — this is not an error.
@@ -164,24 +213,25 @@ export function scanDependencies(
   ) {
     // Optional ref — null/undefined means "not yet assigned", not broken
     if (!refId) return;
+    const src = displayLabel(sourceLabel, sourceId);
     const asset = assetMap.get(refId);
     if (!asset) {
       edges.push({
         domain, status: 'broken', sourceType, sourceId, sourceLabel, fieldName,
         targetType: 'asset', targetId: refId, expectedKind,
-        message: `${sourceType} "${sourceLabel || sourceId}" ${fieldName} references nonexistent asset "${refId}"`,
+        message: `${sourceType} "${src}" ${fieldName} references nonexistent asset "${refId}" (expected a "${expectedKind}" asset in assets[])`,
       });
     } else if (asset.kind !== expectedKind) {
       edges.push({
         domain, status: 'mismatched', sourceType, sourceId, sourceLabel, fieldName,
         targetType: 'asset', targetId: refId, expectedKind, actualKind: asset.kind,
-        message: `${sourceType} "${sourceLabel || sourceId}" ${fieldName} references asset "${refId}" of kind "${asset.kind}", expected "${expectedKind}"`,
+        message: `${sourceType} "${src}" ${fieldName} references asset "${refId}" of kind "${asset.kind}", expected "${expectedKind}"`,
       });
     } else {
       edges.push({
         domain, status: 'ok', sourceType, sourceId, sourceLabel, fieldName,
         targetType: 'asset', targetId: refId, expectedKind, actualKind: asset.kind,
-        message: `${sourceType} "${sourceLabel || sourceId}" ${fieldName} → asset "${asset.label}"`,
+        message: `${sourceType} "${src}" ${fieldName} → asset "${displayLabel(asset.label, refId)}"`,
       });
     }
   }
@@ -196,25 +246,26 @@ export function scanDependencies(
     expectedKinds: readonly string[],
   ) {
     if (!refId) return;
+    const src = displayLabel(sourceLabel, sourceId);
     const expectedKind = expectedKinds.join('|');
     const asset = assetMap.get(refId);
     if (!asset) {
       edges.push({
         domain, status: 'broken', sourceType, sourceId, sourceLabel, fieldName,
         targetType: 'asset', targetId: refId, expectedKind,
-        message: `${sourceType} "${sourceLabel || sourceId}" ${fieldName} references nonexistent asset "${refId}"`,
+        message: `${sourceType} "${src}" ${fieldName} references nonexistent asset "${refId}" (expected a "${expectedKind}" asset in assets[])`,
       });
     } else if (!expectedKinds.includes(asset.kind)) {
       edges.push({
         domain, status: 'mismatched', sourceType, sourceId, sourceLabel, fieldName,
         targetType: 'asset', targetId: refId, expectedKind, actualKind: asset.kind,
-        message: `${sourceType} "${sourceLabel || sourceId}" ${fieldName} references asset "${refId}" of kind "${asset.kind}", expected ${expectedKind}`,
+        message: `${sourceType} "${src}" ${fieldName} references asset "${refId}" of kind "${asset.kind}", expected ${expectedKind}`,
       });
     } else {
       edges.push({
         domain, status: 'ok', sourceType, sourceId, sourceLabel, fieldName,
         targetType: 'asset', targetId: refId, expectedKind, actualKind: asset.kind,
-        message: `${sourceType} "${sourceLabel || sourceId}" ${fieldName} → asset "${asset.label}"`,
+        message: `${sourceType} "${src}" ${fieldName} → asset "${displayLabel(asset.label, refId)}"`,
       });
     }
   }
@@ -226,23 +277,23 @@ export function scanDependencies(
     fieldName: string,
     zoneId: string | undefined,
   ) {
-    if (!zoneId) return;
+    if (!zoneId || typeof zoneId !== 'string') return;
     if (zoneIds.has(zoneId)) return;
     edges.push({
       domain: 'zone-ref', status: 'broken',
       sourceType, sourceId, sourceLabel, fieldName,
       targetType: 'zone', targetId: zoneId,
-      message: `${sourceType} "${sourceLabel || sourceId}" ${fieldName} references nonexistent zone "${zoneId}"`,
+      message: `${sourceType} "${displayLabel(sourceLabel, sourceId)}" ${fieldName} references nonexistent zone "${zoneId}"`,
     });
   }
 
   // --- Zone asset refs ---
-  for (const z of project.zones ?? []) {
+  for (const z of zones) {
     checkAssetRef('zone-asset', 'zone', z.id, z.name, 'backgroundId', z.backgroundId, 'background');
     checkAssetRef('zone-asset', 'zone', z.id, z.name, 'tilesetId', z.tilesetId, 'tileset');
     checkAssetRef('zone-asset', 'zone', z.id, z.name, 'skylineRef', z.skylineRef, 'background');
     checkAssetRef('zone-asset', 'zone', z.id, z.name, 'skyAtmosphereRef', z.skyAtmosphereRef, 'background');
-    for (const layer of Array.isArray(z.parallaxLayers) ? z.parallaxLayers : []) {
+    for (const layer of asObjectArray(z.parallaxLayers)) {
       checkAssetRefAnyKind(
         'zone-asset', 'zone', z.id, z.name,
         'parallaxLayers.assetRef', layer.assetRef, ['background', 'sprite'],
@@ -251,44 +302,45 @@ export function scanDependencies(
   }
 
   // --- Entity asset refs ---
-  for (const ep of project.entityPlacements ?? []) {
+  for (const ep of entityPlacements) {
     checkAssetRef('entity-asset', 'entityPlacement', ep.entityId, ep.name, 'portraitId', ep.portraitId, 'portrait');
     checkAssetRef('entity-asset', 'entityPlacement', ep.entityId, ep.name, 'spriteId', ep.spriteId, 'sprite');
   }
 
   // --- Item asset refs ---
-  for (const ip of project.itemPlacements ?? []) {
+  for (const ip of itemPlacements) {
     checkAssetRef('item-asset', 'itemPlacement', ip.itemId, ip.name, 'iconId', ip.iconId, 'icon');
   }
 
   // --- Landmark asset refs ---
-  for (const lm of project.landmarks ?? []) {
+  for (const lm of landmarks) {
     checkAssetRef('landmark-asset', 'landmark', lm.id, lm.name, 'iconId', lm.iconId, 'icon');
   }
 
   // --- Asset → pack refs ---
-  for (const a of project.assets ?? []) {
+  for (const a of assets) {
     if (!a.packId) continue;
+    const assetName = displayLabel(a.label, a.id);
     if (!packIds.has(a.packId)) {
       edges.push({
         domain: 'asset-pack', status: 'broken',
         sourceType: 'asset', sourceId: a.id, sourceLabel: a.label,
         fieldName: 'packId', targetType: 'assetPack', targetId: a.packId,
-        message: `Asset "${a.label}" packId references nonexistent pack "${a.packId}"`,
+        message: `Asset "${assetName}" packId references nonexistent pack "${a.packId}" (add "${a.packId}" to assetPacks[] or clear assets[].packId)`,
       });
     } else {
       edges.push({
         domain: 'asset-pack', status: 'ok',
         sourceType: 'asset', sourceId: a.id, sourceLabel: a.label,
         fieldName: 'packId', targetType: 'assetPack', targetId: a.packId,
-        message: `Asset "${a.label}" → pack "${a.packId}"`,
+        message: `Asset "${assetName}" → pack "${a.packId}"`,
       });
     }
   }
 
   // --- Connection zone refs ---
-  for (const c of project.connections ?? []) {
-    const label = c.label || `${c.fromZoneId} → ${c.toZoneId}`;
+  for (const c of connections) {
+    const label = displayLabel(c.label, `${c.fromZoneId} → ${c.toZoneId}`);
     if (!zoneIds.has(c.fromZoneId)) {
       edges.push({
         domain: 'zone-ref', status: 'broken',
@@ -308,22 +360,23 @@ export function scanDependencies(
   }
 
   // --- District zone refs ---
-  for (const d of project.districts ?? []) {
+  for (const d of districts) {
+    const districtName = displayLabel(d.name, d.id);
     for (const zid of Array.isArray(d.zoneIds) ? d.zoneIds : []) {
-      if (!zoneIds.has(zid)) {
+      if (typeof zid === 'string' && !zoneIds.has(zid)) {
         edges.push({
           domain: 'zone-ref', status: 'broken',
           sourceType: 'district', sourceId: d.id, sourceLabel: d.name,
           fieldName: 'zoneIds', targetType: 'zone', targetId: zid,
-          message: `District "${d.name}" references nonexistent zone "${zid}"`,
+          message: `District "${districtName}" references nonexistent zone "${zid}"`,
         });
       }
     }
   }
 
   // --- Spawn zone refs ---
-  for (const sp of project.spawnPoints ?? []) {
-    if (!zoneIds.has(sp.zoneId)) {
+  for (const sp of spawnPoints) {
+    if (typeof sp.zoneId === 'string' && !zoneIds.has(sp.zoneId)) {
       edges.push({
         domain: 'zone-ref', status: 'broken',
         sourceType: 'spawnPoint', sourceId: sp.id,
@@ -334,59 +387,91 @@ export function scanDependencies(
   }
 
   // --- Encounter zone + dialogue refs ---
-  for (const ea of project.encounterAnchors ?? []) {
+  for (const ea of encounterAnchors) {
     emitZoneRef('encounterAnchor', ea.id, undefined, 'zoneId', ea.zoneId);
   }
 
-  // Zone-id fields validateProject already treats as zone refs (rules 8–12 / 79–89).
-  for (const ep of project.entityPlacements ?? []) {
+  // Zone-id fields validateProject already treats as zone refs (rules 5–12 / 14 / 72 / 79–89; F-08d73c9d).
+  for (const z of zones) {
+    for (const nid of Array.isArray(z.neighbors) ? z.neighbors : []) {
+      if (typeof nid === 'string') {
+        emitZoneRef('zone', z.id, z.name, 'neighbors', nid);
+      }
+    }
+    for (const exit of asObjectArray(z.exits)) {
+      emitZoneRef('zone', z.id, z.name, 'exits.targetZoneId', exit.targetZoneId);
+    }
+  }
+  for (const ep of entityPlacements) {
     emitZoneRef('entityPlacement', ep.entityId, ep.name, 'zoneId', ep.zoneId);
   }
-  for (const ip of project.itemPlacements ?? []) {
+  for (const ip of itemPlacements) {
     emitZoneRef('itemPlacement', ip.itemId, ip.name, 'zoneId', ip.zoneId);
   }
-  for (const lm of project.landmarks ?? []) {
+  for (const lm of landmarks) {
     emitZoneRef('landmark', lm.id, lm.name, 'zoneId', lm.zoneId);
   }
-  for (const cs of project.craftingStations ?? []) {
+  for (const cs of craftingStations) {
     emitZoneRef('craftingStation', cs.id, undefined, 'zoneId', cs.zoneId);
   }
-  for (const mn of project.marketNodes ?? []) {
+  for (const mn of marketNodes) {
     emitZoneRef('marketNode', mn.id, undefined, 'zoneId', mn.zoneId);
   }
-  for (const b of project.buildings ?? []) {
+  for (const b of buildings) {
     emitZoneRef('building', b.id, b.name, 'zoneId', b.zoneId);
     emitZoneRef('building', b.id, b.name, 'interiorZoneId', b.interiorZoneId);
   }
-  for (const h of project.hubs ?? []) {
+  for (const h of hubs) {
     emitZoneRef('hub', h.id, h.name, 'zoneId', h.zoneId);
     for (const zid of Array.isArray(h.connectedZoneIds) ? h.connectedZoneIds : []) {
-      emitZoneRef('hub', h.id, h.name, 'connectedZoneIds', zid);
+      if (typeof zid === 'string') {
+        emitZoneRef('hub', h.id, h.name, 'connectedZoneIds', zid);
+      }
     }
   }
-  for (const s of project.strongholds ?? []) {
+  for (const s of strongholds) {
     emitZoneRef('stronghold', s.id, s.name, 'zoneId', s.zoneId);
   }
-  for (const t of project.transitions ?? []) {
+  for (const t of transitions) {
     emitZoneRef('transition', t.id, t.label, 'zoneId', t.zoneId);
     emitZoneRef('transition', t.id, t.label, 'targetZoneId', t.targetZoneId);
   }
-  for (const pp of project.propPlacements ?? []) {
+  for (const pp of propPlacements) {
     emitZoneRef('propPlacement', pp.id, undefined, 'zoneId', pp.zoneId);
   }
-  for (const ph of project.pressureHotspots ?? []) {
+  for (const ph of pressureHotspots) {
     emitZoneRef('pressureHotspot', ph.id, undefined, 'zoneId', ph.zoneId);
+  }
+  for (const fp of factionPresences) {
+    for (const route of asObjectArray(fp.patrolRoutes)) {
+      for (const zid of Array.isArray(route.zoneIds) ? route.zoneIds : []) {
+        if (typeof zid === 'string') {
+          emitZoneRef('factionPresence', fp.factionId, undefined, 'patrolRoutes.zoneIds', zid);
+        }
+      }
+    }
+  }
+  for (const al of ambientLayers) {
+    for (const zid of Array.isArray(al.zoneIds) ? al.zoneIds : []) {
+      if (typeof zid === 'string') {
+        emitZoneRef('ambientLayer', al.id, al.name, 'zoneIds', zid);
+      }
+    }
+  }
+  for (const sl of stratumLinks) {
+    emitZoneRef('stratumLink', sl.id, undefined, 'fromZoneId', sl.fromZoneId);
+    emitZoneRef('stratumLink', sl.id, undefined, 'toZoneId', sl.toZoneId);
   }
 
   // --- Entity dialogue refs ---
-  for (const ep of project.entityPlacements ?? []) {
+  for (const ep of entityPlacements) {
     if (!ep.dialogueId) continue;
     if (!dialogueIds.has(ep.dialogueId)) {
       edges.push({
         domain: 'dialogue-ref', status: 'broken',
         sourceType: 'entityPlacement', sourceId: ep.entityId, sourceLabel: ep.name,
         fieldName: 'dialogueId', targetType: 'dialogue', targetId: ep.dialogueId,
-        message: `Entity "${ep.name || ep.entityId}" references nonexistent dialogue "${ep.dialogueId}"`,
+        message: `Entity "${displayLabel(ep.name, ep.entityId)}" references nonexistent dialogue "${ep.dialogueId}"`,
       });
     }
   }
@@ -396,40 +481,45 @@ export function scanDependencies(
   // get a spriteId), add it to collectReferencedAssetIds() below. Otherwise those
   // refs won't prevent orphan false-positives.
   const referencedAssetIds = collectReferencedAssetIds(project);
-  for (const a of project.assets ?? []) {
+  for (const a of assets) {
     if (!referencedAssetIds.has(a.id)) {
       edges.push({
         domain: 'orphan-asset', status: 'orphaned',
         sourceType: 'asset', sourceId: a.id, sourceLabel: a.label,
-        message: `Asset "${a.label}" (${a.kind}) is not referenced by any zone, entity, item, or landmark`,
+        message: `Asset "${displayLabel(a.label, a.id)}" (${a.kind}) is not referenced by any zone, entity, item, or landmark (including 2.5D zone bindings skylineRef, skyAtmosphereRef, and parallaxLayers[].assetRef) — bind it to a placement or zone field, or remove it from assets[]`,
       });
     }
   }
 
   // --- Orphan pack detection ---
   const usedPackIds = new Set<string>();
-  for (const a of project.assets ?? []) {
+  for (const a of assets) {
     if (a.packId) usedPackIds.add(a.packId);
   }
-  for (const pack of project.assetPacks ?? []) {
+  for (const pack of assetPacks) {
     if (!usedPackIds.has(pack.id)) {
       edges.push({
         domain: 'orphan-pack', status: 'orphaned',
         sourceType: 'assetPack', sourceId: pack.id, sourceLabel: pack.label,
-        message: `Asset pack "${pack.label}" has no assets assigned to it`,
+        message: `Asset pack "${displayLabel(pack.label, pack.id)}" has no assets assigned to it — set packId: "${pack.id}" on at least one entry in assets[], or remove the pack from assetPacks[]`,
       });
     }
   }
 
-  // Build summary + byDomain
+  // Build summary + byDomain (F-69aa8401: Map prevents prototype-key collision)
   const summary = emptySummary();
-  const byDomain: Record<string, DependencySummary> = {};
+  const byDomainMap = new Map<string, DependencySummary>();
 
   for (const edge of edges) {
     addToSummary(summary, edge.status);
-    if (!byDomain[edge.domain]) byDomain[edge.domain] = emptySummary();
-    addToSummary(byDomain[edge.domain], edge.status);
+    let bucket = byDomainMap.get(edge.domain);
+    if (!bucket) {
+      bucket = emptySummary();
+      byDomainMap.set(edge.domain, bucket);
+    }
+    addToSummary(bucket, edge.status);
   }
+  const byDomain: Record<string, DependencySummary> = Object.fromEntries(byDomainMap);
 
   return { edges, summary, byDomain };
 }

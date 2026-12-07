@@ -86,26 +86,49 @@ export function TilePalette() {
         />
       )}
       {layers.map((l) => (
-        <div key={l.id} style={row(l.id === activeLayerId)} onClick={() => setActiveTileLayer(l.id)}>
-          <span>{l.name} <span style={{ color: 'var(--wf-text-muted)' }}>({l.tiles.length})</span></span>
+        <div key={l.id} style={{ ...row(l.id === activeLayerId), cursor: 'default', gap: 4, minWidth: 0 }}>
           <button
+            type="button"
+            aria-pressed={l.id === activeLayerId}
+            onClick={() => setActiveTileLayer(l.id)}
+            style={{
+              flex: 1, minWidth: 0, textAlign: 'left', background: 'transparent', border: 'none', padding: 0,
+              cursor: 'pointer', font: 'inherit', color: 'inherit', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+            }}
+          >
+            {l.name} <span style={{ color: 'var(--wf-text-muted)' }}>({l.tiles.length})</span>
+          </button>
+          <button
+            type="button"
             title="Delete layer"
-            style={{ ...buttonBase, padding: '0 5px', fontSize: 12 }}
-            onClick={(e) => { e.stopPropagation(); removeTileLayer(l.id); if (activeTileLayerId === l.id) setActiveTileLayer(null); }}
+            aria-label={`Delete layer ${l.name}`}
+            style={{ ...buttonBase, padding: '0 5px', fontSize: 12, flexShrink: 0 }}
+            onClick={() => { removeTileLayer(l.id); if (activeTileLayerId === l.id) setActiveTileLayer(null); }}
           >×</button>
         </div>
       ))}
-      <button style={addBtn} onClick={createLayer}>+ New layer</button>
+      <button type="button" style={addBtn} onClick={createLayer}>+ New layer</button>
 
       <div style={sectionLabel}>Tilesets</div>
       {tilesets.length === 0 && <div style={{ fontSize: 11, color: 'var(--wf-text-muted)' }}>No tilesets — create one to start painting.</div>}
-      {tilesets.map((ts) => (
-        <div key={ts.id} style={row(ts.id === (activeTilesetId ?? tilesets[0]?.id))} onClick={() => setActiveTileset(ts.id)}>
-          <span>{ts.name} <span style={{ color: 'var(--wf-text-muted)' }}>({ts.tiles.length})</span></span>
-          <span style={{ color: ts.imagePath ? 'var(--wf-success-text)' : 'var(--wf-text-muted)', fontSize: 10 }}>{ts.imagePath ? 'img' : 'color'}</span>
-        </div>
-      ))}
-      <button style={addBtn} onClick={createTileset}>+ New tileset</button>
+      {tilesets.map((ts) => {
+        const tsActive = ts.id === (activeTilesetId ?? tilesets[0]?.id);
+        return (
+          <button
+            key={ts.id}
+            type="button"
+            aria-pressed={tsActive}
+            style={{ ...row(tsActive), width: '100%', textAlign: 'left', font: 'inherit', gap: 4, minWidth: 0 }}
+            onClick={() => setActiveTileset(ts.id)}
+          >
+            <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {ts.name} <span style={{ color: 'var(--wf-text-muted)' }}>({ts.tiles.length})</span>
+            </span>
+            <span style={{ color: ts.imagePath ? 'var(--wf-success-text)' : 'var(--wf-text-muted)', fontSize: 10, flexShrink: 0 }}>{ts.imagePath ? 'img' : 'color'}</span>
+          </button>
+        );
+      })}
+      <button type="button" style={addBtn} onClick={createTileset}>+ New tileset</button>
 
       {activeTileset && (
         <>
@@ -116,6 +139,9 @@ export function TilePalette() {
               return (
                 <button
                   key={t.id}
+                  type="button"
+                  aria-pressed={active}
+                  aria-label={`Select tile ${t.tags.join(', ') || 'tile'} (${t.row}, ${t.col})`}
                   title={`${t.tags.join(', ') || 'tile'} (r${t.row} c${t.col})`}
                   onClick={() => setActiveTile(t.id)}
                   style={{

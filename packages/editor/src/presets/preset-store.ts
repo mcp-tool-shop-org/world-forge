@@ -1,6 +1,7 @@
 // preset-store.ts — Zustand CRUD for region and encounter presets with localStorage persistence
 
 import { create } from 'zustand';
+import { isValidMode, type AuthoringMode } from '@world-forge/schema';
 import type { RegionPreset, EncounterPreset } from './types.js';
 import { BUILTIN_REGION_PRESETS, BUILTIN_ENCOUNTER_PRESETS } from './built-ins.js';
 
@@ -39,33 +40,144 @@ export interface StorageLoadResult<T> {
   reset: boolean;
 }
 
-function loadFromStorage(): StorageLoadResult<StoredPresets> {
+function safeRemoveStoredPresets(): void {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { data: { regionPresets: [], encounterPresets: [] }, reset: false };
-    const parsed: unknown = JSON.parse(raw);
-    // F-6cf2e4a4: valid JSON missing arrays (or null) used to crash loadPresets.
-    if (
-      !parsed || typeof parsed !== 'object'
-      || !Array.isArray((parsed as StoredPresets).regionPresets)
-      || !Array.isArray((parsed as StoredPresets).encounterPresets)
-    ) {
-      console.warn('Corrupted preset data in localStorage — resetting');
+    if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(STORAGE_KEY);
-      return { data: { regionPresets: [], encounterPresets: [] }, reset: true };
     }
-    return {
-      data: {
-        regionPresets: (parsed as StoredPresets).regionPresets,
-        encounterPresets: (parsed as StoredPresets).encounterPresets,
-      },
-      reset: false,
-    };
+  } catch {
+    // Ignore storage access errors (SecurityError / private browsing)
+  }
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return Boolean(v && typeof v === 'object' && !Array.isArray(v));
+}
+
+function filterStringArray(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+}
+
+/** F-ffc2131f: sanitize a persisted RegionPreset entry; return null if unrecoverable. */
+export function sanitizeStoredRegionPreset(raw: unknown): RegionPreset | null {
+  if (!isPlainObject(raw)) return null;
+  if (typeof raw.id !== 'string' || !raw.id.trim()) return null;
+  if (typeof raw.name !== 'string' || !raw.name.trim()) return null;
+
+  const modes = Array.isArray(raw.modes)
+    ? raw.modes.filter((m): m is AuthoringMode => typeof m === 'string' && isValidMode(m))
+    : undefined;
+
+  return {
+    id: raw.id,
+    name: raw.name,
+    description: typeof raw.description === 'string' ? raw.description : '',
+    tags: filterStringArray(raw.tags),
+    ...(typeof raw.genre === 'string' ? { genre: raw.genre } : {}),
+    ...(modes !== undefined ? { modes } : {}),
+    builtIn: false,
+    regionTags: filterStringArray(raw.regionTags),
+    ...(typeof raw.controllingFaction === 'string' ? { controllingFaction: raw.controllingFaction } : {}),
+    baseMetrics: (isPlainObject(raw.baseMetrics) ? raw.baseMetrics : {}) as RegionPreset['baseMetrics'],
+    ...(isPlainObject(raw.economyProfile) ? { economyProfile: raw.economyProfile as RegionPreset['economyProfile'] } : {}),
+    factionPresences: Array.isArray(raw.factionPresences)
+      ? (raw.factionPresences.filter(isPlainObject) as unknown as RegionPreset['factionPresences'])
+      : [],
+    pressureHotspots: Array.isArray(raw.pressureHotspots)
+      ? (raw.pressureHotspots.filter(isPlainObject) as unknown as RegionPreset['pressureHotspots'])
+      : [],
+  };
+}
+
+/** F-ffc2131f: sanitize a persisted EncounterPreset entry; return null if unrecoverable. */
+export function sanitizeStoredEncounterPreset(raw: unknown): EncounterPreset | null {
+  if (!isPlainObject(raw)) return null;
+  if (typeof raw.id !== 'string' || !raw.id.trim()) return null;
+  if (typeof raw.name !== 'string' || !raw.name.trim()) return null;
+  if (typeof raw.encounterType !== 'string' || !raw.encounterType.trim()) return null;
+
+  const modes = Array.isArray(raw.modes)
+    ? raw.modes.filter((m): m is AuthoringMode => typeof m === 'string' && isValidMode(m))
+    : undefined;
+  const prob = typeof raw.probability === 'number' && Number.isFinite(raw.probability)
+    ? Math.min(1, Math.max(0, raw.probability))
+    : 0.5;
+  const cooldown = typeof raw.cooldownTurns === 'number' && Number.isFinite(raw.cooldownTurns) && raw.cooldownTurns >= 0
+    ? Math.floor(raw.cooldownTurns)
+    : 0;
+
+  return {
+    id: raw.id,
+    name: raw.name,
+    description: typeof raw.description === 'string' ? raw.description : '',
+    tags: filterStringArray(raw.tags),
+    ...(typeof raw.genre === 'string' ? { genre: raw.genre } : {}),
+    ...(modes !== undefined ? { modes } : {}),
+    builtIn: false,
+    encounterType: raw.encounterType,
+    enemyIds: filterStringArray(raw.enemyIds),
+    probability: prob,
+    cooldownTurns: cooldown,
+    encounterTags: filterStringArray(raw.encounterTags),
+  };
+}
+
+function loadFromStorage(): StorageLoadResult<StoredPresets> {
+  // F-0f38470f: separate localStorage read access from JSON/schema parsing so
+  // blocked storage (SecurityError / ReferenceError) returns reset: false without
+  // throwing an unguarded removeItem.
+  let raw: string | null = null;
+  try {
+    if (typeof localStorage === 'undefined') {
+      return { data: { regionPresets: [], encounterPresets: [] }, reset: false };
+    }
+    raw = localStorage.getItem(STORAGE_KEY);
+  } catch (e) {
+    console.warn('localStorage unavailable when reading presets:', e);
+    return { data: { regionPresets: [], encounterPresets: [] }, reset: false };
+  }
+  if (!raw) return { data: { regionPresets: [], encounterPresets: [] }, reset: false };
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
   } catch {
     console.warn('Corrupted preset data in localStorage — resetting');
-    localStorage.removeItem(STORAGE_KEY);
+    safeRemoveStoredPresets();
     return { data: { regionPresets: [], encounterPresets: [] }, reset: true };
   }
+
+  // F-6cf2e4a4: valid JSON missing arrays (or null) used to crash loadPresets.
+  if (
+    !isPlainObject(parsed)
+    || !Array.isArray(parsed.regionPresets)
+    || !Array.isArray(parsed.encounterPresets)
+  ) {
+    console.warn('Corrupted preset data in localStorage — resetting');
+    safeRemoveStoredPresets();
+    return { data: { regionPresets: [], encounterPresets: [] }, reset: true };
+  }
+
+  const regionPresets: RegionPreset[] = [];
+  for (let i = 0; i < parsed.regionPresets.length; i++) {
+    const clean = sanitizeStoredRegionPreset(parsed.regionPresets[i]);
+    if (clean) regionPresets.push(clean);
+    else console.warn(`Dropping malformed stored region preset at index ${i}`);
+  }
+  const encounterPresets: EncounterPreset[] = [];
+  for (let i = 0; i < parsed.encounterPresets.length; i++) {
+    const clean = sanitizeStoredEncounterPreset(parsed.encounterPresets[i]);
+    if (clean) encounterPresets.push(clean);
+    else console.warn(`Dropping malformed stored encounter preset at index ${i}`);
+  }
+
+  return {
+    data: {
+      regionPresets,
+      encounterPresets,
+    },
+    reset: false,
+  };
 }
 
 interface PresetState {

@@ -1,6 +1,6 @@
 // TemplateManager.tsx — unified template browser (genres + samples + user templates)
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
 import { useTemplateStore, type UserTemplate } from '../store/template-store.js';
@@ -92,8 +92,14 @@ export function TemplateManager({ onClose, initialTab }: Props) {
   const [applyKitPresetsById, setApplyKitPresetsById] = useState<Record<string, boolean>>({});
   // F-c28f6fa5: keep the kit-export object URL; revoke on unmount / replace only.
   const [kitFallback, setKitFallback] = useState<{ href: string; filename: string } | null>(null);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
-  useEffect(() => { loadTemplates(); }, [loadTemplates]);
+  useEffect(() => {
+    const result = loadTemplates();
+    if (result?.reset) {
+      pushToast('Saved templates could not be read and were reset.', 'warning', 4000);
+    }
+  }, [loadTemplates]);
   useEffect(() => {
     const result = loadKits();
     if (result?.reset) {
@@ -176,13 +182,28 @@ export function TemplateManager({ onClose, initialTab }: Props) {
   }, [dirty, loadProject, resetChecklist, onClose]);
 
   const handleDuplicate = useCallback((id: string) => {
-    duplicateTemplate(id);
+    try {
+      duplicateTemplate(id);
+    } catch (err) {
+      const msg = err instanceof StoragePersistError
+        ? 'Could not duplicate template — browser storage is full or blocked.'
+        : (err instanceof Error ? err.message : 'Could not duplicate template.');
+      pushToast(msg, 'error', 4000);
+    }
   }, [duplicateTemplate]);
 
   const handleDelete = useCallback((id: string) => {
     if (confirmDelete === id) {
-      deleteTemplate(id);
-      setConfirmDelete(null);
+      try {
+        deleteTemplate(id);
+      } catch (err) {
+        const msg = err instanceof StoragePersistError
+          ? 'Could not delete template — browser storage is full or blocked.'
+          : (err instanceof Error ? err.message : 'Could not delete template.');
+        pushToast(msg, 'error', 4000);
+      } finally {
+        setConfirmDelete(null);
+      }
     } else {
       setConfirmDelete(id);
     }
@@ -232,21 +253,47 @@ export function TemplateManager({ onClose, initialTab }: Props) {
     <ModalFrame title="New Project" width={520} onClose={onClose}>
 
         {/* Tab bar */}
-        <div style={{ display: 'flex', gap: 0, borderBottom: '1px solid var(--wf-border-default)', marginBottom: 16 }}>
-          {(['genres', 'starters', 'samples', 'templates'] as Tab[]).map((t) => {
+        <div
+          role="tablist"
+          aria-label="New project sources"
+          style={{ display: 'flex', flexWrap: 'wrap', gap: 0, borderBottom: '1px solid var(--wf-border-default)', marginBottom: 16 }}
+        >
+          {(['genres', 'starters', 'samples', 'templates'] as Tab[]).map((t, i, arr) => {
             const labels: Record<Tab, string> = {
               genres: 'Genres',
               starters: 'Starter Kits',
               samples: 'Samples',
               templates: `My Templates (${templates.length})`,
             };
+            const active = tab === t;
             return (
               <button
                 key={t}
+                ref={(el) => { tabRefs.current[t] = el; }}
+                id={`wf-tm-tab-${t}`}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls="wf-tm-tabpanel"
+                tabIndex={active ? 0 : -1}
                 onClick={() => { setTab(t); setStep(1); }}
+                onKeyDown={(e) => {
+                  let nextIdx: number | null = null;
+                  if (e.key === 'ArrowRight') nextIdx = (i + 1) % arr.length;
+                  else if (e.key === 'ArrowLeft') nextIdx = (i - 1 + arr.length) % arr.length;
+                  else if (e.key === 'Home') nextIdx = 0;
+                  else if (e.key === 'End') nextIdx = arr.length - 1;
+                  if (nextIdx !== null) {
+                    e.preventDefault();
+                    const nextTab = arr[nextIdx];
+                    setTab(nextTab);
+                    setStep(1);
+                    tabRefs.current[nextTab]?.focus();
+                  }
+                }}
                 style={{
-                  background: 'none', border: 'none', borderBottom: tab === t ? '2px solid var(--wf-accent)' : '2px solid transparent',
-                  color: tab === t ? 'var(--wf-accent)' : 'var(--wf-text-muted)', padding: '8px 14px', cursor: 'pointer', fontSize: 12,
+                  background: 'none', border: 'none', borderBottom: active ? '2px solid var(--wf-accent)' : '2px solid transparent',
+                  color: active ? 'var(--wf-accent-text)' : 'var(--wf-text-muted)', padding: '8px 14px', cursor: 'pointer', fontSize: 12,
                 }}
               >
                 {labels[t]}
@@ -255,6 +302,7 @@ export function TemplateManager({ onClose, initialTab }: Props) {
           })}
         </div>
 
+        <div id="wf-tm-tabpanel" role="tabpanel" aria-labelledby={`wf-tm-tab-${tab}`}>
         {/* Genres tab */}
         {tab === 'genres' && step === 1 && (
           <>
@@ -268,13 +316,14 @@ export function TemplateManager({ onClose, initialTab }: Props) {
               autoFocus
             />
 
-            <label style={{ ...labelStyle, marginTop: 12 }}>Scale</label>
+            <div style={{ ...labelStyle, marginTop: 12 }}>Scale</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 12 }}>
               {AUTHORING_MODES.map((m) => {
                 const p = MODE_PROFILES[m];
                 return (
                   <button
                     key={m}
+                    type="button"
                     onClick={() => setMode(m)}
                     style={{
                       background: mode === m ? 'color-mix(in srgb, var(--wf-accent) 18%, var(--wf-bg-panel))' : 'var(--wf-bg-app)',
@@ -291,13 +340,14 @@ export function TemplateManager({ onClose, initialTab }: Props) {
               })}
             </div>
 
-            <div style={{ fontSize: 10, color: 'var(--wf-accent)', marginBottom: 12, fontStyle: 'italic' }}>
+            <div style={{ fontSize: 10, color: 'var(--wf-accent-text)', marginBottom: 12, fontStyle: 'italic' }}>
               {MODE_PROFILES[mode].icon} {MODE_PROFILES[mode].description}
             </div>
 
-            <label style={{ ...labelStyle }}>Template</label>
+            <div style={{ ...labelStyle }}>Template</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
               <button
+                type="button"
                 onClick={() => selectGenre('blank')}
                 style={genre === 'blank' ? selectedCardBtnStyle : cardBtnStyle}
               >
@@ -308,6 +358,7 @@ export function TemplateManager({ onClose, initialTab }: Props) {
               {GENRE_TEMPLATES.map((t) => (
                 <button
                   key={t.id}
+                  type="button"
                   onClick={() => selectGenre(t.id)}
                   style={genre === t.id ? selectedCardBtnStyle : cardBtnStyle}
                 >
@@ -325,7 +376,7 @@ export function TemplateManager({ onClose, initialTab }: Props) {
             <div style={{ fontSize: 12, color: 'var(--wf-text-primary)', marginBottom: 8 }}>
               Template: <strong>{genre === 'blank' ? 'Blank' : GENRE_TEMPLATES.find((t) => t.id === genre)?.name}</strong>
             </div>
-            <label style={labelStyle}>Include in project:</label>
+            <div style={labelStyle}>Include in project:</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <CheckItem label="Player template" checked={includePlayer} onChange={setIncludePlayer} hint="Starting stats, inventory, spawn" />
               <CheckItem label="Build catalog" checked={includeBuildCatalog} onChange={setIncludeBuildCatalog} hint="Archetypes, backgrounds, traits" />
@@ -352,12 +403,13 @@ export function TemplateManager({ onClose, initialTab }: Props) {
             />
             <div style={{ display: 'flex', gap: 4, marginBottom: 12, flexWrap: 'wrap' }}>
               <button
+                type="button"
                 onClick={() => setFilterMode(undefined)}
                 style={{
                   background: filterMode === undefined ? 'color-mix(in srgb, var(--wf-accent) 18%, var(--wf-bg-panel))' : 'var(--wf-bg-app)',
                   border: filterMode === undefined ? '2px solid var(--wf-accent)' : '1px solid var(--wf-border-default)',
                   borderRadius: 4, padding: '2px 8px', cursor: 'pointer',
-                  color: filterMode === undefined ? 'var(--wf-accent)' : 'var(--wf-text-muted)', fontSize: 10,
+                  color: filterMode === undefined ? 'var(--wf-accent-text)' : 'var(--wf-text-muted)', fontSize: 10,
                 }}
               >
                 All
@@ -365,12 +417,13 @@ export function TemplateManager({ onClose, initialTab }: Props) {
               {AUTHORING_MODES.map((m) => (
                 <button
                   key={m}
+                  type="button"
                   onClick={() => setFilterMode(m)}
                   style={{
                     background: filterMode === m ? 'color-mix(in srgb, var(--wf-accent) 18%, var(--wf-bg-panel))' : 'var(--wf-bg-app)',
                     border: filterMode === m ? '2px solid var(--wf-accent)' : '1px solid var(--wf-border-default)',
                     borderRadius: 4, padding: '2px 8px', cursor: 'pointer',
-                    color: filterMode === m ? 'var(--wf-accent)' : 'var(--wf-text-muted)', fontSize: 10,
+                    color: filterMode === m ? 'var(--wf-accent-text)' : 'var(--wf-text-muted)', fontSize: 10,
                   }}
                 >
                   {MODE_PROFILES[m].icon} {MODE_PROFILES[m].label}
@@ -378,7 +431,7 @@ export function TemplateManager({ onClose, initialTab }: Props) {
               ))}
             </div>
             <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <button onClick={() => setShowImportKit(true)} style={smallBtnStyle}>Import Kit</button>
+              <button type="button" onClick={() => setShowImportKit(true)} style={smallBtnStyle}>Import Kit</button>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--wf-text-muted)', cursor: 'pointer' }}>
                 <input
                   type="checkbox"
@@ -393,7 +446,7 @@ export function TemplateManager({ onClose, initialTab }: Props) {
                   href={kitFallback.href}
                   download={kitFallback.filename}
                   data-testid="wf-kit-export-fallback-link"
-                  style={{ fontSize: 11, color: 'var(--wf-accent)', marginLeft: 8, textDecoration: 'underline' }}
+                  style={{ fontSize: 11, color: 'var(--wf-accent-text)', marginLeft: 8, textDecoration: 'underline' }}
                 >
                   If nothing appears, click here
                 </a>
@@ -454,14 +507,15 @@ export function TemplateManager({ onClose, initialTab }: Props) {
                         Add Speed Panel pins ({kit.speedPanelPresets.pins.length}) &amp; macros ({kit.speedPanelPresets.macros.length}) without overwriting existing
                       </label>
                     )}
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <button onClick={() => handleOpenKit(kit)} style={openBtnStyle}>Start Project</button>
-                      <button onClick={() => handleDuplicateKit(kit.id)} style={smallBtnStyle}>Duplicate</button>
-                      <button onClick={() => handleExportKit(kit)} style={smallBtnStyle} title="Export as .wfkit.json">Export</button>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <button type="button" onClick={() => handleOpenKit(kit)} style={openBtnStyle}>Start Project</button>
+                      <button type="button" onClick={() => handleDuplicateKit(kit.id)} style={smallBtnStyle}>Duplicate</button>
+                      <button type="button" onClick={() => handleExportKit(kit)} style={smallBtnStyle} title="Export as .wfkit.json">Export</button>
                       {!kit.builtIn && (
                         <>
-                          <button onClick={() => setEditingKit(kit)} style={smallBtnStyle}>Edit</button>
+                          <button type="button" onClick={() => setEditingKit(kit)} style={smallBtnStyle}>Edit</button>
                           <button
+                            type="button"
                             onClick={() => handleDeleteKit(kit.id)}
                             style={{ ...smallBtnStyle, color: confirmDeleteKit === kit.id ? 'var(--wf-danger-text)' : 'var(--wf-text-muted)' }}
                           >
@@ -486,22 +540,24 @@ export function TemplateManager({ onClose, initialTab }: Props) {
             {/* Mode filter pills */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 12 }}>
               <button
+                type="button"
                 onClick={() => setSampleModeFilter(undefined)}
                 style={{
                   fontSize: 10, padding: '3px 8px', cursor: 'pointer', borderRadius: 3,
                   background: sampleModeFilter === undefined ? 'var(--wf-accent)' : 'var(--wf-bg-control)',
-                  color: sampleModeFilter === undefined ? '#fff' : 'var(--wf-text-muted)',
+                  color: sampleModeFilter === undefined ? 'var(--wf-on-accent)' : 'var(--wf-text-muted)',
                   border: '1px solid var(--wf-border-default)',
                 }}
               >All</button>
               {AUTHORING_MODES.map((m) => (
                 <button
                   key={m}
+                  type="button"
                   onClick={() => setSampleModeFilter(sampleModeFilter === m ? undefined : m)}
                   style={{
                     fontSize: 10, padding: '3px 8px', cursor: 'pointer', borderRadius: 3,
                     background: sampleModeFilter === m ? 'var(--wf-accent)' : 'var(--wf-bg-control)',
-                    color: sampleModeFilter === m ? '#fff' : 'var(--wf-text-muted)',
+                    color: sampleModeFilter === m ? 'var(--wf-on-accent)' : 'var(--wf-text-muted)',
                     border: '1px solid var(--wf-border-default)',
                   }}
                 >{MODE_PROFILES[m].icon} {MODE_PROFILES[m].label}</button>
@@ -512,7 +568,7 @@ export function TemplateManager({ onClose, initialTab }: Props) {
                 const c = countContent(sample.project);
                 return (
                   <div key={sample.id} style={sampleCardStyle}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
                       <span style={{ fontSize: 14, fontWeight: 'bold', color: 'var(--wf-text-primary)' }}>{sample.name}</span>
                       <span style={{ fontSize: 9, padding: '1px 6px', borderRadius: 8, fontWeight: 'bold', ...badgeColors[sample.complexity] }}>
                         {sample.complexity}
@@ -527,7 +583,7 @@ export function TemplateManager({ onClose, initialTab }: Props) {
                     <div style={{ fontSize: 10, color: 'var(--wf-text-muted)', marginBottom: 8 }}>
                       {c.zones} zones &middot; {c.entities} entities &middot; {c.dialogues} dialogues &middot; {c.trees} trees &middot; {c.items} items
                     </div>
-                    <button onClick={() => handleOpenSample(sample.project)} style={openBtnStyle}>Open as Copy</button>
+                    <button type="button" onClick={() => handleOpenSample(sample.project)} style={openBtnStyle}>Open as Copy</button>
                   </div>
                 );
               })}
@@ -565,10 +621,11 @@ export function TemplateManager({ onClose, initialTab }: Props) {
                       <div style={{ fontSize: 10, color: 'var(--wf-text-muted)', marginBottom: 8 }}>
                         {c.zones} zones &middot; {c.entities} entities &middot; {c.dialogues} dialogues &middot; {c.items} items
                       </div>
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        <button onClick={() => handleOpenTemplate(t)} style={openBtnStyle}>Open</button>
-                        <button onClick={() => handleDuplicate(t.id)} style={smallBtnStyle}>Duplicate</button>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <button type="button" onClick={() => handleOpenTemplate(t)} style={openBtnStyle}>Open</button>
+                        <button type="button" onClick={() => handleDuplicate(t.id)} style={smallBtnStyle}>Duplicate</button>
                         <button
+                          type="button"
                           onClick={() => handleDelete(t.id)}
                           style={{ ...smallBtnStyle, color: confirmDelete === t.id ? 'var(--wf-danger-text)' : 'var(--wf-text-muted)' }}
                         >
@@ -582,19 +639,20 @@ export function TemplateManager({ onClose, initialTab }: Props) {
             )}
           </>
         )}
+        </div>
 
         {/* Footer */}
         <div style={modalFooter}>
           {tab === 'genres' && step === 2 && (
-            <button onClick={() => setStep(1)} style={buttonBase}>Back</button>
+            <button type="button" onClick={() => setStep(1)} style={buttonBase}>Back</button>
           )}
           <div style={{ flex: 1 }} />
-          <button onClick={onClose} style={buttonBase}>Cancel</button>
+          <button type="button" onClick={onClose} style={buttonBase}>Cancel</button>
           {tab === 'genres' && step === 1 && (
-            <button onClick={() => setStep(2)} style={{ ...buttonBase, background: 'var(--wf-success)', color: '#fff' }}>Next</button>
+            <button type="button" onClick={() => setStep(2)} style={{ ...buttonBase, background: 'var(--wf-success)', color: 'var(--wf-on-success)' }}>Next</button>
           )}
           {tab === 'genres' && step === 2 && (
-            <button onClick={handleCreate} style={{ ...buttonBase, background: 'var(--wf-success)', color: '#fff' }}>Create</button>
+            <button type="button" onClick={handleCreate} style={{ ...buttonBase, background: 'var(--wf-success)', color: 'var(--wf-on-success)' }}>Create</button>
           )}
         </div>
       {editingKit && <EditKitModal kit={editingKit} onClose={() => setEditingKit(null)} />}
@@ -641,12 +699,12 @@ const sampleCardStyle: React.CSSProperties = {
 
 const badgeColors: Record<string, React.CSSProperties> = {
   minimal: { background: 'color-mix(in srgb, var(--wf-success) 18%, var(--wf-bg-panel))', color: 'var(--wf-success-text)', border: '1px solid var(--wf-success)' },
-  intermediate: { background: 'color-mix(in srgb, var(--wf-accent) 18%, var(--wf-bg-panel))', color: 'var(--wf-accent)', border: `1px solid ${ACTIVE_TAB_BG}` },
-  rich: { background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', color: 'var(--wf-warning)', border: '1px solid var(--wf-warning)' },
+  intermediate: { background: 'color-mix(in srgb, var(--wf-accent) 18%, var(--wf-bg-panel))', color: 'var(--wf-accent-text)', border: `1px solid ${ACTIVE_TAB_BG}` },
+  rich: { background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', color: 'var(--wf-warning-text)', border: '1px solid var(--wf-warning)' },
 };
 
 const openBtnStyle: React.CSSProperties = {
-  background: 'var(--wf-success)', color: '#fff', border: 'none', borderRadius: 4,
+  background: 'var(--wf-success)', color: 'var(--wf-on-success)', border: 'none', borderRadius: 4,
   padding: '5px 12px', cursor: 'pointer', fontSize: 11, fontWeight: 'bold',
 };
 
@@ -659,7 +717,7 @@ const smallBtnStyle: React.CSSProperties = {
 
 const importedBadgeStyle: React.CSSProperties = {
   fontSize: 9, padding: '1px 6px', borderRadius: 4,
-  background: 'color-mix(in srgb, var(--wf-accent) 18%, var(--wf-bg-panel))', color: 'var(--wf-accent)', border: `1px solid ${ACTIVE_TAB_BG}`,
+  background: 'color-mix(in srgb, var(--wf-accent) 18%, var(--wf-bg-panel))', color: 'var(--wf-accent-text)', border: `1px solid ${ACTIVE_TAB_BG}`,
 };
 
 const customBadgeStyle: React.CSSProperties = {

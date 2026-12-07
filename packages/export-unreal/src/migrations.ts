@@ -4,8 +4,8 @@
  * As the Unreal content pack structure evolves, older packs on disk must still
  * load cleanly. This module owns two jobs:
  *   1. Parse/compare pack format versions (semver major.minor.patch).
- *   2. Walk a migration chain to bring an older pack's Meta up to the current
- *      format version, applying each step's pure transform in order.
+ *   2. Walk a migration chain to bring an older pack (or Meta) up to the
+ *      target format version, applying each step's pure transform in order.
  *
  * Versioning rules (keep in sync with README):
  *   - **Major bump** — required field added/removed, or field semantics change
@@ -15,12 +15,19 @@
  *   - **Patch bump** — clarifications, doc-only changes.
  *
  * Migration edges:
- *   `1.0.0 → 1.1.0` — no-op; optional `Signature` (UE-FT-007).
- *   `1.1.0 → 1.2.0` — no-op; additive Strata / Tiles / Props / Hazards arrays.
- *   `1.2.0 → 1.3.0` — no-op; additive Spawns[] PlayerStart locations.
+ *   `1.0.0 → 1.1.0` — optional `Signature` (UE-FT-007).
+ *   `1.1.0 → 1.2.0` — additive Strata / Tiles / Props / Hazards manifests.
+ *   `1.2.0 → 1.3.0` — additive Spawns[] PlayerStart locations.
+ *   `1.3.0 → 1.4.0` — additive HISM InstancingHints on Props / Tiles (UE-FT-006).
  */
 
-import type { UnrealPackMeta } from './export.js';
+import {
+  UNREAL_PACK_FORMAT_VERSION,
+  type UnrealContentPack,
+  type UnrealPackMeta,
+} from './export.js';
+import type { UnrealInstancingHint } from './convert-tile-layers.js';
+import type { UnrealVec3 } from './coordinate-transform.js';
 
 export interface SemVer {
   major: number;
@@ -58,10 +65,7 @@ export function compareSemVer(a: SemVer, b: SemVer): VersionCompareResult {
 }
 
 /**
- * A single migration step. Each migration is a pure function that takes a
- * pack's `Meta` at version `from` and returns it rewritten at version `to`.
- * Steps MUST be pure — no I/O, no time, no randomness — so a migration chain
- * is deterministic and replay-safe.
+ * A single Meta migration step (legacy wrapper contract). Steps MUST be pure.
  */
 export interface Migration {
   from: string;
@@ -70,12 +74,29 @@ export interface Migration {
 }
 
 /**
- * The migration chain. Ordered from oldest to newest. Each entry's `to` must
- * match the next entry's `from` — `buildMigrationChain` enforces this.
- *
- * v1.0.0 → v1.1.0: UE-FT-007 adds an optional `Signature` field. Old packs
- * have no signature and don't need one; the migration is a no-op that only
- * stamps the new FormatVersion so downstream dispatchers route correctly.
+ * A single full-pack migration step. Steps MUST be pure — no I/O, no time,
+ * no randomness, and no mutation of the input pack.
+ */
+export interface PackMigration {
+  from: string;
+  to: string;
+  migrate: (pack: UnrealContentPack) => UnrealContentPack;
+}
+
+function cloneInstancingHints(
+  hints: ReadonlyArray<UnrealInstancingHint> | undefined,
+): UnrealInstancingHint[] {
+  if (!Array.isArray(hints)) return [];
+  return hints.map((h) => ({
+    ...h,
+    InstanceTransforms: Array.isArray(h.InstanceTransforms)
+      ? h.InstanceTransforms.map((t: UnrealVec3) => ({ ...t }))
+      : [],
+  }));
+}
+
+/**
+ * Legacy Meta-only migration chain (retained for `migratePack` callers).
  */
 export const MIGRATIONS: ReadonlyArray<Migration> = [
   {
@@ -93,6 +114,68 @@ export const MIGRATIONS: ReadonlyArray<Migration> = [
     to: '1.3.0',
     migrate: (meta) => ({ ...meta, FormatVersion: '1.3.0' }),
   },
+  {
+    from: '1.3.0',
+    to: '1.4.0',
+    migrate: (meta) => ({ ...meta, FormatVersion: '1.4.0' }),
+  },
+];
+
+/**
+ * Full-pack migration chain, oldest to newest (UE-FT-008 v1.4.0).
+ * Each step stamps `Meta.FormatVersion` and backfills/normalizes additive fields
+ * without mutating the caller's pack.
+ */
+export const PACK_MIGRATIONS: ReadonlyArray<PackMigration> = [
+  {
+    from: '1.0.0',
+    to: '1.1.0',
+    migrate: (pack) => ({
+      ...pack,
+      Meta: { ...pack.Meta, FormatVersion: '1.1.0' },
+    }),
+  },
+  {
+    from: '1.1.0',
+    to: '1.2.0',
+    migrate: (pack) => ({
+      ...pack,
+      Strata: pack.Strata ?? { Strata: [], Links: [] },
+      Tiles: pack.Tiles ?? { Layers: [], CollisionBoxes: [], HismClusters: [] },
+      Props: pack.Props ?? { Actors: [], CollisionBoxes: [] },
+      Hazards: pack.Hazards ?? { Volumes: [], Definitions: [] },
+      Meta: { ...pack.Meta, FormatVersion: '1.2.0' },
+    }),
+  },
+  {
+    from: '1.2.0',
+    to: '1.3.0',
+    migrate: (pack) => ({
+      ...pack,
+      Spawns: pack.Spawns ?? [],
+      Meta: { ...pack.Meta, FormatVersion: '1.3.0' },
+    }),
+  },
+  {
+    from: '1.3.0',
+    to: '1.4.0',
+    migrate: (pack) => {
+      const baseTiles = pack.Tiles ?? { Layers: [], CollisionBoxes: [], HismClusters: [] };
+      const baseProps = pack.Props ?? { Actors: [], CollisionBoxes: [] };
+      return {
+        ...pack,
+        Tiles: {
+          ...baseTiles,
+          InstancingHints: cloneInstancingHints(baseTiles.InstancingHints),
+        },
+        Props: {
+          ...baseProps,
+          InstancingHints: cloneInstancingHints(baseProps.InstancingHints),
+        },
+        Meta: { ...pack.Meta, FormatVersion: '1.4.0' },
+      };
+    },
+  },
 ];
 
 export interface MigrationWarning {
@@ -108,6 +191,12 @@ export interface MigrationResult {
   warnings: MigrationWarning[];
 }
 
+export interface PackMigrationResult {
+  pack: UnrealContentPack;
+  appliedSteps: Array<{ from: string; to: string }>;
+  warnings: MigrationWarning[];
+}
+
 export interface MigrationError {
   code: 'UNKNOWN_MAJOR' | 'MALFORMED_VERSION' | 'NO_PATH';
   fromVersion: string;
@@ -115,121 +204,181 @@ export interface MigrationError {
   message: string;
 }
 
-/**
- * Migrate a pack's Meta from its declared FormatVersion to `targetVersion`.
- *
- * Rules:
- *   - Same version → no-op (returns Meta unchanged, no warnings).
- *   - Older minor on same major → walk the chain; each step's transform runs.
- *   - Newer minor on same major → return Meta as-is with a forward-compat
- *     warning. Minor bumps are purely additive, so a forward-read is safe
- *     but the loader should surface the gap.
- *   - Different major (either direction) → hard error. Major bumps signal
- *     structural change the loader hasn't been built to handle.
- *   - Malformed / missing version → hard error. Pack is unusable.
- */
-export function migratePack(
-  meta: UnrealPackMeta,
+interface VersionedStep<T> {
+  from: string;
+  to: string;
+  migrate: (value: T) => T;
+}
+
+function runVersionChain<T>(
+  value: T,
+  readFormatVersion: (item: T) => string,
+  steps: ReadonlyArray<VersionedStep<T>>,
   targetVersion: string,
-): MigrationResult | MigrationError {
+): { value: T; appliedSteps: Array<{ from: string; to: string }>; warnings: MigrationWarning[] } | MigrationError {
+  const fromRaw = readFormatVersion(value);
   const target = parseSemVer(targetVersion);
   if (!target) {
     return {
       code: 'MALFORMED_VERSION',
-      fromVersion: String(meta.FormatVersion),
+      fromVersion: String(fromRaw),
       toVersion: targetVersion,
       message: `Target version "${targetVersion}" is not valid semver (expected N.N.N).`,
     };
   }
 
-  const current = parseSemVer(meta.FormatVersion);
+  const current = parseSemVer(fromRaw);
   if (!current) {
     return {
       code: 'MALFORMED_VERSION',
-      fromVersion: String(meta.FormatVersion),
+      fromVersion: String(fromRaw),
       toVersion: targetVersion,
-      message: `Pack FormatVersion "${String(meta.FormatVersion)}" is not valid semver (expected N.N.N).`,
+      message: `Pack FormatVersion "${String(fromRaw)}" is not valid semver (expected N.N.N).`,
     };
   }
 
   const cmp = compareSemVer(current, target);
-
-  // Same version — no-op fast path.
   if (cmp.cmp === 0) {
-    return { meta, appliedSteps: [], warnings: [] };
+    return { value, appliedSteps: [], warnings: [] };
   }
 
-  // Different major in either direction — refuse to load.
   if (!cmp.sameMajor) {
     return {
       code: 'UNKNOWN_MAJOR',
-      fromVersion: meta.FormatVersion,
+      fromVersion: fromRaw,
       toVersion: targetVersion,
       message:
-        `Pack FormatVersion ${meta.FormatVersion} has a different major than supported ${targetVersion}. ` +
+        `Pack FormatVersion ${fromRaw} has a different major than supported ${targetVersion}. ` +
         `Loader cannot safely read across major boundaries — re-export the pack with a compatible exporter.`,
     };
   }
 
-  // Newer minor — forward-compat. Return Meta as-is with a warning.
   if (cmp.cmp > 0) {
     return {
-      meta,
+      value,
       appliedSteps: [],
       warnings: [
         {
           kind: 'forward-compat',
-          fromVersion: meta.FormatVersion,
+          fromVersion: fromRaw,
           toVersion: targetVersion,
           message:
-            `Pack FormatVersion ${meta.FormatVersion} is newer than loader target ${targetVersion}. ` +
+            `Pack FormatVersion ${fromRaw} is newer than loader target ${targetVersion}. ` +
             `Loading on a best-effort basis — fields added in the newer version may be ignored.`,
         },
       ],
     };
   }
 
-  // Older minor — walk the chain from current → target.
-  const applicable = MIGRATIONS.filter((m) => {
+  const applicable = steps.filter((m) => {
     const from = parseSemVer(m.from);
     const to = parseSemVer(m.to);
     if (!from || !to) return false;
     if (from.major !== current.major) return false;
-    // A step is applicable if it moves us strictly forward and stays within the target.
-    const fromCmp = compareSemVer(from, current);
-    const toCmp = compareSemVer(to, target);
-    return fromCmp.cmp >= 0 && toCmp.cmp <= 0;
+    return compareSemVer(from, current).cmp >= 0 && compareSemVer(to, target).cmp <= 0;
   });
 
-  let working: UnrealPackMeta = meta;
+  let working: T = value;
   const appliedSteps: Array<{ from: string; to: string }> = [];
   for (const step of applicable) {
     const stepFrom = parseSemVer(step.from);
-    const workingCurrent = parseSemVer(working.FormatVersion);
+    const workingCurrent = parseSemVer(readFormatVersion(working));
     if (!stepFrom || !workingCurrent) continue;
-    if (compareSemVer(workingCurrent, stepFrom).cmp !== 0) continue; // chain broken
+    if (compareSemVer(workingCurrent, stepFrom).cmp !== 0) continue;
     working = step.migrate(working);
     appliedSteps.push({ from: step.from, to: step.to });
   }
 
-  const finalVersion = parseSemVer(working.FormatVersion);
+  const endedVersion = readFormatVersion(working);
+  const finalVersion = parseSemVer(endedVersion);
   if (!finalVersion || compareSemVer(finalVersion, target).cmp !== 0) {
     return {
       code: 'NO_PATH',
-      fromVersion: meta.FormatVersion,
+      fromVersion: fromRaw,
       toVersion: targetVersion,
       message:
-        `No migration path from ${meta.FormatVersion} to ${targetVersion}. ` +
-        `Ended at ${String(working.FormatVersion)} after ${appliedSteps.length} step(s).`,
+        `No migration path from ${fromRaw} to ${targetVersion}. ` +
+        `Ended at ${String(endedVersion)} after ${appliedSteps.length} step(s).`,
     };
   }
 
-  return { meta: working, appliedSteps, warnings: [] };
+  return { value: working, appliedSteps, warnings: [] };
+}
+
+/**
+ * Migrate a full UnrealContentPack from its declared `Meta.FormatVersion` to
+ * `targetVersion` (defaults to `UNREAL_PACK_FORMAT_VERSION`).
+ */
+export function migrateUnrealPack(
+  pack: UnrealContentPack,
+  targetVersion: string = UNREAL_PACK_FORMAT_VERSION,
+): PackMigrationResult | MigrationError {
+  if (
+    !pack ||
+    typeof pack !== 'object' ||
+    Array.isArray(pack) ||
+    !pack.Meta ||
+    typeof pack.Meta !== 'object' ||
+    Array.isArray(pack.Meta)
+  ) {
+    return {
+      code: 'MALFORMED_VERSION',
+      fromVersion: String(
+        (pack as { Meta?: { FormatVersion?: unknown } } | null | undefined)?.Meta?.FormatVersion,
+      ),
+      toVersion: String(targetVersion),
+      message: 'Pack metadata is missing or not an object.',
+    };
+  }
+
+  const out = runVersionChain(
+    pack,
+    (p) => p.Meta.FormatVersion,
+    PACK_MIGRATIONS,
+    targetVersion,
+  );
+  if ('code' in out) return out;
+  return {
+    pack: out.value,
+    appliedSteps: out.appliedSteps,
+    warnings: out.warnings,
+  };
+}
+
+/**
+ * Legacy Meta-only migration wrapper. Retained for backward compatibility;
+ * prefer `migrateUnrealPack(pack, targetVersion)` for full-pack normalization.
+ */
+export function migratePack(
+  meta: UnrealPackMeta,
+  targetVersion: string = UNREAL_PACK_FORMAT_VERSION,
+): MigrationResult | MigrationError {
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) {
+    return {
+      code: 'MALFORMED_VERSION',
+      fromVersion: String((meta as { FormatVersion?: unknown } | null | undefined)?.FormatVersion),
+      toVersion: String(targetVersion),
+      message: 'Pack Meta is missing or not an object.',
+    };
+  }
+
+  const out = runVersionChain(
+    meta,
+    (m) => m.FormatVersion,
+    MIGRATIONS,
+    targetVersion,
+  );
+  if ('code' in out) return out;
+  return {
+    meta: out.value,
+    appliedSteps: out.appliedSteps,
+    warnings: out.warnings,
+  };
 }
 
 /** Type guard distinguishing a successful migration from an error. */
 export function isMigrationError(
-  value: MigrationResult | MigrationError,
+  value: MigrationResult | PackMigrationResult | MigrationError,
 ): value is MigrationError {
   return (value as MigrationError).code !== undefined;
 }

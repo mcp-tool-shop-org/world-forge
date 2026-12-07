@@ -4,10 +4,12 @@ import MarketingLayout from '../layouts/MarketingLayout.astro';
 import Hero from '@mcptoolshop/site-theme/components/Hero.astro';
 import Section from '@mcptoolshop/site-theme/components/Section.astro';
 import FeatureGrid from '@mcptoolshop/site-theme/components/FeatureGrid.astro';
-import DataTable from '@mcptoolshop/site-theme/components/DataTable.astro';
 import CodeCardGrid from '@mcptoolshop/site-theme/components/CodeCardGrid.astro';
 import ApiList from '@mcptoolshop/site-theme/components/ApiList.astro';
+import DataTable from '../components/DataTable.astro';
 import { config } from '../site-config';
+
+const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : import.meta.env.BASE_URL + '/';
 ---
 
 <MarketingLayout
@@ -18,14 +20,43 @@ import { config } from '../site-config';
   repoUrl={config.repoUrl}
   npmUrl={config.npmUrl}
   footerText={config.footerText}
-  nav={config.sections.map(s => ({ href: `#${s.id}`, label: s.title }))}
+  nav={[
+    ...config.sections.map((s) => ({
+      href: `#${s.id}`,
+      label: s.id === 'targets' ? 'Export Targets' : s.title,
+    })),
+    { href: `${base}handbook/`, label: 'Handbook' },
+    { href: `${base}app/`, label: 'Launch Studio' },
+  ]}
 >
   <Hero {...config.hero} />
+
+  <section aria-label="Editor workspace preview" class="mt-12">
+    <figure class="overflow-hidden rounded-2xl border border-edge bg-surface-raised">
+      <img
+        src={`${base}screenshots/editor-canvas.jpg`}
+        width="1440"
+        height="900"
+        loading="lazy"
+        decoding="async"
+        alt="World Forge editor workspace showing the Chapel Threshold sample map, floating Speed Panel command palette, and Zone Properties inspector"
+        class="block h-auto w-full"
+      />
+      <figcaption class="flex flex-wrap items-center justify-between gap-2 border-t border-edge-subtle px-5 py-3 text-xs text-dim">
+        <span>
+          World Forge 2D / 2.5D editor canvas with the Chapel Threshold sample world, Speed Panel (<code>Q</code>), and Zone Properties inspector.
+        </span>
+        <a href={`${base}app/`} class="font-medium text-heading underline underline-offset-2 hover:text-action">
+          Launch Studio →
+        </a>
+      </figcaption>
+    </figure>
+  </section>
 
   {config.sections.map((s) => (
     <Section id={s.id} title={s.title} subtitle={s.subtitle}>
       {s.kind === 'features' && <FeatureGrid features={s.features} />}
-      {s.kind === 'data-table' && <DataTable columns={s.columns} rows={s.rows} />}
+      {s.kind === 'data-table' && <DataTable columns={s.columns} rows={s.rows} label={s.title} />}
       {s.kind === 'code-cards' && <CodeCardGrid cards={s.cards} />}
       {s.kind === 'api' && <ApiList apis={s.apis} />}
     </Section>

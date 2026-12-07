@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { useProjectStore } from '../store/project-store.js';
+import { assignZonesToDistrictInProject } from '../zone-attached.js';
 import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
 import { ScenePreview } from './ScenePreview.js';
 import { getModeProfile } from '../mode-profiles.js';
@@ -20,13 +21,17 @@ import {
 } from './zone-2d5-helpers.js';
 
 export function ZoneProperties() {
-  const { project, updateZone, removeZone, setZoneStratum, setZoneHazardRefs, setZoneEntryGate } = useProjectStore();
-  const { selection, setSelectedZone } = useEditorStore();
+  const { project, updateProject, updateZone, removeZone, setZoneStratum, setZoneHazardRefs, setZoneEntryGate } = useProjectStore();
+  const { selection, setSelectedZone, clearSelection, setFocusTarget } = useEditorStore();
+  const jumpToWorldSection = (domain: 'strata' | 'hazards') => {
+    clearSelection();
+    setFocusTarget({ domain, timestamp: Date.now() });
+  };
   const selectedZoneId = getSelectedZoneId(selection);
   const zone = project.zones.find((z) => z.id === selectedZoneId);
   const suggestedTags = useMemo(() => getModeProfile(project.mode).suggestedZoneTags, [project.mode]);
   if (!zone) return (
-    <div style={{ fontSize: 12, color: 'var(--wf-warning)', padding: '8px 0' }}>
+    <div style={{ fontSize: 12, color: 'var(--wf-warning-text)', padding: '8px 0' }}>
       This zone was deleted. Select another zone to see its properties.
     </div>
   );
@@ -40,18 +45,35 @@ export function ZoneProperties() {
         <input style={inputStyle} value={zone.name}
           onChange={(e) => updateZone(zone.id, { name: e.target.value })} />
       </label>
-      {(project.strata ?? []).length > 0 && (
-        <label style={labelStyle}>Stratum (vertical layer)
-          <select style={inputStyle} value={zone.stratumId ?? ''} data-testid="wf-zone-stratum-select"
-            onChange={(e) => setZoneStratum(zone.id, e.target.value || undefined)}>
-            <option value="">— none —</option>
-            {(project.strata ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-        </label>
+      {(project.strata ?? []).length > 0 ? (
+        <div style={{ marginBottom: 6 }}>
+          <label style={labelStyle}>Stratum (vertical layer)
+            <select style={inputStyle} value={zone.stratumId ?? ''} data-testid="wf-zone-stratum-select"
+              onChange={(e) => setZoneStratum(zone.id, e.target.value || undefined)}>
+              <option value="">— none —</option>
+              {(project.strata ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </label>
+          <button type="button" data-testid="wf-manage-strata-btn" style={inlineLinkBtnStyle} onClick={() => jumpToWorldSection('strata')}>
+            Manage strata (Esc)
+          </button>
+        </div>
+      ) : (
+        <div style={{ marginBottom: 6, fontSize: 11, color: 'var(--wf-text-muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }} data-testid="wf-zone-strata-empty">
+          <span>Stratum: none defined</span>
+          <button type="button" data-testid="wf-manage-strata-btn" style={inlineLinkBtnStyle} onClick={() => jumpToWorldSection('strata')}>
+            + Define strata
+          </button>
+        </div>
       )}
-      {(project.hazardDefinitions ?? []).length > 0 && (
+      {(project.hazardDefinitions ?? []).length > 0 ? (
         <div style={{ marginBottom: 6 }} data-testid="wf-zone-hazards">
-          <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 2 }}>Hazards</div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
+            <span style={{ fontSize: 11, color: 'var(--wf-text-muted)' }}>Hazards</span>
+            <button type="button" data-testid="wf-manage-hazards-btn" style={inlineLinkBtnStyle} onClick={() => jumpToWorldSection('hazards')}>
+              Manage hazards (Esc)
+            </button>
+          </div>
           {(project.hazardDefinitions ?? []).map((h) => {
             const refs = zone.hazardRefs ?? [];
             const on = refs.includes(h.id);
@@ -64,17 +86,24 @@ export function ZoneProperties() {
             );
           })}
         </div>
+      ) : (
+        <div style={{ marginBottom: 6, fontSize: 11, color: 'var(--wf-text-muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }} data-testid="wf-zone-hazards-empty">
+          <span>Hazards: none defined</span>
+          <button type="button" data-testid="wf-manage-hazards-btn" style={inlineLinkBtnStyle} onClick={() => jumpToWorldSection('hazards')}>
+            + Define hazards
+          </button>
+        </div>
       )}
       <div style={{ marginBottom: 6 }} data-testid="wf-zone-entry-gate">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
           <span style={{ fontSize: 11, color: 'var(--wf-text-muted)' }}>Entry gate</span>
           {zone.entryGate && (
-            <button style={{ background: 'none', border: 'none', color: 'var(--wf-text-muted)', cursor: 'pointer', fontSize: 12 }}
-              title="Remove entry gate" onClick={() => setZoneEntryGate(zone.id, undefined)}>×</button>
+            <button type="button" style={{ background: 'none', border: 'none', color: 'var(--wf-text-muted)', cursor: 'pointer', fontSize: 12 }}
+              title="Remove entry gate" aria-label="Remove entry gate" onClick={() => setZoneEntryGate(zone.id, undefined)}>×</button>
           )}
         </div>
         {!zone.entryGate ? (
-          <button data-testid="wf-add-entry-gate"
+          <button type="button" data-testid="wf-add-entry-gate"
             style={{ fontSize: 11, padding: '3px 8px', borderRadius: 3, background: 'var(--wf-bg-control)', color: 'var(--wf-text-primary)', border: '1px solid var(--wf-border-default)', cursor: 'pointer' }}
             onClick={() => setZoneEntryGate(zone.id, { conditions: ['party-level:>=5'], mode: 'hard' })}>
             + Add entry gate
@@ -97,17 +126,17 @@ export function ZoneProperties() {
               const err = validateSpawnCondition(cond);
               return (
                 <div key={i} style={{ marginBottom: 3 }}>
-                  <div style={{ display: 'flex', gap: 4 }}>
-                    <input style={{ ...inputStyle, marginTop: 0, borderColor: err ? 'var(--wf-danger-text)' : undefined }} value={cond}
+                  <div style={{ display: 'flex', gap: 4, minWidth: 0 }}>
+                    <input aria-label={`Entry gate condition ${i + 1}`} style={{ ...inputStyle, marginTop: 0, flex: 1, minWidth: 0, borderColor: err ? 'var(--wf-danger-text)' : undefined }} value={cond}
                       onChange={(e) => setZoneEntryGate(zone.id, { ...zone.entryGate!, conditions: zone.entryGate!.conditions.map((c, ci) => ci === i ? e.target.value : c) })} />
-                    <button style={{ background: 'none', border: 'none', color: 'var(--wf-text-muted)', cursor: 'pointer', fontSize: 12 }}
+                    <button type="button" aria-label={`Remove entry gate condition ${i + 1}`} style={{ background: 'none', border: 'none', color: 'var(--wf-text-muted)', cursor: 'pointer', fontSize: 12, flexShrink: 0 }}
                       title="Remove condition" onClick={() => setZoneEntryGate(zone.id, { ...zone.entryGate!, conditions: zone.entryGate!.conditions.filter((_, ci) => ci !== i) })}>×</button>
                   </div>
                   {err && <div style={{ fontSize: 10, color: 'var(--wf-danger-text)' }} title={err}>⚠ unrecognized condition</div>}
                 </div>
               );
             })}
-            <button data-testid="wf-add-gate-condition"
+            <button type="button" data-testid="wf-add-gate-condition"
               style={{ fontSize: 11, padding: '3px 8px', borderRadius: 3, background: 'var(--wf-bg-control)', color: 'var(--wf-text-primary)', border: '1px solid var(--wf-border-default)', cursor: 'pointer' }}
               onClick={() => setZoneEntryGate(zone.id, { ...zone.entryGate!, conditions: [...zone.entryGate!.conditions, 'party-level:>=5'] })}>
               + Add condition
@@ -122,7 +151,7 @@ export function ZoneProperties() {
       {unusedTags.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
           {unusedTags.map((tag) => (
-            <button key={tag} style={chipStyle}
+            <button key={tag} type="button" style={chipStyle}
               onClick={() => updateZone(zone.id, { tags: [...zone.tags, tag] })}>
               + {tag}
             </button>
@@ -145,8 +174,8 @@ export function ZoneProperties() {
       </label>
       <div style={{ ...labelStyle, marginTop: 8 }}>Exits
         {(zone.exits ?? []).map((ex, i) => (
-          <div key={`${ex.targetZoneId}-${i}`} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 4, marginTop: 4 }}>
-            <select style={inputStyle} value={ex.targetZoneId}
+          <div key={`${ex.targetZoneId}-${i}`} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) auto', gap: 4, marginTop: 4, minWidth: 0 }}>
+            <select aria-label={`Exit ${i + 1} target zone`} style={{ ...inputStyle, minWidth: 0 }} value={ex.targetZoneId}
               onChange={(e) => {
                 const exits = zone.exits.map((x, xi) => xi === i ? { ...x, targetZoneId: e.target.value } : x);
                 updateZone(zone.id, { exits });
@@ -155,12 +184,12 @@ export function ZoneProperties() {
                 <option key={z.id} value={z.id}>{z.name}</option>
               ))}
             </select>
-            <input style={inputStyle} value={ex.label} placeholder="label"
+            <input aria-label={`Exit ${i + 1} label`} style={{ ...inputStyle, minWidth: 0 }} value={ex.label} placeholder="label"
               onChange={(e) => {
                 const exits = zone.exits.map((x, xi) => xi === i ? { ...x, label: e.target.value } : x);
                 updateZone(zone.id, { exits });
               }} />
-            <button type="button" onClick={() => updateZone(zone.id, { exits: zone.exits.filter((_, xi) => xi !== i) })}>×</button>
+            <button type="button" aria-label={`Remove exit ${i + 1}`} title="Remove exit" style={{ background: 'none', border: 'none', color: 'var(--wf-text-muted)', cursor: 'pointer', fontSize: 12, flexShrink: 0 }} onClick={() => updateZone(zone.id, { exits: zone.exits.filter((_, xi) => xi !== i) })}>×</button>
           </div>
         ))}
         <button type="button" data-testid="wf-zone-add-exit" style={{ ...inputStyle, marginTop: 4 }}
@@ -172,7 +201,13 @@ export function ZoneProperties() {
       </div>
       <label style={labelStyle}>District
         <select style={inputStyle} value={zone.parentDistrictId ?? ''}
-          onChange={(e) => updateZone(zone.id, { parentDistrictId: e.target.value || undefined })}>
+          onChange={(e) => {
+            const nextDistrictId = e.target.value || undefined;
+            updateProject(
+              (p) => assignZonesToDistrictInProject(p, [zone.id], nextDistrictId),
+              nextDistrictId ? 'Assign zone to district' : 'Unassign zone from district',
+            );
+          }}>
           <option value="">None</option>
           {project.districts.map((d) => (
             <option key={d.id} value={d.id}>{d.name}</option>
@@ -205,7 +240,7 @@ export function ZoneProperties() {
       </label>
       {/* ED-FT-001: full edit surface for the 2.5D fields. */}
       <Advanced25DSection zone={zone} />
-      <button onClick={() => { removeZone(zone.id); setSelectedZone(null); }}
+      <button type="button" onClick={() => { removeZone(zone.id); setSelectedZone(null); }}
         style={deleteBtnStyle}>
         Delete Zone
       </button>
@@ -230,6 +265,16 @@ function Advanced25DSection({ zone }: { zone: Zone }) {
   );
 
   const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const rowKeySeq = useRef(0);
+  const nextRowKey = () => `parallax-row-key-${++rowKeySeq.current}`;
+  const rowKeysZoneId = useRef<string>(zone.id);
+  const rowKeysRef = useRef<string[]>((zone.parallaxLayers ?? []).map(() => nextRowKey()));
+
+  const layers = zone.parallaxLayers ?? [];
+  if (rowKeysZoneId.current !== zone.id || rowKeysRef.current.length !== layers.length) {
+    rowKeysZoneId.current = zone.id;
+    rowKeysRef.current = layers.map(() => nextRowKey());
+  }
 
   const handleElevationChange = (raw: string) => {
     const parsed = parseElevation(raw);
@@ -253,13 +298,17 @@ function Advanced25DSection({ zone }: { zone: Zone }) {
 
   const handleAddLayer = () => {
     const next = createDefaultLayer(zone.parallaxLayers ?? []);
+    rowKeysRef.current = [...rowKeysRef.current, nextRowKey()];
     updateZone(zone.id, { parallaxLayers: [...(zone.parallaxLayers ?? []), next] });
   };
 
   const handleRemoveLayer = (idx: number) => {
-    const layers = [...(zone.parallaxLayers ?? [])];
-    layers.splice(idx, 1);
-    updateZone(zone.id, { parallaxLayers: layers.length > 0 ? layers : undefined });
+    const nextLayers = [...(zone.parallaxLayers ?? [])];
+    nextLayers.splice(idx, 1);
+    const nextKeys = [...rowKeysRef.current];
+    nextKeys.splice(idx, 1);
+    rowKeysRef.current = nextKeys;
+    updateZone(zone.id, { parallaxLayers: nextLayers.length > 0 ? nextLayers : undefined });
   };
 
   const handleLayerField = <K extends keyof ParallaxLayer>(
@@ -280,7 +329,6 @@ function Advanced25DSection({ zone }: { zone: Zone }) {
     }
   };
 
-  const layers = zone.parallaxLayers ?? [];
   const elevation = zone.elevation;
   const range = zone.elevationRange;
 
@@ -290,7 +338,7 @@ function Advanced25DSection({ zone }: { zone: Zone }) {
       open
       style={{ margin: '8px 0', fontSize: 12, color: 'var(--wf-text-muted)' }}
     >
-      <summary style={{ cursor: 'pointer', color: 'var(--wf-text-hint)' }}>
+      <summary style={{ cursor: 'pointer', color: 'var(--wf-text-muted)' }}>
         Advanced: 2.5D
       </summary>
       <div style={{ padding: '6px 8px', borderLeft: '2px solid var(--wf-border-default)', marginTop: 4 }}>
@@ -299,25 +347,27 @@ function Advanced25DSection({ zone }: { zone: Zone }) {
           <div style={{ fontSize: 11, color: 'var(--wf-text-primary)', marginBottom: 2 }}>
             Elevation (m)
           </div>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', minWidth: 0 }}>
             <input
               data-testid="elevation-slider"
+              aria-label="Elevation slider (meters)"
               type="range"
               min={-100}
               max={100}
               step={0.5}
               value={elevation ?? 0}
               onChange={(e) => handleElevationChange(e.target.value)}
-              style={{ flex: 1 }}
+              style={{ flex: 1, minWidth: 0 }}
             />
             <input
               data-testid="elevation-number"
+              aria-label="Elevation value (meters)"
               type="number"
               step={0.5}
               value={elevation ?? ''}
               onChange={(e) => handleElevationChange(e.target.value)}
               placeholder="—"
-              style={{ ...inputStyle, width: 70 }}
+              style={{ ...inputStyle, width: 70, flexShrink: 0 }}
             />
           </div>
         </div>
@@ -327,31 +377,34 @@ function Advanced25DSection({ zone }: { zone: Zone }) {
           <div style={{ fontSize: 11, color: 'var(--wf-text-primary)', marginBottom: 2 }}>
             Elevation Range (m)
           </div>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }}>
             <input
               data-testid="elevation-range-floor"
+              aria-label="Elevation range floor"
               type="number"
               step={0.5}
               value={range?.floor ?? ''}
               onChange={(e) => handleRangeChange('floor', e.target.value)}
               placeholder="floor"
-              style={{ ...inputStyle, width: 80 }}
+              style={{ ...inputStyle, flex: '1 1 68px', maxWidth: 84, minWidth: 0 }}
             />
-            <span style={{ fontSize: 11 }}>{'\u2192'}</span>
+            <span style={{ fontSize: 11, flexShrink: 0 }}>{'\u2192'}</span>
             <input
               data-testid="elevation-range-ceiling"
+              aria-label="Elevation range ceiling"
               type="number"
               step={0.5}
               value={range?.ceiling ?? ''}
               onChange={(e) => handleRangeChange('ceiling', e.target.value)}
               placeholder="ceiling"
-              style={{ ...inputStyle, width: 80 }}
+              style={{ ...inputStyle, flex: '1 1 68px', maxWidth: 84, minWidth: 0 }}
             />
             {range && (
               <button
+                type="button"
                 onClick={handleRangeClear}
                 title="Clear elevation range"
-                style={{ ...chipStyle, fontSize: 10 }}
+                style={{ ...chipStyle, fontSize: 10, flexShrink: 0 }}
               >
                 Clear
               </button>
@@ -370,12 +423,13 @@ function Advanced25DSection({ zone }: { zone: Zone }) {
         {/* Parallax layers */}
         <div style={{ marginBottom: 10 }}>
           <div style={{
-            display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4,
+            display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 4,
           }}>
             <span style={{ fontSize: 11, color: 'var(--wf-text-primary)' }}>
               Parallax Layers ({layers.length})
             </span>
             <button
+              type="button"
               data-testid="parallax-add-layer"
               onClick={handleAddLayer}
               style={chipStyle}
@@ -384,98 +438,109 @@ function Advanced25DSection({ zone }: { zone: Zone }) {
             </button>
           </div>
           {layers.length === 0 && (
-            <div style={{ fontSize: 11, color: 'var(--wf-text-hint)', fontStyle: 'italic', padding: '2px 0' }}>
+            <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', fontStyle: 'italic', padding: '2px 0' }}>
               No parallax layers. Add one to build depth for 2.5D scenes.
             </div>
           )}
           {layers.map((layer, idx) => {
             const idUnique = isLayerIdUnique(layers, layer.id, idx);
             const assetValid = layer.assetRef === '' || parallaxChoices.some((a) => a.id === layer.assetRef);
+            const rowKey = rowKeysRef.current[idx] ?? `parallax-row-fallback-${idx}`;
             return (
               <div
-                // F-004: was key={idx}, which reuses the wrong DOM/input
-                // identity across a reorder when a non-last layer is removed
-                // (handleRemoveLayer does a plain splice) — if the user has
-                // focus in a later layer's field when an earlier one is
-                // removed, focus silently swaps to a different layer's data.
-                // layer.id is the stable identifier already used one line
-                // below for rowRefs, so use it for React's key too.
-                key={layer.id}
+                // F-004 + F-e5d3bef2: stable row key independent of editable
+                // layer.id text (so typing in ID never unmounts/loses focus or
+                // collides) and spliced on remove (so focus never shifts to a
+                // neighboring layer).
+                key={rowKey}
                 ref={(el) => { rowRefs.current[layer.id] = el; }}
                 data-testid={`parallax-row-${idx}`}
                 style={{
-                  display: 'grid',
-                  gridTemplateColumns: '1fr 60px 1fr 1fr auto',
+                  display: 'flex',
+                  flexDirection: 'column',
                   gap: 4,
-                  alignItems: 'center',
-                  padding: '4px 0',
+                  padding: '6px 0',
                   borderTop: idx > 0 ? '1px solid var(--wf-border-subtle)' : 'none',
+                  minWidth: 0,
                 }}
               >
-                <input
-                  data-testid={`parallax-id-${idx}`}
-                  type="text"
-                  value={layer.id}
-                  onChange={(e) => handleLayerField(idx, 'id', e.target.value)}
-                  placeholder="id"
-                  style={{
-                    ...inputStyle,
-                    borderColor: !idUnique ? 'var(--wf-danger-text)' : undefined,
-                  }}
-                  title={!idUnique ? 'Layer ids must be unique' : 'Layer id'}
-                />
-                <input
-                  data-testid={`parallax-depth-${idx}`}
-                  type="number"
-                  value={layer.depth}
-                  onChange={(e) => handleLayerField(idx, 'depth', Number(e.target.value))}
-                  placeholder="depth"
-                  style={inputStyle}
-                />
-                <select
-                  data-testid={`parallax-asset-${idx}`}
-                  value={layer.assetRef}
-                  onChange={(e) => handleLayerField(idx, 'assetRef', e.target.value)}
-                  style={{
-                    ...inputStyle,
-                    borderColor: !assetValid ? 'var(--wf-danger-text)' : undefined,
-                  }}
-                >
-                  <option value="">— pick asset —</option>
-                  {parallaxChoices.map((a) => (
-                    <option key={a.id} value={a.id}>{a.label}</option>
-                  ))}
-                </select>
-                <div style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 64px auto', gap: 4, alignItems: 'center', minWidth: 0 }}>
                   <input
-                    data-testid={`parallax-scroll-slider-${idx}`}
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={layer.scrollFactor}
-                    onChange={(e) => handleLayerField(idx, 'scrollFactor', Number(e.target.value))}
-                    style={{ flex: 1 }}
+                    data-testid={`parallax-id-${idx}`}
+                    aria-label={`Parallax layer ${idx + 1} ID`}
+                    type="text"
+                    value={layer.id}
+                    onChange={(e) => handleLayerField(idx, 'id', e.target.value)}
+                    placeholder="id"
+                    style={{
+                      ...inputStyle,
+                      minWidth: 0,
+                      borderColor: !idUnique ? 'var(--wf-danger-text)' : undefined,
+                    }}
+                    title={!idUnique ? 'Layer ids must be unique' : 'Layer id'}
                   />
                   <input
-                    data-testid={`parallax-scroll-number-${idx}`}
+                    data-testid={`parallax-depth-${idx}`}
+                    aria-label={`Parallax layer ${idx + 1} depth`}
                     type="number"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={layer.scrollFactor}
-                    onChange={(e) => handleLayerField(idx, 'scrollFactor', Number(e.target.value))}
-                    style={{ ...inputStyle, width: 45 }}
+                    value={layer.depth}
+                    onChange={(e) => handleLayerField(idx, 'depth', Number(e.target.value))}
+                    placeholder="depth"
+                    style={{ ...inputStyle, minWidth: 0 }}
                   />
+                  <button
+                    type="button"
+                    data-testid={`parallax-remove-${idx}`}
+                    onClick={() => handleRemoveLayer(idx)}
+                    title="Remove layer"
+                    aria-label={`Remove parallax layer ${layer.id || idx + 1}`}
+                    style={{ ...chipStyle, color: 'var(--wf-danger-text)', flexShrink: 0 }}
+                  >
+                    ×
+                  </button>
                 </div>
-                <button
-                  data-testid={`parallax-remove-${idx}`}
-                  onClick={() => handleRemoveLayer(idx)}
-                  title="Remove layer"
-                  style={{ ...chipStyle, color: 'var(--wf-danger-text)' }}
-                >
-                  ×
-                </button>
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 4, alignItems: 'center', minWidth: 0 }}>
+                  <select
+                    data-testid={`parallax-asset-${idx}`}
+                    aria-label={`Parallax layer ${idx + 1} asset`}
+                    value={layer.assetRef}
+                    onChange={(e) => handleLayerField(idx, 'assetRef', e.target.value)}
+                    style={{
+                      ...inputStyle,
+                      minWidth: 0,
+                      borderColor: !assetValid ? 'var(--wf-danger-text)' : undefined,
+                    }}
+                  >
+                    <option value="">— pick asset —</option>
+                    {parallaxChoices.map((a) => (
+                      <option key={a.id} value={a.id}>{a.label}</option>
+                    ))}
+                  </select>
+                  <div style={{ display: 'flex', gap: 4, alignItems: 'center', minWidth: 0 }}>
+                    <input
+                      data-testid={`parallax-scroll-slider-${idx}`}
+                      aria-label={`Parallax layer ${idx + 1} scroll factor slider`}
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={layer.scrollFactor}
+                      onChange={(e) => handleLayerField(idx, 'scrollFactor', Number(e.target.value))}
+                      style={{ flex: 1, minWidth: 0 }}
+                    />
+                    <input
+                      data-testid={`parallax-scroll-number-${idx}`}
+                      aria-label={`Parallax layer ${idx + 1} scroll factor value`}
+                      type="number"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={layer.scrollFactor}
+                      onChange={(e) => handleLayerField(idx, 'scrollFactor', Number(e.target.value))}
+                      style={{ ...inputStyle, width: 48, flexShrink: 0 }}
+                    />
+                  </div>
+                </div>
               </div>
             );
           })}
@@ -532,7 +597,7 @@ function ParallaxPreviewStack({
     'var(--wf-bg-control)',
     'var(--wf-bg-hover)',
     'var(--wf-border-default)',
-    'var(--wf-text-hint)',
+    'var(--wf-bg-elevated)',
   ];
 
   return (
@@ -558,6 +623,7 @@ function ParallaxPreviewStack({
         return (
           <button
             key={layer.id + '::' + i}
+            type="button"
             data-testid={`parallax-preview-tile-${layer.id}`}
             onClick={() => onLayerClick(layer.id)}
             title={`Click to edit layer ${layer.id}`}
@@ -608,4 +674,8 @@ const inputStyle: React.CSSProperties = inputCompact;
 const chipStyle: React.CSSProperties = {
   background: 'var(--wf-bg-control)', color: 'var(--wf-text-muted)', border: '1px solid var(--wf-border-default)',
   borderRadius: 12, padding: '1px 8px', fontSize: 11, cursor: 'pointer',
+};
+const inlineLinkBtnStyle: React.CSSProperties = {
+  background: 'none', border: 'none', padding: 0, color: 'var(--wf-accent-text)',
+  fontSize: 11, cursor: 'pointer', textDecoration: 'underline',
 };

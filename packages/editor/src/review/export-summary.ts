@@ -178,7 +178,7 @@ export function reviewSnapshotToMarkdown(snapshot: EnrichedReviewSnapshot, maxIt
   lines.push('');
 
   // Provenance
-  if (snapshot.kitName || snapshot.importFormat || snapshot.bundleSource) {
+  if (snapshot.kitName || snapshot.importFormat || snapshot.bundleSource || snapshot.hasExported) {
     lines.push('## Provenance');
     lines.push('');
     if (snapshot.kitName) lines.push(`- **Kit:** ${snapshot.kitName}`);

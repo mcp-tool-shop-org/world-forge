@@ -62,7 +62,47 @@ export function sanitizeNodeName(name: string): string {
  */
 export function uniqueSiblingName(seen: Map<string, number>, raw: string, fallback: string): string {
     const safe = sanitizeNodeName(raw) || fallback;
-    const n = seen.get(safe) ?? 0;
-    seen.set(safe, n + 1);
-    return n === 0 ? safe : `${safe}_${n + 1}`;
+    let candidate = safe;
+    let suffix = seen.get(safe) ?? 1;
+    while (seen.has(candidate)) {
+        suffix++;
+        candidate = `${safe}_${suffix}`;
+    }
+    if (candidate !== safe) {
+        seen.set(safe, suffix);
+    }
+    seen.set(candidate, 1);
+    return candidate;
+}
+
+/**
+ * Sanitize a single filename segment for `res://world_data/<kind>/<segment>.tres`
+ * without altering normal IDs (hyphens, underscores, dots inside names stay intact).
+ */
+export function sanitizePathSegment(id: string, fallback: string = 'resource'): string {
+    const cleaned = id.replace(/[^a-zA-Z0-9._-]/g, '_');
+    if (!cleaned || cleaned === '.' || cleaned === '..' || /^\.+$/.test(cleaned)) {
+        return fallback;
+    }
+    return cleaned;
+}
+
+/**
+ * Produce a unique `res://world_data/<dir>/<segment>.tres` path, sanitizing the
+ * segment and appending `_2`, `_3`, … on collision.
+ */
+export function uniqueResourcePath(
+    seenPaths: Set<string>,
+    dir: string,
+    id: string,
+    fallback: string = 'resource',
+): string {
+    const base = sanitizePathSegment(id, fallback);
+    let candidate = `${dir}/${base}.tres`;
+    let suffix = 2;
+    while (seenPaths.has(candidate)) {
+        candidate = `${dir}/${base}_${suffix++}.tres`;
+    }
+    seenPaths.add(candidate);
+    return candidate;
 }

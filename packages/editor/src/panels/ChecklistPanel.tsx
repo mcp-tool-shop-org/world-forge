@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, type RightTab, type EditorTool } from '../store/editor-store.js';
+import { useModalStore } from '../store/modal-store.js';
 import { HOTKEY_BINDINGS, getHotkeyList } from '../hotkeys.js';
 import { getModeProfile } from '../mode-profiles.js';
 import { useKitStore } from '../kits/index.js';
@@ -25,7 +26,7 @@ interface Step {
 
 export function ChecklistPanel() {
   const { project } = useProjectStore();
-  const { hasExported, setRightTab, setTool, dismissChecklist } = useEditorStore();
+  const { hasExported, setRightTab, setLeftCollapsed, setTool, dismissChecklist } = useEditorStore();
   const activeKitId = useEditorStore((s) => s.activeKitId);
   const { kits } = useKitStore();
 
@@ -52,8 +53,8 @@ export function ChecklistPanel() {
     },
     {
       id: 'zone',
-      label: hint('zone')?.label ?? 'Add a zone',
-      description: hint('zone')?.description ?? 'Use the Zone tool to create a named location.',
+      label: hint('zone')?.label ?? 'Add a second zone',
+      description: hint('zone')?.description ?? 'Use the Zone tool to create another named location.',
       isComplete: project.zones.length > 1, tab: 'map', tool: 'zone-paint',
     },
     {
@@ -76,7 +77,9 @@ export function ChecklistPanel() {
       tab: 'dialogue',
     },
     {
-      id: 'export', label: 'Export your world', description: 'Generate a pack for AI RPG Engine.',
+      id: 'export',
+      label: 'Export your world',
+      description: 'Generate a pack for AI RPG Engine, Unreal Engine 5, or Godot 4 (or a .wfproject.json bundle).',
       isComplete: hasExported, tab: 'issues',
     },
     {
@@ -111,6 +114,13 @@ export function ChecklistPanel() {
   const { completed, total, allDone } = computeChecklistProgress(steps);
 
   const handleClick = (step: Step) => {
+    if (step.id === 'export') {
+      useModalStore.getState().openModal('export');
+      return;
+    }
+    if (step.id === 'district') {
+      setLeftCollapsed(false);
+    }
     setRightTab(step.tab);
     if (step.tool) setTool(step.tool);
   };
@@ -119,18 +129,18 @@ export function ChecklistPanel() {
     <div>
       <div style={headerStyle}>Getting Started</div>
       {activeKit?.source === 'imported' && (
-        <div style={{ fontSize: 10, color: 'var(--wf-accent)', marginBottom: 6 }}>
+        <div style={{ fontSize: 10, color: 'var(--wf-accent-text)', marginBottom: 6 }}>
           Using imported kit: {activeKit.name}
         </div>
       )}
       {useEditorStore((s) => s.projectBundleSource) === 'imported' && (
-        <div style={{ fontSize: 10, color: 'var(--wf-accent)', marginBottom: 6 }}>
+        <div style={{ fontSize: 10, color: 'var(--wf-accent-text)', marginBottom: 6 }}>
           Imported from project bundle
         </div>
       )}
       <DependencyHealthStep project={project} setRightTab={setRightTab} />
       {profile.modeTip && (
-        <div style={{ fontSize: 11, color: 'var(--wf-accent)', marginBottom: 8, fontStyle: 'italic' }}>
+        <div style={{ fontSize: 11, color: 'var(--wf-accent-text)', marginBottom: 8, fontStyle: 'italic' }}>
           {profile.icon} {profile.modeTip}
         </div>
       )}
@@ -154,19 +164,20 @@ export function ChecklistPanel() {
             onClick={() => handleClick(step)}
             onKeyDown={onEnter(() => handleClick(step))}
             style={{
+              width: '100%', textAlign: 'left', font: 'inherit', boxSizing: 'border-box',
               display: 'flex', alignItems: 'flex-start', gap: 8, padding: '6px 8px',
               borderRadius: 4, cursor: 'pointer',
               background: step.isComplete ? 'transparent' : 'var(--wf-bg-app)',
               border: `1px solid ${step.isComplete ? 'transparent' : 'var(--wf-border-default)'}`,
             }}
           >
-            <span style={{
+            <span aria-hidden="true" style={{
               fontSize: 14, lineHeight: '18px', flexShrink: 0,
-              color: step.isComplete ? 'var(--wf-success)' : 'var(--wf-text-hint)',
+              color: step.isComplete ? 'var(--wf-success-text)' : 'var(--wf-text-muted)',
             }}>
               {step.isComplete ? '\u2713' : '\u25CB'}
             </span>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <div style={{
                 fontSize: 12, color: step.isComplete ? 'var(--wf-text-muted)' : 'var(--wf-text-primary)',
                 textDecoration: step.isComplete ? 'line-through' : 'none',
@@ -181,14 +192,15 @@ export function ChecklistPanel() {
 
       {allDone && (
         <button
-          onClick={() => setRightTab('issues')}
-          style={{ ...buttonBase, width: '100%', background: 'var(--wf-success)', color: '#fff', marginTop: 12 }}
+          type="button"
+          onClick={() => useModalStore.getState().openModal('export')}
+          style={{ ...buttonBase, width: '100%', background: 'var(--wf-success)', color: 'var(--wf-on-success)', marginTop: 12 }}
         >
           Go to Export
         </button>
       )}
 
-      <button onClick={dismissChecklist} style={{ ...buttonBase, width: '100%', marginTop: 8 }}>
+      <button type="button" onClick={dismissChecklist} style={{ ...buttonBase, width: '100%', marginTop: 8 }}>
         Dismiss Guide
       </button>
 
@@ -234,7 +246,7 @@ const kbdStyle: React.CSSProperties = {
   padding: '1px 5px',
   fontFamily: 'monospace',
   fontSize: 10,
-  color: 'var(--wf-accent)',
+  color: 'var(--wf-accent-text)',
   lineHeight: '16px',
   minWidth: 20,
   textAlign: 'center',
@@ -248,7 +260,7 @@ function DependencyHealthStep({ project, setRightTab }: { project: import('@worl
 
   if (issues === 0 && orphaned === 0) {
     return (
-      <div style={{ fontSize: 10, color: 'var(--wf-success)', marginBottom: 6 }}>
+      <div style={{ fontSize: 10, color: 'var(--wf-success-text)', marginBottom: 6 }}>
         All references resolved
       </div>
     );
@@ -257,26 +269,28 @@ function DependencyHealthStep({ project, setRightTab }: { project: import('@worl
   return (
     <>
       {issues > 0 && (
-        <div
-          role="button"
-          tabIndex={0}
+        <button
+          type="button"
           onClick={() => setRightTab('deps')}
-          onKeyDown={onEnter(() => setRightTab('deps'))}
-          style={{ fontSize: 10, color: 'var(--wf-warning)', marginBottom: 4, cursor: 'pointer' }}
+          style={{
+            display: 'block', background: 'transparent', border: 'none', padding: 0, textAlign: 'left',
+            fontSize: 10, color: 'var(--wf-warning-text)', marginBottom: 4, cursor: 'pointer', textDecoration: 'underline',
+          }}
         >
           {issues} broken reference{issues !== 1 ? 's' : ''} — open Deps tab to repair
-        </div>
+        </button>
       )}
       {orphaned > 0 && (
-        <div
-          role="button"
-          tabIndex={0}
+        <button
+          type="button"
           onClick={() => setRightTab('deps')}
-          onKeyDown={onEnter(() => setRightTab('deps'))}
-          style={{ fontSize: 10, color: 'var(--wf-text-muted)', marginBottom: 4, cursor: 'pointer' }}
+          style={{
+            display: 'block', background: 'transparent', border: 'none', padding: 0, textAlign: 'left',
+            fontSize: 10, color: 'var(--wf-text-muted)', marginBottom: 4, cursor: 'pointer', textDecoration: 'underline',
+          }}
         >
           {orphaned} orphaned asset{orphaned !== 1 ? 's' : ''} — review in Deps tab
-        </div>
+        </button>
       )}
     </>
   );

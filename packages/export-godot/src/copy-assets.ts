@@ -1,19 +1,13 @@
 /**
- * copy-assets.ts — plan copying authored image bytes into a Godot project.
+ * copy-assets.ts — browser-safe planning for copying authored image bytes into a Godot project.
  *
- * convert-assets / convert-tile-layers / convert-props stamp res:// dest paths
- * and report lossless "direct path mapping". This is the file channel that
- * actually materializes those bytes under --out so Texture2D ExtResources
- * resolve. Color-only tilesets (no imagePath) are skipped — do not invent
- * textures for them.
+ * Pure path/planning logic only (zero node:fs / node:path imports so Vite / browser
+ * bundles never pull Node built-ins into their graph). Node callers pass an
+ * `AssetFsAdapter` from `@world-forge/export-godot/copy-assets` (copy-assets-node.ts).
  */
 
-import { existsSync, statSync } from 'node:fs';
-import { isAbsolute, resolve } from 'node:path';
 import type { WorldProject } from '@world-forge/schema';
-import type { GodotAssetBinding } from './convert-assets.js';
-import { tilesetTexturePath } from './convert-tile-layers.js';
-import { propTexturePath } from './convert-props.js';
+import { disambiguateAssetPath, type GodotAssetBinding } from './convert-assets.js';
 import type { FidelityEntry } from './fidelity.js';
 
 export interface GodotAssetCopy {
@@ -23,6 +17,13 @@ export interface GodotAssetCopy {
     destRel: string;
     /** Stamped res:// path, matching Texture2D ExtResource / asset godotPath. */
     godotPath: string;
+}
+
+/** Filesystem + path adapter injected by Node callers (browser callers omit it). */
+export interface AssetFsAdapter {
+    resolvePath(baseDir: string, sourcePath: string): string;
+    isWithinBase(baseDir: string, absPath: string): boolean;
+    isReadableFile(absPath: string): boolean;
 }
 
 /** Convert a `res://...` path into a project-relative path; reject `..`. */
@@ -40,18 +41,6 @@ export function isRemoteAssetUri(path: string): boolean {
     return false;
 }
 
-function isReadableFile(abs: string): boolean {
-    try {
-        return existsSync(abs) && statSync(abs).isFile();
-    } catch {
-        return false;
-    }
-}
-
-function resolveAuthored(baseDir: string, path: string): string {
-    return isAbsolute(path) ? path : resolve(baseDir, path);
-}
-
 interface PlannedSource {
     id: string;
     domain: FidelityEntry['domain'];
@@ -60,15 +49,33 @@ interface PlannedSource {
     godotPath: string;
 }
 
+function dedupeDestRel(destRel: string, id: string, abs: string, seenDest: Map<string, string>): string {
+    const slash = destRel.lastIndexOf('/');
+    const dir = slash >= 0 ? destRel.slice(0, slash + 1) : '';
+    const file = slash >= 0 ? destRel.slice(slash + 1) : destRel;
+    const dot = file.lastIndexOf('.');
+    const stem = dot > 0 ? file.slice(0, dot) : file;
+    const ext = dot > 0 ? file.slice(dot) : '';
+    const safeId = id.replace(/[^a-zA-Z0-9._-]/g, '_') || 'asset';
+    let candidate = `${dir}${stem}_${safeId}${ext}`;
+    let suffix = 2;
+    while (seenDest.has(candidate) && seenDest.get(candidate) !== abs) {
+        candidate = `${dir}${stem}_${safeId}_${suffix++}${ext}`;
+    }
+    return candidate;
+}
+
 export function planAuthoredAssetCopies(args: {
     assets: GodotAssetBinding[];
     tilesets: NonNullable<WorldProject['tilesets']>;
     props: NonNullable<WorldProject['props']>;
     baseDir: string;
+    fs?: AssetFsAdapter;
+    allowOutsideBaseDir?: boolean;
 }): { copies: GodotAssetCopy[]; fidelity: FidelityEntry[] } {
     const copies: GodotAssetCopy[] = [];
     const fidelity: FidelityEntry[] = [];
-    const seenDest = new Set<string>();
+    const seenDest = new Map<string, string>();
 
     const sources: PlannedSource[] = [];
 
@@ -81,6 +88,12 @@ export function planAuthoredAssetCopies(args: {
             godotPath: a.godotPath,
         });
     }
+    const claimedTilesetPaths = new Map<string, string>();
+    for (const a of args.assets) {
+        if (a.godotPath.startsWith('res://assets/tilesets/')) {
+            claimedTilesetPaths.set(a.godotPath, a.sourcePath);
+        }
+    }
     for (const ts of args.tilesets) {
         // Color-only tilesets have no imagePath — do not invent a texture file.
         if (!ts.imagePath) continue;
@@ -89,8 +102,14 @@ export function planAuthoredAssetCopies(args: {
             domain: 'tiles',
             fieldPath: `tilesets.${ts.id}.imagePath`,
             sourcePath: ts.imagePath,
-            godotPath: tilesetTexturePath(ts.id, ts.imagePath),
+            godotPath: disambiguateAssetPath('res://assets/tilesets', ts.id, ts.imagePath, claimedTilesetPaths),
         });
+    }
+    const claimedPropPaths = new Map<string, string>();
+    for (const a of args.assets) {
+        if (a.godotPath.startsWith('res://assets/props/')) {
+            claimedPropPaths.set(a.godotPath, a.sourcePath);
+        }
     }
     for (const p of args.props) {
         if (!p.imagePath) continue;
@@ -99,12 +118,13 @@ export function planAuthoredAssetCopies(args: {
             domain: 'props',
             fieldPath: `props.${p.id}.imagePath`,
             sourcePath: p.imagePath,
-            godotPath: propTexturePath(p.id, p.imagePath),
+            godotPath: disambiguateAssetPath('res://assets/props', p.id, p.imagePath, claimedPropPaths),
         });
     }
 
     for (const src of sources) {
-        const destRel = resourcePathToRel(src.godotPath);
+        let destRel = resourcePathToRel(src.godotPath);
+        let godotPath = src.godotPath;
         if (!destRel) {
             fidelity.push({
                 level: 'approximated',
@@ -129,8 +149,32 @@ export function planAuthoredAssetCopies(args: {
             });
             continue;
         }
-        const abs = resolveAuthored(args.baseDir, src.sourcePath);
-        if (!isReadableFile(abs)) {
+        if (!args.fs) {
+            fidelity.push({
+                level: 'approximated',
+                domain: src.domain,
+                severity: 'warning',
+                entityId: src.id,
+                fieldPath: src.fieldPath,
+                message: `Asset "${src.id}" image was not copied — no filesystem adapter provided in browser context.`,
+                reason: 'Local file probing requires the Node copy-assets adapter.',
+            });
+            continue;
+        }
+        const abs = args.fs.resolvePath(args.baseDir, src.sourcePath);
+        if (!args.allowOutsideBaseDir && !args.fs.isWithinBase(args.baseDir, abs)) {
+            fidelity.push({
+                level: 'approximated',
+                domain: src.domain,
+                severity: 'warning',
+                entityId: src.id,
+                fieldPath: src.fieldPath,
+                message: `Asset "${src.id}" image was not copied — local path "${src.sourcePath}" resolves outside baseDir.`,
+                reason: 'Refusing to copy files outside the project directory unless allowOutsideBaseDir is explicitly enabled.',
+            });
+            continue;
+        }
+        if (!args.fs.isReadableFile(abs)) {
             fidelity.push({
                 level: 'approximated',
                 domain: src.domain,
@@ -142,9 +186,14 @@ export function planAuthoredAssetCopies(args: {
             });
             continue;
         }
-        if (seenDest.has(destRel)) continue;
-        seenDest.add(destRel);
-        copies.push({ sourceAbs: abs, destRel, godotPath: src.godotPath });
+        const prevAbs = seenDest.get(destRel);
+        if (prevAbs !== undefined) {
+            if (prevAbs === abs) continue;
+            destRel = dedupeDestRel(destRel, src.id, abs, seenDest);
+            godotPath = `res://${destRel}`;
+        }
+        seenDest.set(destRel, abs);
+        copies.push({ sourceAbs: abs, destRel, godotPath });
     }
 
     return { copies, fidelity };

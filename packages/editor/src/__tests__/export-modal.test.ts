@@ -877,7 +877,7 @@ describe('readiness parity and combined blockers with encounter advisories', () 
     }
   });
 
-  it('computeTargetReadiness silences console.warn while direct exportToEngine still emits warnings', () => {
+  it('computeTargetReadiness and exportToEngine stay quiet on console.warn while exportToEngine surfaces structured warnings', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       const chapel = SAMPLE_WORLDS.find((s) => s.id === 'chapel-threshold')!;
@@ -887,7 +887,10 @@ describe('readiness parity and combined blockers with encounter advisories', () 
 
       const exported = exportToEngine(chapel.project);
       expect(exported.success).toBe(true);
-      expect(warnSpy).toHaveBeenCalled();
+      if (exported.success) {
+        expect(exported.warnings.length).toBeGreaterThan(0);
+      }
+      expect(warnSpy).not.toHaveBeenCalled();
     } finally {
       warnSpy.mockRestore();
     }

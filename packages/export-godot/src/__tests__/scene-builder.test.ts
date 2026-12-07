@@ -653,7 +653,7 @@ describe('buildWorldScene — typed hazards (world modeling)', () => {
     it('emits a hazard as an Area2D region with an inline collision rect + metadata', () => {
         const tscn = buildWorldScene({ ...baseInput([makeZone()]), hazards: [hazard] });
         expect(tscn).toContain('[node name="Hazards" type="Node2D" parent="."]');
-        expect(tscn).toContain('[node name="Hazard_z1_lava" type="Area2D" parent="Hazards"]');
+        expect(tscn).toContain('[node name="Hazard_z1_lava" type="Area2D" parent="Hazards" groups=["wf_hazards"]]');
         expect(tscn).toContain('position = Vector2(64, 32)');
         expect(tscn).toContain('metadata/hazard_id = "lava"');
         expect(tscn).toContain('metadata/trigger = "per-turn"');
@@ -969,5 +969,181 @@ describe('buildWorldScene — zone 2.5D metadata (F-af27217d)', () => {
         expect(tscn).toContain('metadata/parallax_count = 1');
         expect(tscn).toContain('metadata/parallax_layers =');
         expect(tscn).toContain('far');
+    });
+
+    it('F-ac56d2ec: deduplicates colliding ParallaxLayer sibling names within a zone', () => {
+        const tscn = buildWorldScene(baseInput([makeZone({
+            parallaxLayers: [
+                { id: 'bg-1', depth: 100, assetRef: 'sky1', scrollFactor: 0.2 },
+                { id: 'bg/1', depth: 50, assetRef: 'sky2', scrollFactor: 0.5 },
+            ],
+        })]));
+        expect(tscn).toContain('[node name="Layer_bg_1" type="ParallaxLayer" parent="ZoneA/Parallax"]');
+        expect(tscn).toContain('[node name="Layer_bg_1_2" type="ParallaxLayer" parent="ZoneA/Parallax"]');
+        expect(tscn).toContain('parent="ZoneA/Parallax/Layer_bg_1_2"');
+    });
+
+    it('F-f54345c3: emits single gravity = 0 when gravityDirection is none and attaches Gravity CollisionShape2D', () => {
+        const tscn = buildWorldScene(baseInput([makeZone({
+            size: { x: 160, y: 96 },
+            physicsMode: 'zero-g',
+            gravityOverride: 980,
+            gravityDirection: 'none',
+        })]));
+        const gravityBlock = tscn.slice(tscn.indexOf('[node name="Gravity" type="Area2D"'));
+        const nextNode = gravityBlock.indexOf('\n[node ', 1);
+        const block = nextNode >= 0 ? gravityBlock.slice(0, nextNode) : gravityBlock;
+        expect((block.match(/^gravity = /gm) ?? []).length).toBe(1);
+        expect(block).toContain('gravity = 0');
+        expect(tscn).toContain('[sub_resource type="RectangleShape2D" id="GravityShape_0"]');
+        expect(tscn).toContain('size = Vector2(160, 96)');
+        expect(tscn).toContain('[node name="Region" type="CollisionShape2D" parent="ZoneA/Gravity"]');
+        expect(tscn).toContain('shape = SubResource("GravityShape_0")');
+        const ext = (tscn.match(/\[ext_resource /g) ?? []).length;
+        const sub = (tscn.match(/\[sub_resource /g) ?? []).length;
+        const header = tscn.match(/load_steps=(\d+)/);
+        expect(Number(header?.[1])).toBe(ext + sub + 1);
+    });
+
+    it('F-b8bb537a: emits groups=["wf_hazards"] on hazard Area2Ds and groups=["wf_gated_zones"] on gated zones', () => {
+        const hazard: GodotHazardPlacement = {
+            nodeName: 'Hazard_z1_lava', hazardId: 'lava', zoneId: 'zone-a', position: { x: 64, y: 32 },
+            size: { w: 128, h: 64 }, trigger: 'per-turn', moveCostDelta: 2, passable: 'flying-only',
+            blocksVision: true, effects: 'damage:8@turn-end', effectCount: 1,
+        };
+        const tscn = buildWorldScene({
+            ...baseInput([makeZone()]),
+            hazards: [hazard],
+            zoneGates: { 'zone-a': { zoneId: 'zone-a', conditions: ['item:key'], mode: 'hard' } },
+        });
+        expect(tscn).toContain('[node name="Hazard_z1_lava" type="Area2D" parent="Hazards" groups=["wf_hazards"]]');
+        expect(tscn).toContain('[node name="ZoneA" type="Node2D" parent="." groups=["wf_gated_zones"]]');
+    });
+
+    it('F-8dc522a0: escapes CR in strings and refuses NaN/Infinity inside Vector2/Color constructors', () => {
+        const clean = buildWorldScene(baseInput([makeZone({ description: 'a\r\nb' })]));
+        expect(clean).toContain('metadata/description = "a\\r\\nb"');
+
+        expect(() => buildWorldScene(baseInput([makeZone({ position: { x: Number.NaN, y: 0 } })])))
+            .toThrow(/refusing to emit an unparseable scene/);
+        expect(() => buildWorldScene(baseInput([makeZone({ position: { x: Infinity, y: 0 } })])))
+            .toThrow(/refusing to emit an unparseable scene/);
+    });
+
+    it('F-216440e5: emits Gravity Area2D and GravityShape for gravityDirection up/none without gravityOverride or non-normal physicsMode', () => {
+        const upTscn = buildWorldScene(baseInput([makeZone({
+            size: { x: 160, y: 96 },
+            gravityDirection: 'up',
+        })]));
+        expect(upTscn).toContain('[sub_resource type="RectangleShape2D" id="GravityShape_0"]');
+        expect(upTscn).toContain('[node name="Gravity" type="Area2D" parent="ZoneA"]');
+        expect(upTscn).toContain('gravity = 980');
+        expect(upTscn).toContain('gravity_direction = Vector2(0, -1)');
+        expect(upTscn).toContain('[node name="Region" type="CollisionShape2D" parent="ZoneA/Gravity"]');
+        expect(upTscn).toContain('shape = SubResource("GravityShape_0")');
+
+        const noneTscn = buildWorldScene(baseInput([makeZone({
+            size: { x: 160, y: 96 },
+            physicsMode: 'normal',
+            gravityDirection: 'none',
+        })]));
+        expect(noneTscn).toContain('[sub_resource type="RectangleShape2D" id="GravityShape_0"]');
+        expect(noneTscn).toContain('[node name="Gravity" type="Area2D" parent="ZoneA"]');
+        expect(noneTscn).toContain('gravity = 0');
+        expect(noneTscn).toContain('[node name="Region" type="CollisionShape2D" parent="ZoneA/Gravity"]');
+
+        const downTscn = buildWorldScene(baseInput([makeZone({
+            gravityDirection: 'down',
+        })]));
+        expect(downTscn).not.toContain('name="Gravity"');
+        expect(downTscn).not.toContain('GravityShape_');
+    });
+});
+
+describe('buildWorldScene — Stage D visual & accessibility polish', () => {
+    function nodeBlock(tscn: string, header: string): string {
+        const start = tscn.indexOf(header);
+        expect(start).toBeGreaterThanOrEqual(0);
+        const next = tscn.indexOf('\n[node ', start + header.length);
+        return next >= 0 ? tscn.slice(start, next) : tscn.slice(start);
+    }
+
+    it('F-56124a79: aligns Player CollisionShape2D and Body within [0, size] with distinct non-NPC color', () => {
+        const tscn = buildWorldScene({
+            ...baseInput([makeZone()]),
+            tileSize: 32,
+            spawnMarkers: [{
+                nodeName: 'Spawn_start',
+                id: 'start',
+                zoneId: 'zone-a',
+                localPosition: { x: 64, y: 96 },
+                globalPosition: { x: 64, y: 96 },
+                isDefault: true,
+            }],
+        });
+
+        const playerBlock = nodeBlock(tscn, '[node name="Player" type="CharacterBody2D" parent="."]');
+        expect(playerBlock).toContain('position = Vector2(64, 96)');
+
+        const colBlock = nodeBlock(tscn, '[node name="CollisionShape2D" type="CollisionShape2D" parent="Player"]');
+        expect(colBlock).toContain('position = Vector2(16, 16)');
+        expect(colBlock).toContain('shape = SubResource("PlayerShape")');
+
+        const bodyBlock = nodeBlock(tscn, '[node name="Body" type="Polygon2D" parent="Player"]');
+        expect(bodyBlock).toContain('polygon = PackedVector2Array(0, 0, 32, 0, 32, 32, 0, 32)');
+        expect(bodyBlock).not.toContain('-16');
+        expect(bodyBlock).not.toContain('Color(0.2, 0.6, 1, 1)');
+        const colorMatch = bodyBlock.match(/color = Color\(([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+)\)/);
+        expect(colorMatch).not.toBeNull();
+        const [, r, g, b] = colorMatch!.map(Number);
+        // Euclidean RGB distance from ENTITY_ROLE_COLOR.npc (#4a90d9 -> ~0.29, 0.565, 0.851)
+        const distFromNpc = Math.hypot(r - 0x4a / 255, g - 0x90 / 255, b - 0xd9 / 255);
+        expect(distFromNpc).toBeGreaterThan(0.5);
+
+        const tscn48 = buildWorldScene({ ...baseInput([makeZone()]), tileSize: 48 });
+        expect(nodeBlock(tscn48, '[node name="CollisionShape2D" type="CollisionShape2D" parent="Player"]'))
+            .toContain('position = Vector2(24, 24)');
+        expect(nodeBlock(tscn48, '[node name="Body" type="Polygon2D" parent="Player"]'))
+            .toContain('polygon = PackedVector2Array(0, 0, 48, 0, 48, 48, 0, 48)');
+    });
+
+    it('F-a39df510: entity Label emits high-contrast outline, centering offsets, z_index = 1, and mouse_filter = 2', () => {
+        const inst = {
+            nodeName: 'Npc1' as const,
+            sceneTemplate: 'res://entities/npc/npc_generic.tscn' as const,
+            entityId: 'e1',
+            zoneId: 'zone-a',
+            localPosition: { x: 32, y: 64 },
+            role: 'npc' as const,
+            tags: [] as string[],
+            displayName: 'Captain Mara',
+        };
+        const entities: GodotEntityManifest = {
+            byZone: { 'zone-a': [inst] },
+            all: [inst],
+            dropped: [],
+            incomplete: false,
+        };
+
+        const tscn = buildWorldScene({ ...baseInput([makeZone()], entities), tileSize: 32 });
+        const labelBlock = nodeBlock(tscn, '[node name="Label" type="Label" parent="ZoneA/Entities/Npc1"]');
+        expect(labelBlock).toContain('offset_left = -32');
+        expect(labelBlock).toContain('offset_top = 32');
+        expect(labelBlock).toContain('offset_right = 64');
+        expect(labelBlock).toContain('horizontal_alignment = 1');
+        expect(labelBlock).toContain('z_index = 1');
+        expect(labelBlock).toContain('mouse_filter = 2');
+        expect(labelBlock).toContain('theme_override_colors/font_color = Color(1, 1, 1, 1)');
+        expect(labelBlock).toContain('theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)');
+        expect(labelBlock).toContain('theme_override_constants/outline_size = 3');
+        expect(labelBlock).toContain('text = "Captain Mara"');
+
+        // Nameless entity omits Label altogether
+        const nameless = { ...inst, displayName: undefined };
+        const noLabelTscn = buildWorldScene({
+            ...baseInput([makeZone()], { byZone: { 'zone-a': [nameless] }, all: [nameless], dropped: [], incomplete: false }),
+            tileSize: 32,
+        });
+        expect(noLabelTscn).not.toContain('type="Label"');
     });
 });

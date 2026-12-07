@@ -88,11 +88,11 @@ describe('SpeedPanel integration', () => {
     expect(cleared).toBe(true);
   });
 
-  it('spawn context returns edit + delete + create-macro-from-recent', () => {
+  it('spawn context returns edit + delete + duplicate + create-macro-from-recent', () => {
     const hit: HitResult = { type: 'spawn', id: 's1' };
     const { pinned, contextual } = filterActions(SPEED_PANEL_ACTIONS, hit, '', []);
     const ids = [...pinned, ...contextual].map((a) => a.id);
-    expect(ids).toEqual(['edit-props', 'delete', 'create-macro-from-recent']);
+    expect(ids).toEqual(['edit-props', 'delete', 'duplicate', 'create-macro-from-recent']);
   });
 });
 

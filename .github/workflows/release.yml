@@ -80,6 +80,8 @@ concurrency:
   # safely retriable anyway.
   cancel-in-progress: false
 
+permissions: {}
+
 jobs:
   publish:
     name: Publish to npm (OIDC trusted publisher)

@@ -376,6 +376,8 @@ describe('Speed Panel C3 search tiers, synonyms, highlighting, unavailable rules
       'open-details': 'od',
       'apply-preset': 'app',
       'save-preset': 'kit',
+      'cycle-zone-prev': 'spz',
+      'cycle-zone-next': 'snz',
       'tool-select': 'sel',
       'tool-zone': 'zon',
       'tool-connection': 'ct',

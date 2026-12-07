@@ -2,7 +2,7 @@
 title: Schema & Types
 description: WorldProject types and validation rules
 sidebar:
-  order: 4
+  order: 6
 ---
 
 The `@world-forge/schema` package defines every type in a world project. This page covers the key types and validation rules.
@@ -18,6 +18,7 @@ interface WorldProject {
   description: string;
   version: string;
   genre: string;
+  schemaVersion?: string;  // stamped via stampProjectSchemaVersion()
   mode?: AuthoringMode;    // dungeon | district | world | ocean | space | interior | wilderness
   tones: string[];
   difficulty: string;
@@ -96,7 +97,7 @@ The `mode` field on `WorldProject` is optional — projects without it default t
 - **Preset filtering** — presets with `modes` arrays are hidden when incompatible with the current mode
 - **Guide text** — the checklist adapts step labels per mode (e.g., "Add a chamber" vs "Add a sea zone")
 - **Advisory validation** — mode-specific suggestions (e.g., "Consider adding secret connections" for dungeons)
-- **Speed Panel suggestions** — mode-specific quick actions appear in a dedicated MODE section (e.g., "Add Secret Connection" for dungeons)
+- **Speed Panel suggestions** — mode-specific quick actions appear in Band 4 (**Mode Suggested**, above the canonical catalogue groups) inside the Speed Panel (`Q` or double-right-click), keeping Band 1 context-deck slots fixed (e.g., "Draw Secret Connection" for dungeons)
 
 | Mode | Grid | Tile | Key Connections |
 |------|------|------|-----------------|
@@ -124,7 +125,7 @@ A distinct area in the world with spatial coordinates, neighbors, and environmen
 
 Places an entity in a zone with optional authored data:
 
-- `entityId`, `zoneId`, `role` — identity, location, and role (npc/enemy/merchant/boss/companion)
+- `entityId`, `zoneId`, `role` — identity, location, and role (`npc` / `enemy` / `merchant` / `quest-giver` / `companion` / `boss`)
 - `name` — display name (defaults to entityId)
 - `stats` — authored stat block (e.g., `{ vigor: 4, instinct: 3, will: 1 }`)
 - `resources` — resource pools (e.g., `{ hp: 12, stamina: 4 }`)
@@ -233,7 +234,7 @@ Discrete vertical layers — surface / underground / sky, or the floors of a bui
 
 **`Stratum`** — `id`, `name`, a signed `order` (higher sits above lower), a `zRange` with `floor` < `ceiling`, and `visibleStrata` listing which other strata are visible from this one. A zone joins a stratum via `Zone.stratumId`.
 
-**`StratumLink`** — a connector between two strata (`fromStratumId`, `toStratumId`) with a `kind` (stairs, ladder, elevator, …) and optional anchor zones at each end.
+**`StratumLink`** — a connector between two strata (`fromStratumId`, `toStratumId`) with a `linkType` (stairs, ladder, elevator, …) and optional anchor zones at each end.
 
 On Godot export, strata become per-zone `z_index` banding so layers render in the authored order rather than by accident of draw sequence.
 
@@ -386,39 +387,47 @@ Before any rule runs, a structural guard confirms every required top-level array
 10. Spawn points reference valid zones
 11. Connections reference valid zones
 12. Landmarks reference valid zones
-13. Dialogue ID uniqueness
-14. Entry node exists in dialogue
-15. All nextNodeId references point to existing nodes
-16. No unreachable nodes in dialogue trees
-17. Entity dialogueId references existing dialogue
-18. Player template spawn point exists
-19. Starting inventory items exist in item placements
-20. Starting equipment items exist in item placements
-21. Default archetype exists in build catalog
-22. Default background exists in build catalog
-23. Archetype ID uniqueness + progression tree refs
-24. Background ID uniqueness
-25. Trait ID uniqueness + incompatibility refs
-26. Discipline ID uniqueness
-27. Cross-title archetype + discipline refs
-28. Entanglement archetype + discipline refs
-29. Progression tree ID uniqueness
-30. Node ID uniqueness within tree
-31. Required node refs exist
-32. Root node existence (at least one node without requirements)
-33. Asset ID uniqueness
-34. Asset path non-empty
-35. Zone background/tileset asset ref existence + kind match
-36. Entity portrait/sprite asset ref existence + kind match
-37. Item icon asset ref existence + kind match
-38. Landmark icon asset ref existence + kind match
-39-42. Orphaned asset detection
-43. Pack ID uniqueness
-44. Pack label non-empty
-45. Pack version non-empty
-46. Asset packId references existing pack
-47. Orphaned pack detection (no assets reference this pack)
-48. Pack version format (semver x.y.z)
+13a. Encounter anchor ID uniqueness
+13b. Encounter anchor `zoneId` exists; `probability` finite in `[0, 1]`
+13c. Encounter anchor `encounterType` is a non-empty, non-whitespace string
+14. Faction `districtIds` reference valid districts; `patrolRoutes.zoneIds` reference valid zones
+15a. Pressure hotspot ID uniqueness
+15b. Pressure hotspot `zoneId` exists
+16. Dialogue ID uniqueness
+17. Entry node exists in dialogue
+18. All `nextNodeId` references point to existing nodes
+19. No unreachable nodes in dialogue trees
+20. Entity `dialogueId` references existing dialogue
+21. Player template spawn point exists
+22. Starting inventory items exist in item placements
+23. Starting equipment items exist in item placements
+24. Default archetype/background requires `buildCatalog` to exist
+25. Default archetype exists in build catalog
+26. Default background exists in build catalog
+27. Archetype ID uniqueness + progression tree refs
+28. Background ID uniqueness
+29. Trait ID uniqueness + incompatibility refs
+30. Discipline ID uniqueness
+31. Cross-title archetype + discipline refs
+32. Entanglement archetype + discipline refs
+33. Progression tree ID uniqueness
+34. Node ID uniqueness within tree
+35. Required node refs exist
+36. Root node / reachability check (requirement chains resolve to root nodes)
+37. Asset ID uniqueness
+38. Asset path non-empty
+39. Asset kind valid (`VALID_ASSET_KINDS`)
+40-41. Zone background/tileset asset ref existence + kind match
+42-43. Entity portrait/sprite asset ref existence + kind match
+44. Item icon asset ref existence + kind match
+45. Landmark icon asset ref existence + kind match
+46. Orphaned asset detection
+47. Pack ID uniqueness
+48. Pack label non-empty
+49. Pack version non-empty
+50. Asset `packId` references existing pack
+51. Orphaned pack detection (no assets reference this pack)
+52. Pack version format (semver `x.y.z`)
 53-55. 2.5D: elevation range sanity (finite, floor < ceiling), unique parallax depth per zone, `skylineRef` resolves to a `background` asset
 56-58. LootTable ID uniqueness; every entry weight finite and > 0
 59. `EntityPlacement.spawnCondition` parses as a legal condition

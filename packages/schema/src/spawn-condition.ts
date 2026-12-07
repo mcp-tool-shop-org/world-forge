@@ -73,31 +73,32 @@ export function parseSpawnCondition(s: unknown): SpawnConditionNode | null {
   if (trimmed === 'never') return { type: 'never' };
 
   if (trimmed.startsWith('random:')) {
-    const raw = trimmed.slice('random:'.length);
+    const raw = trimmed.slice('random:'.length).trim();
     // F-005: Number('') === 0 and Number('   ') === 0 in JS — without this
     // guard an empty or whitespace-only operand silently parsed as p=0
     // instead of being rejected as malformed.
-    if (raw.trim().length === 0) return null;
+    if (raw.length === 0) return null;
     const p = Number(raw);
     if (!Number.isFinite(p) || p < 0 || p > 1) return null;
     return { type: 'random-probability', params: { p } };
   }
 
   if (trimmed.startsWith('time:')) {
-    const key = trimmed.slice('time:'.length);
+    const key = trimmed.slice('time:'.length).trim();
     if (key.length === 0) return null;
     if (!TIME_OF_DAY_KEYS.has(key)) return null;
     return { type: 'time-of-day', params: { when: key } };
   }
 
   if (trimmed.startsWith('quest:')) {
-    // quest:<id>:<stage>
+    // quest:<id>:<stage> (F-10aef322: trim segments and reject ':' or blank operands)
     const rest = trimmed.slice('quest:'.length);
     const colon = rest.indexOf(':');
     if (colon <= 0 || colon === rest.length - 1) return null;
-    const id = rest.slice(0, colon);
-    const stage = rest.slice(colon + 1);
+    const id = rest.slice(0, colon).trim();
+    const stage = rest.slice(colon + 1).trim();
     if (id.length === 0 || stage.length === 0) return null;
+    if (id.includes(':') || stage.includes(':')) return null;
     return { type: 'quest-progress', params: { id, stage } };
   }
 
@@ -106,25 +107,28 @@ export function parseSpawnCondition(s: unknown): SpawnConditionNode | null {
     const rest = trimmed.slice('faction:'.length);
     const colon = rest.indexOf(':');
     if (colon <= 0 || colon === rest.length - 1) return null;
-    const id = rest.slice(0, colon);
-    const cmp = rest.slice(colon + 1);
+    const id = rest.slice(0, colon).trim();
+    if (id.length === 0 || id.includes(':')) return null;
+    const cmp = rest.slice(colon + 1).trim();
     const split = splitComparator(cmp);
     if (!split) return null;
     // F-005: reject an empty/whitespace-only remainder before Number() coerces
     // it to 0 (e.g. "faction:foo:>" has split.rest === "").
-    if (split.rest.trim().length === 0) return null;
-    const value = Number(split.rest);
+    const valRaw = split.rest.trim();
+    if (valRaw.length === 0) return null;
+    const value = Number(valRaw);
     if (!Number.isFinite(value)) return null;
     if (!COMPARATORS.has(split.op)) return null;
     return { type: 'faction-rep', params: { id, op: split.op, value } };
   }
 
   if (trimmed.startsWith('level:')) {
-    const cmp = trimmed.slice('level:'.length);
+    const cmp = trimmed.slice('level:'.length).trim();
     const split = splitComparator(cmp);
     if (!split) return null;
-    if (split.rest.trim().length === 0) return null;
-    const value = Number(split.rest);
+    const valRaw = split.rest.trim();
+    if (valRaw.length === 0) return null;
+    const value = Number(valRaw);
     if (!Number.isFinite(value)) return null;
     if (!COMPARATORS.has(split.op)) return null;
     return { type: 'player-level', params: { op: split.op, value } };
@@ -133,46 +137,48 @@ export function parseSpawnCondition(s: unknown): SpawnConditionNode | null {
   // --- Party-state operands (zone entry gates) ---
 
   if (trimmed.startsWith('party-level:')) {
-    const split = splitComparator(trimmed.slice('party-level:'.length));
+    const split = splitComparator(trimmed.slice('party-level:'.length).trim());
     if (!split) return null;
-    if (split.rest.trim().length === 0) return null;
-    const value = Number(split.rest);
+    const valRaw = split.rest.trim();
+    if (valRaw.length === 0) return null;
+    const value = Number(valRaw);
     if (!Number.isFinite(value)) return null;
     if (!COMPARATORS.has(split.op)) return null;
     return { type: 'party-level', params: { op: split.op, value } };
   }
 
   if (trimmed.startsWith('party-size:')) {
-    const split = splitComparator(trimmed.slice('party-size:'.length));
+    const split = splitComparator(trimmed.slice('party-size:'.length).trim());
     if (!split) return null;
-    if (split.rest.trim().length === 0) return null;
-    const value = Number(split.rest);
+    const valRaw = split.rest.trim();
+    if (valRaw.length === 0) return null;
+    const value = Number(valRaw);
     if (!Number.isFinite(value)) return null;
     if (!COMPARATORS.has(split.op)) return null;
     return { type: 'party-size', params: { op: split.op, value } };
   }
 
   if (trimmed.startsWith('item:')) {
-    const id = trimmed.slice('item:'.length);
-    if (id.length === 0) return null;
+    const id = trimmed.slice('item:'.length).trim();
+    if (id.length === 0 || id.includes(':')) return null;
     return { type: 'has-item', params: { id } };
   }
 
   if (trimmed.startsWith('flag:')) {
-    const id = trimmed.slice('flag:'.length);
-    if (id.length === 0) return null;
+    const id = trimmed.slice('flag:'.length).trim();
+    if (id.length === 0 || id.includes(':')) return null;
     return { type: 'has-flag', params: { id } };
   }
 
   if (trimmed.startsWith('member:')) {
-    const id = trimmed.slice('member:'.length);
-    if (id.length === 0) return null;
+    const id = trimmed.slice('member:'.length).trim();
+    if (id.length === 0 || id.includes(':')) return null;
     return { type: 'party-member', params: { id } };
   }
 
   if (trimmed.startsWith('class:')) {
-    const id = trimmed.slice('class:'.length);
-    if (id.length === 0) return null;
+    const id = trimmed.slice('class:'.length).trim();
+    if (id.length === 0 || id.includes(':')) return null;
     return { type: 'party-class', params: { id } };
   }
 
@@ -207,10 +213,12 @@ export function formatSpawnCondition(node: SpawnConditionNode | null | undefined
   if (node === null || node === undefined) return null;
   const p = node.params ?? {};
 
-  /** A required string operand. Returns null (⇒ unformattable) when absent. */
+  /** A required non-whitespace, colon-free string operand. Returns null (⇒ unformattable) when absent/blank/ambiguous. */
   const str = (key: string): string | null => {
     const v = p[key];
-    return typeof v === 'string' && v.length > 0 ? v : null;
+    if (typeof v !== 'string') return null;
+    const trimmed = v.trim();
+    return trimmed.length > 0 && !trimmed.includes(':') ? trimmed : null;
   };
   /** A comparator + numeric value pair, e.g. `>=10`. */
   const cmp = (): string | null => {

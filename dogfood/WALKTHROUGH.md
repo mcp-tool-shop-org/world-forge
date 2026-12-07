@@ -1,6 +1,25 @@
-# Dogfood Walkthrough: Chapel Threshold
+# World Forge Dogfood & Engine Smoke Walkthroughs
 
-First end-to-end export from World Forge to ai-rpg-engine.
+This directory contains runnable end-to-end export proofs, client fixture generators, and runtime smoke harnesses across all three World Forge target lanes (`@world-forge/export-ai-rpg`, `@world-forge/export-godot`, and `@world-forge/export-unreal`).
+
+## Runner Index
+
+| Script | Target Lane(s) | Command | What It Verifies |
+|--------|---------------|---------|------------------|
+| `multi-target-export-proof.ts` | AI RPG + Godot 4 + UE5 | `npx tsx dogfood/multi-target-export-proof.ts` | Validates the Dustwalk proof world once and exports across all three target lanes with per-lane fidelity receipts |
+| `multi-mode-export-proof.ts` | AI RPG + Godot 4 + UE5 | `npx tsx dogfood/multi-mode-export-proof.ts` | Validates `space-port` (`mode: 'space'`, 64px) and `wilderness-trail` (`mode: 'wilderness'`, 48px) across all three target lanes, UE5 v1.4.0 HISM + migration, and round-trip invariants |
+| `export-stage-fixture.ts` | Godot 4 (`ai-rpg-stage`) + AI RPG | `npx tsx dogfood/export-stage-fixture.ts --world=coverage --out=./dogfood/output/stage` | Emits paired `world.tscn` join graph + wire-side `pack.json` (plus optional `--engine-out` pack, `--doctor`, `--strict`) |
+| `run-ai-rpg-smoke.ts` | AI RPG Engine | `npx tsx dogfood/run-ai-rpg-smoke.ts` | Boots `@ai-rpg-engine/core` with `traversalCore`, registers exported pack, exercises traversal/tick/serialization |
+| `run-godot-smoke.ts` | Godot 4 | `npx tsx dogfood/run-godot-smoke.ts` | Exports proof world into `dogfood/godot-smoke/` and runs Godot 4 headlessly (`GODOT_BIN` optional) |
+| `run-unreal-smoke.ts` | Unreal Engine 5 (2.5D) | `npx tsx dogfood/run-unreal-smoke.ts` | Verifies all 13 `UnrealContentPack` v1.4.0 top-level keys, Y-flipped/Z-up cm transforms, refs, Blueprint tags, and streaming hints |
+| `chapel-threshold.ts` | AI RPG Engine | `npx tsx dogfood/chapel-threshold.ts` | Original Lane 1 gap-closure walkthrough against `starter-fantasy` (detailed below) |
+| `chapel-threshold-unreal.ts` | Unreal Engine 5 (2.5D) | `npx tsx dogfood/chapel-threshold-unreal.ts` | Exports a 2.5D-enhanced Chapel Threshold variant (elevation, skyline, parallax layers) to `dogfood/output/unreal/` |
+
+---
+
+## Original Lane 1 Walkthrough: Chapel Threshold (`export-ai-rpg`)
+
+First end-to-end export from World Forge to `ai-rpg-engine`.
 
 ## Subject
 

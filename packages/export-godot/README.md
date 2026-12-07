@@ -1,10 +1,21 @@
 <p align="center">
-  <img src="./logo.png" alt="World Forge" width="400">
+  <img src="https://raw.githubusercontent.com/mcp-tool-shop-org/world-forge/main/packages/export-godot/logo.png" alt="World Forge" width="400">
+</p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/@world-forge/export-godot"><img src="https://img.shields.io/npm/v/@world-forge/export-godot.svg" alt="npm version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
 </p>
 
 # @world-forge/export-godot
 
 Godot 4 export pipeline for World Forge — converts a `WorldProject` into a structured content pack with `.tscn` scene generation.
+
+## Install
+
+```bash
+npm install @world-forge/export-godot
+```
 
 `buildWorldScene()` emits a single **playable** `.tscn` — not a metadata graph —
 that opens navigable in the Godot 4 editor. Walkable interiors are open (walls
@@ -60,7 +71,11 @@ the editor still paints tagged rects.
 - **World modeling** — `Strata` + `StratumLinks` containers (zones carry
   `stratum_id` + a `z_index` band so layers sort), `Hazards` as `Area2D` regions
   (effects in metadata, read on `body_entered`), and entry-gate metadata on gated
-  zones (`entry_gate` / `entry_gate_mode` / `entry_gate_reason`).
+  zones (`entry_gate` / `entry_gate_mode` / `entry_gate_reason`). The generated
+  `project.godot` registers `scripts/world_runtime.gd` under `[autoload]` as the
+  `WorldRuntime` singleton (`WorldRuntime="*res://scripts/world_runtime.gd"`),
+  which wires `wf_hazards` `Area2D` triggers and indexes `wf_gated_zones` /
+  `entry_gate` zone metadata (`WorldRuntime.get_zone_gate(zone_id)`).
 - **Content** — entities (`ColorRect` + `Label`), items (`Marker2D`), navigation
   links, loot tables, spawn markers, transition nodes, dialogue resources, asset
   bindings, and district groupings.
@@ -95,23 +110,45 @@ stay that way.
 
 ## CLI
 
-```
+```bash
 npx @world-forge/export-godot --help
+npx world-forge-export-godot --version
 npx world-forge-export-godot project.json --out ./GodotPack
+npx world-forge-export-godot project.json --out ./GodotPack --watch
 npx world-forge-export-godot project.json --validate-only
+npx world-forge-export-godot project.json --out ./GodotPack --verbose
+npx world-forge-export-godot project.json --out ./GodotPack --warnings-only --strict
 npx world-forge-export-godot project.json --out ./GodotPack --no-world-tscn
 ```
 
-`--out` requires a path that does not start with `-`. Writes a Godot 4 project
-root: `project.godot` (`run/main_scene="res://world.tscn"`), `world.tscn`,
+Use `--watch` to watch `project.json` (via its parent directory so atomic editor saves keep firing), debounce burst edits (`~120ms`), and write `--out` atomically (`world.tscn`, `project.godot`, and `pack.json` swapped last) while preserving the last-known-good project on transient syntax or validation errors. Incompatible with `--validate-only`, `--dry-run`, `--summary`, `--verify`, `--diff`, `--detailed`, and `--version`.
+
+`--out` (or `--out=<dir>`) requires a path that does not start with `-`. Writes a
+loadable Godot 4 project root: `project.godot` (`run/main_scene="res://world.tscn"`
+and `[autoload] WorldRuntime="*res://scripts/world_runtime.gd"`), `world.tscn`,
 `.tres` files at the `res://`-stripped `resourcePath` (`world_data/…`), copied
-authored textures under `assets/`, `scripts/player.gd`, plus `pack.json` and
-`fidelity.json` alongside. Exit 1 on `GodotExportError` or write failure, with
-path + message + a fix hint.
+authored textures under `assets/`, `scripts/player.gd`, `scripts/world_runtime.gd`,
+plus `pack.json` and `fidelity.json` alongside. Use `--verbose` to list all
+fidelity entries, `--warnings-only` to show only non-lossless/warning entries,
+and `--strict` in CI to exit 1 when `fidelity.summary.dropped > 0` or
+`fidelity.summary.incomplete` is true. Exit 1 on `GodotExportError` or write
+failure, with path + message + a fix hint.
+
+> **Important:** `world_data/` and `assets/` under `--out` are **exporter-managed**
+> and pruned on every re-export — unreferenced files inside `--out/world_data/` and
+> `--out/assets/` are deleted so removed resources or textures do not linger. Keep
+> hand-authored Godot assets in separate directories outside `world_data/` and `assets/`.
 
 ## Usage
 
-`exportToGodot` returns a discriminated union (`GodotExportResult | GodotExportError`). Narrow on `success` before reading `contentPack`. Options `includeWorldTscn` and `sceneUidPrefix` live on `GodotExportOptions`.
+`exportToGodot` returns a discriminated union (`GodotExportResult | GodotExportError`). Narrow on `success` before reading `contentPack`. `GodotExportOptions` accepts:
+
+- `version` — override the project version string stamped into `contentPack.meta.version`.
+- `includeWorldTscn` — emit `worldSceneTscn` (default `true`; pass `false` for JSON pack + `.tres` resources only).
+- `sceneUidPrefix` — prefix for the deterministic scene UID (default `'wf'` → `uid://wf_<project.id>`).
+- `assetBaseDir` & `assetFs` — resolve and plan local image copies (`result.assetCopies`) relative to `assetBaseDir`. In Node, pass `nodeAssetFs` from `@world-forge/export-godot/copy-assets` (omitted from the root `@world-forge/export-godot` entry so browser bundles stay free of `node:fs` and `node:path`).
+- `allowOutsideBaseDir` — opt-in boolean allowing authored asset paths to resolve outside `assetBaseDir` (default `false`).
+- `joinGraph` — emit the minimal `ai-rpg-stage` join graph instead of the playable pawn scene (default `false`).
 
 ```ts
 import {
@@ -120,10 +157,15 @@ import {
   isMigrationError,
   GODOT_PACK_FORMAT_VERSION,
 } from '@world-forge/export-godot';
+import { nodeAssetFs } from '@world-forge/export-godot/copy-assets';
 
 const result = exportToGodot(project, {
+  version: project.version,
   includeWorldTscn: true,
   sceneUidPrefix: 'wf',
+  assetBaseDir: '/path/to/project-dir',
+  assetFs: nodeAssetFs,
+  allowOutsideBaseDir: false,
 });
 
 if (!result.success) {

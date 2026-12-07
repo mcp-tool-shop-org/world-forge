@@ -19,7 +19,7 @@ import type { WorldProject } from '@world-forge/schema';
 import { formatDroppedIdentities, type FidelityEntry } from './fidelity.js';
 import { resolveTileSize } from './coordinate-transform.js';
 import { sanitizeNodeName } from './node-naming.js';
-import { deriveGodotFilename } from './convert-assets.js';
+import { deriveGodotFilename, disambiguateAssetPath, type GodotAssetBinding } from './convert-assets.js';
 
 /**
  * Editor / renderer-2d tag→color table for tilesets with no imagePath.
@@ -109,7 +109,10 @@ export function tilesetTexturePath(tilesetId: string, imagePath: string): string
     return `res://assets/tilesets/${deriveGodotFilename(tilesetId, imagePath)}`;
 }
 
-export function convertTileLayers(project: WorldProject): ConvertTileLayersResult {
+export function convertTileLayers(
+    project: WorldProject,
+    claimedAssets?: readonly GodotAssetBinding[],
+): ConvertTileLayersResult {
     const tileSize = resolveTileSize(project);
     const fidelity: FidelityEntry[] = [];
 
@@ -134,6 +137,27 @@ export function convertTileLayers(project: WorldProject): ConvertTileLayersResul
         }
     }
     const tilesetById = new Map(tilesets.map((ts) => [ts.id, ts]));
+    const claimedTilesetPaths = new Map<string, string>();
+    if (claimedAssets) {
+        for (const a of claimedAssets) {
+            if (a.godotPath.startsWith('res://assets/tilesets/')) {
+                claimedTilesetPaths.set(a.godotPath, a.sourcePath);
+            }
+        }
+    } else {
+        for (const a of project.assets ?? []) {
+            if (a.kind !== 'tileset') continue;
+            disambiguateAssetPath('res://assets/tilesets', a.id, a.path, claimedTilesetPaths);
+        }
+    }
+    const texPathByTilesetId = new Map<string, string>();
+    for (const ts of tilesets) {
+        if (!ts.imagePath) continue;
+        texPathByTilesetId.set(
+            ts.id,
+            disambiguateAssetPath('res://assets/tilesets', ts.id, ts.imagePath, claimedTilesetPaths),
+        );
+    }
 
     const tileLayers: GodotTileLayer[] = [];
 
@@ -182,7 +206,7 @@ export function convertTileLayers(project: WorldProject): ConvertTileLayersResul
                 sourceIndexByTileset.set(def.tilesetId, sourceId);
                 atlasSources.push({
                     tilesetId: def.tilesetId,
-                    texturePath: tilesetTexturePath(def.tilesetId, ts.imagePath ?? ''),
+                    texturePath: texPathByTilesetId.get(def.tilesetId) ?? tilesetTexturePath(def.tilesetId, ts.imagePath ?? ''),
                     tileWidth: ts.tileWidth,
                     tileHeight: ts.tileHeight,
                     sourceId,

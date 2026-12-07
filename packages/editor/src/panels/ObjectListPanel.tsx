@@ -11,11 +11,6 @@ import { EmptyState, VisibilityToggle } from './shared.js';
 import { findOrphanedEncounters, reassignEncounterZone, deleteEncounter } from '../orphans.js';
 import { pushToast } from '../ui/Toast.js';
 
-/** Keyboard handler — fires callback on Enter or Space, matching button semantics. */
-const onEnter = (fn: () => void) => (e: React.KeyboardEvent) => {
-  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); }
-};
-
 /** Build the empty-state message for the object list. Pure, exported for testing. */
 export function emptyStateMessage(mode: import('@world-forge/schema').AuthoringMode | undefined): string {
   return `No objects yet. Use the Zone tool to add your first ${getModeProfile(mode).zoneNamePattern.toLowerCase()}.`;
@@ -31,7 +26,7 @@ export function ObjectListPanel() {
   const { project, updateProject } = useProjectStore();
   const {
     selection, selectedConnection, selectZone, selectEntity, selectLandmark, selectSpawn, selectEncounter, selectConnection,
-    setSelection, setViewport, setRightTab, setFocusTarget, hiddenIds,
+    setSelection, setViewport, setRightTab, setLeftCollapsed, setTool, setFocusTarget, hiddenIds,
   } = useEditorStore();
 
   // ED-B-002: orphaned encounters surface as a dedicated group so the user
@@ -195,13 +190,14 @@ export function ObjectListPanel() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <input
+        aria-label="Filter objects"
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
         placeholder="Filter objects..."
         style={{
           width: '100%', background: 'var(--wf-bg-app)', border: '1px solid var(--wf-border-default)',
           borderRadius: 4, padding: '6px 8px', color: 'var(--wf-text-primary)', fontSize: 12,
-          outline: 'none', marginBottom: 6, boxSizing: 'border-box',
+          marginBottom: 6, boxSizing: 'border-box',
         }}
       />
       <div ref={listRef} style={{ flex: 1, overflow: 'auto', fontSize: 12 }}>
@@ -235,23 +231,36 @@ export function ObjectListPanel() {
             <div key={key} style={{ marginBottom: 4 }}>
               {/* District header */}
               <div
-                role="button"
-                tabIndex={0}
-                onClick={() => group.districtId ? handleSelectDistrict(group.districtId) : toggleDistrict(key)}
-                onKeyDown={onEnter(() => group.districtId ? handleSelectDistrict(group.districtId) : toggleDistrict(key))}
-                onDoubleClick={() => toggleDistrict(key)}
                 style={{
-                  padding: '3px 4px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4,
-                  background: 'var(--wf-bg-panel)', borderRadius: 3, fontWeight: 'bold', color: 'var(--wf-accent)',
+                  padding: '3px 4px', display: 'flex', alignItems: 'center', gap: 4,
+                  background: 'var(--wf-bg-panel)', borderRadius: 3, fontWeight: 'bold', minWidth: 0,
                 }}
               >
-                <span style={{ fontSize: 10, width: 12, textAlign: 'center', color: 'var(--wf-text-muted)' }}>
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  aria-label={`${expanded ? 'Collapse' : 'Expand'} ${group.districtName}`}
+                  onClick={() => toggleDistrict(key)}
+                  style={{
+                    background: 'transparent', border: 'none', cursor: 'pointer',
+                    fontSize: 10, width: 14, textAlign: 'center', color: 'var(--wf-text-muted)', padding: 0, flexShrink: 0,
+                  }}
+                >
                   {expanded ? '\u25BC' : '\u25B6'}
-                </span>
-                <span onClick={(e) => { e.stopPropagation(); toggleDistrict(key); }} style={{ cursor: 'pointer' }}>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => group.districtId ? handleSelectDistrict(group.districtId) : toggleDistrict(key)}
+                  onDoubleClick={() => toggleDistrict(key)}
+                  style={{
+                    background: 'transparent', border: 'none', cursor: 'pointer',
+                    color: 'var(--wf-accent-text)', fontWeight: 'bold', fontSize: 'inherit', padding: 0,
+                    textAlign: 'left', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                  }}
+                >
                   {group.districtName}
-                </span>
-                <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--wf-text-muted)' }}>
+                </button>
+                <span style={{ fontSize: 10, color: 'var(--wf-text-muted)', flexShrink: 0 }}>
                   {visibleZones.length} zones
                 </span>
               </div>
@@ -280,31 +289,43 @@ export function ObjectListPanel() {
                     {/* Zone row */}
                     <div
                       data-selected={zoneSelected}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => handleSelectZone(zid)}
-                      onKeyDown={onEnter(() => handleSelectZone(zid))}
-                      onDoubleClick={() => toggleZone(zid)}
                       style={{
-                        padding: '2px 4px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4,
+                        padding: '2px 4px', display: 'flex', alignItems: 'center', gap: 4, minWidth: 0,
                         borderLeft: zoneSelected ? '2px solid var(--wf-accent)' : '2px solid transparent',
                         opacity: hiddenIds.has(zid) ? 0.4 : 1,
                       }}
                     >
                       <VisibilityToggle id={zid} />
-                      {childCount > 0 && (
-                        <span
-                          onClick={(e) => { e.stopPropagation(); toggleZone(zid); }}
-                          style={{ fontSize: 10, width: 12, textAlign: 'center', color: 'var(--wf-text-muted)', cursor: 'pointer' }}
+                      {childCount > 0 ? (
+                        <button
+                          type="button"
+                          aria-expanded={zoneExpanded}
+                          aria-label={`${zoneExpanded ? 'Collapse' : 'Expand'} ${zone.name}`}
+                          onClick={() => toggleZone(zid)}
+                          style={{
+                            background: 'transparent', border: 'none', padding: 0, fontSize: 10, width: 12,
+                            textAlign: 'center', color: 'var(--wf-text-muted)', cursor: 'pointer', flexShrink: 0,
+                          }}
                         >
                           {zoneExpanded ? '\u25BC' : '\u25B6'}
-                        </span>
+                        </button>
+                      ) : (
+                        <span style={{ width: 12, flexShrink: 0 }} />
                       )}
-                      {childCount === 0 && <span style={{ width: 12 }} />}
-                      <span style={{ color: 'var(--wf-accent)', fontSize: 9, fontWeight: 'bold', background: 'var(--wf-bg-app)', borderRadius: 2, padding: '0 3px' }}>Z</span>
-                      <span style={{ color: 'var(--wf-text-primary)', fontWeight: zoneSelected ? 600 : 400 }}>{zone.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectZone(zid)}
+                        onDoubleClick={() => toggleZone(zid)}
+                        style={{
+                          flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 4,
+                          background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', font: 'inherit',
+                        }}
+                      >
+                        <span style={{ color: 'var(--wf-accent-text)', fontSize: 9, fontWeight: 'bold', background: 'var(--wf-bg-app)', borderRadius: 2, padding: '0 3px', flexShrink: 0 }}>Z</span>
+                        <span style={{ color: 'var(--wf-text-primary)', fontWeight: zoneSelected ? 600 : 400, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{zone.name}</span>
+                      </button>
                       {childCount > 0 && (
-                        <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--wf-text-muted)' }}>{childCount}</span>
+                        <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--wf-text-muted)', flexShrink: 0 }}>{childCount}</span>
                       )}
                     </div>
 
@@ -317,20 +338,25 @@ export function ObjectListPanel() {
                             <div
                               key={ep.entityId}
                               data-selected={sel}
-                              role="button"
-                              tabIndex={0}
-                              onClick={() => handleSelectEntity(ep.entityId)}
-                              onKeyDown={onEnter(() => handleSelectEntity(ep.entityId))}
                               style={{
-                                padding: '1px 4px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4,
+                                padding: '1px 4px', display: 'flex', alignItems: 'center', gap: 4, minWidth: 0,
                                 borderLeft: sel ? '2px solid var(--wf-success-text)' : '2px solid transparent',
                                 opacity: hiddenIds.has(ep.entityId) ? 0.4 : 1,
                               }}
                             >
                               <VisibilityToggle id={ep.entityId} />
-                              <span style={{ color: 'var(--wf-success-text)', fontSize: 9, fontWeight: 'bold', background: 'var(--wf-bg-app)', borderRadius: 2, padding: '0 3px' }}>E</span>
-                              <span style={{ color: 'var(--wf-text-primary)', fontWeight: sel ? 600 : 400 }}>{ep.name ?? ep.entityId}</span>
-                              <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--wf-text-muted)' }}>{ep.role}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleSelectEntity(ep.entityId)}
+                                style={{
+                                  flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 4,
+                                  background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', font: 'inherit',
+                                }}
+                              >
+                                <span style={{ color: 'var(--wf-success-text)', fontSize: 9, fontWeight: 'bold', background: 'var(--wf-bg-app)', borderRadius: 2, padding: '0 3px', flexShrink: 0 }}>E</span>
+                                <span style={{ color: 'var(--wf-text-primary)', fontWeight: sel ? 600 : 400, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ep.name ?? ep.entityId}</span>
+                                <span style={{ fontSize: 10, color: 'var(--wf-text-muted)', flexShrink: 0 }}>{ep.role}</span>
+                              </button>
                             </div>
                           );
                         })}
@@ -340,19 +366,24 @@ export function ObjectListPanel() {
                             <div
                               key={lm.id}
                               data-selected={sel}
-                              role="button"
-                              tabIndex={0}
-                              onClick={() => handleSelectLandmark(lm.id)}
-                              onKeyDown={onEnter(() => handleSelectLandmark(lm.id))}
                               style={{
-                                padding: '1px 4px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4,
+                                padding: '1px 4px', display: 'flex', alignItems: 'center', gap: 4, minWidth: 0,
                                 borderLeft: sel ? '2px solid var(--wf-accent)' : '2px solid transparent',
                                 opacity: hiddenIds.has(lm.id) ? 0.4 : 1,
                               }}
                             >
                               <VisibilityToggle id={lm.id} />
-                              <span style={{ color: 'var(--wf-accent)', fontSize: 9, fontWeight: 'bold', background: 'var(--wf-bg-app)', borderRadius: 2, padding: '0 3px' }}>L</span>
-                              <span style={{ color: 'var(--wf-text-primary)', fontWeight: sel ? 600 : 400 }}>{lm.name}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleSelectLandmark(lm.id)}
+                                style={{
+                                  flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 4,
+                                  background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', font: 'inherit',
+                                }}
+                              >
+                                <span style={{ color: 'var(--wf-accent-text)', fontSize: 9, fontWeight: 'bold', background: 'var(--wf-bg-app)', borderRadius: 2, padding: '0 3px', flexShrink: 0 }}>L</span>
+                                <span style={{ color: 'var(--wf-text-primary)', fontWeight: sel ? 600 : 400, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{lm.name}</span>
+                              </button>
                             </div>
                           );
                         })}
@@ -362,41 +393,44 @@ export function ObjectListPanel() {
                             <div
                               key={sp.id}
                               data-selected={sel}
-                              role="button"
-                              tabIndex={0}
-                              onClick={() => handleSelectSpawn(sp.id)}
-                              onKeyDown={onEnter(() => handleSelectSpawn(sp.id))}
                               style={{
-                                padding: '1px 4px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4,
+                                padding: '1px 4px', display: 'flex', alignItems: 'center', gap: 4, minWidth: 0,
                                 borderLeft: sel ? '2px solid var(--wf-warning)' : '2px solid transparent',
                                 opacity: hiddenIds.has(sp.id) ? 0.4 : 1,
                               }}
                             >
                               <VisibilityToggle id={sp.id} />
-                              <span style={{ color: 'var(--wf-warning)', fontSize: 9, fontWeight: 'bold', background: 'var(--wf-bg-app)', borderRadius: 2, padding: '0 3px' }}>S</span>
-                              <span style={{ color: 'var(--wf-text-primary)', fontWeight: sel ? 600 : 400 }}>{sp.id}</span>
-                              {sp.isDefault && <span style={{ fontSize: 9, color: 'var(--wf-text-muted)' }}>(default)</span>}
+                              <button
+                                type="button"
+                                onClick={() => handleSelectSpawn(sp.id)}
+                                style={{
+                                  flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 4,
+                                  background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', font: 'inherit',
+                                }}
+                              >
+                                <span style={{ color: 'var(--wf-warning-text)', fontSize: 9, fontWeight: 'bold', background: 'var(--wf-bg-app)', borderRadius: 2, padding: '0 3px', flexShrink: 0 }}>S</span>
+                                <span style={{ color: 'var(--wf-text-primary)', fontWeight: sel ? 600 : 400, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sp.id}</span>
+                                {sp.isDefault && <span style={{ fontSize: 9, color: 'var(--wf-text-muted)', flexShrink: 0 }}>(default)</span>}
+                              </button>
                             </div>
                           );
                         })}
                         {visItems.map((it) => (
-                            <div
+                            <button
                               key={it.itemId}
-                              role="button"
-                              tabIndex={0}
+                              type="button"
                               data-testid={`wf-object-item-${it.itemId}`}
                               onClick={() => handleSelectItem(it.itemId, it.zoneId)}
-                              onKeyDown={onEnter(() => handleSelectItem(it.itemId, it.zoneId))}
                               style={{
-                                padding: '1px 4px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4,
-                                borderLeft: '2px solid transparent',
-                                opacity: hiddenIds.has(it.itemId) ? 0.4 : 1,
+                                width: '100%', padding: '1px 4px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, minWidth: 0,
+                                background: 'transparent', border: 'none', borderLeft: '2px solid transparent',
+                                opacity: hiddenIds.has(it.itemId) ? 0.4 : 1, textAlign: 'left', font: 'inherit',
                               }}
                             >
-                              <span style={{ color: 'var(--wf-warning)', fontSize: 9, fontWeight: 'bold', background: 'var(--wf-bg-app)', borderRadius: 2, padding: '0 3px' }}>I</span>
-                              <span style={{ color: 'var(--wf-text-primary)' }}>{it.name ?? it.itemId}</span>
-                              {it.slot && <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--wf-text-muted)' }}>{it.slot}</span>}
-                            </div>
+                              <span style={{ color: 'var(--wf-warning-text)', fontSize: 9, fontWeight: 'bold', background: 'var(--wf-bg-app)', borderRadius: 2, padding: '0 3px', flexShrink: 0 }}>I</span>
+                              <span style={{ color: 'var(--wf-text-primary)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.name ?? it.itemId}</span>
+                              {it.slot && <span style={{ fontSize: 10, color: 'var(--wf-text-muted)', flexShrink: 0 }}>{it.slot}</span>}
+                            </button>
                         ))}
                         {visEncounters.map((enc) => {
                           const sel = isSel(selection, 'encounter', enc.id);
@@ -404,20 +438,25 @@ export function ObjectListPanel() {
                             <div
                               key={enc.id}
                               data-selected={sel}
-                              role="button"
-                              tabIndex={0}
-                              onClick={() => handleSelectEncounter(enc.id, enc.zoneId)}
-                              onKeyDown={onEnter(() => handleSelectEncounter(enc.id, enc.zoneId))}
                               style={{
-                                padding: '1px 4px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4,
+                                padding: '1px 4px', display: 'flex', alignItems: 'center', gap: 4, minWidth: 0,
                                 borderLeft: sel ? '2px solid var(--wf-danger)' : '2px solid transparent',
                                 opacity: hiddenIds.has(enc.id) ? 0.4 : 1,
                               }}
                             >
                               <VisibilityToggle id={enc.id} />
-                              <span style={{ color: 'var(--wf-danger)', fontSize: 9, fontWeight: 'bold', background: 'var(--wf-bg-app)', borderRadius: 2, padding: '0 3px' }}>Enc</span>
-                              <span style={{ color: 'var(--wf-text-primary)', fontWeight: sel ? 600 : 400 }}>{enc.id}</span>
-                              <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--wf-text-muted)' }}>{enc.encounterType}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleSelectEncounter(enc.id, enc.zoneId)}
+                                style={{
+                                  flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 4,
+                                  background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', font: 'inherit',
+                                }}
+                              >
+                                <span style={{ color: 'var(--wf-danger-text)', fontSize: 9, fontWeight: 'bold', background: 'var(--wf-bg-app)', borderRadius: 2, padding: '0 3px', flexShrink: 0 }}>Enc</span>
+                                <span style={{ color: 'var(--wf-text-primary)', fontWeight: sel ? 600 : 400, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{enc.id}</span>
+                                <span style={{ fontSize: 10, color: 'var(--wf-text-muted)', flexShrink: 0 }}>{enc.encounterType}</span>
+                              </button>
                             </div>
                           );
                         })}
@@ -449,24 +488,24 @@ export function ObjectListPanel() {
               {visConns.map((c) => {
                 const isSel = selectedConnection?.from === c.fromZoneId && selectedConnection?.to === c.toZoneId;
                 return (
-                  <div
+                  <button
                     key={`${c.fromZoneId}::${c.toZoneId}`}
-                    role="button"
-                    tabIndex={0}
+                    type="button"
                     onClick={() => handleSelectConnection(c.fromZoneId, c.toZoneId)}
-                    onKeyDown={onEnter(() => handleSelectConnection(c.fromZoneId, c.toZoneId))}
                     style={{
-                      padding: '2px 4px', marginLeft: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4,
+                      width: 'calc(100% - 12px)', padding: '2px 4px', marginLeft: 12, cursor: 'pointer',
+                      display: 'flex', alignItems: 'center', gap: 4, minWidth: 0,
+                      background: 'transparent', border: 'none', textAlign: 'left', font: 'inherit',
                       borderLeft: isSel ? '2px solid var(--wf-accent)' : '2px solid transparent',
                     }}
                   >
-                    <span style={{ color: 'var(--wf-text-muted)', fontSize: 9, fontWeight: 'bold', background: 'var(--wf-bg-app)', borderRadius: 2, padding: '0 3px' }}>C</span>
+                    <span style={{ color: 'var(--wf-text-muted)', fontSize: 9, fontWeight: 'bold', background: 'var(--wf-bg-app)', borderRadius: 2, padding: '0 3px', flexShrink: 0 }}>C</span>
                     {c.kind && c.kind !== 'passage' && (
-                      <span style={{ fontSize: 9, color: 'var(--wf-text-muted)', background: 'var(--wf-bg-control)', borderRadius: 2, padding: '0 3px' }}>{c.kind}</span>
+                      <span style={{ fontSize: 9, color: 'var(--wf-text-muted)', background: 'var(--wf-bg-control)', borderRadius: 2, padding: '0 3px', flexShrink: 0 }}>{c.kind}</span>
                     )}
-                    <span style={{ color: 'var(--wf-text-primary)', fontWeight: isSel ? 600 : 400 }}>{connectionLabel(c, project.zones)}</span>
-                    {c.condition && <span style={{ fontSize: 9, color: 'var(--wf-warning)' }} title={c.condition}>&#9679;</span>}
-                  </div>
+                    <span style={{ color: 'var(--wf-text-primary)', fontWeight: isSel ? 600 : 400, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{connectionLabel(c, project.zones)}</span>
+                    {c.condition && <span style={{ fontSize: 9, color: 'var(--wf-warning-text)', flexShrink: 0 }} title={c.condition}>&#9679;</span>}
+                  </button>
                 );
               })}
             </div>
@@ -497,41 +536,43 @@ export function ObjectListPanel() {
                   key={encounter.id}
                   data-selected={sel}
                   data-testid={`orphaned-encounter-${encounter.id}`}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => handleSelectOrphanEncounter(encounter.id)}
-                  onKeyDown={onEnter(() => handleSelectOrphanEncounter(encounter.id))}
                   style={{
-                    padding: '3px 4px', marginLeft: 12, cursor: 'pointer',
-                    display: 'flex', flexDirection: 'column', gap: 3,
+                    padding: '3px 4px', marginLeft: 12,
+                    display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0,
                     borderLeft: sel ? '2px solid var(--wf-danger)' : '2px solid transparent',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectOrphanEncounter(encounter.id)}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 4, minWidth: 0, width: '100%',
+                      background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', font: 'inherit',
+                    }}
+                  >
                     <span style={{
                       color: 'var(--wf-danger-text)', fontSize: 9, fontWeight: 'bold',
-                      background: 'var(--wf-bg-app)', borderRadius: 2, padding: '0 3px',
+                      background: 'var(--wf-bg-app)', borderRadius: 2, padding: '0 3px', flexShrink: 0,
                     }}>Orphan</span>
-                    <span style={{ color: 'var(--wf-text-primary)', fontWeight: sel ? 600 : 400 }}>{encounter.id}</span>
-                    <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--wf-text-muted)' }}>
+                    <span style={{ color: 'var(--wf-text-primary)', fontWeight: sel ? 600 : 400, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{encounter.id}</span>
+                    <span style={{ fontSize: 10, color: 'var(--wf-text-muted)', flexShrink: 0 }}>
                       {encounter.encounterType}
                     </span>
-                  </div>
-                  <div style={{ fontSize: 10, color: 'var(--wf-text-muted)', marginLeft: 2 }}>
+                  </button>
+                  <div style={{ fontSize: 10, color: 'var(--wf-text-muted)', marginLeft: 2, overflowWrap: 'anywhere' }}>
                     was in zone "{missingZoneId}" (missing)
                   </div>
-                  <div style={{ display: 'flex', gap: 6, marginLeft: 2 }}>
+                  <div style={{ display: 'flex', gap: 6, marginLeft: 2, minWidth: 0 }}>
                     <select
                       aria-label={`Reassign encounter ${encounter.id} to another zone`}
                       defaultValue=""
-                      onClick={(e) => e.stopPropagation()}
                       onChange={(e) => {
                         const target = e.target.value;
                         if (target) handleReassignOrphan(encounter.id, target);
                       }}
                       style={{
                         background: 'var(--wf-bg-app)', border: '1px solid var(--wf-border-default)', borderRadius: 3,
-                        color: 'var(--wf-text-primary)', fontSize: 11, padding: '2px 4px', flex: 1,
+                        color: 'var(--wf-text-primary)', fontSize: 11, padding: '2px 4px', flex: 1, minWidth: 0,
                       }}
                     >
                       <option value="">Reassign to zone…</option>
@@ -540,10 +581,11 @@ export function ObjectListPanel() {
                       ))}
                     </select>
                     <button
-                      onClick={(e) => { e.stopPropagation(); handleDeleteOrphan(encounter.id); }}
+                      type="button"
+                      onClick={() => handleDeleteOrphan(encounter.id)}
                       style={{
                         background: 'var(--wf-bg-control)', border: '1px solid var(--wf-border-default)', borderRadius: 3,
-                        color: 'var(--wf-danger-text)', fontSize: 11, padding: '2px 8px', cursor: 'pointer',
+                        color: 'var(--wf-danger-text)', fontSize: 11, padding: '2px 8px', cursor: 'pointer', flexShrink: 0,
                       }}
                       title="Remove this orphaned encounter. Use Undo to restore."
                     >
@@ -560,7 +602,13 @@ export function ObjectListPanel() {
           <EmptyState
             title="No objects yet"
             description={`Use the Zone tool to add your first ${getModeProfile(project.mode).zoneNamePattern.toLowerCase()}.`}
-            actions={[]}
+            actions={[{
+              label: 'Paint a Zone (Z)',
+              onClick: () => {
+                setTool('zone-paint');
+                setLeftCollapsed(false);
+              },
+            }]}
           />
         )}
       </div>

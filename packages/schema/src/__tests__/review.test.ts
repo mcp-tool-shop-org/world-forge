@@ -434,3 +434,21 @@ describe('encounter byType prototype-key safety', () => {
     },
   );
 });
+
+describe('F-78d34a7f: connection byKind and modeLabel prototype-key safety', () => {
+  it.each(['constructor', '__proto__', 'toString'] as const)(
+    'counts connection kind %s safely and handles prototype mode safely',
+    (key) => {
+      const proj = clone({
+        mode: key as unknown as never,
+        connections: [
+          { fromZoneId: 'z1', toZoneId: 'z1', bidirectional: true, kind: key as unknown as never },
+        ],
+      });
+      const snap = buildReviewSnapshot(proj, { suppressUnknownPrefixWarnings: true });
+      expect(Object.hasOwn(snap.connections.byKind, key)).toBe(true);
+      expect(snap.connections.byKind[key]).toBe(1);
+      expect(snap.modeLabel).toBe(key);
+    },
+  );
+});

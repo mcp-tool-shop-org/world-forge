@@ -7,7 +7,7 @@
  * relative to WorldViewport pan so a far layer (low scrollFactor) moves less.
  */
 
-import { Container, Graphics, Sprite } from 'pixi.js';
+import { Assets, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import type { AssetEntry, ParallaxLayer, Zone } from '@world-forge/schema';
 import type { DiagnosticInfo } from './diagnostics.js';
 
@@ -57,8 +57,8 @@ export class ParallaxRenderer {
    */
   applyPan(panX: number, panY: number): void {
     if (this.destroyed) return;
-    this.panX = panX;
-    this.panY = panY;
+    if (Number.isFinite(panX)) this.panX = panX;
+    if (Number.isFinite(panY)) this.panY = panY;
     this.reposition();
   }
 
@@ -72,8 +72,8 @@ export class ParallaxRenderer {
       return;
     }
     if (pan) {
-      this.panX = pan.x;
-      this.panY = pan.y;
+      if (Number.isFinite(pan.x)) this.panX = pan.x;
+      if (Number.isFinite(pan.y)) this.panY = pan.y;
     }
     const removed = this.container.removeChildren();
     for (const child of removed) child.destroy({ children: true });
@@ -81,42 +81,76 @@ export class ParallaxRenderer {
 
     if (!this.showParallax) return;
 
-    const assetById = new Map(assets.map((a) => [a.id, a]));
-    const collected: Array<{ zone: Zone; layer: ParallaxLayer }> = [];
-    for (const zone of zones) {
-      const list = Array.isArray(zone.parallaxLayers) ? zone.parallaxLayers : [];
-      for (const layer of list) collected.push({ zone, layer });
+    const assetById = new Map<string, AssetEntry>();
+    if (Array.isArray(assets)) {
+      for (const a of assets) {
+        if (a && typeof a === 'object' && typeof a.id === 'string') {
+          assetById.set(a.id, a);
+        }
+      }
     }
+    const collected: Array<{ zone: Zone; layer: ParallaxLayer }> = [];
+    for (const zone of Array.isArray(zones) ? zones : []) {
+      if (!zone || typeof zone !== 'object') continue;
+      const list = Array.isArray(zone.parallaxLayers) ? zone.parallaxLayers : [];
+      for (const layer of list) {
+        if (layer && typeof layer === 'object') {
+          collected.push({ zone, layer });
+        }
+      }
+    }
+    const safeDepthOf = (d: number): number => (Number.isFinite(d) ? d : 0);
     // Higher depth = further back = drawn first.
-    collected.sort((a, b) => b.layer.depth - a.layer.depth);
+    collected.sort((a, b) => safeDepthOf(b.layer.depth) - safeDepthOf(a.layer.depth));
 
-    const { tileSize } = this.opts;
+    const tileSize = Number.isFinite(this.opts.tileSize) && this.opts.tileSize > 0
+      ? this.opts.tileSize
+      : 32;
     for (const { zone, layer } of collected) {
       const layerContainer = new Container();
-      const baseX = zone.gridX * tileSize;
-      const baseY = zone.gridY * tileSize;
-      const w = Math.max(1, zone.gridWidth) * tileSize;
-      const h = Math.max(1, zone.gridHeight) * tileSize;
+      const baseX = (Number.isFinite(zone.gridX) ? zone.gridX : 0) * tileSize;
+      const baseY = (Number.isFinite(zone.gridY) ? zone.gridY : 0) * tileSize;
+      const w = Math.max(1, Number.isFinite(zone.gridWidth) ? zone.gridWidth : 1) * tileSize;
+      const h = Math.max(1, Number.isFinite(zone.gridHeight) ? zone.gridHeight : 1) * tileSize;
 
       const asset = assetById.get(layer.assetRef);
-      const path = asset?.path;
-      if (typeof path === 'string' && path.length > 0) {
-        const sprite = Sprite.from(path);
+      const trimmedPath = typeof asset?.path === 'string' ? asset.path.trim() : '';
+      const safeDepth = safeDepthOf(layer.depth);
+      const safeScrollFactor = Number.isFinite(layer.scrollFactor) ? layer.scrollFactor : 0;
+
+      // F-0916e79f: PixiJS v8 Sprite.from(path) only reads synchronous Assets.cache
+      // and returns an invisible Texture.EMPTY sprite (with a cache-miss warning)
+      // for unpreloaded paths. Only construct a Sprite when a real non-EMPTY
+      // texture is already cached; otherwise fall back to the tinted placeholder rect.
+      let sprite: Sprite | null = null;
+      if (trimmedPath.length > 0 && Assets?.cache?.has(trimmedPath)) {
+        const cached = Assets.cache.get(trimmedPath);
+        if (cached && cached !== Texture.EMPTY) {
+          const candidate = Sprite.from(trimmedPath);
+          if (candidate.texture !== Texture.EMPTY) {
+            sprite = candidate;
+          } else {
+            candidate.destroy();
+          }
+        }
+      }
+
+      if (sprite) {
         sprite.width = w;
         sprite.height = h;
         layerContainer.addChild(sprite);
       } else {
         const g = new Graphics();
-        const tint = PLACEHOLDER_TINTS[Math.abs(Math.floor(layer.depth)) % PLACEHOLDER_TINTS.length];
+        const tint = PLACEHOLDER_TINTS[Math.abs(Math.floor(safeDepth)) % PLACEHOLDER_TINTS.length];
         g.rect(0, 0, w, h).fill({ color: tint, alpha: 0.45 });
         layerContainer.addChild(g);
       }
 
       (layerContainer as Container & { layerId: string; scrollFactor: number }).layerId = layer.id;
-      (layerContainer as Container & { layerId: string; scrollFactor: number }).scrollFactor = layer.scrollFactor;
+      (layerContainer as Container & { layerId: string; scrollFactor: number }).scrollFactor = safeScrollFactor;
       this.layers.push({
         layerId: layer.id,
-        scrollFactor: layer.scrollFactor,
+        scrollFactor: safeScrollFactor,
         baseX,
         baseY,
         container: layerContainer,
@@ -150,10 +184,13 @@ export class ParallaxRenderer {
   }
 
   private reposition(): void {
+    const px = Number.isFinite(this.panX) ? this.panX : 0;
+    const py = Number.isFinite(this.panY) ? this.panY : 0;
     for (const layer of this.layers) {
+      const sf = Number.isFinite(layer.scrollFactor) ? layer.scrollFactor : 0;
       layer.container.position.set(
-        layer.baseX + this.panX * layer.scrollFactor,
-        layer.baseY + this.panY * layer.scrollFactor,
+        layer.baseX + px * sf,
+        layer.baseY + py * sf,
       );
     }
   }

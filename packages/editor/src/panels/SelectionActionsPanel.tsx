@@ -144,6 +144,7 @@ export function SelectionActionsPanel() {
           {project.districts.length > 0 && (
             <div style={{ marginBottom: 8 }}>
               <select
+                aria-label="Assign selected zones to district"
                 value=""
                 onChange={(e) => { if (e.target.value) handleAssignDistrict(e.target.value); }}
                 style={selectStyle}
@@ -158,15 +159,16 @@ export function SelectionActionsPanel() {
 
           {/* Tag batch-add */}
           <div style={{ marginBottom: 8 }}>
-            <div style={{ display: 'flex', gap: 4 }}>
+            <div style={{ display: 'flex', gap: 4, minWidth: 0 }}>
               <input
+                aria-label="Tag to add to selected zones"
                 value={tagInput}
                 onChange={(e) => setTagInput(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') handleAddTag(); }}
                 placeholder="Add tag to zones"
-                style={{ ...inputStyle, flex: 1 }}
+                style={{ ...inputStyle, flex: 1, minWidth: 0 }}
               />
-              <button onClick={handleAddTag} style={smallBtn}>Add</button>
+              <button type="button" onClick={handleAddTag} style={{ ...smallBtn, flexShrink: 0 }}>Add</button>
             </div>
           </div>
 

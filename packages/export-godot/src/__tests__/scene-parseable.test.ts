@@ -173,6 +173,20 @@ describe('the emitted scene is always parseable', () => {
         }
         expect(message).toContain('metadata/light = -Infinity');
     });
+
+    it('RED CONTROL: a non-finite coordinate inside Vector2(...) is REFUSED and repeated "=Color(" prose stays linear-time', () => {
+        const badVec = minimalInput();
+        badVec.zones[0].position = { x: Number.NaN, y: 8 };
+        expect(() => buildWorldScene(badVec)).toThrowError(/refusing to emit an unparseable scene/);
+
+        const repeatedColorInput = minimalInput();
+        repeatedColorInput.zones[0].description = '=Color('.repeat(15_000);
+        const t0 = performance.now();
+        const scene = buildWorldScene(repeatedColorInput);
+        const elapsedMs = performance.now() - t0;
+        expect(scene).toContain('metadata/description = "=Color(=Color(');
+        expect(elapsedMs).toBeLessThan(250);
+    });
 });
 
 describe('the emitted scene always has well-formed [node ...] headers (F-001/F-18d722e0)', () => {
