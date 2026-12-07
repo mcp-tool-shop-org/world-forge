@@ -89,6 +89,8 @@ describe('Speed Panel C2 base compatibility (unchanged)', () => {
       { key: 'KeyO', ctrl: false, shift: false, action: 'tool-prop', label: 'O', description: 'Switch to Prop Place tool' },
       { key: 'KeyN', ctrl: false, shift: false, action: 'tool-encounter', label: 'N', description: 'Switch to Encounter Place tool' },
       { key: 'KeyI', ctrl: false, shift: false, action: 'tool-item', label: 'I', description: 'Switch to Item Place tool' },
+      { key: 'BracketLeft', ctrl: false, shift: false, action: 'cycle-zone-prev', label: '[', description: 'Select and center previous zone' },
+      { key: 'BracketRight', ctrl: false, shift: false, action: 'cycle-zone-next', label: ']', description: 'Select and center next zone' },
     ]);
 
     expect(TOOL_PALETTE_TOOLS).toEqual([

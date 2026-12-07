@@ -111,6 +111,8 @@ describe('Speed Panel C3 compatibility contracts (unchanged)', () => {
       'open-details',
       'apply-preset',
       'save-preset',
+      'cycle-zone-prev',
+      'cycle-zone-next',
       'tool-select',
       'tool-zone',
       'tool-connection',
@@ -176,6 +178,8 @@ describe('Speed Panel C3 compatibility contracts (unchanged)', () => {
       ['KeyO', false, false, 'O'],
       ['KeyN', false, false, 'N'],
       ['KeyI', false, false, 'I'],
+      ['BracketLeft', false, false, '['],
+      ['BracketRight', false, false, ']'],
     ]);
 
     expect(TOOL_PALETTE_TOOLS.map((t) => [t.id, t.label, t.key])).toEqual([

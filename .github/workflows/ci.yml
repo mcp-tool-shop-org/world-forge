@@ -67,7 +67,7 @@ jobs:
       # scanning runs in CI (npm audit in verify)". verify is still
       # build+test (package.json is out of this domain); this step is the
       # job that can actually go red. No continue-on-error — high/critical
-      # advisories fail the required check. Org skips Dependabot.
+      # advisories fail the required check. Automated updates managed via .github/dependabot.yml.
       - name: Dependency audit
         run: npm audit --audit-level=high
       - run: npm run build
@@ -273,7 +273,13 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: site/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            site/package-lock.json
+      - name: Install workspace deps
+        run: npm ci
+      - name: Build workspace packages for hosted editor
+        run: npx tsc --build --force
       - name: Install site deps
         working-directory: site
         run: npm ci
@@ -286,3 +292,10 @@ jobs:
       - name: Build handbook
         working-directory: site
         run: npm run build
+      - name: Build hosted Studio into /world-forge/app/
+        env:
+          VITE_BASE: /world-forge/app/
+        run: |
+          npm --workspace=packages/editor run build -- --outDir ../../site/dist/app --emptyOutDir
+          rm -f site/dist/app/logo.png
+          test -f site/dist/app/index.html

@@ -27,7 +27,7 @@ import {
   parseCliArgs,
   resolveSafeAssetPath,
   startEditorServer,
-} from '../../bin/world-forge-editor.mjs';
+} from '../../bin/editor-server.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pkgRoot = join(here, '../..');

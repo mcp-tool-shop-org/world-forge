@@ -5,9 +5,16 @@ on:
     branches: [main]
     paths:
       - 'site/**'
+      - 'packages/editor/**'
+      - 'packages/schema/**'
+      - 'packages/renderer-2d/**'
+      - 'packages/export-ai-rpg/**'
+      - 'packages/export-godot/**'
+      - 'packages/export-unreal/**'
       # F-96633795 / INF-B-001: site-config.ts stamps the landing hero from
       # root package.json. A version-only bump must rebuild the CDN artifact.
       - 'package.json'
+      - 'package-lock.json'
       - '.github/workflows/**'
   # No release trigger (v4.10.0). The github-pages environment lets only main
   # deploy, so the release-event deploy was refused at v4.8.0, v4.9.0 and
@@ -31,6 +38,8 @@ concurrency:
   # behind the in-flight deploy. Keep a single group so only one deploy is
   # live; do not kill it.
   cancel-in-progress: false
+
+permissions: {}
 
 jobs:
   build:
@@ -57,7 +66,15 @@ jobs:
           # not a silent render/runtime difference.
           node-version: 24
           cache: npm
-          cache-dependency-path: site/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            site/package-lock.json
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Build workspace packages for hosted editor
+        run: npx tsc --build --force
 
       - name: Install site dependencies
         working-directory: site
@@ -72,6 +89,14 @@ jobs:
       - name: Build site
         working-directory: site
         run: npm run build
+
+      - name: Build hosted Studio into /world-forge/app/
+        env:
+          VITE_BASE: /world-forge/app/
+        run: |
+          npm --workspace=packages/editor run build -- --outDir ../../site/dist/app --emptyOutDir
+          rm -f site/dist/app/logo.png
+          test -f site/dist/app/index.html
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
@@ -143,3 +168,5 @@ jobs:
           probe "$url" "landing" || exit 1
           handbook="${url%/}/handbook/"
           probe "$handbook" "handbook" || exit 1
+          studio="${url%/}/app/"
+          probe "$studio" "studio" || exit 1

@@ -16,8 +16,8 @@ Living engineering audit summary at the repository root.
 | Dual Toast & banner live regions (`Toast.tsx`, `App.tsx`, `ErrorBoundary.tsx`) | `role="status"` (`aria-live="polite"`) for info/success/reading; `role="alert"` (`aria-live="assertive"`, sticky on error) for warnings, errors, crash/autosave/file banners, and `ScopedErrorBoundary` cards |
 | Theme contrast & focus indicators (`theme.css`, `Canvas.tsx`, `site/`) | WCAG AA (`>= 4.5:1` text, `>= 3:1` UI/borders) across Dark & Light editor themes, theme-aware Canvas palettes/pills/marker outlines, Starlight callouts, and global `:focus-visible` rings + `prefers-reduced-motion` |
 | Marketing landing page (`MarketingLayout.astro`, `DataTable.astro`) | `Skip to content` link, `<main id="main-content">`, labeled `Primary`/`Footer` navs, `Mobile navigation` disclosure (`aria-expanded`, `aria-controls`, `Escape`), focusable horizontal table regions |
-| Canvas & Object List | Canvas `role="img"` (`aria-label="World map canvas"`, `tabIndex={0}`), `Space`-pan activating-control focus guard, keyboard-operable Object List tree + filter |
-| Global hotkeys | `Ctrl+S`, `Ctrl+K`, `Ctrl+C`/`V`/`D`, `Ctrl+Z`/`Shift+Z`/`Y`, `Ctrl+A`, `Delete`/`Backspace`, `Escape`, `Arrow` nudge (`Shift = 5x`), `Enter`, `P`/`Shift+P`, `Q` (Speed Panel), `Shift+F10`, `V Z C E L S T O N I` |
+| Canvas & Object List | Canvas `role="img"` (`aria-label="World map canvas"`, `tabIndex={0}`), `Space`-pan activating-control focus guard, minimap click-to-select & `Shift+Click` multi-select (`ED-FT-008`), `[` / `]` keyboard canvas zone cycling (`INF-FT-009`), keyboard-operable Object List tree + filter |
+| Global hotkeys | `Ctrl+S`, `Ctrl+K`, `Ctrl+C`/`V`/`D`, `Ctrl+Z`/`Shift+Z`/`Y`, `Ctrl+A`, `Delete`/`Backspace`, `Escape`, `Arrow` nudge (`Shift = 5x`), `[` / `]` cycle zones, `Enter`, `P`/`Shift+P`, `Q` (Speed Panel), `Shift+F10`, `V Z C E L S T O N I` |
 
 ## Pointer-Only Operations (Accepted by Design)
 
@@ -27,7 +27,7 @@ Living engineering audit summary at the repository root.
 | Drag box-select | `Ctrl+A`, `Ctrl+K` SearchOverlay, Object List tree (`Tab` + `Enter`/`Space`) |
 | Drag zone resize handles | Numeric `gridX` / `gridY` / `gridWidth` / `gridHeight` inputs in Zone Properties |
 | Freehand connection rubber-band | `C` tool, Speed Panel **Connect From Here** spatial picker + `wf-sp-pick-search` off-screen zone selector |
-| Canvas pan (wheel / Space-drag / right-drag) | Object List / `Ctrl+K` auto-frame, Speed Panel **Fit** |
+| Canvas pan (wheel / Space-drag / right-drag) | `[` / `]` keyboard zone cycling, minimap click-to-select, Object List / `Ctrl+K` auto-frame, Speed Panel **Fit** |
 
 ## Known Residual Gaps
 

@@ -180,7 +180,7 @@ export function App() {
       }
     } else {
       const bootAction = resolveZeroInstallBootAction({
-        search: typeof window !== 'undefined' ? window.location.search : '',
+        search: typeof window !== 'undefined' ? window.location?.search ?? '' : '',
         crashOutcome: outcome,
         hasAutoSaveSlot: hasNonEmptyStorageSlot('wf-autosave'),
         hasAutoSaveHistory: hasNonEmptyStorageSlot('wf-autosave-history'),

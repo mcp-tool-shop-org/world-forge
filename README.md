@@ -15,12 +15,13 @@
   <a href="https://www.npmjs.com/package/@world-forge/schema"><img src="https://img.shields.io/npm/v/@world-forge/schema?label=npm" alt="npm"></a>
   <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT License"></a>
   <a href="https://mcp-tool-shop-org.github.io/world-forge/"><img src="https://img.shields.io/badge/Landing_Page-live-blue" alt="Landing Page"></a>
+  <a href="https://mcp-tool-shop-org.github.io/world-forge/app/"><img src="https://img.shields.io/badge/Launch_Studio-in_Browser-34d399" alt="Launch Studio in Browser"></a>
 </p>
 
 <p align="center">2D / 2.5D world authoring studio with peer export lanes for <a href="https://github.com/mcp-tool-shop-org/ai-rpg-engine">AI RPG Engine</a>, <a href="https://www.unrealengine.com/">Unreal Engine 5</a>, and <a href="https://godotengine.org/">Godot 4</a>.<br>One editor, many modes — paint zones, place entities, define districts, export a complete content pack for your engine of choice.</p>
 
 <!-- version:start -->
-<p align="center"><strong>v5.0.0</strong> — 3955 tests, 6 shipping packages, 7 authoring modes, tiles + interiors + town authoring + world modeling (vertical strata, typed hazards, party-gated zones), three export targets (AI RPG Engine, Unreal Engine 5, Godot 4), a measured Forge→Engine content contract, and an authored drawing contract for 2.5D clients</p>
+<p align="center"><strong>v5.0.0</strong> — 4001 tests, 6 shipping packages, 7 authoring modes, tiles + interiors + town authoring + world modeling (vertical strata, typed hazards, party-gated zones), three export targets (AI RPG Engine, Unreal Engine 5, Godot 4), a measured Forge→Engine content contract, and an authored drawing contract for 2.5D clients</p>
 <!-- version:end -->
 
 ## Architecture
@@ -37,13 +38,26 @@ packages/
 
 ## Quick Start
 
+### Zero-Install Studio
+
+- **In Browser (GitHub Pages):** [**Launch Studio in Browser**](https://mcp-tool-shop-org.github.io/world-forge/app/) — runs 100% client-side with *The Chapel Threshold* and Starter Kits ready in one click.
+- **Local CLI (`npx`):**
+
+```bash
+npx @world-forge/editor
+# or customize host/port:
+npx @world-forge/editor --port 4173 --no-open
+```
+
+### Monorepo Development
+
 ```bash
 npm install
 npm run build
 npm run dev --workspace=packages/editor
 ```
 
-Open `http://localhost:5173` to launch the editor.
+Open `http://localhost:5173` to launch the local Vite dev server.
 
 ### Editor Workflow
 
@@ -59,15 +73,18 @@ Open `http://localhost:5173` to launch the editor.
 ```bash
 # AI RPG Engine
 npx world-forge-export project.json --out ./my-pack
+npx world-forge-export project.json --out ./my-pack --watch
 npx world-forge-export project.json --validate-only
 npx world-forge-export --import ./my-pack --out ./round-trip
 
 # Unreal Engine 5
 npx world-forge-export-unreal project.json --out ./UnrealPack --sign
+npx world-forge-export-unreal project.json --out ./UnrealPack --watch
 npx world-forge-export-unreal --summary ./UnrealPack
 
 # Godot 4 — writes a loadable project root (project.godot + world.tscn)
 npx world-forge-export-godot project.json --out ./GodotPack
+npx world-forge-export-godot project.json --out ./GodotPack --watch
 npx world-forge-export-godot project.json --validate-only
 ```
 
@@ -95,15 +112,15 @@ Converts a `WorldProject` into an Unreal Engine 5 content pack tuned for 2.5D ga
 - **Output** — `pack.json`, per-zone and per-district Primary Data Asset JSON, grouped actor spawn manifest, level-streaming hints per connection, World Partition cell hints, and a structured fidelity report.
 - **2.5D fields** — `Zone.elevation`, `elevationRange`, `parallaxLayers`, `skylineRef` are preserved and converted into UE cm / Z-up coordinates.
 - **Coordinate transform** — pure functions (`pixelsToUnrealCm`, `elevationToZ`, `worldForgeToUnrealAxis`, `gridToUnrealAxis`). Default world scale is 1 tile = 100 cm.
-- **Round-trip import** — `importFromUnreal` reconstructs a WorldProject from an Unreal pack; gameplay-only data (dialogues, progression, builds) is flagged as dropped in the fidelity report.
-- **CLI** — `world-forge-export-unreal` with `--out`, `--tile-size-cm`, `--validate-only`, `--verbose`.
+- **Round-trip import & migrations** — `importFromUnreal` reconstructs a WorldProject from an Unreal pack, backed by `migrateUnrealPack` (`UNREAL_PACK_FORMAT_VERSION` `1.4.0`, migrating `1.0.0`–`1.4.0`) and optional prop/tile HISM `InstancingHints`; gameplay-only data (dialogues, progression, builds) is flagged as dropped in the fidelity report.
+- **CLI** — `world-forge-export-unreal` with `--out`, `--watch`, `--sign`, `--verify`, `--summary`, `--diff`, `--tile-size-cm`, `--validate-only`, `--strict`, `--verbose`.
 
 ### @world-forge/export-godot
 
 Converts a `WorldProject` into a Godot 4 content pack with `.tscn` scene text.
 
 - **Output** — a Godot 4 project root: `project.godot`, `world.tscn` (ExtResource `.tres`), copied textures under `assets/`, `scripts/player.gd`, plus `pack.json` and `fidelity.json`
-- **CLI** — `world-forge-export-godot` with `--out`, `--validate-only`, `--include-world-tscn` / `--no-world-tscn`
+- **CLI** — `world-forge-export-godot` with `--out`, `--watch`, `--validate-only`, `--strict`, `--include-world-tscn` / `--no-world-tscn`
 - **Playable scene** — `buildWorldScene()` emits a navigable `.tscn`: per-zone `StaticBody2D` collision + `NavigationRegion2D`, a framed `Camera2D`, a `CharacterBody2D` player pawn, and y-sort / `z_index` depth
 - **Tiles + interiors** — `TileMapLayer` + `TileSet` (baked `tile_map_data` for image tilesets), per-cell wall `StaticBody2D` collision, and prop `Node2D` placements
 - **Town** — markets + crafting stations, and buildings (`StaticBody2D` footprints) / hubs / strongholds as `Node2D` placeholders, all carrying their data as metadata
@@ -120,13 +137,13 @@ Converts a `WorldProject` into ai-rpg-engine's `ContentPack` format.
 - **Import** — 8 reverse converters reconstruct a WorldProject from exported JSON; CLI `--import` / `--from-pack` write `world-project.json` (or stdout)
 - **Fidelity reporting** — structured tracking of what was lossless, approximated, or dropped during conversion; `--out` writes `fidelity.json` beside the pack
 - **Format detection** — auto-detects WorldProject, ExportResult, ContentPack, and ProjectBundle formats
-- **CLI** — `world-forge-export` with `--out`, `--import`, `--from-pack`, `--validate-only`, `--dry-run`, and `--verbose`
+- **CLI** — `world-forge-export` with `--out`, `--watch`, `--import`, `--from-pack`, `--validate-only`, `--dry-run`, `--strict`, and `--verbose`
 
 ### @world-forge/renderer-2d
 
 PixiJS-based 2D renderer: viewport with pan/zoom, zone overlays with district coloring, connection arrows, entity icons by role, tile layers, and a minimap.
 
-A standalone renderer published for external consumers embedding World Forge data in their own PixiJS app. **The editor does not use it** — the editor's canvas is a direct Canvas2D implementation, so the minimap and viewport features listed under the editor below are its own, not this package's.
+Intentionally scoped as a minimal, lightweight 2D embeddable PixiJS v8 viewer for external consumers embedding World Forge data in their own PixiJS app (2.5D parallax, skyline, and authoring workflows stay in `@world-forge/editor` and the engine exporters). **The editor does not use it** — the editor's canvas is a direct Canvas2D implementation, so the minimap and viewport features listed under the editor below are its own, not this package's.
 
 ### @world-forge/editor
 
@@ -163,7 +180,7 @@ React 19 + Vite web app with Zustand state management, undo/redo with action lab
 - **Click-cycle** — repeated clicks at same position cycle through overlapping objects
 - **Context menu** — right-click for 7 context-sensitive actions (Edit Properties switches to the Map tab and expands the right sidebar for the selected object including entities, plus delete, duplicate, etc.)
 - **Connection preview** — dashed cyan line during connection tool placement
-- **Minimap** — 200×150 overview (bottom-right), click to jump
+- **Minimap** — 200×150 overview (bottom-right), click a zone rectangle to select (or `Shift+Click` to toggle multi-select) and center the camera, or click empty space to jump
 - **Viewport culling** — only renders objects within visible bounds (64px margin)
 - **Performance stats** — toggle FPS/object count/render time overlay
 - **Per-object visibility** — hide/show individual objects (persisted in localStorage)
@@ -174,7 +191,7 @@ React 19 + Vite web app with Zustand state management, undo/redo with action lab
 - **Viewport** — pan/zoom camera, mousewheel zoom (cursor-anchored), spacebar/middle-mouse/right-click drag-pan, fit-to-content when the canvas first opens a project with zones (and on demand from the Speed Panel's Fit to Content), double-click to center
 - **Search** — Ctrl+K opens overlay to find any object by name/ID with fuzzy matching, keyboard navigation, and recent search history (localStorage)
 - **Speed Panel** — press `Q` (configurable in Options) with the pointer over the canvas (or with the canvas focused, anchored at the selection or centre) or double-right-click to grow the instant single-right-click compact menu in place into the floating command palette, featuring overlapping-target scope chips when two or more visible objects sit under the pointer (`Tab`/`Shift+Tab` on empty search, `ArrowLeft`/`ArrowRight`, or click, with `Canvas` last, a non-mutating canvas highlight outline cleared on close/`Esc`, and polite live-region announcements), a fixed four-band layout on open (an optional per-object **Quick Fix** row displayed visually above Band 1 when problems exist on the target—highlight still starts on Band 1 slot 1 so `Enter` on open runs slot 1, `ArrowDown` order is unchanged, and `Alt+1`–`Alt+5` never shift; reach Quick Fix via `ArrowUp` from slot 1 or by clicking—above a fixed context deck per hit type, copied reorderable pins & macros, toggleable frecency recents, and fixed catalogue groups), tiered search with RPG synonyms, initials, typo tolerance, character highlighting, explained `"Unavailable here"` actions, live hotkey or editor-location badges, inline multi-step pickers (`Quick Fix` repairs and **Show in Issues/Deps/Review** navigation cached per project state, `Assign District` with inline `+ Create District` carrying filter text, `Apply Preset` with `Merge`/`Overwrite`, and `Place Encounter Here` with live AI RPG export compatibility badges; `Backspace` on empty filter or input steps goes Back), `Tab`-activated inline scalar value editing for `Set Elevation`, canvas-delegated spatial picking (`Connect From Here`, typed connections with `Tab` kind cycling and `Shift+Click` target chaining, single-zone `Merge Zones` with `Shift+Click` multi-pick and off-screen zone name search, and `Esc` cancel preserving prior selection untouched), single-entry atomic undo with descriptive labels, **Create Macro from Recent Actions…** from up to 8 in-session replayable steps with atomic single-undo macro execution and inline missing-reference replacement prompts, and **Repeat Last Action Here**
-- **Hotkeys** — 29 keyboard shortcuts including tool switching (V/Z/C/E/L/S/T/O/N/I), Enter (open properties in the Map tab and expand the right sidebar), P (apply preset), Shift+P (save preset), Ctrl+C/V (copy/paste), arrow nudge (Shift = 5×)
+- **Hotkeys** — 31 keyboard shortcuts including tool switching (V/Z/C/E/L/S/T/O/N/I), `[` / `]` canvas zone cycling, Enter (open properties in the Map tab and expand the right sidebar), P (apply preset), Shift+P (save preset), Ctrl+C/V (copy/paste), arrow nudge (Shift = 5×)
 - **Accessibility** — modal focus traps with Escape-to-close, ARIA labels on all icon-only buttons, keyboard-navigable object tree, screen-reader-announced dirty indicator. Spatial canvas operations (placement, box-select, resize, connection drawing, panning) remain pointer-based
 
 #### Import & Export
