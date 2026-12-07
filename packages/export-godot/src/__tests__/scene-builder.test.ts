@@ -1059,3 +1059,91 @@ describe('buildWorldScene — zone 2.5D metadata (F-af27217d)', () => {
         expect(downTscn).not.toContain('GravityShape_');
     });
 });
+
+describe('buildWorldScene — Stage D visual & accessibility polish', () => {
+    function nodeBlock(tscn: string, header: string): string {
+        const start = tscn.indexOf(header);
+        expect(start).toBeGreaterThanOrEqual(0);
+        const next = tscn.indexOf('\n[node ', start + header.length);
+        return next >= 0 ? tscn.slice(start, next) : tscn.slice(start);
+    }
+
+    it('F-56124a79: aligns Player CollisionShape2D and Body within [0, size] with distinct non-NPC color', () => {
+        const tscn = buildWorldScene({
+            ...baseInput([makeZone()]),
+            tileSize: 32,
+            spawnMarkers: [{
+                nodeName: 'Spawn_start',
+                id: 'start',
+                zoneId: 'zone-a',
+                localPosition: { x: 64, y: 96 },
+                globalPosition: { x: 64, y: 96 },
+                isDefault: true,
+            }],
+        });
+
+        const playerBlock = nodeBlock(tscn, '[node name="Player" type="CharacterBody2D" parent="."]');
+        expect(playerBlock).toContain('position = Vector2(64, 96)');
+
+        const colBlock = nodeBlock(tscn, '[node name="CollisionShape2D" type="CollisionShape2D" parent="Player"]');
+        expect(colBlock).toContain('position = Vector2(16, 16)');
+        expect(colBlock).toContain('shape = SubResource("PlayerShape")');
+
+        const bodyBlock = nodeBlock(tscn, '[node name="Body" type="Polygon2D" parent="Player"]');
+        expect(bodyBlock).toContain('polygon = PackedVector2Array(0, 0, 32, 0, 32, 32, 0, 32)');
+        expect(bodyBlock).not.toContain('-16');
+        expect(bodyBlock).not.toContain('Color(0.2, 0.6, 1, 1)');
+        const colorMatch = bodyBlock.match(/color = Color\(([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+)\)/);
+        expect(colorMatch).not.toBeNull();
+        const [, r, g, b] = colorMatch!.map(Number);
+        // Euclidean RGB distance from ENTITY_ROLE_COLOR.npc (#4a90d9 -> ~0.29, 0.565, 0.851)
+        const distFromNpc = Math.hypot(r - 0x4a / 255, g - 0x90 / 255, b - 0xd9 / 255);
+        expect(distFromNpc).toBeGreaterThan(0.5);
+
+        const tscn48 = buildWorldScene({ ...baseInput([makeZone()]), tileSize: 48 });
+        expect(nodeBlock(tscn48, '[node name="CollisionShape2D" type="CollisionShape2D" parent="Player"]'))
+            .toContain('position = Vector2(24, 24)');
+        expect(nodeBlock(tscn48, '[node name="Body" type="Polygon2D" parent="Player"]'))
+            .toContain('polygon = PackedVector2Array(0, 0, 48, 0, 48, 48, 0, 48)');
+    });
+
+    it('F-a39df510: entity Label emits high-contrast outline, centering offsets, z_index = 1, and mouse_filter = 2', () => {
+        const inst = {
+            nodeName: 'Npc1' as const,
+            sceneTemplate: 'res://entities/npc/npc_generic.tscn' as const,
+            entityId: 'e1',
+            zoneId: 'zone-a',
+            localPosition: { x: 32, y: 64 },
+            role: 'npc' as const,
+            tags: [] as string[],
+            displayName: 'Captain Mara',
+        };
+        const entities: GodotEntityManifest = {
+            byZone: { 'zone-a': [inst] },
+            all: [inst],
+            dropped: [],
+            incomplete: false,
+        };
+
+        const tscn = buildWorldScene({ ...baseInput([makeZone()], entities), tileSize: 32 });
+        const labelBlock = nodeBlock(tscn, '[node name="Label" type="Label" parent="ZoneA/Entities/Npc1"]');
+        expect(labelBlock).toContain('offset_left = -32');
+        expect(labelBlock).toContain('offset_top = 32');
+        expect(labelBlock).toContain('offset_right = 64');
+        expect(labelBlock).toContain('horizontal_alignment = 1');
+        expect(labelBlock).toContain('z_index = 1');
+        expect(labelBlock).toContain('mouse_filter = 2');
+        expect(labelBlock).toContain('theme_override_colors/font_color = Color(1, 1, 1, 1)');
+        expect(labelBlock).toContain('theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)');
+        expect(labelBlock).toContain('theme_override_constants/outline_size = 3');
+        expect(labelBlock).toContain('text = "Captain Mara"');
+
+        // Nameless entity omits Label altogether
+        const nameless = { ...inst, displayName: undefined };
+        const noLabelTscn = buildWorldScene({
+            ...baseInput([makeZone()], { byZone: { 'zone-a': [nameless] }, all: [nameless], dropped: [], incomplete: false }),
+            tileSize: 32,
+        });
+        expect(noLabelTscn).not.toContain('type="Label"');
+    });
+});
