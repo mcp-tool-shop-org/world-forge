@@ -570,6 +570,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       ...sel.zones, ...sel.entities, ...sel.landmarks, ...sel.spawns, ...sel.encounters,
       ...idsOf(sel, 'items'), ...idsOf(sel, 'markets'), ...idsOf(sel, 'stations'),
       ...idsOf(sel, 'buildings'), ...idsOf(sel, 'hubs'), ...idsOf(sel, 'strongholds'),
+      ...idsOf(sel, 'props'), ...idsOf(sel, 'tiles'),
     ];
     if (ids.length === 0) return {};
     const next = new Set(s.hiddenIds);

@@ -5,6 +5,7 @@ import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
 import { assembleSceneData } from './scene-preview-utils.js';
 import { EmptyState, ROLE_TOKEN } from './shared.js';
+import { colorToRgba } from '../ui/css-var.js';
 
 const roleColors: Record<string, string> = ROLE_TOKEN;
 
@@ -119,23 +120,17 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
           )}
 
           {/* Ambient overlay */}
-          {showAmbient && data.ambient.map((al) => {
-            const color = al.color ?? 'var(--wf-text-muted)';
-            const r = parseInt(color.slice(1, 3), 16);
-            const g = parseInt(color.slice(3, 5), 16);
-            const b = parseInt(color.slice(5, 7), 16);
-            return (
+          {showAmbient && data.ambient.map((al) => (
               <div key={al.id} style={{
                 padding: '4px 8px', marginBottom: 4, borderRadius: 3,
-                background: `rgba(${r},${g},${b},${al.intensity * 0.3})`,
+                background: colorToRgba(al.color, al.intensity * 0.3, '#888888'),
                 border: '1px solid var(--wf-border-default)',
               }}>
                 <span style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>
                   {al.name} ({al.type}, {Math.round(al.intensity * 100)}%)
                 </span>
               </div>
-            );
-          })}
+          ))}
 
           {/* Entities */}
           {showEntities && data.entities.length > 0 && (

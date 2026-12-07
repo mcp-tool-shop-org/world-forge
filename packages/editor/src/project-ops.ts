@@ -29,8 +29,8 @@ export function removeSelectedFromProject(project: WorldProject, sel: SelectionS
       .filter((z) => !zSet.has(z.id))
       .map((z) => ({
         ...z,
-        neighbors: z.neighbors.filter((n) => !zSet.has(n)),
-        exits: z.exits.filter((e) => !zSet.has(e.targetZoneId)),
+        neighbors: (z.neighbors ?? []).filter((n) => !zSet.has(n)),
+        exits: (z.exits ?? []).filter((e) => !zSet.has(e.targetZoneId)),
       })),
     connections: project.connections.filter((c) => !zSet.has(c.fromZoneId) && !zSet.has(c.toZoneId)),
     districts: project.districts.map((d) => ({ ...d, zoneIds: d.zoneIds.filter((zid) => !zSet.has(zid)) })),

@@ -91,13 +91,22 @@ export function defaultDownloadViaAnchor(json: string, filename: string, holdMs 
   });
 }
 
+/** Sanitize a project ID or name into a safe filename slug (mirrors projectFilename/summaryFilename). */
+export function sanitizeFilenameSlug(raw: string, fallback = 'project'): string {
+  const slug = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  return slug || fallback;
+}
+
 /**
  * Write `project` to disk. Only calls `markClean` (which also clears the
  * autosave slot) after the write is known to have succeeded. On failure or
  * user-cancel, leaves dirty=true and the autosave intact.
  */
 export async function saveProjectFile(project: WorldProject, deps: SaveProjectDeps): Promise<boolean> {
-  const filename = `${project.id}.json`;
+  const filename = `${sanitizeFilenameSlug(project.id)}.json`;
   let json: string;
   try {
     json = JSON.stringify(project, null, 2);

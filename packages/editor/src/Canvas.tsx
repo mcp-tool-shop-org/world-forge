@@ -6,7 +6,7 @@ import { useEditorStore, getSelectionCount, getSelectedZoneId, getSelectedConnec
 import { useModalStore } from './store/modal-store.js';
 import { getConnectionEndpoints, findConnectionAt, getKindStyle, connectionMidpoint } from './connection-lines.js';
 import { centerOnZone, MIN_ZOOM, MAX_ZOOM } from './viewport.js';
-import { findHitAt, findAllHitsAt, findAllInRect, type HitResult } from './hit-testing.js';
+import { findHitAt, findAllHitsAt, findAllInRect, filterHiddenSelection, tileHitId, tileMatchesSelection, type HitResult } from './hit-testing.js';
 import { computeSnap, getNonSelectedEdges, computeResizeSnap, SNAP_GUIDE_COLOR, type SnapGuide } from './snap.js';
 import { getHandles, findHandleAt, applyResize, HANDLE_SCREEN_RADIUS, type HandleKind, type ResizeResult } from './resize-handles.js';
 import type { Zone, Tileset, TileDefinition } from '@world-forge/schema';
@@ -22,7 +22,7 @@ import {
 import { fallbackTileColor, elevationDrawOffset, zoneElevationAt } from './tile-render.js';
 import { nextId, generateZoneId } from './ids.js';
 import { pushToast } from './ui/Toast.js';
-import { readCssVar, resolveCssColor } from './ui/css-var.js';
+import { readCssVar, resolveCssColor, colorToRgba } from './ui/css-var.js';
 import { applyPlacementClick } from './canvas-placement.js';
 import { collectTownMarkers } from './town-markers.js';
 import { applyPresetFromSelection, savePresetFromSelection } from './preset-actions.js';
@@ -103,7 +103,7 @@ export function recordCanvasEncounterSessionAction(encType: string): void {
 
 export function Canvas({ onSave }: { onSave?: () => void } = {}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { project, addZone, addConnection, removeConnection, addEntity, addEncounter, addSpawnPoint, addLandmark, addItemPlacement, moveSelected, resizeZone, removeSelected, duplicateSelected } = useProjectStore();
+  const { project, loadGeneration, addZone, addConnection, removeConnection, addEntity, addEncounter, addSpawnPoint, addLandmark, addItemPlacement, moveSelected, resizeZone, removeSelected, duplicateSelected } = useProjectStore();
   const {
     activeTool, showGrid, selection, hoveredZoneId,
     showConnections, showEntities, showLandmarks, showSpawns, showTown, showTiles, showProps, showAmbient, snapToObjects,
@@ -122,7 +122,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
   const isPanning = useRef(false);
   const panStart = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
   const spaceHeld = useRef(false);
-  const hasFitted = useRef(false);
+  const fittedGenRef = useRef<number | null>(null);
 
   // Box-select state
   const boxSelect = useRef<{ startX: number; startY: number; curX: number; curY: number } | null>(null);
@@ -193,10 +193,11 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     return { gx: Math.floor(worldX / tileSize), gy: Math.floor(worldY / tileSize) };
   }, [screenToWorld, tileSize]);
 
-  // --- Fit to content on first render ---
+  // --- Fit to content on initial non-empty load and project switches ---
   useEffect(() => {
-    if (hasFitted.current || project.zones.length === 0) return;
-    hasFitted.current = true;
+    if (fittedGenRef.current === loadGeneration) return;
+    fittedGenRef.current = loadGeneration;
+    if (project.zones.length === 0) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const cw = canvas.offsetWidth;
@@ -241,7 +242,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     const panX = minX - (cw / zoom - bw) / 2;
     const panY = minY - (ch / zoom - bh) / 2;
     setViewport({ panX, panY, zoom });
-  }, [project.zones.length]); // eslint-disable-line react-hooks/exhaustive-deps -- fit-to-content only runs once on first render; re-running on every dep change would fight user panning
+  }, [loadGeneration]); // eslint-disable-line react-hooks/exhaustive-deps -- fit-to-content tracks loadGeneration (initial non-empty load + project switches), never painting the first zone in an empty canvas
 
   // --- Drawing ---
   // B-2: tileset image cache for the tile render pass. Keyed by imagePath; an
@@ -401,6 +402,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
 
       // Active brush stroke: hide committed cells being erased + preview painted ones.
       const stroke = tilePaint.current;
+      const selectedTileSet = new Set(selection.tiles ?? []);
 
       for (const layer of sortedLayers) {
         for (const placement of layer.tiles) {
@@ -408,12 +410,22 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
           if (!entry) continue; // tile id not in any loaded tileset
           // Erase preview: skip cells in the active erase stroke for this layer.
           if (stroke?.erasing && stroke.layerId === layer.id && stroke.cells.has(`${placement.gridX},${placement.gridY}`)) continue;
+          const tid = tileHitId(layer.id, placement);
           totalCount++;
-          const dx = placement.gridX * tileSize;
-          const dy = placement.gridY * tileSize + elevationDrawOffset(zoneElevationAt(project.zones, placement.gridX, placement.gridY));
+          if (hiddenIds.has(tid)) continue;
+          const tileSelected = tileMatchesSelection(layer.id, placement, selectedTileSet);
+          const gx = placement.gridX + (tileSelected && isDragging ? dragDX : 0);
+          const gy = placement.gridY + (tileSelected && isDragging ? dragDY : 0);
+          const dx = gx * tileSize;
+          const dy = gy * tileSize + elevationDrawOffset(zoneElevationAt(project.zones, gx, gy));
           if (!inViewport(dx, dy, tileSize, tileSize)) continue;
           visibleCount++;
           drawTileCell(entry.def, entry.tileset, dx, dy);
+          if (tileSelected) {
+            ctx.strokeStyle = tokenAccent;
+            ctx.lineWidth = (simplifiedSelection ? 1.5 : 2) / zoom;
+            ctx.strokeRect(dx, dy, tileSize, tileSize);
+          }
         }
       }
 
@@ -700,8 +712,11 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         const def = propDefs.get(pp.propId);
         if (!def) continue; // orphan placement (definition removed) — skip
         totalCount++;
-        const px = pp.gridX * tileSize;
-        const py = pp.gridY * tileSize;
+        if (hiddenIds.has(pp.id)) continue;
+        const selected = isSel(selection, 'prop', pp.id);
+        const canDrag = selected && isDragging;
+        const px = (pp.gridX + (canDrag ? dragDX : 0)) * tileSize;
+        const py = (pp.gridY + (canDrag ? dragDY : 0)) * tileSize;
         const pw = Math.max(1, def.width) * tileSize;
         const ph = Math.max(1, def.height) * tileSize;
         if (!inViewport(px, py, pw, ph)) continue;
@@ -714,6 +729,11 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
           ctx.fillRect(px, py, pw, ph);
           ctx.strokeStyle = 'rgba(255,255,255,0.35)';
           ctx.lineWidth = 1 / zoom;
+          ctx.strokeRect(px, py, pw, ph);
+        }
+        if (selected) {
+          ctx.strokeStyle = tokenAccent;
+          ctx.lineWidth = (simplifiedSelection ? 1.5 : 2) / zoom;
           ctx.strokeRect(px, py, pw, ph);
         }
       }
@@ -912,11 +932,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
           const y = zone.gridY * tileSize;
           const w = zone.gridWidth * tileSize;
           const h = zone.gridHeight * tileSize;
-          const color = al.color ?? '#888888';
-          const r = parseInt(color.slice(1, 3), 16);
-          const g = parseInt(color.slice(3, 5), 16);
-          const b = parseInt(color.slice(5, 7), 16);
-          ctx.fillStyle = `rgba(${r},${g},${b},${al.intensity * 0.3})`;
+          ctx.fillStyle = colorToRgba(al.color, al.intensity * 0.3, '#888888');
           ctx.fillRect(x, y, w, h);
         }
       }
@@ -1092,7 +1108,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
   // churn, and dispatchHotkey() always sees current values.
   hotkeyCtxRef.current = {
     selection, selectedConnection, project,
-    showEntities, showLandmarks, showSpawns, showTown,
+    showEntities, showLandmarks, showSpawns, showTown, showProps, showTiles, hiddenIds,
     // F-340b4aff: defense-in-depth — dispatchHotkey itself refuses to act
     // while a modal/search overlay is open. The primary guard (below, in
     // onKeyDown) reads live store state at event time so it can never be
@@ -1570,16 +1586,9 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       const { startX, startY, curX, curY } = boxSelect.current;
       const rect = { x1: startX, y1: startY, x2: curX, y2: curY };
       const rawResult = findAllInRect(rect, viewport, project, tileSize, visibility);
-      // FT-009: filter hidden objects from box-select
-      const result = {
-        zones: rawResult.zones.filter((id) => !hiddenIds.has(id)),
-        entities: rawResult.entities.filter((id) => !hiddenIds.has(id)),
-        landmarks: rawResult.landmarks.filter((id) => !hiddenIds.has(id)),
-        spawns: rawResult.spawns.filter((id) => !hiddenIds.has(id)),
-        encounters: rawResult.encounters.filter((id) => !hiddenIds.has(id)),
-      };
-      const hasItems = result.zones.length + result.entities.length + result.landmarks.length + result.spawns.length + result.encounters.length > 0;
-      if (hasItems) {
+      // FT-009 + F-fff11b03: filter hidden objects across all SelectionSet arrays
+      const result = filterHiddenSelection(rawResult, hiddenIds);
+      if (getSelectionCount(result) > 0) {
         selectAll(result, e.shiftKey);
       }
       boxSelect.current = null;
@@ -1900,6 +1909,9 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         selectConnection(from, to);
         break;
       }
+      default:
+        selectKind(hit.type as SelectionKind, hit.id, false);
+        break;
     }
     setRightTab('map');
   };

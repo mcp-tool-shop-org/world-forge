@@ -1,6 +1,6 @@
 // command-registry.ts — single declarative command registry for the editor
 
-import type { HitResult } from './hit-testing.js';
+import { tileHitId, type HitResult } from './hit-testing.js';
 import type { AuthoringMode, WorldProject, ZoneConnection, Zone, ConnectionKind } from '@world-forge/schema';
 import { buildReviewSnapshot } from '@world-forge/schema';
 import type { ViewportState } from './viewport.js';
@@ -126,6 +126,9 @@ export interface HotkeyContext {
   showLandmarks: boolean;
   showSpawns: boolean;
   showTown?: boolean;
+  showProps?: boolean;
+  showTiles?: boolean;
+  hiddenIds?: ReadonlySet<string>;
   activeModal: ModalId;
   showSearch: boolean;
   clearSelection: () => void;
@@ -295,7 +298,7 @@ function selectFromContext(ctx: HitResult, stores: ExecuteStores): boolean {
 }
 
 const hasDuplicateHit = (h: HitResult | null) =>
-  h?.type === 'zone' || h?.type === 'entity' || h?.type === 'landmark';
+  h?.type === 'zone' || h?.type === 'entity' || h?.type === 'landmark' || h?.type === 'spawn' || h?.type === 'encounter';
 
 function effectiveHit(ctx: CommandContext): HitResult | null {
   return ctx.hit ?? null;
@@ -610,7 +613,7 @@ export const COMMAND_REGISTRY: readonly EditorCommand[] = [
     },
     disabledReason: (ctx) => {
       if (ctx.hit !== undefined) {
-        return hasDuplicateHit(ctx.hit) ? null : 'Only zones, entities, and landmarks can be duplicated';
+        return hasDuplicateHit(ctx.hit) ? null : 'Only zones, entities, landmarks, spawns, and encounters can be duplicated';
       }
       const sel = effectiveSelection(ctx);
       return sel && getSelectionCount(sel) > 0 ? null : 'Select at least one object to duplicate';
@@ -621,7 +624,11 @@ export const COMMAND_REGISTRY: readonly EditorCommand[] = [
         if (!hit || !hasDuplicateHit(hit)) return fail('context mismatch');
         if (!selectFromContext(hit, ctx.stores)) return fail('context mismatch');
         const sel = emptySelection();
-        const key = hit.type === 'zone' ? 'zones' : hit.type === 'entity' ? 'entities' : 'landmarks';
+        const key = hit.type === 'zone' ? 'zones'
+          : hit.type === 'entity' ? 'entities'
+          : hit.type === 'landmark' ? 'landmarks'
+          : hit.type === 'spawn' ? 'spawns'
+          : 'encounters';
         sel[key] = [hit.id];
         ctx.stores.duplicateSelected(sel);
         return { executed: true };
@@ -631,7 +638,9 @@ export const COMMAND_REGISTRY: readonly EditorCommand[] = [
         ctx.event?.preventDefault();
         if (getSelectionCount(hctx.selection) > 0) {
           const newSel = hctx.duplicateSelected(hctx.selection);
-          hctx.selectAll(newSel, false);
+          if (getSelectionCount(newSel) > 0) {
+            hctx.selectAll(newSel, false);
+          }
         }
         return { executed: true, handled: true, action: 'duplicate' };
       }
@@ -1035,19 +1044,31 @@ export const COMMAND_REGISTRY: readonly EditorCommand[] = [
     run: ({ hotkeyCtx, event }) => {
       if (!hotkeyCtx) return fail('hotkeyCtx unavailable');
       event?.preventDefault();
-      const zones = hotkeyCtx.project.zones.map((z) => z.id);
-      const entities = hotkeyCtx.showEntities ? hotkeyCtx.project.entityPlacements.map((ent) => ent.entityId) : [];
-      const landmarks = hotkeyCtx.showLandmarks ? hotkeyCtx.project.landmarks.map((l) => l.id) : [];
-      const spawns = hotkeyCtx.showSpawns ? hotkeyCtx.project.spawnPoints.map((s) => s.id) : [];
-      const encounters = hotkeyCtx.project.encounterAnchors.map((enc) => enc.id);
-      const items = (hotkeyCtx.project.itemPlacements ?? []).map((i) => i.itemId);
+      const hidden = hotkeyCtx.hiddenIds;
+      const notHidden = (id: string) => !hidden?.has(id);
+      const zones = hotkeyCtx.project.zones.map((z) => z.id).filter(notHidden);
+      const entities = hotkeyCtx.showEntities ? hotkeyCtx.project.entityPlacements.map((ent) => ent.entityId).filter(notHidden) : [];
+      const landmarks = hotkeyCtx.showLandmarks ? hotkeyCtx.project.landmarks.map((l) => l.id).filter(notHidden) : [];
+      const spawns = hotkeyCtx.showSpawns ? hotkeyCtx.project.spawnPoints.map((s) => s.id).filter(notHidden) : [];
+      const encounters = hotkeyCtx.project.encounterAnchors.map((enc) => enc.id).filter(notHidden);
+      const items = (hotkeyCtx.project.itemPlacements ?? []).map((i) => i.itemId).filter(notHidden);
       const showTown = hotkeyCtx.showTown !== false;
-      const markets = showTown ? (hotkeyCtx.project.marketNodes ?? []).map((m) => m.id) : [];
-      const stations = showTown ? (hotkeyCtx.project.craftingStations ?? []).map((s) => s.id) : [];
-      const buildings = showTown ? (hotkeyCtx.project.buildings ?? []).map((b) => b.id) : [];
-      const hubs = showTown ? (hotkeyCtx.project.hubs ?? []).map((h) => h.id) : [];
-      const strongholds = showTown ? (hotkeyCtx.project.strongholds ?? []).map((s) => s.id) : [];
-      hotkeyCtx.selectAll({ zones, entities, landmarks, spawns, encounters, items, markets, stations, buildings, hubs, strongholds }, false);
+      const markets = showTown ? (hotkeyCtx.project.marketNodes ?? []).map((m) => m.id).filter(notHidden) : [];
+      const stations = showTown ? (hotkeyCtx.project.craftingStations ?? []).map((s) => s.id).filter(notHidden) : [];
+      const buildings = showTown ? (hotkeyCtx.project.buildings ?? []).map((b) => b.id).filter(notHidden) : [];
+      const hubs = showTown ? (hotkeyCtx.project.hubs ?? []).map((h) => h.id).filter(notHidden) : [];
+      const strongholds = showTown ? (hotkeyCtx.project.strongholds ?? []).map((s) => s.id).filter(notHidden) : [];
+      const showProps = hotkeyCtx.showProps !== false;
+      const props = showProps ? (hotkeyCtx.project.propPlacements ?? []).map((p) => p.id).filter(notHidden) : [];
+      const showTiles = hotkeyCtx.showTiles !== false;
+      const tiles = showTiles
+        ? (hotkeyCtx.project.tileLayers ?? []).flatMap((layer) =>
+            (Array.isArray(layer.tiles) ? layer.tiles : [])
+              .map((t) => tileHitId(layer.id, t))
+              .filter(notHidden),
+          )
+        : [];
+      hotkeyCtx.selectAll({ zones, entities, landmarks, spawns, encounters, items, markets, stations, buildings, hubs, strongholds, props, tiles }, false);
       return { executed: true, handled: true, action: 'select-all' };
     },
   },

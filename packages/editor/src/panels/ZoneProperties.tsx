@@ -230,6 +230,16 @@ function Advanced25DSection({ zone }: { zone: Zone }) {
   );
 
   const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const rowKeySeq = useRef(0);
+  const nextRowKey = () => `parallax-row-key-${++rowKeySeq.current}`;
+  const rowKeysZoneId = useRef<string>(zone.id);
+  const rowKeysRef = useRef<string[]>((zone.parallaxLayers ?? []).map(() => nextRowKey()));
+
+  const layers = zone.parallaxLayers ?? [];
+  if (rowKeysZoneId.current !== zone.id || rowKeysRef.current.length !== layers.length) {
+    rowKeysZoneId.current = zone.id;
+    rowKeysRef.current = layers.map(() => nextRowKey());
+  }
 
   const handleElevationChange = (raw: string) => {
     const parsed = parseElevation(raw);
@@ -253,13 +263,17 @@ function Advanced25DSection({ zone }: { zone: Zone }) {
 
   const handleAddLayer = () => {
     const next = createDefaultLayer(zone.parallaxLayers ?? []);
+    rowKeysRef.current = [...rowKeysRef.current, nextRowKey()];
     updateZone(zone.id, { parallaxLayers: [...(zone.parallaxLayers ?? []), next] });
   };
 
   const handleRemoveLayer = (idx: number) => {
-    const layers = [...(zone.parallaxLayers ?? [])];
-    layers.splice(idx, 1);
-    updateZone(zone.id, { parallaxLayers: layers.length > 0 ? layers : undefined });
+    const nextLayers = [...(zone.parallaxLayers ?? [])];
+    nextLayers.splice(idx, 1);
+    const nextKeys = [...rowKeysRef.current];
+    nextKeys.splice(idx, 1);
+    rowKeysRef.current = nextKeys;
+    updateZone(zone.id, { parallaxLayers: nextLayers.length > 0 ? nextLayers : undefined });
   };
 
   const handleLayerField = <K extends keyof ParallaxLayer>(
@@ -280,7 +294,6 @@ function Advanced25DSection({ zone }: { zone: Zone }) {
     }
   };
 
-  const layers = zone.parallaxLayers ?? [];
   const elevation = zone.elevation;
   const range = zone.elevationRange;
 
@@ -391,16 +404,14 @@ function Advanced25DSection({ zone }: { zone: Zone }) {
           {layers.map((layer, idx) => {
             const idUnique = isLayerIdUnique(layers, layer.id, idx);
             const assetValid = layer.assetRef === '' || parallaxChoices.some((a) => a.id === layer.assetRef);
+            const rowKey = rowKeysRef.current[idx] ?? `parallax-row-fallback-${idx}`;
             return (
               <div
-                // F-004: was key={idx}, which reuses the wrong DOM/input
-                // identity across a reorder when a non-last layer is removed
-                // (handleRemoveLayer does a plain splice) — if the user has
-                // focus in a later layer's field when an earlier one is
-                // removed, focus silently swaps to a different layer's data.
-                // layer.id is the stable identifier already used one line
-                // below for rowRefs, so use it for React's key too.
-                key={layer.id}
+                // F-004 + F-e5d3bef2: stable row key independent of editable
+                // layer.id text (so typing in ID never unmounts/loses focus or
+                // collides) and spliced on remove (so focus never shifts to a
+                // neighboring layer).
+                key={rowKey}
                 ref={(el) => { rowRefs.current[layer.id] = el; }}
                 data-testid={`parallax-row-${idx}`}
                 style={{

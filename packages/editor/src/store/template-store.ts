@@ -3,6 +3,9 @@
 import { create } from 'zustand';
 import type { WorldProject } from '@world-forge/schema';
 import { nextId } from '../ids.js';
+import { StoragePersistError } from '../kits/kit-store.js';
+
+export { StoragePersistError };
 
 export interface UserTemplate {
   id: string;
@@ -17,11 +20,13 @@ export interface UserTemplate {
 
 const STORAGE_KEY = 'world-forge-templates';
 
-function persist(templates: UserTemplate[]): void {
+function persist(templates: UserTemplate[]): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(templates));
+    return true;
   } catch (e) {
     console.warn('Failed to save templates to localStorage:', e);
+    return false;
   }
 }
 
@@ -73,24 +78,36 @@ export const useTemplateStore = create<TemplateState>((set, get) => ({
       updatedAt: now,
       project: JSON.parse(JSON.stringify(input.project)),
     };
-    const templates = [...get().templates, template];
-    persist(templates);
+    const prev = get().templates;
+    const templates = [...prev, template];
     set({ templates });
+    if (!persist(templates)) {
+      set({ templates: prev });
+      throw new StoragePersistError('Failed to save templates to localStorage');
+    }
     return template;
   },
 
   updateTemplate: (id, updates) => {
-    const templates = get().templates.map((t) =>
+    const prev = get().templates;
+    const templates = prev.map((t) =>
       t.id === id ? { ...t, ...updates, updatedAt: new Date().toISOString() } : t,
     );
-    persist(templates);
     set({ templates });
+    if (!persist(templates)) {
+      set({ templates: prev });
+      throw new StoragePersistError('Failed to save templates to localStorage');
+    }
   },
 
   deleteTemplate: (id) => {
-    const templates = get().templates.filter((t) => t.id !== id);
-    persist(templates);
+    const prev = get().templates;
+    const templates = prev.filter((t) => t.id !== id);
     set({ templates });
+    if (!persist(templates)) {
+      set({ templates: prev });
+      throw new StoragePersistError('Failed to save templates to localStorage');
+    }
   },
 
   duplicateTemplate: (id) => {
@@ -107,9 +124,13 @@ export const useTemplateStore = create<TemplateState>((set, get) => ({
       updatedAt: now,
       project: JSON.parse(JSON.stringify(original.project)),
     };
-    const templates = [...get().templates, copy];
-    persist(templates);
+    const prev = get().templates;
+    const templates = [...prev, copy];
     set({ templates });
+    if (!persist(templates)) {
+      set({ templates: prev });
+      throw new StoragePersistError('Failed to save templates to localStorage');
+    }
     return copy;
   },
 }));

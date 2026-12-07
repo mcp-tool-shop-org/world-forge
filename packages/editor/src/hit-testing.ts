@@ -457,6 +457,29 @@ export function findAllInRect(
   return { zones, entities, landmarks, spawns, encounters, items, markets, stations, buildings, hubs, strongholds, props, tiles };
 }
 
+/** Filter hidden IDs from every array of a SelectionSet (e.g. box-select results). */
+export function filterHiddenSelection(
+  raw: SelectionSet,
+  hiddenIds: ReadonlySet<string>,
+): SelectionSet {
+  const keep = (id: string) => !hiddenIds.has(id);
+  return {
+    zones: raw.zones.filter(keep),
+    entities: raw.entities.filter(keep),
+    landmarks: raw.landmarks.filter(keep),
+    spawns: raw.spawns.filter(keep),
+    encounters: raw.encounters.filter(keep),
+    items: (raw.items ?? []).filter(keep),
+    markets: (raw.markets ?? []).filter(keep),
+    stations: (raw.stations ?? []).filter(keep),
+    buildings: (raw.buildings ?? []).filter(keep),
+    hubs: (raw.hubs ?? []).filter(keep),
+    strongholds: (raw.strongholds ?? []).filter(keep),
+    props: (raw.props ?? []).filter(keep),
+    tiles: (raw.tiles ?? []).filter(keep),
+  };
+}
+
 // ── findAllHitsAt ─────────────────────────────────────────────
 
 /**

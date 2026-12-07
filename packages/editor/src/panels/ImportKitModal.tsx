@@ -118,7 +118,7 @@ export function ImportKitModal({ onClose, initialResult = null }: Props) {
     persistImport(() => { importKit(result.kit); });
   }, [result, importKit, persistImport]);
 
-  const c = result ? countContent(result.kit.project) : null;
+  const c = result && result.isValid ? countContent(result.kit.project) : null;
   const allWarnings = result
     ? [...result.parseWarnings, ...result.validationWarnings]
     : [];

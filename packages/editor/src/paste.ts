@@ -3,6 +3,7 @@
 import type { WorldProject, Zone, EntityPlacement, Landmark, SpawnPoint, EncounterAnchor, ZoneConnection } from '@world-forge/schema';
 import type { ClipboardData, SelectionSet } from './store/editor-store.js';
 import { remapZoneAttached, applyAttachedToProject } from './zone-attached.js';
+import { nextId as generateUniqueId } from './ids.js';
 
 export interface PasteResult {
   project: WorldProject;
@@ -27,13 +28,11 @@ export function pasteFromClipboard(
   const dx = offset?.dx ?? PASTE_OFFSET;
   const dy = offset?.dy ?? PASTE_OFFSET;
 
-  const now = Date.now();
-  let counter = 0;
   const idMap = new Map<string, string>();
   const newIds: string[] = [];
 
-  function nextId(prefix: string, oldId: string): string {
-    const id = `${prefix}-${now}-${counter++}`;
+  function assignId(prefix: string, oldId: string): string {
+    const id = generateUniqueId(prefix);
     idMap.set(oldId, id);
     newIds.push(id);
     return id;
@@ -49,11 +48,11 @@ export function pasteFromClipboard(
   // Building the complete ID map first (mirroring duplicate.ts's two-pass
   // approach — see duplicateSelected in duplicate.ts) makes remapping
   // order-independent.
-  for (const z of clipboard.zones) nextId('zone', z.id);
-  for (const e of clipboard.entities) nextId('entity', e.entityId);
-  for (const l of clipboard.landmarks) nextId('lm', l.id);
-  for (const s of clipboard.spawns) nextId('spawn', s.id);
-  for (const enc of clipboard.encounters) nextId('enc', enc.id);
+  for (const z of clipboard.zones) assignId('zone', z.id);
+  for (const e of clipboard.entities) assignId('entity', e.entityId);
+  for (const l of clipboard.landmarks) assignId('lm', l.id);
+  for (const s of clipboard.spawns) assignId('spawn', s.id);
+  for (const enc of clipboard.encounters) assignId('enc', enc.id);
 
   // Remap zones
   const newZones: Zone[] = clipboard.zones.map((z) => ({
