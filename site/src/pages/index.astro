@@ -26,6 +26,7 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
       label: s.id === 'targets' ? 'Export Targets' : s.title,
     })),
     { href: `${base}handbook/`, label: 'Handbook' },
+    { href: `${base}app/`, label: 'Launch Studio' },
   ]}
 >
   <Hero {...config.hero} />
@@ -41,8 +42,13 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
         alt="World Forge editor workspace showing the Chapel Threshold sample map, floating Speed Panel command palette, and Zone Properties inspector"
         class="block h-auto w-full"
       />
-      <figcaption class="border-t border-edge-subtle px-5 py-3 text-xs text-dim">
-        World Forge 2D / 2.5D editor canvas with the Chapel Threshold sample world, Speed Panel (<code>Q</code>), and Zone Properties inspector.
+      <figcaption class="flex flex-wrap items-center justify-between gap-2 border-t border-edge-subtle px-5 py-3 text-xs text-dim">
+        <span>
+          World Forge 2D / 2.5D editor canvas with the Chapel Threshold sample world, Speed Panel (<code>Q</code>), and Zone Properties inspector.
+        </span>
+        <a href={`${base}app/`} class="font-medium text-heading underline underline-offset-2 hover:text-action">
+          Launch Studio →
+        </a>
       </figcaption>
     </figure>
   </section>

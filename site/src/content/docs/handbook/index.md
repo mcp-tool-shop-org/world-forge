@@ -9,6 +9,15 @@ World Forge is a 2D / 2.5D world authoring studio that produces complete content
 
 <img src="/world-forge/screenshots/editor-canvas.jpg" alt="World Forge editor with the Chapel Threshold sample open and the Speed Panel showing actions for a zone" width="1440" height="900" loading="lazy" decoding="async" />
 
+## Launch World Forge Studio (Zero Install)
+
+Start authoring immediately without cloning the repository:
+
+1. **In Browser — [Launch Studio in Browser](/world-forge/app/):** Opens the live web Studio directly at `/world-forge/app/`. Fresh sessions boot cleanly with *The Chapel Threshold* sample world and one-click **Open Chapel Threshold** / **Starter Kits** actions (or append `?sample=<id>` / `?kit=<id>`), while preserving any existing `localStorage` autosave recovery session. Save lossless master copies to disk anytime via **`Ctrl+S`** (`.json`) or **Export → Export Project Bundle** (`.wfproject.json`).
+2. **Local CLI (`npx @world-forge/editor`):** Requires Node.js 22+ — launches the pre-built `world-forge-editor` static server on your machine (`--port <n>`, `--host <addr>`, `--no-open`).
+
+*(Want to build or hack on the six-package monorepo from source? See [Getting Started](/world-forge/handbook/getting-started/).)*
+
 ## Three Peer Export Lanes
 
 World Forge exports authored worlds to three independent runtime pipelines — pick the lane that matches your engine:

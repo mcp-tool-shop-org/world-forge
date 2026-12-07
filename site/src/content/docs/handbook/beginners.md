@@ -30,7 +30,28 @@ You do not need programming experience to use the editor. Familiarity with RPG c
 
 Developers who want to integrate World Forge types or an export pipeline into their own tooling can use the published npm packages (`@world-forge/schema`, `@world-forge/export-ai-rpg`, `@world-forge/export-unreal`, `@world-forge/export-godot`) directly.
 
-## 3. Installation and Setup
+## 3. Opening World Forge Studio
+
+Choose the zero-install launch path for normal authoring, or clone the monorepo if you are contributing code.
+
+### Option 1: In Browser (`/world-forge/app/`, Zero Install)
+
+Open **[Launch Studio in Browser](/world-forge/app/)** directly in your browser.
+
+- On a clean first visit (with no existing `localStorage` autosave session), the Studio boots cleanly with *The Chapel Threshold* sample world and gives you one-click **Open Chapel Threshold** and **Starter Kits** buttons on the welcome card (URLs like `?sample=chapel-threshold` or `?kit=<id>` work too).
+- Auto-save keeps recent work in browser `localStorage`, and **`Ctrl+S`** (`.json`) or **Export → Export Project Bundle** (`.wfproject.json`) writes lossless master files to disk.
+
+### Option 2: Local CLI (`npx @world-forge/editor`)
+
+If you have Node.js 22+ installed and want a local offline server without cloning the repository:
+
+```bash
+npx @world-forge/editor
+```
+
+This runs the `world-forge-editor` static server and opens World Forge Studio locally (supports `--port <n>`, `--host <addr>`, and `--no-open`).
+
+### Option 3: Monorepo Contributor Build (Optional)
 
 **Prerequisites:** Node.js 22+ (`engines.node`) and npm 10+.
 
@@ -43,7 +64,7 @@ npm run build
 
 The build step runs `tsc --build`, which compiles all six packages in dependency order: schema first, then renderer-2d / export-ai-rpg / export-unreal / export-godot (all depend on schema), then editor (depends on all five).
 
-Launch the editor:
+Launch the dev server from source:
 
 ```bash
 npm run dev --workspace=packages/editor

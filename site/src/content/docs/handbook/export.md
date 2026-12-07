@@ -71,6 +71,9 @@ type ContentPack = {
 # Export to directory
 npx world-forge-export project.json --out ./my-pack
 
+# Watch project.json and rebuild atomically on save (AIR-FT-008)
+npx world-forge-export project.json --out ./my-pack --watch
+
 # Validate only (no output files)
 npx world-forge-export project.json --validate-only
 
@@ -117,8 +120,10 @@ When exporting (`world-forge-export <project.json> [--out <dir>]`, default `./ex
 
 | Exit Code | Condition |
 |-----------|-----------|
-| `0` | Export, import, `--validate-only`, or `--dry-run` succeeded (and under `--strict`, `warnings.length === 0` with zero `dropped` or `approximated` fidelity entries) |
-| `1` | Conflicting flags (`--dry-run` with `--out`, `--validate-only` with `--out`, `--import` with `--from-pack`, or `<project.json>` combined with `--import`/`--from-pack`), unknown flags, invalid `--profile`, missing/unreadable input or required pack file (`content-pack.json`, `manifest.json`, `pack-meta.json`), invalid JSON (prints file name and parser offset on `stderr`), `validateProject()` errors, AI RPG blockers (unmapped custom encounter types or unresolved dialogue speakers), write failures, or `--strict` tripped by warnings / `dropped` / `approximated` fidelity entries |
+| `0` | Export, import, `--validate-only`, `--dry-run`, or `--watch` (clean `SIGINT`/`SIGTERM` shutdown after initial compile) succeeded (and under `--strict`, `warnings.length === 0` with zero `dropped` or `approximated` fidelity entries; under `--watch`, `--strict` logs per-rebuild status without exiting) |
+| `1` | Conflicting flags (`--dry-run` with `--out`, `--validate-only` with `--out`, `--import` with `--from-pack`, `<project.json>` combined with `--import`/`--from-pack`, or `--watch` combined with `--import`, `--from-pack`, `--validate-only`, `--dry-run`, `--stdin`, or missing `--out` / `<project.json>`), unknown flags, invalid `--profile`, missing/unreadable input or required pack file (`content-pack.json`, `manifest.json`, `pack-meta.json`), invalid JSON (prints file name and parser offset on `stderr`), `validateProject()` errors, AI RPG blockers (unmapped custom encounter types or unresolved dialogue speakers), write failures, or `--strict` tripped by warnings / `dropped` / `approximated` fidelity entries |
+
+All three exporter CLIs (`world-forge-export`, `world-forge-export-unreal`, and `world-forge-export-godot`) share debounced `--watch` mode (`~120 ms` parent-directory watching resilient to atomic rename-on-save editors, single-flight atomic rebuilds, transient error survival, and clean `SIGINT`/`SIGTERM` exit `0`). Programmatically, `@world-forge/export-ai-rpg` exports `watchProjectExport` driven by an `AbortSignal`.
 
 ## Programmatic Usage
 
@@ -323,6 +328,9 @@ The export pipeline stores the project's authoring mode as a `mode:<value>` tag 
 
 Inferred modes generate a `mode-inferred` fidelity entry at the `approximated` level.
 
-## Dogfood: Chapel Threshold
+## Dogfood: Chapel Threshold & Multi-Mode Proofs
 
-The `dogfood/` directory contains a full export test using `chapelExportableProject` (the Chapel Threshold export fixture) — 5 zones, 2 districts, 4 entities, 3 items, 1 dialogue, 1 player template, 1 build catalog, 2 progression trees. Running `npx tsx dogfood/chapel-threshold.ts` exports `chapelExportableProject` and validates the export output against engine expectations.
+The `dogfood/` directory contains runnable end-to-end proofs across modes and target engines:
+
+- **Chapel Threshold (`dogfood/chapel-threshold.ts`):** Exports `chapelExportableProject` (5 zones, 2 districts, 4 entities, 3 items, 1 dialogue, 1 player template, 1 build catalog, 2 progression trees) via `npx tsx dogfood/chapel-threshold.ts` and validates against engine expectations.
+- **Multi-Mode Proof Harnesses (`dogfood/multi-mode-export-proof.ts`, `INF-FT-010`):** Registered under `npm run dogfood`, verifying **`space-port`** (`mode: 'space'`, zero-G EVA gantry, orbital/deck strata, docking/warp links, vacuum hazards) and **`wilderness-trail`** (`mode: 'wilderness'`, multi-elevation ridge/valley/cliff zones, aquatic river crossing, weather-gated hazards, valid AI RPG encounter anchors) across AI RPG Engine, Godot 4, and UE5 export + round-trip fidelity.

@@ -5,12 +5,38 @@ sidebar:
   order: 2
 ---
 
-## Prerequisites
+## Launch Studio (Zero Install)
+
+You do not need to clone the monorepo to author worlds in World Forge Studio. Choose either zero-install option:
+
+### 1. In Browser (`/world-forge/app/`)
+
+Open **[Launch Studio in Browser](/world-forge/app/)** directly in any modern desktop browser — no Node.js or install step required.
+
+- **First-run ergonomics:** On a clean first visit (when no `wf-autosave` recovery data exists), the Studio boots ready to explore *The Chapel Threshold* sample world, and the welcome card provides one-click **Open Chapel Threshold** and **Starter Kits** buttons (or pass `?sample=<id>` / `?kit=<id>` in the URL).
+- **Saves & persistence:** Auto-save writes to browser `localStorage` (~4.5–5 MB per origin, separate in private windows). Always save lossless master copies to disk via **`Ctrl+S`** (`<project-id>.json`) or **Export → Export Project Bundle** (`.wfproject.json`).
+
+### 2. Local CLI (`npx @world-forge/editor`)
+
+Run the pre-built Studio locally with Node.js 22+ via the `world-forge-editor` CLI:
+
+```bash
+npx @world-forge/editor
+# Optional flags: --port 5173 (or 0 for ephemeral), --host 127.0.0.1, --no-open, --help, --version
+```
+
+Inside the Studio, open the Template Manager anytime to choose a genre template, a sample project, one of 7 **Starter Kits** (one per authoring mode: dungeon, district, world, ocean, space, interior, or wilderness — each with 4 zones, entities, dialogues, encounters, and a player template), or start blank. Custom kits export as `.wfkit.json`, full projects export as `.wfproject.json`, and the **Deps** tab scans all cross-entity references with inline repair buttons.
+
+---
+
+## Contributor Setup (Monorepo Clone)
+
+### Prerequisites
 
 - Node.js 22 or later (`engines.node >=22` in the root and `site/package.json`; building the `site/` docs workspace directly with Astro 7 requires Node 22.23.4+ or Node 24 LTS)
 - npm 10 or later
 
-## Install
+### Install
 
 ```bash
 git clone https://github.com/mcp-tool-shop-org/world-forge
@@ -18,7 +44,7 @@ cd world-forge
 npm install
 ```
 
-## Build
+### Build
 
 World Forge uses TypeScript project references across its monorepo. A single command builds all packages in dependency order:
 
@@ -28,13 +54,13 @@ npm run build
 
 This runs `tsc --build`, which resolves the dependency graph: schema first, then renderer-2d, export-ai-rpg, export-unreal, and export-godot (all depend on schema), then editor (depends on all five).
 
-## Launch the Editor
+### Launch the Editor from Source
 
 ```bash
 npm run dev --workspace=packages/editor
 ```
 
-Open `http://localhost:5173` in your browser. The editor loads the Template Manager where you can choose a genre template, a sample project, a **starter kit**, or start blank. Each new project starts with an **authoring mode** (dungeon, district, world, ocean, space, interior, or wilderness) that sets grid dimensions, connection vocabulary, and guide text to match your world's scale. The **Starter Kits** tab provides 7 built-in kits (one per mode) — each with 4 zones, entities, dialogues, encounters, and a complete player template ready to explore. You can also create your own custom kits from any project via "Save as Kit", then edit their metadata, preset references, and guide hints. Custom kits can be exported as portable `.wfkit.json` files and imported on other machines — share house styles, back up kits, or distribute starter templates. Full projects can also be exported as `.wfproject.json` bundles and imported elsewhere — share authored worlds, back up work-in-progress, or move projects between machines. The **Deps** tab scans all cross-entity references and offers inline repair buttons for broken, mismatched, or orphaned edges.
+Open `http://localhost:5173` in your browser.
 
 ## Run Tests
 

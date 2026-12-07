@@ -3,7 +3,7 @@
 Living engineering audit covering the World Forge editor (`packages/editor/src/`), marketing site (`site/src/layouts/`, `site/src/pages/`), and Starlight handbook (`site/src/styles/starlight-custom.css`, `site/src/content/docs/handbook/accessibility.md`).
 
 - **Published user contract:** [`site/src/content/docs/handbook/accessibility.md`](../site/src/content/docs/handbook/accessibility.md) (`/world-forge/handbook/accessibility/`)
-- **Status baseline:** Post-Stage-D editor (`packages/editor/src/`), marketing site (`site/src/layouts/`, `site/src/pages/`), and Starlight handbook (`site/`)
+- **Status baseline:** v5.1.0 editor (`packages/editor/src/`), marketing site (`site/src/layouts/`, `site/src/pages/`), and Starlight handbook (`site/`)
 
 > **Note:** Repo-root [`a11y-audit.md`](../a11y-audit.md) mirrors this engineering audit at the repository root for backward-compatible deep links.
 
@@ -45,7 +45,9 @@ In addition, **SearchOverlay** (`packages/editor/src/panels/SearchOverlay.tsx:49
 - **Top-bar Save split menu** (`packages/editor/src/App.tsx:389-410, 487-550`): trigger uses `aria-haspopup="menu"`, `aria-expanded={saveMenuOpen}`, `aria-label="More save options"`; dropdown uses `role="menu"` (`wf-save-menu`) with `<button role="menuitem">` entries (`Save As…`, `Save as Template`, `Save as Kit`), `ArrowDown` / `ArrowUp` / `Home` / `End` cycling, `Escape` dismissal, and trigger focus restoration.
 - **Canvas context menu (`Shift+F10` / `ContextMenu` / right-click)** (`packages/editor/src/Canvas.tsx:1900-1925, 2130-2254`): renders `role="menu"` (`aria-label="Object actions"`), auto-focuses the first `role="menuitem"`, cycles items with `ArrowDown` / `ArrowUp` / `Home` / `End`, closes on `Escape` and restores focus to the canvas, and provides a footer action to open the Speed Panel.
 - **Object List tree** (`packages/editor/src/panels/ObjectListPanel.tsx`): `tabIndex={0}` rows with `Enter`/`Space` selection and a name/ID filter input.
-- **Toolbar icon-only & compact controls** (`packages/editor/src/App.tsx:417-468, 671-682, 747-758, 931-942`): Options, theme toggle, search, Save, More save options, sidebar collapse/expand buttons, and status-bar issue count button carry explicit `aria-label` attributes.
+- **World minimap** (`packages/editor/src/Canvas.tsx`, `packages/editor/src/minimap.ts`): `role="button"`, `tabIndex={0}`, updated `aria-label` advertising click-to-select and pan; clicking a zone invokes `hitTestMinimapZone` to select it (`Shift+Click` toggles multi-select, `ED-FT-008`) and pan the viewport, highlighting selected zones (`2px solid var(--wf-accent)`, `data-selected`), while `Arrow` keys pan and `Enter`/`Space` center the world.
+- **First-run welcome card** (`wf-first-run-welcome` in `packages/editor/src/App.tsx`, `packages/editor/src/boot-sample.ts`): exposes keyboard-focusable `<button type="button">` controls including **New template**, **Load**, **Import**, **Open Chapel Threshold** (`wf-open-sample`), and **Starter Kits** (opens Template Manager directly to `starters`); `resolveZeroInstallBootAction` runs strictly after `attemptCrashRecovery()` so existing `wf-autosave` recovery sessions are never overwritten.
+- **Toolbar icon-only & compact controls** (`packages/editor/src/App.tsx`): Options, theme toggle, search, Save, More save options, sidebar collapse/expand buttons, and status-bar issue count button carry explicit `aria-label` attributes.
 
 ### Speed Panel & Spatial Picking HUD
 
@@ -63,7 +65,7 @@ In addition, **SearchOverlay** (`packages/editor/src/panels/SearchOverlay.tsx:49
 
 ### Hotkeys & Focus Guards
 
-- **Global hotkeys**: `Ctrl+S`, `Ctrl+K`, `Ctrl+C`/`Ctrl+V`/`Ctrl+D`, `Ctrl+Z`/`Ctrl+Shift+Z`/`Ctrl+Y`, `Ctrl+A`, `Delete`/`Backspace`, `Escape`, `Arrow` nudge (`Shift = 5×`), `Enter`, `P`/`Shift+P`, `Q` (configurable), `Shift+F10` / `ContextMenu`, and `V Z C E L S T O N I` tool switches (`packages/editor/src/command-registry.ts`, `hotkeys.ts`).
+- **Global hotkeys**: `Ctrl+S`, `Ctrl+K`, `Ctrl+C`/`Ctrl+V`/`Ctrl+D`, `Ctrl+Z`/`Ctrl+Shift+Z`/`Ctrl+Y`, `Ctrl+A`, `Delete`/`Backspace`, `Escape`, `Arrow` nudge (`Shift = 5×`), `Enter`, `[` / `]` (`cycle-zone-prev` / `cycle-zone-next`, `INF-FT-009` via `resolveCycleZone` + `focusZone` centering across visible zones), `P`/`Shift+P`, `Q` (configurable), `Shift+F10` / `ContextMenu`, and `V Z C E L S T O N I` tool switches (`packages/editor/src/command-registry.ts`, `hotkeys.ts`, `minimap.ts`).
 - **Editable & modal isolation** (`packages/editor/src/hotkeys.ts:51-59`, `Canvas.tsx:1300, 1333`): tool/canvas hotkeys ignore `INPUT`, `TEXTAREA`, `SELECT`, and `isContentEditable` targets and are blocked whenever a `ModalFrame` or `SearchOverlay` is open.
 - **`Space`-pan activating-control guard** (`packages/editor/src/hotkeys.ts:81-123`, `Canvas.tsx:1306-1313`): `isActivatingControl` and `shouldArmSpacePan` arm `Space`-to-pan only when focus is on the canvas (or `BODY`/`HTML`), never intercepting `Space` on `BUTTON`, `A`, `SUMMARY`, `isContentEditable`, or `[role="button" | "menuitem" | "tab" | "link"]`.
 - **Theme contrast & `:focus-visible` rings** (`packages/editor/src/ui/theme.css:13-140, 247-272`, `Canvas.tsx:118, 383, 918`): Dark and Light editor palettes enforce WCAG AA `>= 4.5:1` foreground/badge contrast (`--wf-on-accent`, `--wf-*-text`), theme-aware Canvas palettes (`readCanvasPalette`, `readZonePalette`, pill-backed landmark labels, outlined markers), and global `:focus-visible` focus rings (`2px solid var(--wf-accent)`).
@@ -84,10 +86,10 @@ In addition, **SearchOverlay** (`packages/editor/src/panels/SearchOverlay.tsx:49
 | Operation | Keyboard Alternative |
 |-----------|----------------------|
 | Zone / entity / landmark / spawn / tile / prop / encounter / item grid placement | Tools switch via `V Z C E L S T O N I`; properties/coordinates remain editable in inspectors |
-| Drag box-select | `Ctrl+A`, `Ctrl+K` SearchOverlay, Object List tree (`Tab` + `Enter`/`Space`) |
+| Drag box-select | `Ctrl+A`, `Ctrl+K` SearchOverlay, `[` / `]` zone cycling (`INF-FT-009`), Object List tree (`Tab` + `Enter`/`Space`), minimap `Shift+Click` (`ED-FT-008`) |
 | Drag zone resize handles | Numeric `gridX` / `gridY` / `gridWidth` / `gridHeight` inputs in Zone Properties |
 | Freehand connection rubber-band | `C` tool, Speed Panel **Connect From Here** spatial picker + `wf-sp-pick-search` off-screen zone selector |
-| Canvas pan (wheel / Space-drag / right-drag) | Object List / `Ctrl+K` auto-frame, Speed Panel **Fit**, numeric viewport controls |
+| Canvas pan (wheel / Space-drag / right-drag) | `[` / `]` zone cycling (`INF-FT-009`), minimap `Arrow` keys / `Enter`/`Space`, Object List / `Ctrl+K` auto-frame, Speed Panel **Fit**, numeric viewport controls |
 
 ## 4. Known Residual Gaps
 

@@ -49,13 +49,13 @@ The type authority. Defines every structure in a `WorldProject`:
 
 ## @world-forge/export-unreal
 
-Peer export lane that converts a `WorldProject` into an Unreal Engine 5 content pack tuned for 2.5D games. Emits `pack.json`, per-zone and per-district Primary Data Asset JSON, a grouped actor spawn manifest, level-streaming hints per connection, World Partition cell hints, and a structured fidelity report. The `world-forge-export-unreal` CLI wraps the pipeline with export flags (`--out`, `--tile-size-cm`, `--sign`, `--validate-only`, `--verbose`, `--warnings-only`) and standalone pack-inspection subcommands (`--summary`, `--verify`, and `--diff [--detailed]`).
+Peer export lane that converts a `WorldProject` into an Unreal Engine 5 content pack (`FormatVersion` `1.4.0`) tuned for 2.5D games. Emits `pack.json`, per-zone and per-district Primary Data Asset JSON, a grouped actor spawn manifest, HISM `InstancingHints` / `HismClusters` for repeated tiles and props, level-streaming hints per connection, World Partition cell hints, and a structured fidelity report. The `world-forge-export-unreal` CLI wraps the pipeline with export flags (`--out`, `--tile-size-cm`, `--sign`, `--watch`, `--validate-only`, `--verbose`, `--warnings-only`) and standalone pack-inspection subcommands (`--summary`, `--verify`, and `--diff [--detailed]`).
 
 **2.5D fields** — `Zone.elevation`, `elevationRange`, `parallaxLayers`, and `skylineRef` are preserved and converted into UE cm / Z-up coordinates.
 
 **Coordinate transform** — pure functions `pixelsToUnrealCm`, `elevationToZ`, `worldForgeToUnrealAxis`, `gridToUnrealAxis`. Default world scale is 1 tile = 100 cm. Y-down (World Forge) becomes Z-up (Unreal) with Y flipped.
 
-**Round-trip import** — `importFromUnreal` reconstructs a WorldProject from an Unreal pack; gameplay-only data (dialogues, progression, builds) is flagged as dropped in the fidelity report.
+**Round-trip import & migrations** — `migrateUnrealPack(pack, targetVersion)` migrates older v1.x packs up to `1.4.0` before `importFromUnreal()` reconstructs a `WorldProject`; gameplay-only data (dialogues, progression, builds) is flagged as dropped in the fidelity report.
 
 ## @world-forge/export-godot
 
@@ -63,7 +63,7 @@ Converts a `WorldProject` into a Godot 4 content pack with a single playable
 `.tscn` scene — per-zone `StaticBody2D` collision + `NavigationRegion2D`, a framed
 `Camera2D`, `TileMapLayer` tiles with wall collision, props, town structures,
 vertical strata (z-index banding), hazards as `Area2D` regions, and zone
-entry-gate metadata. Every node is a textureless, self-contained engine primitive,
+entry-gate metadata (`world-forge-export-godot` also supports `--watch` for live atomic rebuilds). Every node is a textureless, self-contained engine primitive,
 verified against the real Godot 4.7 engine via a headless dogfood smoke. See the
 [Godot Export Pipeline](/world-forge/handbook/export-godot/) page for the full scene structure.
 
@@ -71,7 +71,7 @@ verified against the real Godot 4.7 engine via a headless dogfood smoke. See the
 
 Bidirectional conversion between `WorldProject` and ai-rpg-engine's `ContentPack` format.
 
-**Export** — 9 converters transform WorldProject domains into engine types. `exportToEngine()` orchestrates validation, conversion, manifest generation, and warning collection. A CLI tool (`world-forge-export`) wraps the pipeline.
+**Export** — 9 converters transform WorldProject domains into engine types. `exportToEngine()` orchestrates validation, conversion, manifest generation, and warning collection. A CLI tool (`world-forge-export`, supporting `--watch` via `watchProjectExport`) wraps the pipeline.
 
 **Import** — 10 reverse converters reconstruct a WorldProject from exported JSON. `importProject()` auto-detects the format (`WorldProject`, `ExportResult`, `ContentPack`, or `ProjectBundle`) and orchestrates all converters. `inferMode()` recovers the authoring mode from connection kinds and grid area when importing pre-mode projects.
 
@@ -81,14 +81,16 @@ Bidirectional conversion between `WorldProject` and ai-rpg-engine's `ContentPack
 
 ## @world-forge/renderer-2d
 
-PixiJS-based 2D renderer with six sub-renderers:
+Intentionally maintained as a **lightweight, minimal 2D embeddable PixiJS v8 viewer** for external consumers (no 2.5D parity with the editor, per Director scope ruling). 2.5D parallax/skyline authoring, interactive editing, and minimap selection live in `@world-forge/editor` (which owns its own Canvas2D viewport), while engine compilation lives in the three peer exporters:
 
-- **WorldViewport** — Application wrapper with pan, zoom, grid overlay
-- **ZoneOverlayRenderer** — zone boundaries with district coloring, selection/hover
+- **WorldViewport** — PixiJS v8 Application wrapper with pan, zoom, grid overlay
+- **ZoneOverlayRenderer** — zone boundaries with district coloring, selection/hover, and optional 2.5D elevation cues
+- **ParallaxRenderer** — depth-sorted backdrop sprites behind `viewport.world`
 - **ConnectionRenderer** — lines between zones, arrows for one-way connections
 - **EntityRenderer** — role-based icons (NPC, enemy, merchant, boss)
 - **TileLayerRenderer** — z-ordered tile layers with tag-based coloring
 - **MinimapRenderer** — scaled overview with viewport indicator
+- **DiagnosticsOverlay** — developer HUD with renderer child counts and lifecycle state
 
 ## @world-forge/editor
 

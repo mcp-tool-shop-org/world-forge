@@ -25,6 +25,9 @@ The `@world-forge/export-unreal` package converts a `WorldProject` into a direct
 # Export a pack
 npx world-forge-export-unreal project.json --out ./my-pack
 
+# Watch project.json and rebuild atomically on save (UE-FT-009)
+npx world-forge-export-unreal project.json --out ./my-pack --watch
+
 # Override world scale (default: 100 cm per tile)
 npx world-forge-export-unreal project.json --out ./my-pack --tile-size-cm 150
 
@@ -62,7 +65,7 @@ npx world-forge-export-unreal --diff ./my-pack-v1 ./my-pack-v2 --detailed
 
 | Path | Content |
 |------|---------|
-| `pack.json` | `UnrealPackMeta` manifest (`Id`, `Name`, `Version`, `SourceProjectId`, `TileSizeCm`, `SourceTileSizePx`, `FormatVersion` `1.3.0`, optional `Signature`) |
+| `pack.json` | `UnrealPackMeta` manifest (`Id`, `Name`, `Version`, `SourceProjectId`, `TileSizeCm`, `SourceTileSizePx`, `FormatVersion` `1.4.0`, optional `Signature`) |
 | `zones/<id>.json` | One `UnrealZoneDataAsset` Primary Data Asset JSON per zone (`OriginCm`, `ExtentCm`, `ElevationCm`, sky/lighting, `CollisionChannel`, physics, `StratumId`/`ZBand`, `EntryGate`, `HazardRefs`) |
 | `districts/<id>.json` | One `UnrealDistrictDataAsset` JSON per district |
 | `actors/manifest.json` | `UnrealActorManifest` — entity placements grouped by zone with Blueprint class tags per role, plus `Incomplete` and `Dropped[]` |
@@ -70,8 +73,8 @@ npx world-forge-export-unreal --diff ./my-pack-v1 ./my-pack-v2 --detailed
 | `actors/parallax-manifest.json` | `UnrealParallaxManifest` — one `UnrealParallaxActor` per `ParallaxLayer` across all zones (`SuggestedScale`, `ParentZoneOriginCm`) |
 | `actors/transitions.json` | `UnrealTransitionEntity[]` — placed elevators, warps, cargo lifts, transporters, and stairwells |
 | `actors/strata.json` | `UnrealStrataManifest` — discrete vertical strata and cross-level stratum links |
-| `actors/tiles.json` | `UnrealTileManifest` — per-layer tile cells, walkable collision, and HISM instance hints |
-| `actors/props.json` | `UnrealPropManifest` — placed props with walkable collision |
+| `actors/tiles.json` | `UnrealTileManifest` — per-layer tile cells, walkable collision, `HismClusters: UnrealHismCluster[]` (`ZoneId`, `TileId`, `InstanceTransforms`, emitted at `HISM_TILE_THRESHOLD = 50`), and additive optional `InstancingHints` (`UE-FT-006`) |
+| `actors/props.json` | `UnrealPropManifest` — placed props with walkable collision and additive optional `InstancingHints` grouping repeated `PropId` placements per zone (`UE-FT-006`) |
 | `actors/hazards.json` | `UnrealHazardManifest` — typed `HazardDefinition` entries and zone-covering volume actors |
 | `connections.json` | `UnrealLevelStreamingHint[]` — `ZoneConnection` level-streaming hints |
 | `world-partition.json` | `UnrealWorldPartitionHint` — grid cell dimensions (`CellsX`, `CellsY`, `CellSizeCm`) |
@@ -86,27 +89,37 @@ Because `pack.json` and `actors/*.json` are written before concurrent `zones/*.j
 | Mode / Flag | Exit `0` | Exit `1` |
 |-------------|----------|----------|
 | `<project.json> [--out <dir>]` | Validation and all file writes succeeded (dropped entities/transitions emit `Warning:` diagnostics on `stderr` and set `Actors.Incomplete`, while still exiting `0`) | Unknown or leading flags, invalid `--tile-size-cm`, missing/unparseable `project.json`, `validateProject()` errors, or any file write failure |
+| `<project.json> --out <dir> --watch` | Initial export succeeded; watches parent directory (~120 ms debounce, atomic temp+rename staging), survives transient `ENOENT` / JSON / validation errors without pruning last-known-good files, and exits `0` on `SIGINT`/`SIGTERM` (allowed flags: `--out`, `--tile-size-cm`, `--sign`, `--verbose`, `--warnings-only`) | Combined with `--validate-only`, `--dry-run`, `--version`/`-v`/`-V`, `--summary`, `--verify`, `--diff`, or `--detailed`, or given a directory / exported `pack.json` instead of `<project.json>` |
 | `<project.json> --validate-only` | Structural validation and converter checks passed (prints advisory warnings to `stdout`, writes nothing) | Any schema validation error, invalid option, or unreadable/invalid `project.json` |
-| `--summary <dir>` | `pack.json` and pack directories were read and summarized | `<dir>` or `pack.json` is missing, unreadable, or invalid JSON |
-| `--verify <dir>` | `pack.json` is present, signed, and `verifyPackSignature(Meta)` matches (`Signature valid (sha256).`) | `<dir>` / `pack.json` is missing or unreadable, pack was exported without `--sign` (`pack is not signed`), or `Meta.Signature` digest mismatches (`pack signature is INVALID`). Note: `Signature` hashes `pack.json` `Meta` fields (including `FormatVersion`), not sibling `zones/*.json` or `actors/*.json` files |
+| `--summary <dir>` | `pack.json` and pack directories were read and summarized (includes `FormatStatus`, migration steps, and HISM batch counts) | `<dir>` or `pack.json` is missing, unreadable, or invalid JSON |
+| `--verify <dir>` | `pack.json` is present, passes `migrateUnrealPack()` / semver checks, is signed, and `verifyPackSignature(Meta)` matches (`Signature valid (sha256).`) | `<dir>` / `pack.json` is missing or unreadable, `FormatVersion` is malformed or an unsupported major version (e.g. `2.0.0`), pack was exported without `--sign` (`pack is not signed`), or `Meta.Signature` digest mismatches (`pack signature is INVALID`). Note: `Signature` hashes `pack.json` `Meta` fields (including `FormatVersion`), not sibling `zones/*.json` or `actors/*.json` files |
 | `--diff <prev> <new> [--detailed]` | Both packs were read and the structural diff was printed (exits `0` whether packs are identical or changed) | Missing/flag-like directory arguments or either pack's `pack.json` is missing or invalid JSON |
 
 ## Pack Format Version
 
-Every pack records its format version in `pack.Meta.FormatVersion`. The current format version is **`1.3.0`**.
+Every pack records its format version in `pack.Meta.FormatVersion`. The current format version is **`1.4.0`**.
 
 **Versioning rules:**
 - **Major bump** — a required field was added, an existing field's semantics changed, or a field was removed. Old loaders cannot read the new pack.
 - **Minor bump** — an optional field was added. Old loaders can read the new pack and will ignore the unknown field.
 - **Patch bump** — docs, formatting, or non-structural changes.
 
-**Import behavior** — `importFromUnreal(pack)` runs `migratePack` before the major-keyed dispatcher:
+**Import & migration behavior (`UE-FT-008`)** — `importFromUnreal(pack)` (as well as `summarizePack()`, `diffPacks()`, and `--verify`) runs `migrateUnrealPack(pack, targetVersion = UNREAL_PACK_FORMAT_VERSION)` before the major-keyed dispatcher (retaining `migratePack()` as a backward-compatible `Meta`-only wrapper):
+- **Null / malformed checks** — rejects non-object `pack` / `pack.Meta` and non-`N.N.N` `FormatVersion` strings with typed errors (`UNKNOWN_MAJOR`, `MALFORMED_VERSION`, `NO_PATH`).
 - **Unknown major** — hard error, names the version. The loader in your UE5 project should handle this error by refusing to load the pack and surfacing a message to the operator.
-- **Older minor** — the migration chain runs pure per-version steps to bring `Meta` up to the current version:
+- **Older minor** — pure, non-mutating migration steps bring older packs up to `1.4.0`:
   - `1.0.0 → 1.1.0` — additive optional SHA-256 `Signature` field on `Meta`
-  - `1.1.0 → 1.2.0` — additive `Strata`, `Tiles`, `Props`, `Hazards` pack arrays
-  - `1.2.0 → 1.3.0` — additive `Spawns[]` `PlayerStart` locations
-- **Newer minor** — the pack loads; a forward-compat warning lands in the fidelity report naming the version, so the UE5 loader can tell the operator "this pack is newer than your loader supports, some fields may be ignored."
+  - `1.1.0 → 1.2.0` — additive `Strata`, `Tiles`, `Props`, `Hazards` pack arrays (backfills empty manifests)
+  - `1.2.0 → 1.3.0` — additive `Spawns[]` `PlayerStart` locations (backfills `Spawns: []`)
+  - `1.3.0 → 1.4.0` — normalizes optional HISM `InstancingHints` on `Tiles` and `Props` without mutating input
+- **Newer minor** — the pack loads; a `forward-compat` warning lands in the migration/fidelity report naming the version, so the UE5 loader can tell the operator "this pack is newer than your loader supports, some fields may be ignored."
+
+## HISM Instancing (`UE-FT-006`)
+
+To avoid spawning individual static mesh actors for large tile surfaces or repeated interior props:
+
+- **Tile HISM clusters (`actors/tiles.json`):** `HISM_TILE_THRESHOLD = 50`. When a zone contains `>= 50` tiles, `convertTileLayers()` emits `UnrealHismCluster` entries (`{ ZoneId, TileId, InstanceTransforms }`) in `Tiles.HismClusters`, alongside additive optional `InstancingHints` (`{ BatchKey, ZoneId, AssetId, AssetKind, ImagePath / TilesetId, InstanceCount, InstanceTransforms }`).
+- **Prop HISM hints (`actors/props.json`):** `UnrealPropManifest` emits additive optional `InstancingHints` grouping repeated `PropId` placements per zone (when placement count meets threshold or when `UnrealExportOptions.hism` is enabled).
 
 ## Pack Signing
 
@@ -147,7 +160,7 @@ Your UE5 loader can call `verifyPackSignature` at load time and refuse the pack 
 
 The **loader plugin lives in your UE5 project, not in world-forge.** `star-freight-ue5` will be the first consumer. The expected contract:
 
-1. **Read `pack.json`** — parse `Meta`, check `FormatVersion` (`1.3.0`) against what the loader supports, and apply `TileSizeCm` / `SourceTileSizePx`.
+1. **Read `pack.json`** — parse `Meta`, check `FormatVersion` (`1.4.0`) against what the loader supports, and apply `TileSizeCm` / `SourceTileSizePx`.
 2. **Optional: verify signature** — if `Signature` is present (or required by build policy), run `verifyPackSignature(Meta)` and fail fast on mismatch.
 3. **Scan `zones/*.json` and `districts/*.json`** — load each `UnrealZoneDataAsset` and `UnrealDistrictDataAsset`, applying elevation, sky/lighting, `CollisionChannel`, physics overrides, `StratumId`/`ZBand`, `EntryGate`, and `HazardRefs`.
 4. **Read `actors/manifest.json` and `actors/spawns.json`** — spawn entity actors per role Blueprint tag and place `PlayerStart` transforms (`Spawns[]` in cm, Z-up, honoring `IsDefault`). If `Actors.Incomplete` is `true` or `Actors.Dropped[]` is non-empty, log which placements could not spawn.
@@ -184,6 +197,8 @@ Every export produces a `FidelityReport` with per-domain entries. Common reason 
 import {
   exportToUnreal,
   importFromUnreal,
+  migrateUnrealPack,
+  HISM_TILE_THRESHOLD,
   UNREAL_PACK_FORMAT_VERSION,
 } from '@world-forge/export-unreal';
 import { composeSignedMeta, verifyPackSignature } from '@world-forge/export-unreal/signing';
@@ -201,12 +216,15 @@ const signedMeta = composeSignedMeta(result.contentPack.Meta, { algorithm: 'sha2
 const signedPack = { ...result.contentPack, Meta: signedMeta };
 const sigCheck = verifyPackSignature(signedPack.Meta);
 
+// Migrate an older v1.x pack up to UNREAL_PACK_FORMAT_VERSION (1.4.0)
+const migrated = migrateUnrealPack(signedPack, UNREAL_PACK_FORMAT_VERSION);
+
 // Review on-disk packs (Node-only subpaths)
 console.log(await summarizePack('./my-pack'));
 console.log(await diffPacks('./my-pack-v1', './my-pack-v2'));
 
 // Import (synchronous; expects a parsed UnrealContentPack object)
-const imported = importFromUnreal(signedPack);
+const imported = importFromUnreal(migrated.pack);
 if (imported.success && imported.fidelity.entries.some((e) => e.reason === 'format-version-forward-compat')) {
   console.warn('Pack is newer than our loader.');
 }
