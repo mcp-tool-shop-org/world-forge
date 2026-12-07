@@ -332,6 +332,16 @@ function speakerBlockerToValidationError(b: AiRpgDialogueSpeakerBlocker): Valida
  */
 export function checkAiRpgExportReadiness(project: WorldProject): AiRpgReadinessCheck {
   const validation = validateProject(project);
+  if (!project || typeof project !== 'object' || Array.isArray(project)) {
+    return {
+      ready: false,
+      validationErrors: validation.errors,
+      encounterBlockers: [],
+      speakerBlockers: [],
+      blockerErrors: [],
+      encounterAdjustments: [],
+    };
+  }
   const encounterBlockers = listAiRpgEncounterBlockers(project);
   const speakerBlockers = listAiRpgDialogueSpeakerBlockers(project);
   const blockerErrors: ValidationError[] = [

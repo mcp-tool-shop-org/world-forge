@@ -43,9 +43,36 @@
  * @module import
  */
 
-import type { WorldProject, ZoneConnection, AuthoringMode, ValidationError } from '@world-forge/schema';
-import { validateProject, isValidMode, SCHEMA_VERSION, formatConditionSpec, validateSpawnCondition } from '@world-forge/schema';
-import type { LootTable, Landmark } from '@world-forge/schema';
+import type {
+  WorldProject,
+  ZoneConnection,
+  AuthoringMode,
+  ValidationError,
+  LootTable,
+  Landmark,
+  AssetEntry,
+  AssetPack,
+  EncounterAnchor,
+  FactionPresence,
+  PressureHotspot,
+  CraftingStation,
+  MarketNode,
+  HazardDefinition,
+  Stratum,
+  StratumLink,
+  TransitionEntity,
+  Building,
+  Hub,
+  Stronghold,
+} from '@world-forge/schema';
+import {
+  validateProject,
+  normalizeProjectShape,
+  isValidMode,
+  SCHEMA_VERSION,
+  formatConditionSpec,
+  validateSpawnCondition,
+} from '@world-forge/schema';
 import type { ContentPack, ExportResult, AssetBindingMap } from './export.js';
 import type { PackMetadata } from '@ai-rpg-engine/pack-registry';
 import type { FidelityEntry, FidelityReport } from './fidelity.js';
@@ -73,6 +100,8 @@ export interface ImportResult {
   warnings: string[];
   lossless: boolean;
   fidelityReport: FidelityReport;
+  isValid: boolean;
+  validationErrors: ValidationError[];
 }
 
 export interface ImportError {
@@ -98,18 +127,24 @@ export const REVERSE_DIFFICULTY: Record<string, string> = Object.fromEntries(
 
 /** Infer authoring mode from project content when mode is not set. */
 export function inferMode(project: WorldProject): AuthoringMode {
+  if (!isPlainObject(project)) return 'dungeon';
   // If mode is explicitly set and valid, use it
   if (project.mode && isValidMode(project.mode)) return project.mode;
 
-  const kinds = new Set(project.connections.map((c) => c.kind).filter(Boolean));
-  const area = project.map.gridWidth * project.map.gridHeight;
+  const connections = Array.isArray(project.connections) ? project.connections : [];
+  const kinds = new Set(connections.filter(isPlainObject).map((c) => c.kind).filter(Boolean));
+  const mapObj = isPlainObject(project.map) ? project.map : undefined;
+  const gridWidth = typeof mapObj?.gridWidth === 'number' && Number.isFinite(mapObj.gridWidth) ? mapObj.gridWidth : 40;
+  const gridHeight = typeof mapObj?.gridHeight === 'number' && Number.isFinite(mapObj.gridHeight) ? mapObj.gridHeight : 30;
+  const area = gridWidth * gridHeight;
 
   // Connection-kind heuristics
   if (kinds.has('channel') || kinds.has('route')) return 'ocean';
   if (kinds.has('warp') || kinds.has('docking')) return 'space';
 
   // Tag-based heuristics for wilderness
-  const allZoneTags = project.zones.flatMap((z) => z.tags ?? []);
+  const zones = Array.isArray(project.zones) ? project.zones : [];
+  const allZoneTags = zones.filter(isPlainObject).flatMap((z) => Array.isArray(z.tags) ? z.tags : []);
   if (kinds.has('trail') && (allZoneTags.includes('camp') || allZoneTags.includes('wild'))) return 'wilderness';
 
   // Size-based heuristics
@@ -122,6 +157,38 @@ export function inferMode(project: WorldProject): AuthoringMode {
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function filterPlainObjectEntries<T>(
+  raw: unknown,
+  field: string,
+  domain: FidelityEntry['domain'],
+  warnings: string[],
+  fidelity: FidelityEntry[],
+): T[] {
+  if (!Array.isArray(raw)) return [];
+  const out: T[] = [];
+  let droppedCount = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const entry = raw[i];
+    if (isPlainObject(entry)) {
+      out.push(entry as T);
+    } else {
+      droppedCount++;
+      fidelity.push({
+        level: 'dropped',
+        domain,
+        severity: 'warning',
+        fieldPath: `${field}[${i}]`,
+        message: `Malformed non-object entry at ${field}[${i}] (${entry === null ? 'null' : Array.isArray(entry) ? 'array' : typeof entry}) dropped on import.`,
+        reason: 'malformed-entry-dropped',
+      });
+    }
+  }
+  if (droppedCount > 0) {
+    warnings.push(`Dropped ${droppedCount} malformed non-object entr${droppedCount === 1 ? 'y' : 'ies'} from ${field}[].`);
+  }
+  return out;
 }
 
 /** Detect the format of parsed JSON data. */
@@ -172,16 +239,29 @@ export function importProject(data: unknown): ImportResult | ImportError {
     // A truncated project that passes detectImportFormat (map+zones+entityPlacements)
     // but fails validateProject is NOT a successful import, and lossless:true
     // was a lie when validation.errors is non-empty.
-    const project = data as WorldProject;
-    const validation = validateProject(project);
-    if (!validation.valid) {
+    try {
+      const project = data as WorldProject;
+      const validation = validateProject(project);
+      if (!validation.valid) {
+        return {
+          success: false,
+          message: `WorldProject failed schema validation (${validation.errors.length} error(s)).`,
+          errors: validation.errors,
+        };
+      }
       return {
-        success: false,
-        message: `WorldProject failed schema validation (${validation.errors.length} error(s)).`,
-        errors: validation.errors,
+        success: true,
+        project,
+        format: 'world-project',
+        warnings: [],
+        lossless: true,
+        fidelityReport: buildFidelityReport([]),
+        isValid: true,
+        validationErrors: [],
       };
+    } catch (err) {
+      return converterFailed(err);
     }
-    return { success: true, project, format: 'world-project', warnings: [], lossless: true, fidelityReport: buildFidelityReport([]) };
   }
 
   if (format === 'export-result') {
@@ -213,99 +293,142 @@ export function importFromExportResult(result: ExportResult, projectName?: strin
       errors: [{ path: 'import', message }],
     };
   }
-  const meta = isPlainObject(result.packMeta) ? (result.packMeta as PackMetadata) : undefined;
-  const manifest = isPlainObject(result.manifest) ? (result.manifest as ManifestLike) : undefined;
-  const imported = importFromContentPack(result.contentPack, projectName ?? meta?.name, meta, manifest);
-  if (!imported.success) return imported;
-  imported.format = 'export-result';
+  try {
+    const meta = isPlainObject(result.packMeta) ? (result.packMeta as PackMetadata) : undefined;
+    const manifest = isPlainObject(result.manifest) ? (result.manifest as ManifestLike) : undefined;
+    const metaName = typeof meta?.name === 'string' ? meta.name : undefined;
+    const imported = importFromContentPack(result.contentPack, projectName ?? metaName, meta, manifest);
+    if (!imported.success) return imported;
+    imported.format = 'export-result';
 
-  let fidelityChanged = false;
-  const reasonsToRemove = new Set<string>();
+    let fidelityChanged = false;
+    let projectMutatedAfterValidation = false;
+    const reasonsToRemove = new Set<string>();
 
-  // Recover mode from PackMetadata tags if present (e.g. "mode:ocean")
-  if (Array.isArray(meta?.tags)) {
-    const modeTag = meta.tags.find((t: string) => typeof t === 'string' && t.startsWith('mode:'));
-    if (modeTag) {
-      const modeValue = modeTag.slice(5); // strip "mode:"
-      if (isValidMode(modeValue)) {
-        imported.project.mode = modeValue;
-        reasonsToRemove.add('mode-inferred');
-        fidelityChanged = true;
+    // Recover mode from PackMetadata tags if present (e.g. "mode:ocean")
+    if (Array.isArray(meta?.tags)) {
+      const modeTag = meta.tags.find((t: unknown): t is string => typeof t === 'string' && t.startsWith('mode:'));
+      if (modeTag) {
+        const modeValue = modeTag.slice(5); // strip "mode:"
+        if (isValidMode(modeValue)) {
+          imported.project.mode = modeValue;
+          reasonsToRemove.add('mode-inferred');
+          fidelityChanged = true;
+          projectMutatedAfterValidation = true;
+        }
       }
     }
-  }
 
-  // Recover assets + bindings from ExportResult (not available in raw ContentPack)
-  if (Array.isArray(result.assets) && result.assets.length > 0) {
-    imported.project.assets = result.assets;
-    if (isPlainObject(result.assetBindings)) {
+    // Recover assets + bindings from ExportResult (not available in raw ContentPack)
+    if (Array.isArray(result.assets) && result.assets.length > 0) {
+      const validAssets = filterPlainObjectEntries<AssetEntry>(
+        result.assets,
+        'assets',
+        'assets',
+        imported.warnings,
+        imported.fidelityReport.entries,
+      );
+      imported.project.assets = validAssets;
+      if (isPlainObject(result.assetBindings)) {
+        applyAssetBindings(imported.project, result.assetBindings as AssetBindingMap);
+      }
+      reasonsToRemove.add('assets-dropped');
+      if (validAssets.length > 0) {
+        imported.fidelityReport.entries.push({
+          level: 'lossless', domain: 'assets', severity: 'info',
+          message: `${validAssets.length} asset(s) recovered from export result`,
+          reason: 'assets-recovered',
+        });
+      }
+      fidelityChanged = true;
+      projectMutatedAfterValidation = true;
+    } else if (isPlainObject(result.assetBindings)) {
       applyAssetBindings(imported.project, result.assetBindings as AssetBindingMap);
+      projectMutatedAfterValidation = true;
     }
-    reasonsToRemove.add('assets-dropped');
-    imported.fidelityReport.entries.push({
-      level: 'lossless', domain: 'assets', severity: 'info',
-      message: `${result.assets.length} asset(s) recovered from export result`,
-      reason: 'assets-recovered',
-    });
-    fidelityChanged = true;
-  }
 
-  // Recover asset packs from ExportResult
-  if (Array.isArray(result.assetPacks) && result.assetPacks.length > 0) {
-    imported.project.assetPacks = result.assetPacks;
-    reasonsToRemove.add('asset-packs-dropped');
-    imported.fidelityReport.entries.push({
-      level: 'lossless', domain: 'packs', severity: 'info',
-      message: `${result.assetPacks.length} asset pack(s) recovered from export result`,
-      reason: 'asset-packs-recovered',
-    });
-    fidelityChanged = true;
-  }
+    // Recover asset packs from ExportResult
+    if (Array.isArray(result.assetPacks) && result.assetPacks.length > 0) {
+      const validPacks = filterPlainObjectEntries<AssetPack>(
+        result.assetPacks,
+        'assetPacks',
+        'packs',
+        imported.warnings,
+        imported.fidelityReport.entries,
+      );
+      imported.project.assetPacks = validPacks;
+      reasonsToRemove.add('asset-packs-dropped');
+      if (validPacks.length > 0) {
+        imported.fidelityReport.entries.push({
+          level: 'lossless', domain: 'packs', severity: 'info',
+          message: `${validPacks.length} asset pack(s) recovered from export result`,
+          reason: 'asset-packs-recovered',
+        });
+      }
+      fidelityChanged = true;
+      projectMutatedAfterValidation = true;
+    }
 
-  if (fidelityChanged) {
-    const entries = imported.fidelityReport.entries.filter((e) => !reasonsToRemove.has(e.reason));
-    imported.fidelityReport = buildFidelityReport(entries);
-    imported.lossless =
-      imported.fidelityReport.summary.approximated === 0 &&
-      imported.fidelityReport.summary.dropped === 0;
-  }
+    if (fidelityChanged) {
+      const entries = imported.fidelityReport.entries.filter((e) => !reasonsToRemove.has(e.reason));
+      imported.fidelityReport = buildFidelityReport(entries);
+      imported.lossless =
+        imported.fidelityReport.summary.approximated === 0 &&
+        imported.fidelityReport.summary.dropped === 0;
+    }
 
-  return imported;
+    if (projectMutatedAfterValidation) {
+      const normalized = normalizeProjectShape(imported.project) ?? imported.project;
+      imported.project = normalized;
+      const revalidation = validateProject(imported.project);
+      imported.isValid = revalidation.valid;
+      imported.validationErrors = revalidation.errors;
+      const nonValidationWarnings = imported.warnings.filter((w) => !w.startsWith('Validation: '));
+      const validationWarnings = revalidation.valid
+        ? []
+        : revalidation.errors.map((err) => `Validation: ${err.path} — ${err.message}`);
+      imported.warnings = [...nonValidationWarnings, ...validationWarnings];
+    }
+
+    return imported;
+  } catch (err) {
+    return converterFailed(err);
+  }
 }
 
 /** Apply asset bindings from an ExportResult back onto a WorldProject. */
 function applyAssetBindings(project: WorldProject, bindings: AssetBindingMap): void {
-  if (bindings.zones) {
+  if (isPlainObject(bindings.zones)) {
     for (const z of project.zones) {
-      const b = bindings.zones[z.id];
-      if (b) {
-        if (b.backgroundId) z.backgroundId = b.backgroundId;
-        if (b.tilesetId) z.tilesetId = b.tilesetId;
+      const b = safeLookup(bindings.zones, z.id);
+      if (isPlainObject(b)) {
+        if (typeof b.backgroundId === 'string' && b.backgroundId.length > 0) z.backgroundId = b.backgroundId;
+        if (typeof b.tilesetId === 'string' && b.tilesetId.length > 0) z.tilesetId = b.tilesetId;
       }
     }
   }
-  if (bindings.entities) {
+  if (isPlainObject(bindings.entities)) {
     for (const e of project.entityPlacements) {
-      const b = bindings.entities[e.entityId];
-      if (b) {
-        if (b.portraitId) e.portraitId = b.portraitId;
-        if (b.spriteId) e.spriteId = b.spriteId;
+      const b = safeLookup(bindings.entities, e.entityId);
+      if (isPlainObject(b)) {
+        if (typeof b.portraitId === 'string' && b.portraitId.length > 0) e.portraitId = b.portraitId;
+        if (typeof b.spriteId === 'string' && b.spriteId.length > 0) e.spriteId = b.spriteId;
       }
     }
   }
-  if (bindings.items) {
+  if (isPlainObject(bindings.items)) {
     for (const i of project.itemPlacements) {
-      const b = bindings.items[i.itemId];
-      if (b) {
-        if (b.iconId) i.iconId = b.iconId;
+      const b = safeLookup(bindings.items, i.itemId);
+      if (isPlainObject(b)) {
+        if (typeof b.iconId === 'string' && b.iconId.length > 0) i.iconId = b.iconId;
       }
     }
   }
-  if (bindings.landmarks) {
+  if (isPlainObject(bindings.landmarks)) {
     for (const l of project.landmarks) {
-      const b = bindings.landmarks[l.id];
-      if (b) {
-        if (b.iconId) l.iconId = b.iconId;
+      const b = safeLookup(bindings.landmarks, l.id);
+      if (isPlainObject(b)) {
+        if (typeof b.iconId === 'string' && b.iconId.length > 0) l.iconId = b.iconId;
       }
     }
   }
@@ -313,7 +436,8 @@ function applyAssetBindings(project: WorldProject, bindings: AssetBindingMap): v
 
 type ManifestLike = { engineVersion?: string; modules?: string[] };
 
-function parseSemverTriple(version: string): [number, number, number] | null {
+function parseSemverTriple(version: unknown): [number, number, number] | null {
+  if (typeof version !== 'string') return null;
   const m = /^(\d+)\.(\d+)\.(\d+)/.exec(version.trim());
   if (!m) return null;
   return [Number(m[1]), Number(m[2]), Number(m[3])];
@@ -327,10 +451,11 @@ function cmpTriple(a: [number, number, number], b: [number, number, number]): nu
 }
 
 function classifyAgainstCurrent(
-  version: string | undefined,
+  version: unknown,
   current: string,
 ): 'ok' | 'missing' | 'behind' | 'ahead' | 'unknown' {
   if (version === undefined || version === '') return 'missing';
+  if (typeof version !== 'string') return 'unknown';
   if (version === current) return 'ok';
   const v = parseSemverTriple(version);
   const c = parseSemverTriple(current);
@@ -341,10 +466,11 @@ function classifyAgainstCurrent(
 }
 
 function classifyAgainstRange(
-  version: string | undefined,
+  version: unknown,
   range: string,
 ): 'ok' | 'missing' | 'behind' | 'ahead' | 'unknown' {
   if (version === undefined || version === '') return 'missing';
+  if (typeof version !== 'string') return 'unknown';
   if (version === range) return 'ok';
   const v = parseSemverTriple(version);
   if (!v) return 'unknown';
@@ -368,15 +494,17 @@ function collectProvenanceNotes(
   const warnings: string[] = [];
   const fidelity: FidelityEntry[] = [];
 
-  const schemaClass = classifyAgainstCurrent(pack.schemaVersion, SCHEMA_VERSION);
+  const rawSchemaVersion = (pack as { schemaVersion?: unknown }).schemaVersion;
+  const schemaClass = classifyAgainstCurrent(rawSchemaVersion, SCHEMA_VERSION);
   if (schemaClass !== 'ok') {
+    const schemaLabel = typeof rawSchemaVersion === 'string' ? rawSchemaVersion : String(rawSchemaVersion);
     const msg = schemaClass === 'missing'
       ? `ContentPack.schemaVersion is missing — importer cannot pick a migration path (current schema is ${SCHEMA_VERSION}).`
       : schemaClass === 'behind'
-        ? `ContentPack.schemaVersion '${pack.schemaVersion}' is behind the current schema ${SCHEMA_VERSION}.`
+        ? `ContentPack.schemaVersion '${schemaLabel}' is behind the current schema ${SCHEMA_VERSION}.`
         : schemaClass === 'ahead'
-          ? `ContentPack.schemaVersion '${pack.schemaVersion}' is unknown-ahead of the current schema ${SCHEMA_VERSION}.`
-          : `ContentPack.schemaVersion '${pack.schemaVersion}' is not a recognised semver (current schema is ${SCHEMA_VERSION}).`;
+          ? `ContentPack.schemaVersion '${schemaLabel}' is unknown-ahead of the current schema ${SCHEMA_VERSION}.`
+          : `ContentPack.schemaVersion '${schemaLabel}' is not a recognised semver (current schema is ${SCHEMA_VERSION}).`;
     warnings.push(msg);
     fidelity.push({
       level: 'approximated', domain: 'world', severity: 'warning',
@@ -389,10 +517,12 @@ function collectProvenanceNotes(
   // engineVersion lives on the manifest (and packMeta). A raw ContentPack
   // has no such field — don't invent a miss when the caller didn't pass one.
   if (manifest !== undefined || meta !== undefined) {
-    const engineVersion = manifest?.engineVersion ?? meta?.engineVersion;
-    const engineClass = classifyAgainstRange(engineVersion, ENGINE_VERSION_RANGE);
+    const rawEngineVersion = (manifest as { engineVersion?: unknown } | undefined)?.engineVersion !== undefined
+      ? (manifest as { engineVersion?: unknown }).engineVersion
+      : (meta as { engineVersion?: unknown } | undefined)?.engineVersion;
+    const engineClass = classifyAgainstRange(rawEngineVersion, ENGINE_VERSION_RANGE);
     if (engineClass !== 'ok') {
-      const labelled = engineVersion === undefined || engineVersion === '' ? '(missing)' : `'${engineVersion}'`;
+      const labelled = rawEngineVersion === undefined || rawEngineVersion === '' ? '(missing)' : `'${String(rawEngineVersion)}'`;
       const msg = engineClass === 'missing'
         ? `engineVersion is missing — importer expected a version in ${ENGINE_VERSION_RANGE}.`
         : engineClass === 'behind'
@@ -412,7 +542,7 @@ function collectProvenanceNotes(
 
   const modules = Array.isArray(manifest?.modules) ? manifest.modules : [];
   for (const id of modules) {
-    if (!Object.hasOwn(RETIRED_PHANTOM_MODULES, id)) continue;
+    if (typeof id !== 'string' || !Object.hasOwn(RETIRED_PHANTOM_MODULES, id)) continue;
     const replacement = RETIRED_PHANTOM_MODULES[id];
     const msg = replacement
       ? `Retired module '${id}' is remapped to '${replacement}' (the engine no longer registers '${id}').`
@@ -454,38 +584,26 @@ export function importFromContentPack(
     };
   }
 
+  const safeMeta = isPlainObject(meta) ? meta : undefined;
+  const safeManifest = isPlainObject(manifest) ? manifest : undefined;
+
   const allFidelity: FidelityEntry[] = [];
+  const passthroughWarnings: string[] = [];
 
-  let zones: ReturnType<typeof importZones>['zones'];
-  let districts: ReturnType<typeof importDistricts>['districts'];
-  let entityPlacements: ReturnType<typeof importEntities>['placements'];
-  let itemPlacements: ReturnType<typeof importItems>['placements'];
-  let dialogues: ReturnType<typeof importDialogues>['dialogues'];
-  let playerTemplate: ReturnType<typeof importPlayerTemplate>['template'];
-  let buildCatalog: ReturnType<typeof importBuildCatalog>['catalog'];
-  let progressionTrees: ReturnType<typeof importProgressionTrees>['trees'];
-  let landmarks: Landmark[];
-  let lootTables: LootTable[];
-  let engineEntities: ContentPack['entities'] = [];
-  let engineItems: ContentPack['items'] = [];
-  let entityWarnings: string[] = [];
-  let itemWarnings: string[] = [];
-  let entityFidelity: FidelityEntry[] = [];
-  let itemFidelity: FidelityEntry[] = [];
-
-  // F-1d5f2ce5 / F-9651beae: wrap all pack dereferences and converters in try/catch
-  // so malformed untrusted JSON becomes ImportError rather than an uncaught TypeError.
+  // F-1d5f2ce5 / F-9651beae / F-fed6e79f: wrap the entire importFromContentPack
+  // body in try/catch so malformed untrusted JSON becomes ImportError rather than
+  // an uncaught TypeError.
   try {
-    engineEntities = Array.isArray(pack.entities) ? pack.entities : [];
-    engineItems = Array.isArray(pack.items) ? pack.items : [];
+    const engineEntities = Array.isArray(pack.entities) ? pack.entities : [];
+    const engineItems = Array.isArray(pack.items) ? pack.items : [];
 
     // 1. Import each domain (destructure fidelity from each converter).
     // F-1d5f2ce5: districts/items get the same `?? []` dialogues/progressionTrees
     // already had — detectImportFormat admits a pack on entities+zones alone.
     const zoneResult = importZones(Array.isArray(pack.zones) ? pack.zones : []);
-    zones = zoneResult.zones;
+    const zones = zoneResult.zones;
     const districtResult = importDistricts(Array.isArray(pack.districts) ? pack.districts : []);
-    districts = districtResult.districts;
+    const districts = districtResult.districts;
     // F-5a257bc8 (swarm wave-2, headline fix): pack.placements is threaded
     // through so importEntities can restore each entity's REAL authored zoneId
     // (and spawnCondition) instead of always falling back to round-robin. See
@@ -495,28 +613,28 @@ export function importFromContentPack(
       zones.map((z) => z.id),
       Array.isArray(pack.placements) ? pack.placements : undefined,
     );
-    entityPlacements = entityResult.placements;
-    entityWarnings = entityResult.warnings;
-    entityFidelity = entityResult.fidelity;
+    const entityPlacements = entityResult.placements;
+    const entityWarnings = entityResult.warnings;
+    const entityFidelity = entityResult.fidelity;
     const itemResult = importItems(
       engineItems,
       zones.map((z) => z.id),
       Array.isArray(pack.itemPlacements) ? pack.itemPlacements : undefined,
     );
-    itemPlacements = itemResult.placements;
-    itemWarnings = itemResult.warnings;
-    itemFidelity = itemResult.fidelity;
+    const itemPlacements = itemResult.placements;
+    const itemWarnings = itemResult.warnings;
+    const itemFidelity = itemResult.fidelity;
     const dialogueResult = importDialogues(Array.isArray(pack.dialogues) ? pack.dialogues : []);
-    dialogues = dialogueResult.dialogues;
+    const dialogues = dialogueResult.dialogues;
     const playerResult = importPlayerTemplate(pack.playerTemplate);
-    playerTemplate = playerResult.template;
+    const playerTemplate = playerResult.template;
     const buildResult = importBuildCatalog(pack.buildCatalog);
-    buildCatalog = buildResult.catalog;
+    const buildCatalog = buildResult.catalog;
     const treeResult = importProgressionTrees(Array.isArray(pack.progressionTrees) ? pack.progressionTrees : []);
-    progressionTrees = treeResult.trees;
-    landmarks = landmarksFromPack(pack);
+    const progressionTrees = treeResult.trees;
+    const landmarks = landmarksFromPack(pack, passthroughWarnings, allFidelity);
     const lootResult = lootTablesFromPack(pack.lootTables);
-    lootTables = lootResult.lootTables;
+    const lootTables = lootResult.lootTables;
 
     // Collect all domain fidelity entries
     allFidelity.push(
@@ -524,258 +642,267 @@ export function importFromContentPack(
       ...dialogueResult.fidelity, ...playerResult.fidelity, ...buildResult.fidelity, ...treeResult.fidelity,
       ...lootResult.fidelity,
     );
+
+    // 2. Cross-reference districts → zones: set parentDistrictId
+    for (const d of districts) {
+      for (const zid of d.zoneIds) {
+        const zone = zones.find((z) => z.id === zid);
+        if (zone) zone.parentDistrictId = d.id;
+      }
+    }
+
+    // 3. Restore typed connections from the pack channel (F-2d93b8d0). Legacy
+    // packs without connections[] still reconstruct unlabeled bidirectional
+    // pairs from zone.neighbors.
+    const connResult = importConnections(pack.connections);
+    allFidelity.push(...connResult.fidelity);
+    const connections: ZoneConnection[] = connResult.connections;
+    if (!connResult.fromPack) {
+      const seen = new Set<string>();
+      for (const zone of zones) {
+        for (const nid of zone.neighbors) {
+          const key = [zone.id, nid].sort().join('|');
+          if (!seen.has(key)) {
+            seen.add(key);
+            connections.push({ fromZoneId: zone.id, toZoneId: nid, bidirectional: true });
+          }
+        }
+      }
+      if (connections.length > 0) {
+        allFidelity.push({
+          level: 'lossless', domain: 'world', severity: 'info',
+          message: `${connections.length} connection(s) reconstructed from zone neighbor data`,
+          reason: 'connections-reconstructed',
+        });
+      }
+    }
+
+    // 4. Compute map dimensions from auto-layout bounds (40×30 minimum floor)
+    let maxX = 0, maxY = 0;
+    for (const z of zones) {
+      maxX = Math.max(maxX, z.gridX + z.gridWidth + 4);
+      maxY = Math.max(maxY, z.gridY + z.gridHeight + 4);
+    }
+    maxX = Math.max(maxX, 40);
+    maxY = Math.max(maxY, 30);
+
+    // 5. Restore spawn points from the pack channel (F-0e432e10). Legacy packs
+    // without spawnPoints[] still synthesize a single imported-spawn on zones[0].
+    const spawnResult = importSpawnPoints(pack.spawnPoints);
+    allFidelity.push(...spawnResult.fidelity);
+    let spawnPoints = spawnResult.spawnPoints;
+    if (!spawnResult.fromPack) {
+      if (zones.length === 0) {
+        allFidelity.push({
+          level: 'dropped', domain: 'zones', severity: 'warning',
+          message: 'No zones found — cannot create spawn point. The imported world will have no navigable areas.',
+          reason: 'no-zones-no-spawn',
+        });
+      }
+      const spawnZone = zones[0];
+      const spawnPointId = (playerTemplate?.spawnPointId && playerTemplate.spawnPointId !== '') ? playerTemplate.spawnPointId : 'imported-spawn';
+      spawnPoints = spawnZone ? [{
+        id: spawnPointId,
+        zoneId: spawnZone.id,
+        gridX: spawnZone.gridX + 1,
+        gridY: spawnZone.gridY + 1,
+        isDefault: true,
+      }] : [];
+    }
+
+    // Update player template spawnPointId if it was created fresh (check empty string too)
+    if (playerTemplate && (!playerTemplate.spawnPointId || playerTemplate.spawnPointId === '') && spawnPoints.length > 0) {
+      playerTemplate.spawnPointId = spawnPoints[0].id;
+    }
+
+    // 6. Recover metadata from PackMetadata if available
+    // EB-015 / F-fed6e79f: Guard Array.isArray on meta.genres and meta.tones so
+    // non-array strings do not character-index or throw TypeError on .map().
+    // F-d0f3a1ed: reverse maps go through safeLookup so a prototype-name key
+    // ('__proto__' / 'constructor' / 'toString') misses instead of resolving to
+    // Object.prototype / Object / Function.
+    const rawGenre = Array.isArray(safeMeta?.genres) ? safeMeta.genres[0] : undefined;
+    const authoredGenre = typeof rawGenre === 'string' && rawGenre.length > 0 ? rawGenre : undefined;
+    const genre = authoredGenre
+      ? (safeLookup(REVERSE_GENRE, authoredGenre) ?? authoredGenre)
+      : 'fantasy';
+    const rawTones = Array.isArray(safeMeta?.tones)
+      ? safeMeta.tones.filter((t) => t !== null && t !== undefined).map(String).filter((t) => t.length > 0)
+      : [];
+    const tones = rawTones.length > 0 ? rawTones : ['atmospheric'];
+    const authoredDifficulty = typeof safeMeta?.difficulty === 'string' && safeMeta.difficulty.length > 0
+      ? safeMeta.difficulty
+      : undefined;
+    const difficulty = authoredDifficulty
+      ? (safeLookup(REVERSE_DIFFICULTY, authoredDifficulty) ?? 'intermediate')
+      : 'intermediate';
+    const narratorTone = typeof safeMeta?.narratorTone === 'string' ? safeMeta.narratorTone : '';
+    const resolvedName = typeof projectName === 'string' ? projectName : 'Imported World';
+    const resolvedDescription = typeof safeMeta?.description === 'string'
+      ? safeMeta.description
+      : 'Imported from engine content pack.';
+
+    // 7. Build the WorldProject (filtering non-plain-object items from raw pass-through arrays)
+    const rawProject: WorldProject = {
+      id: `imported-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: resolvedName,
+      description: resolvedDescription,
+      version: '0.1.0',
+      genre,
+      tones,
+      difficulty,
+      narratorTone,
+
+      map: { id: 'map-1', name: resolvedName, description: '', gridWidth: maxX, gridHeight: maxY, tileSize: 32 },
+      zones,
+      connections,
+      districts,
+      landmarks,
+
+      factionPresences: filterPlainObjectEntries<FactionPresence>(pack.factionPresences, 'factionPresences', 'world', passthroughWarnings, allFidelity),
+      pressureHotspots: filterPlainObjectEntries<PressureHotspot>(pack.pressureHotspots, 'pressureHotspots', 'world', passthroughWarnings, allFidelity),
+      dialogues,
+
+      playerTemplate,
+      buildCatalog,
+      progressionTrees,
+
+      entityPlacements,
+      itemPlacements,
+      encounterAnchors: filterPlainObjectEntries<EncounterAnchor>(pack.encounterAnchors, 'encounterAnchors', 'world', passthroughWarnings, allFidelity),
+      spawnPoints,
+      craftingStations: filterPlainObjectEntries<CraftingStation>(pack.craftingStations, 'craftingStations', 'world', passthroughWarnings, allFidelity),
+      marketNodes: filterPlainObjectEntries<MarketNode>(pack.marketNodes, 'marketNodes', 'world', passthroughWarnings, allFidelity),
+      hazardDefinitions: filterPlainObjectEntries<HazardDefinition>(pack.hazardDefinitions, 'hazardDefinitions', 'world', passthroughWarnings, allFidelity),
+      lootTables,
+      strata: filterPlainObjectEntries<Stratum>(pack.strata, 'strata', 'world', passthroughWarnings, allFidelity),
+      stratumLinks: filterPlainObjectEntries<StratumLink>(pack.stratumLinks, 'stratumLinks', 'world', passthroughWarnings, allFidelity),
+      transitions: filterPlainObjectEntries<TransitionEntity>(pack.transitions, 'transitions', 'world', passthroughWarnings, allFidelity),
+      buildings: filterPlainObjectEntries<Building>(pack.buildings, 'buildings', 'world', passthroughWarnings, allFidelity),
+      hubs: filterPlainObjectEntries<Hub>(pack.hubs, 'hubs', 'world', passthroughWarnings, allFidelity),
+      strongholds: filterPlainObjectEntries<Stronghold>(pack.strongholds, 'strongholds', 'world', passthroughWarnings, allFidelity),
+
+      tilesets: [],
+      tileLayers: [],
+      props: [],
+      propPlacements: [],
+      ambientLayers: [],
+      assets: [],
+      assetPacks: [],
+    };
+
+    // 7b. Infer and apply mode if not set
+    if (!rawProject.mode) {
+      const inferred = inferMode(rawProject);
+      rawProject.mode = inferred;
+      allFidelity.push({
+        level: 'approximated', domain: 'world', severity: 'info',
+        message: `Authoring mode inferred as '${inferred}' from project content`,
+        reason: 'mode-inferred',
+      });
+    }
+
+    // 8. Add structural fidelity entries
+    allFidelity.push({
+      level: 'dropped', domain: 'world', severity: 'warning',
+      message: 'Visual layers not imported (tilesets, props, ambient)',
+      reason: 'visual-layers-dropped',
+    });
+    allFidelity.push({
+      level: 'dropped', domain: 'assets', severity: 'warning',
+      message: 'Asset manifest not available in ContentPack format',
+      reason: 'assets-dropped',
+    });
+    allFidelity.push({
+      level: 'dropped', domain: 'packs', severity: 'warning',
+      message: 'Asset packs not available in ContentPack format',
+      reason: 'asset-packs-dropped',
+    });
+
+    // F-64b9e73d: consult schemaVersion / engineVersion / retired modules instead
+    // of stamping the pack with the same mapping regardless of provenance.
+    const provenance = collectProvenanceNotes(pack, safeMeta, safeManifest);
+    allFidelity.push(...provenance.fidelity);
+
+    // 9. Build fidelity report
+    const fidelityReport = buildFidelityReport(allFidelity);
+
+    // 10. Derive backwards-compatible warnings from fidelity + entity/item warnings
+    const warnings: string[] = [...entityWarnings, ...itemWarnings, ...passthroughWarnings, ...provenance.warnings];
+    if (zones.length > 0) warnings.push('Zone grid positions auto-generated (original layout unknown)');
+    const roundRobinFallbackCount = entityFidelity.filter(
+      (f) => f.domain === 'entities' && f.reason === 'zone-placement-round-robin',
+    ).length;
+    if (roundRobinFallbackCount > 0) {
+      warnings.push(
+        roundRobinFallbackCount === engineEntities.length
+          ? 'Entity zone placements reconstructed (original zones unknown) — this pack has no placements[] data.'
+          : `Entity zone placements reconstructed for ${roundRobinFallbackCount} of ${engineEntities.length} entities (original zone unknown for these; the rest were restored from the pack's placements[] data).`,
+      );
+    }
+    const itemFallbackCount = itemFidelity.filter(
+      (f) => f.domain === 'items' && f.reason === 'zone-placement-first-zone',
+    ).length;
+    if (itemFallbackCount > 0) {
+      warnings.push(
+        itemFallbackCount === engineItems.length
+          ? 'Item zone placements reconstructed (original zones unknown) — this pack has no itemPlacements[] data.'
+          : `Item zone placements reconstructed for ${itemFallbackCount} of ${engineItems.length} items (original zone unknown for these; the rest were restored from the pack's itemPlacements[] data).`,
+      );
+    }
+    warnings.push('Visual layers not imported (tilesets, props, ambient)');
+
+    // 11. Normalize structural shape, validate, and surface any remaining issues
+    const project = normalizeProjectShape(rawProject) ?? rawProject;
+    const validation = validateProject(project);
+    if (!validation.valid) {
+      for (const err of validation.errors) {
+        warnings.push(`Validation: ${err.path} — ${err.message}`);
+      }
+    }
+
+    const lossless = fidelityReport.summary.approximated === 0 && fidelityReport.summary.dropped === 0;
+
+    return {
+      success: true,
+      project,
+      format: 'content-pack',
+      warnings,
+      lossless,
+      fidelityReport,
+      isValid: validation.valid,
+      validationErrors: validation.errors,
+    };
   } catch (err) {
     return converterFailed(err);
   }
-
-  // 2. Cross-reference districts → zones: set parentDistrictId
-  for (const d of districts) {
-    for (const zid of d.zoneIds) {
-      const zone = zones.find((z) => z.id === zid);
-      if (zone) zone.parentDistrictId = d.id;
-    }
-  }
-
-  // 3. Restore typed connections from the pack channel (F-2d93b8d0). Legacy
-  // packs without connections[] still reconstruct unlabeled bidirectional
-  // pairs from zone.neighbors.
-  const connResult = importConnections(pack.connections);
-  allFidelity.push(...connResult.fidelity);
-  let connections: ZoneConnection[] = connResult.connections;
-  if (!connResult.fromPack) {
-    const seen = new Set<string>();
-    for (const zone of zones) {
-      for (const nid of zone.neighbors) {
-        const key = [zone.id, nid].sort().join('|');
-        if (!seen.has(key)) {
-          seen.add(key);
-          connections.push({ fromZoneId: zone.id, toZoneId: nid, bidirectional: true });
-        }
-      }
-    }
-    if (connections.length > 0) {
-      allFidelity.push({
-        level: 'lossless', domain: 'world', severity: 'info',
-        message: `${connections.length} connection(s) reconstructed from zone neighbor data`,
-        reason: 'connections-reconstructed',
-      });
-    }
-  }
-
-  // 4. Compute map dimensions from auto-layout bounds (40×30 minimum floor)
-  let maxX = 0, maxY = 0;
-  for (const z of zones) {
-    maxX = Math.max(maxX, z.gridX + z.gridWidth + 4);
-    maxY = Math.max(maxY, z.gridY + z.gridHeight + 4);
-  }
-  maxX = Math.max(maxX, 40);
-  maxY = Math.max(maxY, 30);
-
-  // 5. Restore spawn points from the pack channel (F-0e432e10). Legacy packs
-  // without spawnPoints[] still synthesize a single imported-spawn on zones[0].
-  const spawnResult = importSpawnPoints(pack.spawnPoints);
-  allFidelity.push(...spawnResult.fidelity);
-  let spawnPoints = spawnResult.spawnPoints;
-  if (!spawnResult.fromPack) {
-    if (zones.length === 0) {
-      allFidelity.push({
-        level: 'dropped', domain: 'zones', severity: 'warning',
-        message: 'No zones found — cannot create spawn point. The imported world will have no navigable areas.',
-        reason: 'no-zones-no-spawn',
-      });
-    }
-    const spawnZone = zones[0];
-    const spawnPointId = (playerTemplate?.spawnPointId && playerTemplate.spawnPointId !== '') ? playerTemplate.spawnPointId : 'imported-spawn';
-    spawnPoints = spawnZone ? [{
-      id: spawnPointId,
-      zoneId: spawnZone.id,
-      gridX: spawnZone.gridX + 1,
-      gridY: spawnZone.gridY + 1,
-      isDefault: true,
-    }] : [];
-  }
-
-  // Update player template spawnPointId if it was created fresh (check empty string too)
-  if (playerTemplate && (!playerTemplate.spawnPointId || playerTemplate.spawnPointId === '') && spawnPoints.length > 0) {
-    playerTemplate.spawnPointId = spawnPoints[0].id;
-  }
-
-  // 6. Recover metadata from PackMetadata if available
-  // EB-015: Null-coalescing for meta.genres and meta.tones before .map()
-  // F-d0f3a1ed: reverse maps go through safeLookup so a prototype-name key
-  // ('__proto__' / 'constructor' / 'toString') misses instead of resolving to
-  // Object.prototype / Object / Function.
-  const authoredGenre = meta?.genres?.[0];
-  const genre = authoredGenre
-    ? (safeLookup(REVERSE_GENRE, authoredGenre) ?? authoredGenre)
-    : 'fantasy';
-  const tones = (meta?.tones ?? []).length > 0 ? (meta?.tones ?? []).map(String) : ['atmospheric'];
-  const authoredDifficulty = meta?.difficulty;
-  const difficulty = authoredDifficulty
-    ? (safeLookup(REVERSE_DIFFICULTY, authoredDifficulty) ?? 'intermediate')
-    : 'intermediate';
-  const narratorTone = meta?.narratorTone ?? '';
-
-  // 7. Build the WorldProject
-  const project: WorldProject = {
-    id: `imported-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    name: projectName ?? 'Imported World',
-    description: meta?.description ?? 'Imported from engine content pack.',
-    version: '0.1.0',
-    genre,
-    tones,
-    difficulty,
-    narratorTone,
-
-    map: { id: 'map-1', name: projectName ?? 'Imported World', description: '', gridWidth: maxX, gridHeight: maxY, tileSize: 32 },
-    zones,
-    connections,
-    districts,
-    landmarks,
-
-    factionPresences: Array.isArray(pack.factionPresences) ? pack.factionPresences : [],
-    pressureHotspots: Array.isArray(pack.pressureHotspots) ? pack.pressureHotspots : [],
-    dialogues,
-
-    playerTemplate,
-    buildCatalog,
-    progressionTrees,
-
-    entityPlacements,
-    itemPlacements,
-    encounterAnchors: Array.isArray(pack.encounterAnchors) ? pack.encounterAnchors : [],
-    spawnPoints,
-    // F-f216da1a (swarm wave-4): these used to be hardcoded to `[]` even
-    // though the export side now actually carries this content on
-    // `ContentPack.craftingStations` / `.marketNodes` (raw pass-through —
-    // see export.ts's ContentPack doc comment) — a round trip erased both
-    // in this direction regardless of what the pack held. `?? []` guards a
-    // hand-authored/older ContentPack that omits the keys entirely, the same
-    // defensive style already used for `pack.dialogues ?? []` /
-    // `pack.encounterAnchors ?? []` / `pack.progressionTrees ?? []` above —
-    // `ContentPack` is a type annotation on the input, not a runtime
-    // guarantee, so this boundary treats it as untrusted parsed JSON.
-    craftingStations: Array.isArray(pack.craftingStations) ? pack.craftingStations : [],
-    marketNodes: Array.isArray(pack.marketNodes) ? pack.marketNodes : [],
-    // F-5442422b (swarm wave-2 health-amend-a): last two ContentPack raw
-    // pass-through catalogs export already wrote and import dropped.
-    // Sweep of pack → project catalogs at this constructor:
-    //   restored: encounterAnchors, factionPresences, pressureHotspots,
-    //             craftingStations, marketNodes
-    //   were dropped: hazardDefinitions, lootTables
-    // Same untrusted-JSON `?? []` as the wave-4 station/node reads above.
-    // Zones' hazardRefs (F-9f90a607) are not sufficient coverage — schema
-    // rule 77 rejects a ref whose definition is missing from the project.
-    hazardDefinitions: Array.isArray(pack.hazardDefinitions) ? pack.hazardDefinitions : [],
-    lootTables,
-    strata: Array.isArray(pack.strata) ? pack.strata : [],
-    stratumLinks: Array.isArray(pack.stratumLinks) ? pack.stratumLinks : [],
-    transitions: Array.isArray(pack.transitions) ? pack.transitions : [],
-    // F-5f16cf2e: town structures raw pass-through restore.
-    buildings: Array.isArray(pack.buildings) ? pack.buildings : [],
-    hubs: Array.isArray(pack.hubs) ? pack.hubs : [],
-    strongholds: Array.isArray(pack.strongholds) ? pack.strongholds : [],
-
-    tilesets: [],
-    tileLayers: [],
-    props: [],
-    propPlacements: [],
-    ambientLayers: [],
-    assets: [],
-    assetPacks: [],
-  };
-
-  // 7b. Infer and apply mode if not set
-  if (!project.mode) {
-    const inferred = inferMode(project);
-    project.mode = inferred;
-    allFidelity.push({
-      level: 'approximated', domain: 'world', severity: 'info',
-      message: `Authoring mode inferred as '${inferred}' from project content`,
-      reason: 'mode-inferred',
-    });
-  }
-
-  // 8. Add structural fidelity entries
-  allFidelity.push({
-    level: 'dropped', domain: 'world', severity: 'warning',
-    message: 'Visual layers not imported (tilesets, props, ambient)',
-    reason: 'visual-layers-dropped',
-  });
-  allFidelity.push({
-    level: 'dropped', domain: 'assets', severity: 'warning',
-    message: 'Asset manifest not available in ContentPack format',
-    reason: 'assets-dropped',
-  });
-  allFidelity.push({
-    level: 'dropped', domain: 'packs', severity: 'warning',
-    message: 'Asset packs not available in ContentPack format',
-    reason: 'asset-packs-dropped',
-  });
-
-  // F-64b9e73d: consult schemaVersion / engineVersion / retired modules instead
-  // of stamping the pack with the same mapping regardless of provenance.
-  const provenance = collectProvenanceNotes(pack, meta, manifest);
-  allFidelity.push(...provenance.fidelity);
-
-  // 9. Build fidelity report
-  const fidelityReport = buildFidelityReport(allFidelity);
-
-  // 10. Derive backwards-compatible warnings from fidelity + entity/item warnings
-  const warnings: string[] = [...entityWarnings, ...itemWarnings, ...provenance.warnings];
-  if (zones.length > 0) warnings.push('Zone grid positions auto-generated (original layout unknown)');
-  // F-5a257bc8 (swarm wave-2): this warning used to fire unconditionally
-  // whenever the pack had entities, claiming "original zones unknown" even
-  // when pack.placements held the real answer for every one of them. Now it
-  // only fires for the entities that ACTUALLY fell back to round-robin —
-  // counted from entityFidelity rather than re-deriving the same per-entity
-  // logic importEntities already did.
-  const roundRobinFallbackCount = entityFidelity.filter(
-    (f) => f.domain === 'entities' && f.reason === 'zone-placement-round-robin',
-  ).length;
-  if (roundRobinFallbackCount > 0) {
-    warnings.push(
-      roundRobinFallbackCount === engineEntities.length
-        ? 'Entity zone placements reconstructed (original zones unknown) — this pack has no placements[] data.'
-        : `Entity zone placements reconstructed for ${roundRobinFallbackCount} of ${engineEntities.length} entities (original zone unknown for these; the rest were restored from the pack's placements[] data).`,
-    );
-  }
-  const itemFallbackCount = itemFidelity.filter(
-    (f) => f.domain === 'items' && f.reason === 'zone-placement-first-zone',
-  ).length;
-  if (itemFallbackCount > 0) {
-    warnings.push(
-      itemFallbackCount === engineItems.length
-        ? 'Item zone placements reconstructed (original zones unknown) — this pack has no itemPlacements[] data.'
-        : `Item zone placements reconstructed for ${itemFallbackCount} of ${engineItems.length} items (original zone unknown for these; the rest were restored from the pack's itemPlacements[] data).`,
-    );
-  }
-  warnings.push('Visual layers not imported (tilesets, props, ambient)');
-
-  // 11. Validate and surface any remaining issues
-  const validation = validateProject(project);
-  if (!validation.valid) {
-    for (const err of validation.errors) {
-      warnings.push(`Validation: ${err.path} — ${err.message}`);
-    }
-  }
-
-  const lossless = fidelityReport.summary.approximated === 0 && fidelityReport.summary.dropped === 0;
-
-  return { success: true, project, format: 'content-pack', warnings, lossless, fidelityReport };
 }
 
-function landmarksFromPack(pack: ContentPack): Landmark[] {
-  const raw = Array.isArray(pack.landmarks) ? pack.landmarks : [];
+function landmarksFromPack(
+  pack: ContentPack,
+  warnings: string[],
+  fidelity: FidelityEntry[],
+): Landmark[] {
+  const raw = filterPlainObjectEntries<Record<string, unknown>>(
+    pack.landmarks,
+    'landmarks',
+    'world',
+    warnings,
+    fidelity,
+  );
   return raw.map((l) => ({
-    id: l.id,
-    name: l.name,
-    zoneId: l.zoneId,
-    gridX: l.gridX,
-    gridY: l.gridY,
-    tags: Array.isArray(l.tags) ? [...l.tags] : [],
-    interactionType: l.interactionType,
-    ...(l.description !== undefined ? { description: l.description } : {}),
+    id: typeof l.id === 'string' ? l.id : l.id !== undefined && l.id !== null ? String(l.id) : '',
+    name: typeof l.name === 'string' ? l.name : l.name !== undefined && l.name !== null ? String(l.name) : '',
+    zoneId: typeof l.zoneId === 'string' ? l.zoneId : l.zoneId !== undefined && l.zoneId !== null ? String(l.zoneId) : '',
+    gridX: typeof l.gridX === 'number' && Number.isFinite(l.gridX) ? l.gridX : 0,
+    gridY: typeof l.gridY === 'number' && Number.isFinite(l.gridY) ? l.gridY : 0,
+    tags: Array.isArray(l.tags) ? l.tags.filter((t): t is string => typeof t === 'string') : [],
+    interactionType: (typeof l.interactionType === 'string'
+      ? l.interactionType
+      : l.interactionType !== undefined && l.interactionType !== null
+        ? String(l.interactionType)
+        : '') as Landmark['interactionType'],
+    ...(typeof l.description === 'string' ? { description: l.description } : {}),
   }));
 }
 

@@ -114,6 +114,9 @@ function buildAdjustment(c: Extract<AnchorClassification, { kind: 'mapped' | 'dr
 export function listAiRpgEncounterAdjustments(
   project: Pick<WorldProject, 'encounterAnchors'>,
 ): AiRpgEncounterAdjustment[] {
+  if (!project || typeof project !== 'object' || Array.isArray(project)) {
+    return [];
+  }
   const anchors = Array.isArray(project.encounterAnchors) ? project.encounterAnchors : [];
   const adjustments: AiRpgEncounterAdjustment[] = [];
   for (const ea of anchors) {
@@ -132,6 +135,9 @@ export function listAiRpgEncounterAdjustments(
 export function listAiRpgEncounterBlockers(
   project: Pick<WorldProject, 'encounterAnchors'>,
 ): AiRpgEncounterBlocker[] {
+  if (!project || typeof project !== 'object' || Array.isArray(project)) {
+    return [];
+  }
   const anchors = Array.isArray(project.encounterAnchors) ? project.encounterAnchors : [];
   const validLabel = AI_RPG_ENCOUNTER_ANCHOR_TYPES.join(', ');
   const blockers: AiRpgEncounterBlocker[] = [];

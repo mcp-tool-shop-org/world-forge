@@ -605,5 +605,38 @@ describe('CLI: world-forge-export', () => {
     expect(nullPack.stderr).toContain('Import failed:');
     expect(nullPack.stderr).not.toContain('TypeError');
   });
+
+  it('F-0a33c82b: world-forge-export <null.json> --validate-only reports Validation failed instead of Fatal TypeError', async () => {
+    const nullJsonPath = join(tmpDir, 'null-project.json');
+    await writeFile(nullJsonPath, 'null');
+    const res = await runCli([nullJsonPath, '--validate-only']);
+    expect(res.code).toBe(1);
+    expect(res.stderr).toContain('Validation failed:');
+    expect(res.stderr).toContain('[project]');
+    expect(res.stderr).not.toContain('Fatal:');
+    expect(res.stderr).not.toContain('TypeError');
+  });
+
+  it('F-fed6e79f: --from-pack --validate-only surfaces post-recovery asset validation warnings and guards malformed pack arrays', async () => {
+    const packDir = join(tmpDir, 'dangling-assets-pack');
+    const { code: exportCode } = await runCli([aiRpgValidJsonPath, '--out', packDir]);
+    expect(exportCode).toBe(0);
+
+    await writeFile(
+      join(packDir, 'assets.json'),
+      JSON.stringify([null, { id: 'bg-orphan', kind: 'background', label: 'Orphan', path: 'bg.png', tags: [] }]),
+    );
+    await writeFile(
+      join(packDir, 'asset-bindings.json'),
+      JSON.stringify({ zones: { 'zone-entrance': { backgroundId: 'bg-missing' } } }),
+    );
+
+    const res = await runCli(['--from-pack', packDir, '--validate-only']);
+    expect(res.code).toBe(0);
+    expect(res.stdout).toContain('Validation: zones.zone-entrance.backgroundId');
+    expect(res.stdout).toContain('Validation: assets.bg-orphan');
+    expect(res.stderr).not.toContain('Fatal:');
+    expect(res.stderr).not.toContain('TypeError');
+  });
 });
 

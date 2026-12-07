@@ -44,6 +44,9 @@ function collectDialoguePlacements(
 export function listAiRpgDialogueSpeakerBlockers(
   project: Pick<WorldProject, 'dialogues' | 'entityPlacements'>,
 ): AiRpgDialogueSpeakerBlocker[] {
+  if (!project || typeof project !== 'object' || Array.isArray(project)) {
+    return [];
+  }
   const { exportedEntityIds, carriersByDialogueId } = collectDialoguePlacements(project.entityPlacements);
 
   const dialogues = Array.isArray(project.dialogues) ? project.dialogues : [];
@@ -62,7 +65,7 @@ export function listAiRpgDialogueSpeakerBlockers(
       }
     }
 
-    if (dlg?.nodes && typeof dlg.nodes === 'object') {
+    if (dlg?.nodes && typeof dlg.nodes === 'object' && !Array.isArray(dlg.nodes)) {
       if (speakers.length !== 1) {
         const reason =
           speakers.length === 0

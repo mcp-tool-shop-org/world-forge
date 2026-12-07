@@ -20,13 +20,26 @@ export function importSpawnPoints(
     return { spawnPoints: [], fidelity, fromPack: false };
   }
 
-  const spawnPoints: SpawnPoint[] = exported.map((sp) => ({
-    id: sp.id,
-    zoneId: sp.zoneId,
-    gridX: sp.gridX ?? 0,
-    gridY: sp.gridY ?? 0,
-    isDefault: Boolean(sp.isDefault),
-  }));
+  const spawnPoints: SpawnPoint[] = [];
+  for (let i = 0; i < exported.length; i++) {
+    const sp = exported[i];
+    if (!sp || typeof sp !== 'object' || Array.isArray(sp)) {
+      fidelity.push({
+        level: 'dropped', domain: 'world', severity: 'warning',
+        fieldPath: `spawnPoints[${i}]`,
+        message: `Spawn point entry at spawnPoints[${i}] is not an object — dropped on import.`,
+        reason: 'malformed-spawn-point-dropped',
+      });
+      continue;
+    }
+    spawnPoints.push({
+      id: typeof sp.id === 'string' ? sp.id : sp.id !== undefined && sp.id !== null ? String(sp.id) : '',
+      zoneId: typeof sp.zoneId === 'string' ? sp.zoneId : sp.zoneId !== undefined && sp.zoneId !== null ? String(sp.zoneId) : '',
+      gridX: typeof sp.gridX === 'number' && Number.isFinite(sp.gridX) ? sp.gridX : 0,
+      gridY: typeof sp.gridY === 'number' && Number.isFinite(sp.gridY) ? sp.gridY : 0,
+      isDefault: Boolean(sp.isDefault),
+    });
+  }
 
   if (spawnPoints.length > 0) {
     fidelity.push({
