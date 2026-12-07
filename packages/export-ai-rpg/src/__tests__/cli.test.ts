@@ -638,5 +638,66 @@ describe('CLI: world-forge-export', () => {
     expect(res.stderr).not.toContain('Fatal:');
     expect(res.stderr).not.toContain('TypeError');
   });
+
+  it('F-4ed674df: --dry-run aligns the Total byte count to the exact same column as file rows', async () => {
+    const { code, stdout } = await runCli([aiRpgValidJsonPath, '--dry-run']);
+    expect(code).toBe(0);
+
+    const lines = stdout.split(/\r?\n/);
+    const fileRows = lines.filter((line) => /^  \S+\.json\s+\d+ bytes$/.test(line));
+    const totalRows = lines.filter((line) => /^  Total:\s+\d+ bytes$/.test(line));
+
+    expect(fileRows.length).toBeGreaterThanOrEqual(4);
+    expect(totalRows).toHaveLength(1);
+
+    const byteCol = (line: string) => {
+      const match = /^(  .+\s+)(\d+ bytes)$/.exec(line);
+      expect(match).not.toBeNull();
+      return match![1].length;
+    };
+
+    const expectedCol = 25; // 2-space indent + DRY_RUN_NAME_COL (22) + 1 space
+    for (const row of fileRows) {
+      expect(byteCol(row)).toBe(expectedCol);
+    }
+    expect(byteCol(totalRows[0])).toBe(expectedCol);
+
+    const sumBytes = fileRows.reduce((acc, row) => acc + Number(/(\d+) bytes$/.exec(row)![1]), 0);
+    const totalBytes = Number(/(\d+) bytes$/.exec(totalRows[0])![1]);
+    expect(totalBytes).toBe(sumBytes);
+  });
+
+  it('F-2ea09141: printWarningsAndFidelityList indents multi-line warning continuations beneath the parent bullet', async () => {
+    const baseProject = JSON.parse(await readFile(aiRpgValidJsonPath, 'utf-8')) as typeof minimalProject;
+    const multilineProject = {
+      ...baseProject,
+      entityPlacements: baseProject.entityPlacements.map((ep, idx) =>
+        idx === 0
+          ? {
+              ...ep,
+              factionId: 'missing-faction',
+              name: 'Keeper\n  - entity detail line\n\nFollow-up guidance',
+            }
+          : ep,
+      ),
+    };
+    const multilinePath = join(tmpDir, 'multiline-warning.json');
+    await writeFile(multilinePath, JSON.stringify(multilineProject, null, 2));
+
+    const { code, stdout } = await runCli([multilinePath, '--dry-run']);
+    expect(code).toBe(0);
+
+    const lines = stdout.split(/\r?\n/);
+    const warningsIdx = lines.indexOf('Warnings:');
+    expect(warningsIdx).toBeGreaterThanOrEqual(0);
+    const fidelityIdx = lines.indexOf('Fidelity:', warningsIdx + 1);
+    const warningBlock = lines.slice(warningsIdx + 1, fidelityIdx === -1 ? undefined : fidelityIdx);
+
+    const firstBulletIdx = warningBlock.findIndex((line) => line.startsWith('  - Entity "'));
+    expect(firstBulletIdx).toBeGreaterThanOrEqual(0);
+    expect(warningBlock[firstBulletIdx]).toContain('(Keeper');
+    expect(warningBlock[firstBulletIdx + 1]).toBe('    - entity detail line');
+    expect(warningBlock[firstBulletIdx + 2]).toMatch(/^    Follow-up guidance\)/);
+  });
 });
 
