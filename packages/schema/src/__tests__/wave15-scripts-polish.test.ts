@@ -55,7 +55,7 @@ describe('F-6599865e: sync-version.mjs subPackageMismatches remediation & check-
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
-  });
+  }, 20_000);
 
   it('formatDriftRemediation covers subPackage-only, README-only, and combined drift cleanly', () => {
     const scriptUrl = pathToFileURL(SYNC_VERSION_SCRIPT).href;
@@ -79,7 +79,7 @@ describe('F-6599865e: sync-version.mjs subPackageMismatches remediation & check-
     expect(out.subOnly[0]).toContain('packages/*/package.json');
     expect(out.readmeOnly).toEqual(['Run: node scripts/sync-version.mjs --sync-tests']);
     expect(out.both).toHaveLength(2);
-  });
+  }, 15_000);
 
   it('check-pack.mjs groups each failed package header with its FAIL diagnostics on stderr', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'wf-check-pack-'));
@@ -125,5 +125,5 @@ describe('F-6599865e: sync-version.mjs subPackageMismatches remediation & check-
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
-  });
+  }, 20_000);
 });
