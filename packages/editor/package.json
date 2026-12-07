@@ -57,7 +57,7 @@
     "zustand": "^5.0.0"
   },
   "devDependencies": {
-    "@ai-rpg-engine/content-schema": "^4.0.0",
+    "@ai-rpg-engine/content-schema": "^4.0.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.0",
