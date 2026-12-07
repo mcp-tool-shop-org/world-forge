@@ -14,8 +14,8 @@ The `@world-forge/export-unreal` package converts a `WorldProject` into a direct
 3. **Convert entities** — `EntityPlacement[]` becomes the actor spawn manifest. Placements in missing zones are NOT silently dropped — they land in `UnrealDroppedEntity[]` with zone-id context so the loader can surface the loss.
 4. **Convert districts, transitions, connections, and World Partition hints** — districts write one JSON file each under `districts/`, transitions write `actors/transitions.json`, and connections/cells write `connections.json` and `world-partition.json`. (`landmarks` and `encounterAnchors` are classified in `KNOWN_DROPPED` and recorded in `fidelity.json` whenever authored.)
 5. **Convert strata, tiles, props, hazards, spawns, gates** — vertical strata and links, tile layers, prop placements, typed hazard refs, `PlayerStart` spawns, and zone `EntryGate` land in the pack (not overlay-only).
-6. **Compose Meta** — `buildMeta` produces `UnrealPackMeta`; Node-side `--sign` (or `composeSignedMeta`) attaches an optional SHA-256 `Signature`.
-7. **Write files** — root manifests and `actors/*.json` write sequentially, then `zones/*.json` and `districts/*.json` write concurrently via `Promise.allSettled`. Any write rejection aggregates every failed path on `stderr` and exits `1`, leaving a **partially written `--out` directory on disk** that UE5 must not load.
+6. **Compose Meta** — `buildMeta` produces `UnrealPackMeta` (`Meta` fields only; Node-side `composeSignedMeta` supports in-memory `Meta` signing, while CLI `--sign` / `signPackDirectory` runs after payload staging so `Signature.files` covers every exported payload file on disk).
+7. **Stage, commit, prune, sign, and write `pack.json` last** — all payload files (`world-partition.json`, `connections.json`, `fidelity.json`, `actors/*.json`, `zones/*.json`, `districts/*.json`) are first written to per-file temp paths (`.<name>.wf-*.tmp`), then committed concurrently via `Promise.allSettled(rename)`. Stale `zones/*.json` and `districts/*.json` files from prior exports are pruned, `--sign` hashes `Meta` plus `Signature.files` across all committed payload files on disk, and `pack.json` is staged and renamed **last**. Any write or rename failure cleans up temp files and exits `1`.
 
 ## CLI
 
@@ -31,11 +31,14 @@ npx world-forge-export-unreal project.json --out ./my-pack --watch
 # Override world scale (default: 100 cm per tile)
 npx world-forge-export-unreal project.json --out ./my-pack --tile-size-cm 150
 
-# Include an integrity hash in the pack metadata
+# Include a sha256 integrity hash (Meta + exported payload files on disk) in pack.json
 npx world-forge-export-unreal project.json --out ./my-pack --sign
 
 # Validate only
 npx world-forge-export-unreal project.json --validate-only
+
+# Fail (exit 1) when fidelity reports dropped entries or incomplete actors
+npx world-forge-export-unreal project.json --out ./my-pack --strict
 
 # Verbose output — fidelity breakdown per domain (add --warnings-only to hide lossless/info entries)
 npx world-forge-export-unreal project.json --out ./my-pack --verbose --warnings-only
@@ -80,19 +83,20 @@ npx world-forge-export-unreal --diff ./my-pack-v1 ./my-pack-v2 --detailed
 | `world-partition.json` | `UnrealWorldPartitionHint` — grid cell dimensions (`CellsX`, `CellsY`, `CellSizeCm`) |
 | `fidelity.json` | `FidelityReport` — lossless / approximated / dropped breakdown (including any authored `KNOWN_DROPPED` fields such as `landmarks`, `encounterAnchors`, `dialogues`, `lootTables`, or town structures) |
 
-:::caution[Partial writes on disk I/O errors]
-Because `pack.json` and `actors/*.json` are written before concurrent `zones/*.json` and `districts/*.json` writes settle, a disk-full or permission failure exits `1` (`Pack incomplete: N file write(s) failed`) with a partially populated `--out` directory left on disk. In CI or release scripts, export to a clean temporary staging directory and delete it on non-zero exit before copying into your UE5 project.
+:::caution[Atomic staging and failed-write behavior]
+All payload files (`world-partition.json`, `connections.json`, `fidelity.json`, `actors/*.json`, `zones/*.json`, `districts/*.json`) are staged to temporary files first and renamed via `Promise.allSettled`, followed by stale `zones/*.json` and `districts/*.json` pruning, optional `--sign` hashing of `Meta` + payload files on disk, and committing `pack.json` **last**. If a temp write or rename fails (e.g., disk-full or permission error), temporary files are cleaned up and the CLI exits `1` (`Pack incomplete: 1 file write(s) failed`) without updating `pack.json` — though a partial rename batch can still leave mixed files in an existing `--out` directory, which UE5 must not load. In CI or release scripts, export to a clean staging directory and delete it on non-zero exit before copying into your UE5 project.
 :::
 
 ### CLI Exit Codes & Verification Behavior
 
 | Mode / Flag | Exit `0` | Exit `1` |
 |-------------|----------|----------|
-| `<project.json> [--out <dir>]` | Validation and all file writes succeeded (dropped entities/transitions emit `Warning:` diagnostics on `stderr` and set `Actors.Incomplete`, while still exiting `0`) | Unknown or leading flags, invalid `--tile-size-cm`, missing/unparseable `project.json`, `validateProject()` errors, or any file write failure |
-| `<project.json> --out <dir> --watch` | Initial export succeeded; watches parent directory (~120 ms debounce, atomic temp+rename staging), survives transient `ENOENT` / JSON / validation errors without pruning last-known-good files, and exits `0` on `SIGINT`/`SIGTERM` (allowed flags: `--out`, `--tile-size-cm`, `--sign`, `--verbose`, `--warnings-only`) | Combined with `--validate-only`, `--dry-run`, `--version`/`-v`/`-V`, `--summary`, `--verify`, `--diff`, or `--detailed`, or given a directory / exported `pack.json` instead of `<project.json>` |
-| `<project.json> --validate-only` | Structural validation and converter checks passed (prints advisory warnings to `stdout`, writes nothing) | Any schema validation error, invalid option, or unreadable/invalid `project.json` |
-| `--summary <dir>` | `pack.json` and pack directories were read and summarized (includes `FormatStatus`, migration steps, and HISM batch counts) | `<dir>` or `pack.json` is missing, unreadable, or invalid JSON |
-| `--verify <dir>` | `pack.json` is present, passes `migrateUnrealPack()` / semver checks, is signed, and `verifyPackSignature(Meta)` matches (`Signature valid (sha256).`) | `<dir>` / `pack.json` is missing or unreadable, `FormatVersion` is malformed or an unsupported major version (e.g. `2.0.0`), pack was exported without `--sign` (`pack is not signed`), or `Meta.Signature` digest mismatches (`pack signature is INVALID`). Note: `Signature` hashes `pack.json` `Meta` fields (including `FormatVersion`), not sibling `zones/*.json` or `actors/*.json` files |
+| `<project.json> [--out <dir>]` | Validation and all file writes succeeded (dropped entities/transitions emit `Warning:` diagnostics on `stderr` and set `Actors.Incomplete`, while still exiting `0` unless `--strict` is set) | Unknown or leading flags, invalid `--tile-size-cm`, missing/unparseable `project.json`, `validateProject()` errors, any file write failure, or `--strict` when `fidelity.summary.dropped > 0` or `incomplete` is `true` |
+| `<project.json> --strict` | Validation/export succeeded with zero dropped fidelity entries (`dropped === 0`) and `incomplete === false` (works with export, `--validate-only`, and `--watch`) | `fidelity.summary.dropped > 0` or `incomplete === true` (`Error: --strict failed — fidelity reported N dropped entry/entries (incomplete=...)`) |
+| `<project.json> --out <dir> --watch` | Initial export succeeded; watches parent directory (~120 ms debounce, atomic temp+rename staging), survives transient `ENOENT` / JSON / validation errors without pruning last-known-good files, and exits `0` on `SIGINT`/`SIGTERM` (allowed flags: `--out`, `--tile-size-cm`, `--sign`, `--verbose`, `--warnings-only`, `--strict`) | Combined with `--validate-only`, `--dry-run`, `--version`/`-v`/`-V`, `--summary`, `--verify`, `--diff`, or `--detailed`, or given a directory / exported `pack.json` instead of `<project.json>` |
+| `<project.json> --validate-only` | Structural validation and converter checks passed (prints advisory warnings to `stdout`, writes nothing; exits `0` unless `--strict` fails) | Any schema validation error, invalid option, unreadable/invalid `project.json`, or `--strict` with dropped/incomplete content |
+| `--summary <dir>` | `pack.json` and pack directories were read and summarized (includes `FormatStatus`, migration steps, HISM batch counts, and on-disk `verifyPackPayloadOnDisk()` status even when `Signature` is invalid) | `<dir>` or `pack.json` is missing, unreadable, or invalid JSON |
+| `--verify <dir>` | `pack.json` is present, passes `migrateUnrealPack()` / semver checks, is signed, and `verifyPackPayloadOnDisk(Meta, packDir)` / `verifyPackSignature(Meta, { packDir })` matches (`Signature valid (sha256).`). Verifies `pack.json` `Meta` fields (including `FormatVersion`) plus `Signature.files` SHA-256 digests across all exported payload files on disk (`connections.json`, `world-partition.json`, `zones/*.json`, `districts/*.json`, `actors/*.json`, etc.; legacy v1.1–v1.3 `Meta`-only signatures without `Signature.files` still verify `Meta`) | `<dir>` / `pack.json` is missing or unreadable, `FormatVersion` is malformed or an unsupported major version (e.g. `2.0.0`), pack was exported without `--sign` (`pack is not signed`), or `Meta.Signature` / any signed payload file on disk mismatches, is missing, or is an unexpected unsigned file (`pack signature is INVALID`) |
 | `--diff <prev> <new> [--detailed]` | Both packs were read and the structural diff was printed (exits `0` whether packs are identical or changed) | Missing/flag-like directory arguments or either pack's `pack.json` is missing or invalid JSON |
 
 ## Pack Format Version
@@ -133,35 +137,40 @@ type UnrealPackMeta = {
   // ...standard meta fields...
   Signature?: {
     algorithm: 'sha256';
-    value: string;           // hex-encoded digest
-    signedFields: string[];  // ordered list of covered Meta fields
+    value: string;                    // hex-encoded digest
+    signedFields: string[];           // ordered list of covered Meta fields
+    files?: Record<string, string>;   // sorted relative payload path -> SHA-256 hex digest (CLI `--sign` / `signPackDirectory`)
   };
 };
 ```
 
-`signedFields` is explicit so verifiers re-canonicalize using the list recorded in the signature. `FormatVersion` is always included in the signed set — this blocks a downgrade-attack style tampering where someone rewrites FormatVersion to confuse a newer loader.
+`signedFields` is explicit so verifiers re-canonicalize using the list recorded in the signature. `FormatVersion` is always included in the signed set — this blocks a downgrade-attack style tampering where someone rewrites FormatVersion to confuse a newer loader. When `Signature.files` is present (all packs signed via CLI `--sign` or `signPackDirectory`), its sorted relative-path SHA-256 digests (`connections.json`, `world-partition.json`, `zones/*.json`, `districts/*.json`, `actors/*.json`, etc.) are bound into `Signature.value` under `"__files__"`, so modifying, deleting, or adding payload files invalidates the signature.
 
 ### Verification
 
 Import does **not** auto-verify (backward-compat: old packs have no signature and must still load). Verification is opt-in:
 
 ```typescript
-import { verifyPackSignature } from '@world-forge/export-unreal/signing';
+import { verifyPackSignature, verifyPackPayloadOnDisk } from '@world-forge/export-unreal/signing';
 
-const { valid, reason } = verifyPackSignature(pack.Meta);
+// Synchronous check: verifies Meta + all Signature.files payload digests on disk when packDir is passed
+const { valid, reason } = verifyPackSignature(pack.Meta, { packDir: './my-pack' });
 if (!valid) {
   throw new Error(`UnrealContentPack signature invalid: ${reason}`);
 }
+
+// Async counterpart (used by `--verify` and `--summary`)
+const diskCheck = await verifyPackPayloadOnDisk(pack.Meta, './my-pack');
 ```
 
-Your UE5 loader can call `verifyPackSignature` at load time and refuse the pack on failure. CI can call it against a release asset to catch corruption before shipping.
+Your UE5 loader can call `verifyPackSignature(pack.Meta, { packDir })` (or `verifyPackPayloadOnDisk(pack.Meta, packDir)`) at load time and refuse the pack on failure. CI can call it (or `world-forge-export-unreal --verify <dir>`) against a release asset to catch corruption or payload tampering before shipping.
 
 ## Expected Loader Contract (in your UE5 project)
 
 The **loader plugin lives in your UE5 project, not in world-forge.** `star-freight-ue5` will be the first consumer. The expected contract:
 
 1. **Read `pack.json`** — parse `Meta`, check `FormatVersion` (`1.4.0`) against what the loader supports, and apply `TileSizeCm` / `SourceTileSizePx`.
-2. **Optional: verify signature** — if `Signature` is present (or required by build policy), run `verifyPackSignature(Meta)` and fail fast on mismatch.
+2. **Optional: verify signature** — if `Signature` is present (or required by build policy), run `verifyPackSignature(Meta, { packDir })` / `verifyPackPayloadOnDisk(Meta, packDir)` to check both `Meta` and `Signature.files` payload digests on disk, failing fast on mismatch.
 3. **Scan `zones/*.json` and `districts/*.json`** — load each `UnrealZoneDataAsset` and `UnrealDistrictDataAsset`, applying elevation, sky/lighting, `CollisionChannel`, physics overrides, `StratumId`/`ZBand`, `EntryGate`, and `HazardRefs`.
 4. **Read `actors/manifest.json` and `actors/spawns.json`** — spawn entity actors per role Blueprint tag and place `PlayerStart` transforms (`Spawns[]` in cm, Z-up, honoring `IsDefault`). If `Actors.Incomplete` is `true` or `Actors.Dropped[]` is non-empty, log which placements could not spawn.
 5. **Read `actors/parallax-manifest.json` and `actors/transitions.json`** — spawn depth-ordered `UnrealParallaxActor` backdrop layers (`SuggestedScale`, `ParentZoneOriginCm`) and wire elevators, warps, cargo lifts, and stairwells.
@@ -201,7 +210,12 @@ import {
   HISM_TILE_THRESHOLD,
   UNREAL_PACK_FORMAT_VERSION,
 } from '@world-forge/export-unreal';
-import { composeSignedMeta, verifyPackSignature } from '@world-forge/export-unreal/signing';
+import {
+  composeSignedMeta,
+  signPackDirectory,
+  verifyPackSignature,
+  verifyPackPayloadOnDisk,
+} from '@world-forge/export-unreal/signing';
 import { summarizePack } from '@world-forge/export-unreal/summary';
 import { diffPacks } from '@world-forge/export-unreal/diff';
 
@@ -211,10 +225,12 @@ if (!result.success) {
   throw new Error(result.errors.map((e) => e.message).join('; '));
 }
 
-// Optional Node-side SHA-256 signing on Meta
+// Optional Node-side SHA-256 signing: in-memory Meta-only, or on-disk Meta + Signature.files
 const signedMeta = composeSignedMeta(result.contentPack.Meta, { algorithm: 'sha256' });
 const signedPack = { ...result.contentPack, Meta: signedMeta };
 const sigCheck = verifyPackSignature(signedPack.Meta);
+const diskSignedMeta = await signPackDirectory(result.contentPack.Meta, './my-pack');
+const diskSigCheck = await verifyPackPayloadOnDisk(diskSignedMeta, './my-pack');
 
 // Migrate an older v1.x pack up to UNREAL_PACK_FORMAT_VERSION (1.4.0)
 const migrated = migrateUnrealPack(signedPack, UNREAL_PACK_FORMAT_VERSION);
