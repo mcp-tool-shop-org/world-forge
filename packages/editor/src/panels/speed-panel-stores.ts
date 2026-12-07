@@ -50,6 +50,7 @@ export function productionExecuteStores(): ExecuteStores {
     updateProject: project.updateProject,
     regionPresets: usePresetStore.getState().regionPresets,
     encounterPresets: usePresetStore.getState().encounterPresets,
+    hasExported: editor.hasExported,
   };
 }
 

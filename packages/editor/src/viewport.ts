@@ -19,10 +19,84 @@ export interface WorldBounds {
   maxY: number;
 }
 
-/** Default zoom bounds. */
+/** Default zoom bounds and pan magnitude cap. */
 export const MIN_ZOOM = 0.1;
 export const MAX_ZOOM = 5.0;
+export const MAX_PAN = 1_000_000;
 export const DEFAULT_VIEWPORT: ViewportState = { panX: 0, panY: 0, zoom: 1 };
+
+/** F-fccce68a: normalize min/max zoom bounds to finite positive numbers. */
+export function sanitizeZoomBounds(
+  minZoom: number = MIN_ZOOM,
+  maxZoom: number = MAX_ZOOM,
+): { lo: number; hi: number } {
+  const lo = Number.isFinite(minZoom) && minZoom > 0 ? minZoom : MIN_ZOOM;
+  const hi = Number.isFinite(maxZoom) && maxZoom >= lo ? maxZoom : Math.max(lo, MAX_ZOOM);
+  return { lo, hi };
+}
+
+/** F-fccce68a: clamp zoom to finite [minZoom, maxZoom], falling back when non-finite. */
+export function clampZoom(
+  zoom: number,
+  fallback: number = DEFAULT_VIEWPORT.zoom,
+  minZoom: number = MIN_ZOOM,
+  maxZoom: number = MAX_ZOOM,
+): number {
+  const { lo, hi } = sanitizeZoomBounds(minZoom, maxZoom);
+  const safeFallback = Number.isFinite(fallback) && fallback > 0 ? fallback : DEFAULT_VIEWPORT.zoom;
+  const base = Number.isFinite(zoom) ? zoom : safeFallback;
+  return Math.max(lo, Math.min(hi, base));
+}
+
+/** F-fccce68a: clamp pan coordinate to finite [-maxPan, maxPan]. */
+export function clampPan(
+  pan: number,
+  fallback: number = 0,
+  maxPan: number = MAX_PAN,
+): number {
+  const bound = Number.isFinite(maxPan) && maxPan > 0 ? maxPan : MAX_PAN;
+  const safeFallback = Number.isFinite(fallback) ? fallback : 0;
+  const base = Number.isFinite(pan) ? pan : safeFallback;
+  return Math.max(-bound, Math.min(bound, base));
+}
+
+/** F-fccce68a: sanitize a partial or full ViewportState so NaN, Infinity, or zoom <= 0 never enter state. */
+export function sanitizeViewport(
+  vp: Partial<ViewportState>,
+  fallback: ViewportState = DEFAULT_VIEWPORT,
+  minZoom: number = MIN_ZOOM,
+  maxZoom: number = MAX_ZOOM,
+): ViewportState {
+  const safeFallback: ViewportState = {
+    panX: clampPan(fallback?.panX ?? DEFAULT_VIEWPORT.panX, DEFAULT_VIEWPORT.panX),
+    panY: clampPan(fallback?.panY ?? DEFAULT_VIEWPORT.panY, DEFAULT_VIEWPORT.panY),
+    zoom: clampZoom(fallback?.zoom ?? DEFAULT_VIEWPORT.zoom, DEFAULT_VIEWPORT.zoom, minZoom, maxZoom),
+  };
+  return {
+    panX: vp.panX !== undefined ? clampPan(vp.panX, safeFallback.panX) : safeFallback.panX,
+    panY: vp.panY !== undefined ? clampPan(vp.panY, safeFallback.panY) : safeFallback.panY,
+    zoom: vp.zoom !== undefined ? clampZoom(vp.zoom, safeFallback.zoom, minZoom, maxZoom) : safeFallback.zoom,
+  };
+}
+
+/**
+ * F-fccce68a: compute a proportional, bounded zoom delta from a WheelEvent's
+ * deltaY / deltaMode. Returns 0 for pure horizontal scroll (`deltaY === 0`) or
+ * non-finite `deltaY` so horizontal trackpad pan never triggers accidental zoom.
+ */
+export function computeWheelZoomDelta(
+  deltaY: number,
+  deltaMode: number = 0,
+  zoomStep: number = 0.1,
+): number {
+  if (!Number.isFinite(deltaY) || deltaY === 0) return 0;
+  const step = Number.isFinite(zoomStep) && zoomStep > 0 ? zoomStep : 0.1;
+  const modeMultiplier = deltaMode === 1 ? 100 / 3 : deltaMode === 2 ? 100 : 1;
+  const pixelDelta = deltaY * modeMultiplier;
+  const raw = -(pixelDelta / 100) * step;
+  const maxPerEvent = step * 3;
+  return Math.max(-maxPerEvent, Math.min(maxPerEvent, raw));
+}
 
 /**
  * Convert screen pixel coordinates to world pixel coordinates.
@@ -148,24 +222,35 @@ export function fitBoundsToViewport(
   minZoom: number = MIN_ZOOM,
   maxZoom: number = MAX_ZOOM,
 ): ViewportState {
+  const { lo, hi } = sanitizeZoomBounds(minZoom, maxZoom);
+  if (
+    !bounds
+    || !Number.isFinite(bounds.minX)
+    || !Number.isFinite(bounds.minY)
+    || !Number.isFinite(bounds.maxX)
+    || !Number.isFinite(bounds.maxY)
+  ) {
+    return sanitizeViewport(DEFAULT_VIEWPORT, DEFAULT_VIEWPORT, lo, hi);
+  }
+  const cw = Number.isFinite(canvasWidth) && canvasWidth > 0 ? canvasWidth : 0;
+  const ch = Number.isFinite(canvasHeight) && canvasHeight > 0 ? canvasHeight : 0;
   const boundsWidth = bounds.maxX - bounds.minX;
   const boundsHeight = bounds.maxY - bounds.minY;
 
-  // Guard: zero-dimension bounds would cause division by zero.
+  // Guard: zero-dimension bounds or canvas would cause division by zero.
   // Return a safe viewport centered on the bounds midpoint instead.
-  if (boundsWidth <= 0 || boundsHeight <= 0) {
+  if (boundsWidth <= 0 || boundsHeight <= 0 || cw <= 0 || ch <= 0) {
     const centerX = (bounds.minX + bounds.maxX) / 2;
     const centerY = (bounds.minY + bounds.maxY) / 2;
-    const safeZoom = Math.max(minZoom, Math.min(maxZoom, 1));
-    return {
-      panX: centerX - canvasWidth / (2 * safeZoom),
-      panY: centerY - canvasHeight / (2 * safeZoom),
+    const safeZoom = clampZoom(1, 1, lo, hi);
+    return sanitizeViewport({
+      panX: centerX - cw / (2 * safeZoom),
+      panY: centerY - ch / (2 * safeZoom),
       zoom: safeZoom,
-    };
+    }, DEFAULT_VIEWPORT, lo, hi);
   }
 
-  let zoom = Math.min(canvasWidth / boundsWidth, canvasHeight / boundsHeight);
-  zoom = Math.max(minZoom, Math.min(maxZoom, zoom));
+  const zoom = clampZoom(Math.min(cw / boundsWidth, ch / boundsHeight), 1, lo, hi);
 
   // Center the bounds in the canvas:
   // We want the center of the bounds to map to the center of the canvas.
@@ -174,11 +259,11 @@ export function fitBoundsToViewport(
   const centerX = (bounds.minX + bounds.maxX) / 2;
   const centerY = (bounds.minY + bounds.maxY) / 2;
 
-  return {
-    panX: centerX - canvasWidth / (2 * zoom),
-    panY: centerY - canvasHeight / (2 * zoom),
+  return sanitizeViewport({
+    panX: centerX - cw / (2 * zoom),
+    panY: centerY - ch / (2 * zoom),
     zoom,
-  };
+  }, DEFAULT_VIEWPORT, lo, hi);
 }
 
 /**
@@ -192,11 +277,18 @@ export function centerOnPoint(
   canvasHeight: number,
   zoom: number,
 ): ViewportState {
-  return {
-    panX: worldX - canvasWidth / (2 * zoom),
-    panY: worldY - canvasHeight / (2 * zoom),
-    zoom,
-  };
+  const safeZoom = Number.isFinite(zoom) && zoom > 0
+    ? clampZoom(zoom, DEFAULT_VIEWPORT.zoom)
+    : DEFAULT_VIEWPORT.zoom;
+  const wx = Number.isFinite(worldX) ? worldX : 0;
+  const wy = Number.isFinite(worldY) ? worldY : 0;
+  const cw = Number.isFinite(canvasWidth) ? canvasWidth : 0;
+  const ch = Number.isFinite(canvasHeight) ? canvasHeight : 0;
+  return sanitizeViewport({
+    panX: wx - cw / (2 * safeZoom),
+    panY: wy - ch / (2 * safeZoom),
+    zoom: safeZoom,
+  });
 }
 
 /**
@@ -234,19 +326,25 @@ export function zoomAtPoint(
   minZoom: number = MIN_ZOOM,
   maxZoom: number = MAX_ZOOM,
 ): ViewportState {
+  const { lo, hi } = sanitizeZoomBounds(minZoom, maxZoom);
+  const safeCurrent = sanitizeViewport(current, DEFAULT_VIEWPORT, lo, hi);
+  const sx = Number.isFinite(screenX) ? screenX : 0;
+  const sy = Number.isFinite(screenY) ? screenY : 0;
+  const delta = Number.isFinite(zoomDelta) ? zoomDelta : 0;
+
   // World point under cursor before zoom
-  const { worldX, worldY } = screenToWorld(screenX, screenY, current);
+  const { worldX, worldY } = screenToWorld(sx, sy, safeCurrent);
 
   // New zoom clamped
-  const newZoom = Math.max(minZoom, Math.min(maxZoom, current.zoom + zoomDelta));
+  const newZoom = clampZoom(safeCurrent.zoom + delta, safeCurrent.zoom, lo, hi);
 
   // Solve for new pan so worldX/worldY stays at screenX/screenY:
   // screenX = (worldX - newPanX) * newZoom  →  newPanX = worldX - screenX / newZoom
-  return {
-    panX: worldX - screenX / newZoom,
-    panY: worldY - screenY / newZoom,
+  return sanitizeViewport({
+    panX: worldX - sx / newZoom,
+    panY: worldY - sy / newZoom,
     zoom: newZoom,
-  };
+  }, safeCurrent, lo, hi);
 }
 
 /**

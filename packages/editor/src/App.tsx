@@ -10,7 +10,8 @@ import {
   AUTOSAVE_SAVE_HINT,
 } from './store/project-store.js';
 import { saveProjectFile } from './save-project.js';
-import { resetFileInput } from './file-load.js';
+import { resetFileInput, validateJsonUploadFile } from './file-load.js';
+import { ScopedErrorBoundary } from './ErrorBoundary.js';
 import { validateProject } from '@world-forge/schema';
 import { useEditorStore, getSelectedZoneId, getSelectionCount, type RightTab } from './store/editor-store.js';
 import { notifySpeedPanelLoadWarnings } from './store/speed-panel-store.js';
@@ -73,7 +74,10 @@ export function App() {
   const selectionCount = getSelectionCount(selection);
   const importFidelity = useEditorStore((s) => s.importFidelity);
   const importSnapshot = useEditorStore((s) => s.importSnapshot);
+  const showSearch = useEditorStore((s) => s.showSearch);
   const openModal = useModalStore((s) => s.openModal);
+  const activeModal = useModalStore((s) => s.activeModal);
+  const closeModal = useModalStore((s) => s.closeModal);
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [fileLoading, setFileLoading] = useState<string | null>(null);
@@ -81,6 +85,7 @@ export function App() {
   const [saveMenuOpen, setSaveMenuOpen] = useState(false);
   const savingRef = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const activeReaderRef = useRef<FileReader | null>(null);
   const issueCount = useIssueCount();
   const depsCount = useDependencyCount();
 
@@ -123,7 +128,14 @@ export function App() {
     }
     notifySpeedPanelLoadWarnings(pushToast);
     startAutoSave();
-    return () => stopAutoSave();
+    return () => {
+      flushAutoSaveIfDirty();
+      stopAutoSave();
+      if (activeReaderRef.current) {
+        try { activeReaderRef.current.abort(); } catch { /* ignore */ }
+        activeReaderRef.current = null;
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -196,12 +208,30 @@ export function App() {
     // (success, parse error, and empty-file paths).
     resetFileInput(e.target);
     if (!file) return;
+    // F-bafc18ff: abort any superseded FileReader so a stale larger file read
+    // cannot resolve second and overwrite a newer project.
+    if (activeReaderRef.current) {
+      try { activeReaderRef.current.abort(); } catch { /* ignore */ }
+      activeReaderRef.current = null;
+    }
+    setFileLoading(null);
     setFileError(null);
+    const sizeErr = validateJsonUploadFile(file);
+    if (sizeErr) {
+      setFileError(sizeErr);
+      pushToast(sizeErr, 'error', 5000);
+      return;
+    }
     setFileLoading(`Reading ${file.name}\u2026`);
     const reader = new FileReader();
+    activeReaderRef.current = reader;
     const clearLoading = () => setFileLoading(null);
-    reader.onloadstart = () => setFileLoading(`Reading ${file.name}\u2026`);
+    reader.onloadstart = () => {
+      if (activeReaderRef.current === reader) setFileLoading(`Reading ${file.name}\u2026`);
+    };
     reader.onload = () => {
+      if (activeReaderRef.current !== reader) return;
+      activeReaderRef.current = null;
       clearLoading();
       const raw = reader.result;
       try {
@@ -237,14 +267,21 @@ export function App() {
     };
     // EU-002: Handle FileReader error and abort events
     reader.onerror = () => {
+      const supplanted = activeReaderRef.current !== reader;
+      if (!supplanted) activeReaderRef.current = null;
+      if (supplanted) return;
       // EUB-002: log full reader.error for debugging
       console.error('[WorldForge] FileReader error:', reader.error);
       clearLoading();
       setFileError(`Failed to read file: ${reader.error?.message ?? 'unknown error'}`);
     };
     reader.onabort = () => {
-      clearLoading();
-      setFileError('File reading was aborted.');
+      const supplanted = activeReaderRef.current !== reader;
+      if (!supplanted) {
+        activeReaderRef.current = null;
+        clearLoading();
+        setFileError('File reading was aborted.');
+      }
     };
     reader.readAsText(file);
   }, [loadProject]);
@@ -533,7 +570,9 @@ export function App() {
 
         {/* Canvas */}
         <div style={{ flex: 1, position: 'relative', minWidth: 0, overflow: 'hidden' }}>
-          <Canvas onSave={handleSave} />
+          <ScopedErrorBoundary variant="panel" surfaceName="Canvas" resetKey={project.id}>
+            <Canvas onSave={handleSave} />
+          </ScopedErrorBoundary>
           {project.zones.length === 0 && (
             <div
               data-testid="wf-first-run-welcome"
@@ -680,6 +719,7 @@ export function App() {
                 aria-labelledby={`wf-tab-${rightTab}`}
                 style={{ flex: 1, overflow: 'auto', padding: 8 }}
               >
+                <ScopedErrorBoundary variant="panel" surfaceName={`${rightTab} panel`} resetKey={`${project.id}:${rightTab}`}>
                 {rightTab === 'map' && (
                   <>
                     {getSelectionCount(selection) >= 2 && <SelectionActionsPanel />}
@@ -713,6 +753,7 @@ export function App() {
                 {rightTab === 'guide' && <ChecklistPanel />}
                 {rightTab === 'import-summary' && <ImportSummaryPanel />}
                 {rightTab === 'diff' && <DiffPanel />}
+                </ScopedErrorBoundary>
               </div>
             </>
           )}
@@ -752,7 +793,17 @@ export function App() {
         )}
       </div>
 
-      <ModalLayer />
+      <ScopedErrorBoundary
+        variant="panel"
+        surfaceName="Modal dialog"
+        resetKey={`${activeModal ?? 'none'}:${showSearch ? 'search' : ''}`}
+        onDismiss={() => {
+          closeModal();
+          useEditorStore.getState().setShowSearch(false);
+        }}
+      >
+        <ModalLayer />
+      </ScopedErrorBoundary>
     </div>
   );
 }

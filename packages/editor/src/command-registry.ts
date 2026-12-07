@@ -9,6 +9,7 @@ import {
   emptySelection,
   getSelectionCount,
   SELECTION_KIND_KEY,
+  useEditorStore,
   type EditorTool,
   type FocusTarget,
   type RightTab,
@@ -99,6 +100,7 @@ export interface ExecuteStores {
   updateProject?: (updater: (p: WorldProject) => WorldProject, label?: string) => void;
   regionPresets?: readonly RegionPreset[];
   encounterPresets?: readonly EncounterPreset[];
+  hasExported?: boolean;
 
   project: WorldProject;
 }
@@ -911,7 +913,16 @@ export const COMMAND_REGISTRY: readonly EditorCommand[] = [
     run: ({ stores }) => {
       if (!stores) return fail('stores unavailable');
       if (!stores.downloadFile) return fail('downloadFile unavailable');
-      const snapshot: EnrichedReviewSnapshot = { ...buildReviewSnapshot(stores.project), hasExported: false };
+      const editor = useEditorStore.getState();
+      const hasExported = stores.hasExported ?? editor.hasExported;
+      const snapshot: EnrichedReviewSnapshot = {
+        ...buildReviewSnapshot(stores.project),
+        kitName: editor.activeKitId ?? undefined,
+        importFormat: editor.importSourceFormat ?? undefined,
+        bundleSource: editor.projectBundleSource ?? undefined,
+        importFidelityPercent: editor.importFidelity?.summary.losslessPercent ?? undefined,
+        hasExported,
+      };
       const markdown = reviewSnapshotToMarkdown(snapshot);
       const filename = summaryFilename(stores.project.name, 'md');
       stores.downloadFile(filename, markdown, 'text/markdown');

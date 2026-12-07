@@ -3,7 +3,8 @@
 import { create } from 'zustand';
 import type { StarterKit } from './types.js';
 import { BUILTIN_KITS } from './built-ins.js';
-import type { AuthoringMode } from '@world-forge/schema';
+import { isValidMode, type AuthoringMode } from '@world-forge/schema';
+import { normalizeProjectShape } from '../store/project-store.js';
 
 const STORAGE_KEY = 'world-forge-kits';
 
@@ -59,24 +60,130 @@ export interface StorageLoadResult<T> {
   reset: boolean;
 }
 
-function loadFromStorage(): StorageLoadResult<StoredKits> {
+function safeRemoveStoredKits(): void {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { data: { kits: [] }, reset: false };
-    const parsed: unknown = JSON.parse(raw);
-    // F-6cf2e4a4: valid JSON missing `kits` (or kits: null) used to crash
-    // loadKits via `[...stored.kits]` on boot. Reset like the corrupt-JSON path.
-    if (!parsed || typeof parsed !== 'object' || !Array.isArray((parsed as StoredKits).kits)) {
-      console.warn('Corrupted kit data in localStorage — resetting');
+    if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(STORAGE_KEY);
-      return { data: { kits: [] }, reset: true };
     }
-    return { data: { kits: (parsed as StoredKits).kits }, reset: false };
+  } catch {
+    // Ignore storage access errors (SecurityError / private browsing)
+  }
+}
+
+/**
+ * F-ffc2131f: sanitize a single persisted StarterKit entry on load, running its
+ * nested project through normalizeProjectShape and returning null when
+ * unrecoverable (non-object, missing id/name, or non-object project).
+ */
+export function sanitizeStoredKit(raw: unknown): StarterKit | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.id !== 'string' || !r.id.trim()) return null;
+  if (typeof r.name !== 'string' || !r.name.trim()) return null;
+  const project = normalizeProjectShape(r.project);
+  if (!project) return null;
+
+  const modes = Array.isArray(r.modes)
+    ? r.modes.filter((m): m is AuthoringMode => typeof m === 'string' && isValidMode(m))
+    : [];
+  const tags = Array.isArray(r.tags)
+    ? r.tags.filter((t): t is string => typeof t === 'string')
+    : [];
+
+  const rawRefs = r.presetRefs && typeof r.presetRefs === 'object' && !Array.isArray(r.presetRefs)
+    ? (r.presetRefs as Record<string, unknown>)
+    : {};
+  const presetRefs = {
+    region: Array.isArray(rawRefs.region) ? rawRefs.region.filter((x): x is string => typeof x === 'string') : [],
+    encounter: Array.isArray(rawRefs.encounter) ? rawRefs.encounter.filter((x): x is string => typeof x === 'string') : [],
+  };
+
+  const guideHints: StarterKit['guideHints'] = {};
+  if (r.guideHints && typeof r.guideHints === 'object' && !Array.isArray(r.guideHints)) {
+    for (const [k, v] of Object.entries(r.guideHints as Record<string, unknown>)) {
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        const vh = v as Record<string, unknown>;
+        if (typeof vh.label === 'string' && typeof vh.description === 'string') {
+          guideHints[k] = { label: vh.label, description: vh.description };
+        }
+      }
+    }
+  }
+
+  let speedPanelPresets: StarterKit['speedPanelPresets'];
+  if (r.speedPanelPresets && typeof r.speedPanelPresets === 'object' && !Array.isArray(r.speedPanelPresets)) {
+    const sp = r.speedPanelPresets as Record<string, unknown>;
+    const pins = Array.isArray(sp.pins) ? sp.pins.filter((p): p is string => typeof p === 'string') : [];
+    const macros = Array.isArray(sp.macros)
+      ? (sp.macros.filter(
+          (m) => Boolean(m && typeof m === 'object' && !Array.isArray(m) && typeof (m as Record<string, unknown>).id === 'string' && typeof (m as Record<string, unknown>).name === 'string' && Array.isArray((m as Record<string, unknown>).steps)),
+        ) as StarterKit['speedPanelPresets'] extends { macros: infer M } | undefined ? M : never)
+      : [];
+    speedPanelPresets = { pins, macros };
+  }
+
+  return {
+    id: r.id,
+    name: r.name,
+    description: typeof r.description === 'string' ? r.description : '',
+    icon: typeof r.icon === 'string' ? r.icon : '',
+    modes,
+    tags,
+    builtIn: false,
+    project,
+    presetRefs,
+    guideHints,
+    ...(speedPanelPresets ? { speedPanelPresets } : {}),
+    ...(typeof r.createdAt === 'string' ? { createdAt: r.createdAt } : {}),
+    ...(typeof r.updatedAt === 'string' ? { updatedAt: r.updatedAt } : {}),
+    ...(typeof r.version === 'string' ? { version: r.version } : {}),
+    ...(r.source === 'local' || r.source === 'imported' ? { source: r.source } : {}),
+  };
+}
+
+function loadFromStorage(): StorageLoadResult<StoredKits> {
+  // F-0f38470f: separate localStorage read access from JSON/schema parsing so
+  // blocked storage (SecurityError / ReferenceError) falls back to built-in kits
+  // with reset: false and never throws an unguarded removeItem.
+  let raw: string | null = null;
+  try {
+    if (typeof localStorage === 'undefined') return { data: { kits: [] }, reset: false };
+    raw = localStorage.getItem(STORAGE_KEY);
+  } catch (e) {
+    console.warn('localStorage unavailable when reading kits:', e);
+    return { data: { kits: [] }, reset: false };
+  }
+  if (!raw) return { data: { kits: [] }, reset: false };
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
   } catch {
     console.warn('Corrupted kit data in localStorage — resetting');
-    localStorage.removeItem(STORAGE_KEY);
+    safeRemoveStoredKits();
     return { data: { kits: [] }, reset: true };
   }
+
+  // F-6cf2e4a4: valid JSON missing `kits` (or kits: null) used to crash
+  // loadKits via `[...stored.kits]` on boot. Reset like the corrupt-JSON path.
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !Array.isArray((parsed as StoredKits).kits)) {
+    console.warn('Corrupted kit data in localStorage — resetting');
+    safeRemoveStoredKits();
+    return { data: { kits: [] }, reset: true };
+  }
+
+  // F-ffc2131f: sanitize individual entries and drop unrecoverable ones with a warning.
+  const rawKits = (parsed as { kits: unknown[] }).kits;
+  const kits: StarterKit[] = [];
+  for (let i = 0; i < rawKits.length; i++) {
+    const clean = sanitizeStoredKit(rawKits[i]);
+    if (clean) {
+      kits.push(clean);
+    } else {
+      console.warn(`Dropping malformed stored kit at index ${i}`);
+    }
+  }
+  return { data: { kits }, reset: false };
 }
 
 interface KitState {

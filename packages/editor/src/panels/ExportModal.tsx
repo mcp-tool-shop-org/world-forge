@@ -4,8 +4,9 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
 import {
-  runEngineExport, runUnrealExport, runGodotExport, downloadJsonSync,
-  type ExportReceipt, type ExportStatus, type AiRpgExportOptions, type UnrealExportOptions, type GodotExportUIOptions,
+  runEngineExport, runUnrealExport, runGodotExport, downloadJsonSync, createScopedExportSession,
+  type ExportCallbacks, type ExportEnv, type ExportReceipt, type ExportStatus,
+  type AiRpgExportOptions, type UnrealExportOptions, type GodotExportUIOptions,
   DEFAULT_AI_RPG_OPTIONS, DEFAULT_UNREAL_OPTIONS, DEFAULT_GODOT_OPTIONS,
 } from './export-handlers.js';
 import { validateProject, scanDependencies, type WorldProject } from '@world-forge/schema';
@@ -168,6 +169,8 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
   const [bundleExported, setBundleExported] = useState(false);
   const [status, setStatus] = useState<ExportStatus>('idle');
   const exportInFlight = useRef(false);
+  const mountedRef = useRef(true);
+  const activeSessionCancelRef = useRef<(() => void) | null>(null);
   const exporting = status === 'exporting';
   const [errors, setErrors] = useState<string[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -181,6 +184,15 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
   // export so the user can click it if the synthetic download was blocked.
   const [fallback, setFallback] = useState<{ href: string; filename: string } | null>(null);
   const [bundleFallback, setBundleFallback] = useState<{ href: string; filename: string } | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      activeSessionCancelRef.current?.();
+      activeSessionCancelRef.current = null;
+    };
+  }, []);
 
   // Revoke the fallback URL when it's cleared or the modal unmounts so we
   // don't leak object URLs across sessions.
@@ -220,29 +232,40 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
 
   const addReceipt = (r: ExportReceipt) => setReceipts((prev) => [r, ...prev.filter((p) => p.target !== r.target)]);
 
-  const runExport = (fn: () => Promise<void>) => {
+  const runExport = (fn: (cb: ExportCallbacks, env: ExportEnv) => Promise<void>) => {
     if (exportInFlight.current) return;
     exportInFlight.current = true;
     setFallback(null);
-    void fn()
+    const session = createScopedExportSession(
+      () => mountedRef.current,
+      { setErrors, setWarnings, setStatus, markExported, setFallback, addReceipt },
+    );
+    activeSessionCancelRef.current = session.cancel;
+    void fn(session.cb, session.env)
       .catch((err) => {
+        if (session.isCancelled()) return;
         setStatus('invalid');
         setErrors([err instanceof Error ? err.message : String(err)]);
       })
-      .finally(() => { exportInFlight.current = false; });
+      .finally(() => {
+        exportInFlight.current = false;
+        if (activeSessionCancelRef.current === session.cancel) {
+          activeSessionCancelRef.current = null;
+        }
+      });
   };
 
   const handleExport = () => {
     if (!precheck.valid || !targetReadiness.aiRpg.ready) return;
-    runExport(() => runEngineExport(project, { setErrors, setWarnings, setStatus, markExported, setFallback, addReceipt }, undefined, aiRpgOpts));
+    runExport((cb, env) => runEngineExport(project, cb, env, aiRpgOpts));
   };
 
   const handleExportUnreal = () => {
-    runExport(() => runUnrealExport(project, { setErrors, setWarnings, setStatus, markExported, setFallback, addReceipt }, undefined, unrealOpts));
+    runExport((cb, env) => runUnrealExport(project, cb, env, unrealOpts));
   };
 
   const handleExportGodot = () => {
-    runExport(() => runGodotExport(project, { setErrors, setWarnings, setStatus, markExported, setFallback, addReceipt }, undefined, godotOpts));
+    runExport((cb, env) => runGodotExport(project, cb, env, godotOpts));
   };
 
   // F-c28f6fa5: keep the object URL in dedicated bundleFallback state so
