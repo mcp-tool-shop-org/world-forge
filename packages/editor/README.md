@@ -1,9 +1,9 @@
 <p align="center">
-  <a href="README.ja.md">日本語</a> | <a href="README.zh.md">中文</a> | <a href="README.es.md">Español</a> | <a href="README.fr.md">Français</a> | <a href="README.hi.md">हिन्दी</a> | <a href="README.it.md">Italiano</a> | <a href="README.pt-BR.md">Português (BR)</a>
+  <a href="https://github.com/mcp-tool-shop-org/world-forge/blob/main/packages/editor/README.ja.md">日本語</a> | <a href="https://github.com/mcp-tool-shop-org/world-forge/blob/main/packages/editor/README.zh.md">中文</a> | <a href="https://github.com/mcp-tool-shop-org/world-forge/blob/main/packages/editor/README.es.md">Español</a> | <a href="https://github.com/mcp-tool-shop-org/world-forge/blob/main/packages/editor/README.fr.md">Français</a> | <a href="https://github.com/mcp-tool-shop-org/world-forge/blob/main/packages/editor/README.hi.md">हिन्दी</a> | <a href="https://github.com/mcp-tool-shop-org/world-forge/blob/main/packages/editor/README.it.md">Italiano</a> | <a href="https://github.com/mcp-tool-shop-org/world-forge/blob/main/packages/editor/README.pt-BR.md">Português (BR)</a>
 </p>
 
 <p align="center">
-  <img src="./logo.png" alt="World Forge" width="400">
+  <img src="https://raw.githubusercontent.com/mcp-tool-shop-org/world-forge/main/packages/editor/logo.png" alt="World Forge" width="400">
 </p>
 
 # @world-forge/editor

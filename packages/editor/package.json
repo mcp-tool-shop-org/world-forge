@@ -10,13 +10,18 @@
   },
   "files": [
     "public",
+    "!public/logo.png",
     "src",
     "!src/__tests__",
+    "!src/**/*.test.*",
     "index.html",
     "README.md",
-    "LICENSE",
-    "logo.png"
+    "!README.*.md",
+    "LICENSE"
   ],
+  "engines": {
+    "node": ">=22"
+  },
   "publishConfig": {
     "access": "public"
   },

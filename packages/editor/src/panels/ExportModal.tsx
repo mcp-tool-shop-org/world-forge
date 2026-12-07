@@ -83,6 +83,9 @@ export function computeTargetReadiness(project: WorldProject, precheckValid: boo
         aiRpgReady = false;
         aiRpgBlockers.push(...probe.errors.map((e) => e.message));
       }
+    } catch (err) {
+      aiRpgReady = false;
+      aiRpgBlockers.push(err instanceof Error ? err.message : String(err));
     } finally {
       console.warn = prevWarn;
     }
@@ -177,6 +180,7 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
   // ED-B-002: manual-download fallback anchor — populated after a successful
   // export so the user can click it if the synthetic download was blocked.
   const [fallback, setFallback] = useState<{ href: string; filename: string } | null>(null);
+  const [bundleFallback, setBundleFallback] = useState<{ href: string; filename: string } | null>(null);
 
   // Revoke the fallback URL when it's cleared or the modal unmounts so we
   // don't leak object URLs across sessions.
@@ -187,6 +191,14 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
       }
     };
   }, [fallback]);
+
+  useEffect(() => {
+    return () => {
+      if (bundleFallback?.href) {
+        try { URL.revokeObjectURL(bundleFallback.href); } catch { /* ignore */ }
+      }
+    };
+  }, [bundleFallback]);
 
   const precheck = useMemo(() => validateProject(project), [project]);
   // Per-target readiness with target-specific advisory counts and AI RPG blockers.
@@ -233,7 +245,8 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
     runExport(() => runGodotExport(project, { setErrors, setWarnings, setStatus, markExported, setFallback, addReceipt }, undefined, godotOpts));
   };
 
-  // F-c28f6fa5: keep the object URL and reuse the ED-B-002 fallback anchor.
+  // F-c28f6fa5: keep the object URL in dedicated bundleFallback state so
+  // engine exports and bundle exports do not overwrite each other's link.
   // A blocked synthetic click must not report "saved" against a revoked URL.
   const handleExportBundle = () => {
     const activeKit = activeKitId ? kits.find((k) => k.id === activeKitId) : undefined;
@@ -247,17 +260,25 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
         : true;
       if (!proceed) return;
     }
-    const bundle = serializeProject(
-      project,
-      activeKit ? { name: activeKit.name, source: activeKit.builtIn ? 'built-in' : activeKit.source } : null,
-    );
-    if (fallback?.href) {
-      try { URL.revokeObjectURL(fallback.href); } catch { /* ignore */ }
+    try {
+      const bundle = serializeProject(
+        project,
+        activeKit ? { name: activeKit.name, source: activeKit.builtIn ? 'built-in' : activeKit.source } : null,
+      );
+      if (bundleFallback?.href) {
+        try { URL.revokeObjectURL(bundleFallback.href); } catch { /* ignore */ }
+      }
+      const filename = projectFilename(project.name);
+      const url = downloadJsonSync(filename, bundle);
+      setBundleFallback(url ? { href: url, filename } : null);
+      setBundleExported(true);
+      setErrors([]);
+    } catch (err) {
+      setBundleExported(false);
+      setBundleFallback(null);
+      const msg = err instanceof Error ? err.message : String(err);
+      setErrors([`Failed to export project bundle: ${msg}`]);
     }
-    const filename = projectFilename(project.name);
-    const url = downloadJsonSync(filename, bundle);
-    if (url) setFallback({ href: url, filename });
-    setBundleExported(true);
   };
 
   // F-001: routing now goes through the single shared navigationForError
@@ -655,13 +676,14 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
         <button onClick={handleExportBundle} style={{ ...buttonBase, background: activeTabBg, color: '#fff' }}>
           Export Project Bundle
         </button>
-        {bundleExported && fallback && (
+        {bundleExported && bundleFallback && (
           <a
-            href={fallback.href}
-            download={fallback.filename}
+            href={bundleFallback.href}
+            download={bundleFallback.filename}
+            data-testid="wf-bundle-fallback-link"
             style={{ color: 'var(--wf-accent)', fontSize: 12, marginLeft: 8, textDecoration: 'underline' }}
           >
-            If nothing appears, click here
+            If nothing appears, click here to save {bundleFallback.filename}
           </a>
         )}
         {/* FT-018: Multi-user documentation hint */}

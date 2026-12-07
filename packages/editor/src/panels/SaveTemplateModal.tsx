@@ -2,7 +2,8 @@
 
 import { useState, useCallback } from 'react';
 import { useProjectStore } from '../store/project-store.js';
-import { useTemplateStore } from '../store/template-store.js';
+import { useTemplateStore, StoragePersistError } from '../store/template-store.js';
+import { pushToast } from '../ui/Toast.js';
 import { labelText as labelStyle, inputBase as inputStyle } from '../ui/styles.js';
 import { ModalFrame } from '../ui/ModalFrame.js';
 import { buttonBase, modalFooter } from '../ui/styles.js';
@@ -22,14 +23,21 @@ export function SaveTemplateModal({ onClose }: Props) {
 
   const handleSave = useCallback(() => {
     if (!name.trim()) return;
-    saveTemplate({
-      name: name.trim(),
-      description: description.trim(),
-      genre,
-      icon,
-      project: JSON.parse(JSON.stringify(project)),
-    });
-    onClose();
+    try {
+      saveTemplate({
+        name: name.trim(),
+        description: description.trim(),
+        genre,
+        icon,
+        project: JSON.parse(JSON.stringify(project)),
+      });
+      onClose();
+    } catch (err) {
+      const msg = err instanceof StoragePersistError
+        ? 'Could not save template — browser storage is full or blocked. The template was not kept.'
+        : (err instanceof Error ? err.message : 'Could not save template.');
+      pushToast(msg, 'error', 4000);
+    }
   }, [name, description, genre, icon, project, saveTemplate, onClose]);
 
   return (

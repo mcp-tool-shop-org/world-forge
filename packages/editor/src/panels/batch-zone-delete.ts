@@ -22,7 +22,13 @@ export function deleteSelectedZonesOnly(project: WorldProject, zoneIds: string[]
   const ids = new Set(zoneIds);
   return {
     ...project,
-    zones: project.zones.filter((z) => !ids.has(z.id)),
+    zones: project.zones
+      .filter((z) => !ids.has(z.id))
+      .map((z) => ({
+        ...z,
+        neighbors: (z.neighbors ?? []).filter((n) => !ids.has(n)),
+        exits: (z.exits ?? []).filter((e) => !ids.has(e.targetZoneId)),
+      })),
     connections: project.connections.filter((c) => !ids.has(c.fromZoneId) && !ids.has(c.toZoneId)),
     districts: project.districts.map((d) => ({
       ...d,

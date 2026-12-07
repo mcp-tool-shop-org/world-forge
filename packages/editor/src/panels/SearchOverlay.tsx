@@ -13,6 +13,7 @@ import { pushToast } from '../ui/Toast.js';
 import { useModalStore } from '../store/modal-store.js';
 import { requestTemplateManagerTab } from './TemplateManager.js';
 import { reviewSnapshotToMarkdown, summaryFilename } from '../review/export-summary.js';
+import { defaultDownloadViaAnchor } from '../save-project.js';
 
 export interface SearchResult {
   type: 'zone' | 'entity' | 'landmark' | 'spawn' | 'district' | 'dialogue' | 'tree' | 'connection' | 'encounter' | 'item' | 'loot' | 'transition' | 'region-preset' | 'encounter-preset' | 'starter-kit' | 'dependency' | 'review';
@@ -215,16 +216,10 @@ function navCategory(item: NavItem): string {
 }
 
 function downloadReviewMarkdown(project: WorldProject): string {
-  const snapshot = { ...buildReviewSnapshot(project), hasExported: false };
+  const snapshot = { ...buildReviewSnapshot(project), hasExported: useEditorStore.getState().hasExported };
   const markdown = reviewSnapshotToMarkdown(snapshot);
   const filename = summaryFilename(project.name, 'md');
-  const blob = new Blob([markdown], { type: 'text/markdown' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+  void defaultDownloadViaAnchor(markdown, filename, 1000, 'text/markdown');
   return filename;
 }
 

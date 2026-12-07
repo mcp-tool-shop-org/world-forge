@@ -12,6 +12,7 @@
     { "path": "../schema" },
     { "path": "../renderer-2d" },
     { "path": "../export-ai-rpg" },
+    { "path": "../export-godot" },
     { "path": "../export-unreal" }
   ]
 }

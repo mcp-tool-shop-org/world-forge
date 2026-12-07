@@ -15,7 +15,7 @@ import type {
   PropDefinition, PropPlacement,
   AuthoringMode,
 } from '@world-forge/schema';
-import { DEFAULT_MODE } from '@world-forge/schema';
+import { DEFAULT_MODE, isValidMode } from '@world-forge/schema';
 import { duplicateSelected as doDuplicate } from '../duplicate.js';
 import { pasteFromClipboard as doPaste } from '../paste.js';
 import { alignSelected as doAlign, distributeSelected as doDistribute, type AlignAxis, type DistributeAxis } from '../layout.js';
@@ -30,7 +30,7 @@ import {
   mergeZonesInProject,
   removeSelectedFromProject,
 } from '../project-ops.js';
-import { appendConnectionToProject, translateAttachedByZones } from '../zone-attached.js';
+import { appendConnectionToProject, translateAttachedByZones, zoneContainsCell } from '../zone-attached.js';
 import { clearSavedFileHandle } from '../save-project.js';
 import { tileMatchesSelection } from '../hit-testing.js';
 
@@ -124,7 +124,8 @@ export function createEmptyProject(mode?: AuthoringMode): WorldProject {
 export function normalizeProjectShape(raw: unknown): WorldProject | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
-  const empty = createEmptyProject(typeof r.mode === 'string' ? (r.mode as AuthoringMode) : undefined);
+  const mode = typeof r.mode === 'string' && isValidMode(r.mode) ? r.mode : undefined;
+  const empty = createEmptyProject(mode);
 
   function arr<T>(v: unknown, fallback: T[]): T[] {
     return Array.isArray(v) ? (v as T[]) : fallback;
@@ -156,6 +157,7 @@ export function normalizeProjectShape(raw: unknown): WorldProject | null {
   return {
     ...empty,
     ...(r as unknown as WorldProject),
+    mode: mode ?? empty.mode,
     id: str(r.id, empty.id),
     name: str(r.name, empty.name),
     description: str(r.description, empty.description),
@@ -165,7 +167,15 @@ export function normalizeProjectShape(raw: unknown): WorldProject | null {
     narratorTone: str(r.narratorTone, empty.narratorTone),
     map: normalizeMap(r.map),
     tones: arr(r.tones, empty.tones),
-    zones: arr(r.zones, empty.zones),
+    zones: arr(r.zones, empty.zones).map((z) => {
+      if (!z || typeof z !== 'object') return z;
+      const zr = z as unknown as Record<string, unknown>;
+      return {
+        ...z,
+        neighbors: Array.isArray(zr.neighbors) ? z.neighbors : [],
+        exits: Array.isArray(zr.exits) ? z.exits : [],
+      };
+    }),
     connections: arr(r.connections, empty.connections),
     districts: arr(r.districts, empty.districts),
     landmarks: arr(r.landmarks, empty.landmarks),
@@ -212,6 +222,7 @@ interface ProjectState {
   dirty: boolean;
   undoStack: UndoEntry[];
   redoStack: UndoEntry[];
+  loadGeneration: number;
 
   // Actions
   /**
@@ -797,6 +808,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   dirty: false,
   undoStack: [],
   redoStack: [],
+  loadGeneration: 0,
 
   loadProject: (p) => {
     // F-b7d3a887: normalize FIRST, commit ONCE. If normalization rejects the
@@ -810,15 +822,21 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       );
       return false;
     }
-    set({
+    set((s) => ({
       project: normalized,
       dirty: false, undoStack: [], redoStack: [],
-    });
-    useEditorStore.getState().clearSelection();
-    useEditorStore.getState().clearSpeedPanelPick();
+      loadGeneration: s.loadGeneration + 1,
+    }));
+    const editor = useEditorStore.getState();
+    editor.clearSelection();
+    editor.clearSpeedPanelPick();
     // F-17014243: hidden ids are a global localStorage set; chapel-style
     // projects reuse stable ids, so hiding in A then loading B hid B's objects.
-    useEditorStore.getState().clearHiddenIds();
+    editor.clearHiddenIds();
+    // F-ee492578: clear stale import provenance/snapshot so loading a new
+    // project doesn't leave Import/Diff tabs pointing at the previous import.
+    editor.clearImportFidelity();
+    editor.setProjectBundleSource(null);
     // F-9e54f408: the user explicitly loaded a project — drop the crash-recovery
     // slot so abandoned project A cannot resurrect after loading B. Failed loads
     // return false above without reaching here.
@@ -828,10 +846,16 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     return true;
   },
   newProject: () => {
-    set({ project: createEmptyProject(), dirty: false, undoStack: [], redoStack: [] });
-    useEditorStore.getState().clearSelection();
-    useEditorStore.getState().clearSpeedPanelPick();
-    useEditorStore.getState().clearHiddenIds();
+    set((s) => ({
+      project: createEmptyProject(), dirty: false, undoStack: [], redoStack: [],
+      loadGeneration: s.loadGeneration + 1,
+    }));
+    const editor = useEditorStore.getState();
+    editor.clearSelection();
+    editor.clearSpeedPanelPick();
+    editor.clearHiddenIds();
+    editor.clearImportFidelity();
+    editor.setProjectBundleSource(null);
     // F-9e54f408: New abandons the previous in-memory project; drop its slot.
     clearAutoSave();
     clearSavedFileHandle();
@@ -907,8 +931,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       .filter((z) => z.id !== id)
       .map((z) => ({
         ...z,
-        neighbors: z.neighbors.filter((n) => n !== id),
-        exits: z.exits.filter((e) => e.targetZoneId !== id),
+        neighbors: (z.neighbors ?? []).filter((n) => n !== id),
+        exits: (z.exits ?? []).filter((e) => e.targetZoneId !== id),
       })),
     connections: p.connections.filter((c) => c.fromZoneId !== id && c.toZoneId !== id),
   }), 'Delete zone'),
@@ -1198,8 +1222,9 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     const bSet = new Set(sel.buildings ?? []);
     const pSet = new Set(sel.props ?? []);
     const tSet = new Set(sel.tiles ?? []);
-    const count = sel.zones.length + sel.entities.length + sel.landmarks.length + sel.spawns.length + sel.encounters.length
+    const count = sel.zones.length + sel.entities.length + sel.landmarks.length + sel.spawns.length
       + iSet.size + bSet.size + pSet.size + tSet.size;
+    if (count === 0) return;
     const label = `Move ${count} ${count === 1 ? 'object' : 'objects'}`;
     get().updateProject((p) => {
       const zSet = new Set(sel.zones);
@@ -1211,6 +1236,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       const attached = zSet.size > 0
         ? translateAttachedByZones(p, zSet, dx, dy, { entities: eSet, landmarks: lSet, spawns: sSet })
         : null;
+      const movedZones = attached ? p.zones.filter((z) => zSet.has(z.id)) : [];
       const shiftItems = (list: typeof p.itemPlacements, skipZoneMoved: boolean) =>
         (list ?? []).map((it) => {
           if (!iSet.has(it.itemId) || it.gridX == null || it.gridY == null) return it;
@@ -1223,6 +1249,23 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
           if (skipZoneMoved && b.zoneId && zSet.has(b.zoneId)) return b;
           return { ...b, gridX: b.gridX + dx, gridY: b.gridY + dy };
         });
+      const shiftTileLayers = () => (p.tileLayers ?? []).map((l, li) => {
+        if (!attached && tSet.size === 0) return l;
+        const attachedLayer = attached?.tileLayers?.[li];
+        if (tSet.size === 0) return attachedLayer ?? l;
+        const baseTiles = attachedLayer ? attachedLayer.tiles : l.tiles;
+        return {
+          ...l,
+          tiles: l.tiles.map((origTile, ti) => {
+            if (attached && movedZones.some((z) => zoneContainsCell(z, origTile.gridX, origTile.gridY))) {
+              return baseTiles[ti] ?? origTile;
+            }
+            return tileMatchesSelection(l.id, origTile, tSet)
+              ? { ...origTile, id: origTile.id ?? nextId('tile'), gridX: origTile.gridX + dx, gridY: origTile.gridY + dy }
+              : (baseTiles[ti] ?? origTile);
+          }),
+        };
+      });
       return {
         ...p,
         zones: p.zones.map((z) => zSet.has(z.id) ? { ...z, gridX: z.gridX + dx, gridY: z.gridY + dy } : z),
@@ -1243,15 +1286,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
           : (p.propPlacements ?? []).map((pl) => pSet.has(pl.id)
             ? { ...pl, gridX: pl.gridX + dx, gridY: pl.gridY + dy }
             : pl),
-        tileLayers: (attached?.tileLayers ?? p.tileLayers ?? []).map((l) => {
-          if (attached || tSet.size === 0) return l;
-          return {
-            ...l,
-            tiles: l.tiles.map((t) => tileMatchesSelection(l.id, t, tSet)
-              ? { ...t, id: t.id ?? nextId('tile'), gridX: t.gridX + dx, gridY: t.gridY + dy }
-              : t),
-          };
-        }),
+        tileLayers: shiftTileLayers(),
       };
     }, label);
   },
@@ -1429,7 +1464,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       portraitId: e.portraitId === id ? undefined : e.portraitId,
       spriteId: e.spriteId === id ? undefined : e.spriteId,
     })),
-    itemPlacements: p.itemPlacements.map((i) => ({
+    itemPlacements: (p.itemPlacements ?? []).map((i) => ({
       ...i,
       iconId: i.iconId === id ? undefined : i.iconId,
     })),

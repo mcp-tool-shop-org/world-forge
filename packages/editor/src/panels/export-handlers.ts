@@ -6,6 +6,7 @@
 // wire into its local React state + `markExported` store action.
 
 import type { WorldProject } from '@world-forge/schema';
+import { sanitizeFilenameSlug } from '../save-project.js';
 
 export type ExportStatus = 'idle' | 'valid' | 'invalid' | 'exported' | 'exporting';
 
@@ -312,7 +313,7 @@ export async function runEngineExport(
     cb.setWarnings(result.warnings);
 
     try {
-      const filename = `${project.id}-engine-pack.json`;
+      const filename = `${sanitizeFilenameSlug(project.id)}-engine-pack.json`;
       // 10B: Apply AI RPG options to the bundle
       const contentPack = { ...result.contentPack };
       if (!opts.includeBuildCatalog) {
@@ -403,7 +404,7 @@ export async function runUnrealExport(
     // guard required once the discriminant has narrowed.
 
     try {
-      const filename = `${project.id}-unreal-pack.json`;
+      const filename = `${sanitizeFilenameSlug(project.id)}-unreal-pack.json`;
       const contentPack = applyUnrealUiOptions(
         result.contentPack as unknown as Record<string, unknown>,
         opts,
@@ -476,7 +477,7 @@ export async function runGodotExport(
     cb.setWarnings(result.warnings);
 
     try {
-      const filename = `${project.id}-godot-pack.json`;
+      const filename = `${sanitizeFilenameSlug(project.id)}-godot-pack.json`;
       const contentPack = applyGodotUiOptions(
         result.contentPack as unknown as Record<string, unknown>,
         opts,

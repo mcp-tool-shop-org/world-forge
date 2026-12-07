@@ -4,6 +4,7 @@ import type { KitSpeedPanelPresets, StarterKit } from './types.js';
 import type { AuthoringMode, WorldProject } from '@world-forge/schema';
 import { validateKit } from './validate-kit.js';
 import { sanitizeMacros, sanitizePins } from '../store/speed-panel-store.js';
+import { normalizeProjectShape } from '../store/project-store.js';
 
 /** Current bundle format version. Increment on breaking changes. */
 export const BUNDLE_VERSION = 1;
@@ -130,13 +131,13 @@ export function parseKitBundle(
   data: unknown,
   opts?: { currentVersion?: number },
 ): ParseBundleResult | ParseBundleError {
-  if (!data || typeof data !== 'object') {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
     return { ok: false, error: 'Invalid kit bundle: not an object' };
   }
   const obj = data as Record<string, unknown>;
   const currentVersion = opts?.currentVersion ?? BUNDLE_VERSION;
 
-  if (typeof obj.bundleVersion !== 'number') {
+  if (typeof obj.bundleVersion !== 'number' || !Number.isFinite(obj.bundleVersion)) {
     return { ok: false, error: 'Invalid kit bundle: missing bundleVersion' };
   }
   if (obj.bundleVersion > currentVersion) {
@@ -153,8 +154,12 @@ export function parseKitBundle(
   if (!Array.isArray(parsedObj.modes) || parsedObj.modes.length === 0) {
     return { ok: false, error: 'Invalid kit bundle: at least one mode is required' };
   }
-  if (!parsedObj.project || typeof parsedObj.project !== 'object') {
+  if (!parsedObj.project || typeof parsedObj.project !== 'object' || Array.isArray(parsedObj.project)) {
     return { ok: false, error: 'Invalid kit bundle: project is required' };
+  }
+  const normalizedProject = normalizeProjectShape(parsedObj.project);
+  if (!normalizedProject) {
+    return { ok: false, error: 'Invalid kit bundle: project is not a loadable WorldProject' };
   }
 
   const warnings: string[] = [...migrated.warnings];
@@ -173,7 +178,7 @@ export function parseKitBundle(
     tags: Array.isArray(parsedObj.tags)
       ? parsedObj.tags.filter((t): t is string => typeof t === 'string')
       : [],
-    project: parsedObj.project as WorldProject,
+    project: normalizedProject,
     presetRefs:
       parsedObj.presetRefs && typeof parsedObj.presetRefs === 'object'
         ? {
