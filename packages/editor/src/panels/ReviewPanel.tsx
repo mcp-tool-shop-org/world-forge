@@ -141,7 +141,7 @@ export function ReviewPanel() {
             href={fallback.href}
             download={fallback.filename}
             data-testid="wf-review-fallback-link"
-            style={{ fontSize: 10, color: 'var(--wf-accent)' }}
+            style={{ fontSize: 10, color: 'var(--wf-accent-text)' }}
           >
             {exportMsg}
           </a>
@@ -195,12 +195,23 @@ export function ReviewPanel() {
           const firstZoneId = district?.zoneIds[0];
           return (
           <div key={r.id} style={{ marginBottom: 8, padding: '6px 8px', background: 'var(--wf-bg-panel)', borderRadius: 4 }}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--wf-text-primary)', marginBottom: 4, cursor: firstZoneId ? 'pointer' : 'default' }}
-              onClick={() => { if (firstZoneId) { setSelectedZone(firstZoneId); setRightTab('map'); } }}
-              title={firstZoneId ? 'Click to navigate to first zone' : undefined}
-            >
-              {r.name}
-            </div>
+            {firstZoneId ? (
+              <button
+                type="button"
+                onClick={() => { setSelectedZone(firstZoneId); setRightTab('map'); }}
+                title="Click to navigate to first zone"
+                style={{
+                  background: 'transparent', border: 'none', padding: 0, textAlign: 'left',
+                  fontSize: 12, fontWeight: 600, color: 'var(--wf-accent-text)', marginBottom: 4, cursor: 'pointer',
+                }}
+              >
+                {r.name}
+              </button>
+            ) : (
+              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--wf-text-primary)', marginBottom: 4 }}>
+                {r.name}
+              </div>
+            )}
             <Row label="Zones" value={`${r.zoneCount} — ${r.zoneNames.join(', ')}`} />
             {r.controllingFaction && <Row label="Faction" value={r.controllingFaction} />}
             <MetricsBar metrics={r.metrics} />
@@ -217,7 +228,7 @@ export function ReviewPanel() {
         })}
         {unassignedZones.length > 0 && (
           <div style={{ marginBottom: 8, padding: '6px 8px', background: 'var(--wf-bg-panel)', borderRadius: 4, borderLeft: '2px solid var(--wf-warning)' }}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--wf-warning)', marginBottom: 4 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--wf-warning-text)', marginBottom: 4 }}>
               Unassigned ({unassignedZones.length})
             </div>
             <div style={{ fontSize: 11, color: 'var(--wf-text-muted)' }}>
@@ -288,7 +299,7 @@ export function ReviewPanel() {
             {enriched.validation.firstErrors.length > 0 && (
               <div style={{ marginTop: 4 }}>
                 {enriched.validation.firstErrors.map((e, i) => (
-                  <div key={i} style={{ fontSize: 10, color: 'var(--wf-warning)', padding: '2px 0' }}>{e.message}</div>
+                  <div key={i} style={{ fontSize: 10, color: 'var(--wf-warning-text)', padding: '2px 0' }}>{e.message}</div>
                 ))}
               </div>
             )}
@@ -320,7 +331,7 @@ export function ReviewPanel() {
 
 const identityInputStyle: React.CSSProperties = {
   width: '100%', background: 'var(--wf-bg-app)', border: '1px solid var(--wf-border-default)',
-  borderRadius: 3, padding: '3px 6px', color: 'var(--wf-text-primary)', fontSize: 11, outline: 'none',
+  borderRadius: 3, padding: '3px 6px', color: 'var(--wf-text-primary)', fontSize: 11, boxSizing: 'border-box',
 };
 
 /** F-b97d277c: name/mode/genre/version/tones/difficulty were frozen after New Project. */
@@ -457,7 +468,7 @@ function ProjectMetadataFields() {
 
   const metaInputStyle: React.CSSProperties = {
     width: '100%', background: 'var(--wf-bg-app)', border: '1px solid var(--wf-border-default)',
-    borderRadius: 3, padding: '3px 6px', color: 'var(--wf-text-primary)', fontSize: 11, outline: 'none',
+    borderRadius: 3, padding: '3px 6px', color: 'var(--wf-text-primary)', fontSize: 11, boxSizing: 'border-box',
   };
 
   return (
@@ -465,6 +476,7 @@ function ProjectMetadataFields() {
       <div style={{ marginBottom: 4 }}>
         <span style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>Author</span>
         <input
+          aria-label="Author"
           value={project.author ?? ''}
           onChange={(e) => setField('author', e.target.value)}
           placeholder="Author name"
@@ -474,6 +486,7 @@ function ProjectMetadataFields() {
       <div style={{ marginBottom: 4 }}>
         <span style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>License</span>
         <input
+          aria-label="License"
           value={project.license ?? ''}
           onChange={(e) => setField('license', e.target.value)}
           placeholder="e.g. CC-BY-4.0, MIT"
@@ -483,6 +496,7 @@ function ProjectMetadataFields() {
       <div style={{ marginBottom: 4 }}>
         <span style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>Category</span>
         <input
+          aria-label="Category"
           value={project.category ?? ''}
           onChange={(e) => setField('category', e.target.value)}
           placeholder="e.g. fantasy, sci-fi, horror"
@@ -491,22 +505,29 @@ function ProjectMetadataFields() {
       </div>
       <div style={{ marginBottom: 4 }}>
         <span style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>Tags</span>
-        <div style={{ display: 'flex', gap: 3, marginTop: 2 }}>
+        <div style={{ display: 'flex', gap: 3, marginTop: 2, minWidth: 0 }}>
           <input
+            aria-label="New project tag"
             value={tagInput}
             onChange={(e) => setTagInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } }}
             placeholder="Add tag..."
-            style={{ ...metaInputStyle, flex: 1 }}
+            style={{ ...metaInputStyle, flex: 1, minWidth: 0 }}
           />
-          <button onClick={addTag} style={{ background: 'var(--wf-bg-control)', border: '1px solid var(--wf-border-default)', borderRadius: 3, color: 'var(--wf-text-muted)', cursor: 'pointer', fontSize: 11, padding: '2px 6px' }}>+</button>
+          <button type="button" aria-label="Add project tag" title="Add project tag" onClick={addTag} style={{ background: 'var(--wf-bg-control)', border: '1px solid var(--wf-border-default)', borderRadius: 3, color: 'var(--wf-text-primary)', cursor: 'pointer', fontSize: 11, padding: '2px 6px', flexShrink: 0 }}>+</button>
         </div>
         {(project.projectTags ?? []).length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginTop: 4 }}>
             {(project.projectTags ?? []).map((tag) => (
               <span key={tag} style={{ fontSize: 10, background: 'var(--wf-bg-control)', border: '1px solid var(--wf-border-default)', borderRadius: 8, padding: '1px 6px', color: 'var(--wf-text-muted)', display: 'flex', alignItems: 'center', gap: 3 }}>
                 {tag}
-                <span onClick={() => removeTag(tag)} style={{ cursor: 'pointer', color: 'var(--wf-danger)', fontWeight: 'bold' }}>{'\u00D7'}</span>
+                <button
+                  type="button"
+                  aria-label={`Remove tag ${tag}`}
+                  title={`Remove tag ${tag}`}
+                  onClick={() => removeTag(tag)}
+                  style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--wf-danger-text)', fontWeight: 'bold', lineHeight: 1 }}
+                >{'\u00D7'}</button>
               </span>
             ))}
           </div>
@@ -570,7 +591,7 @@ export function computeStatistics(project: import('@world-forge/schema').WorldPr
   return { roleMap, kindMap, encTypeMap, districtZones };
 }
 
-const STAT_COLORS = ['var(--wf-accent)', 'var(--wf-danger-text)', 'var(--wf-success-text)', 'var(--wf-warning)', 'var(--wf-accent)', 'var(--wf-accent)', 'var(--wf-danger-text)', 'var(--wf-accent)'];
+const STAT_COLORS = ['var(--wf-accent)', 'var(--wf-danger-text)', 'var(--wf-success-text)', 'var(--wf-warning-text)', 'var(--wf-accent)', 'var(--wf-accent)', 'var(--wf-danger-text)', 'var(--wf-accent)'];
 
 function StatisticsSection({ project, snapshot }: { project: import('@world-forge/schema').WorldProject; snapshot: EnrichedReviewSnapshot }) {
   const stats = useMemo(() => computeStatistics(project), [project]);
@@ -641,15 +662,18 @@ function Section({ title, isOpen, toggle, children }: {
 }) {
   return (
     <div style={{ marginBottom: 8 }}>
-      <div
+      <button
+        type="button"
+        aria-expanded={isOpen}
         onClick={toggle}
         style={{
-          fontSize: 12, fontWeight: 600, color: 'var(--wf-accent)',
+          background: 'transparent', border: 'none', width: '100%', textAlign: 'left',
+          fontSize: 12, fontWeight: 600, color: 'var(--wf-accent-text)',
           cursor: 'pointer', padding: '4px 0', userSelect: 'none',
         }}
       >
         {isOpen ? '\u25bc' : '\u25b6'} {title}
-      </div>
+      </button>
       {isOpen && <div style={{ paddingLeft: 8 }}>{children}</div>}
     </div>
   );
@@ -657,9 +681,9 @@ function Section({ title, isOpen, toggle, children }: {
 
 function Row({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, padding: '2px 0' }}>
-      <span style={{ color: 'var(--wf-text-muted)' }}>{label}</span>
-      <span style={{ color: highlight ? 'var(--wf-warning)' : 'var(--wf-text-primary)' }}>{value}</span>
+    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, padding: '2px 0', gap: 6, minWidth: 0 }}>
+      <span style={{ color: 'var(--wf-text-muted)', flexShrink: 0 }}>{label}</span>
+      <span style={{ color: highlight ? 'var(--wf-warning-text)' : 'var(--wf-text-primary)', overflowWrap: 'anywhere', textAlign: 'right' }}>{value}</span>
     </div>
   );
 }
@@ -709,26 +733,29 @@ function MetricsBar({ metrics }: { metrics: { commerce: number; morale: number; 
 }
 
 const ROLE_COLORS: Record<string, string> = {
-  npc: 'var(--wf-accent)',
+  npc: 'var(--wf-accent-text)',
   enemy: 'var(--wf-danger-text)',
   merchant: 'var(--wf-success-text)',
-  boss: 'var(--wf-accent)',
-  companion: 'var(--wf-accent)',
-  'quest-giver': 'var(--wf-warning)',
+  boss: 'var(--wf-accent-text)',
+  companion: 'var(--wf-accent-text)',
+  'quest-giver': 'var(--wf-warning-text)',
 };
 
 function RolePills({ roles }: { roles: Record<string, number> }) {
   return (
     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 2 }}>
-      {Object.entries(roles).map(([role, count]) => (
-        <span key={role} style={{
-          fontSize: 9, borderRadius: 8, padding: '1px 6px',
-          background: `${ROLE_COLORS[role] ?? 'var(--wf-text-muted)'}22`,
-          color: ROLE_COLORS[role] ?? 'var(--wf-text-muted)',
-        }}>
-          {role} {count}
-        </span>
-      ))}
+      {Object.entries(roles).map(([role, count]) => {
+        const tone = ROLE_COLORS[role] ?? 'var(--wf-text-muted)';
+        return (
+          <span key={role} style={{
+            fontSize: 9, borderRadius: 8, padding: '1px 6px',
+            background: `color-mix(in srgb, ${tone} 14%, transparent)`,
+            color: tone,
+          }}>
+            {role} {count}
+          </span>
+        );
+      })}
     </div>
   );
 }
@@ -739,15 +766,17 @@ function EmptyNote({ children }: { children: React.ReactNode }) {
 
 function LinkButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
-    <div
+    <button
+      type="button"
       onClick={onClick}
       style={{
-        fontSize: 10, color: 'var(--wf-accent)', cursor: 'pointer', marginTop: 4,
+        background: 'transparent', border: 'none', padding: 0, textAlign: 'left',
+        fontSize: 10, color: 'var(--wf-accent-text)', cursor: 'pointer', marginTop: 4,
         textDecoration: 'underline',
       }}
     >
       {children}
-    </div>
+    </button>
   );
 }
 

@@ -114,7 +114,7 @@ export function EditKitModal({ kit, onClose }: Props) {
                     background: active ? 'color-mix(in srgb, var(--wf-accent) 18%, var(--wf-bg-panel))' : 'var(--wf-bg-app)',
                     border: active ? '2px solid var(--wf-accent)' : '1px solid var(--wf-border-default)',
                     borderRadius: 4, padding: '2px 8px', cursor: 'pointer',
-                    color: active ? 'var(--wf-accent)' : 'var(--wf-text-muted)', fontSize: 10,
+                    color: active ? 'var(--wf-accent-text)' : 'var(--wf-text-muted)', fontSize: 10,
                   }}
                 >
                   {MODE_PROFILES[m].icon} {MODE_PROFILES[m].label}
@@ -129,7 +129,7 @@ export function EditKitModal({ kit, onClose }: Props) {
         <input id="wf-edit-kit-tags" value={tagsInput} onChange={(e) => setTagsInput(e.target.value)} style={inputBase} placeholder="e.g. fantasy, dungeon" />
 
         {/* Region Preset Refs */}
-        <label style={labelText}>Region Presets</label>
+        <div style={labelText}>Region Presets</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 100, overflow: 'auto' }}>
           {BUILTIN_REGION_PRESETS.map((p) => (
             <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--wf-text-primary)', cursor: 'pointer' }}>
@@ -140,7 +140,7 @@ export function EditKitModal({ kit, onClose }: Props) {
         </div>
 
         {/* Encounter Preset Refs */}
-        <label style={labelText}>Encounter Presets</label>
+        <div style={labelText}>Encounter Presets</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 100, overflow: 'auto' }}>
           {BUILTIN_ENCOUNTER_PRESETS.map((p) => (
             <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--wf-text-primary)', cursor: 'pointer' }}>
@@ -151,18 +151,20 @@ export function EditKitModal({ kit, onClose }: Props) {
         </div>
 
         {/* Guide Hints */}
-        <label style={labelText}>Guide Hints (optional)</label>
+        <div style={labelText}>Guide Hints (optional)</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 150, overflow: 'auto' }}>
           {GUIDE_STEP_KEYS.map((key) => (
             <div key={key} style={{ background: 'var(--wf-bg-app)', border: '1px solid var(--wf-bg-control)', borderRadius: 4, padding: 6 }}>
-              <div style={{ fontSize: 10, color: 'var(--wf-accent)', marginBottom: 4, textTransform: 'capitalize' }}>{key}</div>
+              <div style={{ fontSize: 10, color: 'var(--wf-accent-text)', marginBottom: 4, textTransform: 'capitalize' }}>{key}</div>
               <input
+                aria-label={`${key} guide label override`}
                 value={guideHints[key]?.label ?? ''}
                 onChange={(e) => setGuideHint(key, 'label', e.target.value)}
                 placeholder="Label override"
                 style={{ ...inputBase, fontSize: 11, marginBottom: 4 }}
               />
               <input
+                aria-label={`${key} guide description override`}
                 value={guideHints[key]?.description ?? ''}
                 onChange={(e) => setGuideHint(key, 'description', e.target.value)}
                 placeholder="Description override"
@@ -174,14 +176,15 @@ export function EditKitModal({ kit, onClose }: Props) {
 
         {/* Actions */}
         <div style={modalFooter}>
-          <button onClick={onClose} style={buttonBase}>Cancel</button>
+          <button type="button" onClick={onClose} style={buttonBase}>Cancel</button>
           <button
+            type="button"
             onClick={handleSave}
             disabled={!name.trim() || modes.length === 0}
             style={{
               ...buttonBase,
               background: name.trim() && modes.length > 0 ? 'var(--wf-success)' : 'var(--wf-bg-control)',
-              color: name.trim() && modes.length > 0 ? '#fff' : 'var(--wf-text-hint)',
+              color: name.trim() && modes.length > 0 ? 'var(--wf-on-success)' : 'var(--wf-text-muted)',
               border: 'none',
             }}
           >

@@ -25,8 +25,8 @@ const FORMAT_LABELS: Record<ImportFormat, string> = {
 
 const FORMAT_COLORS: Record<ImportFormat, React.CSSProperties> = {
   'world-project': { background: 'color-mix(in srgb, var(--wf-success) 18%, var(--wf-bg-panel))', color: 'var(--wf-success-text)', border: '1px solid var(--wf-success)' },
-  'content-pack': { background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', color: 'var(--wf-warning)', border: '1px solid var(--wf-warning)' },
-  'export-result': { background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', color: 'var(--wf-warning)', border: '1px solid var(--wf-warning)' },
+  'content-pack': { background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', color: 'var(--wf-warning-text)', border: '1px solid var(--wf-warning)' },
+  'export-result': { background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', color: 'var(--wf-warning-text)', border: '1px solid var(--wf-warning)' },
   'project-bundle': { background: 'color-mix(in srgb, var(--wf-success) 18%, var(--wf-bg-panel))', color: 'var(--wf-success-text)', border: '1px solid var(--wf-success)' },
 };
 
@@ -239,10 +239,10 @@ export function ImportModal({ onClose }: Props) {
 
             {result.warnings.length > 0 && (
               <div style={{ marginTop: 12 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--wf-warning)', marginBottom: 4 }}>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--wf-warning-text)', marginBottom: 4 }}>
                   Warnings ({result.warnings.length})
                 </div>
-                <div style={{ maxHeight: 120, overflow: 'auto', fontSize: 11, color: 'var(--wf-warning)' }}>
+                <div style={{ maxHeight: 120, overflow: 'auto', fontSize: 11, color: 'var(--wf-warning-text)' }}>
                   {result.warnings.map((w, i) => (
                     <div key={i} style={{ marginBottom: 2 }}>{'\u2022'} {w}</div>
                   ))}
@@ -266,7 +266,7 @@ export function ImportModal({ onClose }: Props) {
                   )}
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
                     {bundleResult.bundle.mode && (
-                      <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'color-mix(in srgb, var(--wf-accent) 18%, var(--wf-bg-panel))', color: 'var(--wf-accent)', border: `1px solid ${ACTIVE_TAB_BG}` }}>
+                      <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'color-mix(in srgb, var(--wf-accent) 18%, var(--wf-bg-panel))', color: 'var(--wf-accent-text)', border: `1px solid ${ACTIVE_TAB_BG}` }}>
                         {bundleResult.bundle.mode}
                       </span>
                     )}
@@ -288,7 +288,7 @@ export function ImportModal({ onClose }: Props) {
                 </div>
 
                 {deps?.kitRef && typeof deps.kitRef.name === 'string' && (
-                  <div style={{ marginTop: 8, fontSize: 11, color: 'var(--wf-accent)' }}>
+                  <div style={{ marginTop: 8, fontSize: 11, color: 'var(--wf-accent-text)' }}>
                     Kit provenance: {deps.kitRef.name}
                     {typeof deps.kitRef.source === 'string' && deps.kitRef.source && (
                       <span style={{ color: 'var(--wf-text-muted)' }}> ({deps.kitRef.source})</span>
@@ -329,10 +329,10 @@ export function ImportModal({ onClose }: Props) {
             {/* Parse warnings (envelope), kept separate from validation errors */}
             {bundleWarnings && bundleWarnings.parseWarnings.length > 0 && (
               <div style={{ marginTop: 12 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--wf-warning)', marginBottom: 4 }}>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--wf-warning-text)', marginBottom: 4 }}>
                   Parse warnings ({bundleWarnings.parseWarnings.length})
                 </div>
-                <div style={{ maxHeight: 120, overflow: 'auto', fontSize: 11, color: 'var(--wf-warning)' }}>
+                <div style={{ maxHeight: 120, overflow: 'auto', fontSize: 11, color: 'var(--wf-warning-text)' }}>
                   {bundleWarnings.parseWarnings.map((w, i) => (
                     <div key={i} style={{ marginBottom: 2 }}>{'\u2022'} {w}</div>
                   ))}
@@ -343,10 +343,10 @@ export function ImportModal({ onClose }: Props) {
             {/* Validation warnings that are not also listed as errors */}
             {bundleWarnings && bundleWarnings.validationWarnings.length > 0 && (
               <div style={{ marginTop: 12 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--wf-warning)', marginBottom: 4 }}>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--wf-warning-text)', marginBottom: 4 }}>
                   Warnings ({bundleWarnings.validationWarnings.length})
                 </div>
-                <div style={{ maxHeight: 120, overflow: 'auto', fontSize: 11, color: 'var(--wf-warning)' }}>
+                <div style={{ maxHeight: 120, overflow: 'auto', fontSize: 11, color: 'var(--wf-warning-text)' }}>
                   {bundleWarnings.validationWarnings.map((w, i) => (
                     <div key={i} style={{ marginBottom: 2 }}>{'\u2022'} {w}</div>
                   ))}
@@ -358,21 +358,22 @@ export function ImportModal({ onClose }: Props) {
 
         {/* Unsaved changes warning */}
         {confirmOverwrite && (
-          <div style={{ padding: '8px 12px', borderRadius: 4, marginBottom: 12, background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', border: '1px solid var(--wf-warning)', fontSize: 12, color: 'var(--wf-warning)' }}>
+          <div style={{ padding: '8px 12px', borderRadius: 4, marginBottom: 12, background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', border: '1px solid var(--wf-warning)', fontSize: 12, color: 'var(--wf-warning-text)' }}>
             Your current project has unsaved changes. Import anyway?
           </div>
         )}
 
         {/* Import button */}
         <div style={modalFooter}>
-          <button onClick={onClose} style={buttonBase}>Cancel</button>
+          <button type="button" onClick={onClose} style={buttonBase}>Cancel</button>
           <button
+            type="button"
             onClick={handleImport}
             disabled={!importEnabled || reading}
             style={{
               ...buttonBase,
               background: importEnabled && !reading ? (confirmOverwrite ? 'var(--wf-warning)' : 'var(--wf-success)') : 'var(--wf-bg-control)',
-              color: importEnabled && !reading ? '#fff' : 'var(--wf-text-hint)',
+              color: importEnabled && !reading ? (confirmOverwrite ? 'var(--wf-on-warning)' : 'var(--wf-on-success)') : 'var(--wf-text-muted)',
               cursor: importEnabled && !reading ? 'pointer' : 'default',
               border: 'none',
             }}
@@ -408,12 +409,12 @@ function DepHealthPreview({ project }: { project: import('@world-forge/schema').
         Dependencies:{' '}
         {broken > 0 && <span style={{ color: 'var(--wf-danger-text)' }}>{broken} broken</span>}
         {broken > 0 && (mismatched > 0 || orphaned > 0) && ', '}
-        {mismatched > 0 && <span style={{ color: 'var(--wf-warning)' }}>{mismatched} mismatched</span>}
+        {mismatched > 0 && <span style={{ color: 'var(--wf-warning-text)' }}>{mismatched} mismatched</span>}
         {mismatched > 0 && orphaned > 0 && ', '}
         {orphaned > 0 && <span style={{ color: 'var(--wf-text-muted)' }}>{orphaned} orphaned</span>}
       </div>
       {issues > 0 && (
-        <div style={{ marginTop: 4, fontSize: 10, color: 'var(--wf-warning)' }}>
+        <div style={{ marginTop: 4, fontSize: 10, color: 'var(--wf-warning-text)' }}>
           This project has broken references that can be repaired after import
         </div>
       )}

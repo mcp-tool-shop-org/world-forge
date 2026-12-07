@@ -21,6 +21,14 @@ export interface TownMarker {
 }
 
 export const TOWN_MARKER_COLORS: Record<TownMarkerType, string> = {
+  market: 'var(--wf-marker-market)',
+  station: 'var(--wf-marker-station)',
+  building: 'var(--wf-marker-building)',
+  hub: 'var(--wf-marker-hub)',
+  stronghold: 'var(--wf-marker-stronghold)',
+};
+
+export const TOWN_MARKER_FALLBACKS: Record<TownMarkerType, string> = {
   market: '#f0c040',
   station: '#c070ff',
   building: '#c47a3a',

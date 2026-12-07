@@ -185,7 +185,7 @@ export function ImportKitModal({ onClose, initialResult = null }: Props) {
 
         {/* Warnings */}
         {allWarnings.length > 0 && (
-          <div style={{ marginTop: 8, padding: 8, background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', border: '1px solid var(--wf-warning)', borderRadius: 4, color: 'var(--wf-warning)', fontSize: 11 }}>
+          <div style={{ marginTop: 8, padding: 8, background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', border: '1px solid var(--wf-warning)', borderRadius: 4, color: 'var(--wf-warning-text)', fontSize: 11 }}>
             <strong>Warnings:</strong>
             <ul style={{ margin: '4px 0 0', paddingLeft: 16 }}>
               {allWarnings.map((w, i) => <li key={i}>{w}</li>)}
@@ -195,7 +195,7 @@ export function ImportKitModal({ onClose, initialResult = null }: Props) {
 
         {/* Collision UI */}
         {result && result.isValid && collision && (
-          <div style={{ marginTop: 12, padding: 10, background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', border: '1px solid var(--wf-warning)', borderRadius: 4, color: 'var(--wf-warning)', fontSize: 12 }}>
+          <div style={{ marginTop: 12, padding: 10, background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', border: '1px solid var(--wf-warning)', borderRadius: 4, color: 'var(--wf-warning-text)', fontSize: 12 }}>
             A kit named &ldquo;{result.kit.name}&rdquo; already exists.
           </div>
         )}
@@ -204,16 +204,16 @@ export function ImportKitModal({ onClose, initialResult = null }: Props) {
         <div style={modalFooter}>
           {result && result.isValid && collision && (
             <>
-              <button onClick={handleImportAsCopy} style={buttonPrimary} disabled={reading}>Import as Copy</button>
+              <button type="button" onClick={handleImportAsCopy} style={buttonPrimary} disabled={reading}>Import as Copy</button>
               {!collision.isBuiltIn && (
-                <button onClick={handleReplace} style={{ ...buttonBase, color: 'var(--wf-warning)' }} disabled={reading}>Replace Existing</button>
+                <button type="button" onClick={handleReplace} style={{ ...buttonBase, color: 'var(--wf-warning-text)' }} disabled={reading}>Replace Existing</button>
               )}
             </>
           )}
           {result && result.isValid && !collision && (
-            <button onClick={handleImport} style={buttonPrimary} disabled={reading}>Import</button>
+            <button type="button" onClick={handleImport} style={buttonPrimary} disabled={reading}>Import</button>
           )}
-          <button onClick={onClose} style={buttonBase}>Cancel</button>
+          <button type="button" onClick={onClose} style={buttonBase}>Cancel</button>
         </div>
       </div>
     </ModalFrame>

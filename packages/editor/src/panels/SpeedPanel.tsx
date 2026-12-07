@@ -76,6 +76,9 @@ const SECTION_STYLE: React.CSSProperties = {
   textTransform: 'uppercase',
 };
 
+const SPEED_PANEL_FOCUSABLE =
+  'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export interface SpeedPanelProps {
   onSave?: () => void;
   initialQuery?: string;
@@ -158,6 +161,7 @@ export function SpeedPanel({
   const stepInputRef = useRef<HTMLInputElement>(null);
   const scalarPillRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
   const scopeChipRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [hasSwitchedScope, setHasSwitchedScope] = useState(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
@@ -235,10 +239,23 @@ export function SpeedPanel({
   const prevHasQuickFixRef = useRef(hasQuickFix);
   const prevResetDepsRef = useRef({ query, speedPanelPosition, speedPanelContext });
 
-  // Auto-focus without scrolling viewport on mount, and surface any deferred macro load warnings once
+  // Auto-focus without scrolling viewport on mount, restore opener focus on unmount, and surface deferred warnings once
   useEffect(() => {
+    if (typeof document !== 'undefined' && typeof HTMLElement !== 'undefined') {
+      const activeEl = document.activeElement;
+      if (activeEl instanceof HTMLElement && !panelRef.current?.contains(activeEl)) {
+        openerRef.current = activeEl;
+      }
+    }
     inputRef.current?.focus({ preventScroll: true });
     notifySpeedPanelLoadWarnings(pushToast);
+    return () => {
+      const opener = openerRef.current;
+      openerRef.current = null;
+      if (opener && typeof opener.focus === 'function' && (!('isConnected' in opener) || opener.isConnected)) {
+        opener.focus({ preventScroll: true });
+      }
+    };
   }, []);
 
   // Reset active highlight on query/position/target changes, preserve item slot when Quick Fix appears or clears, otherwise clamp
@@ -422,6 +439,31 @@ export function SpeedPanel({
     setExpandedMacro(id);
   };
 
+  const handlePanelKeyDown = (e: React.KeyboardEvent) => {
+    const handled = handleKeyDown(e);
+    if (!handled && !e.defaultPrevented && e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      const root = panelRef.current;
+      if (!root || typeof root.querySelectorAll !== 'function') return;
+      const focusables = Array.from(root.querySelectorAll<HTMLElement>(SPEED_PANEL_FOCUSABLE))
+        .filter((el) => el.getAttribute('aria-hidden') !== 'true');
+      if (focusables.length === 0) {
+        e.preventDefault();
+        root.focus?.({ preventScroll: true });
+        return;
+      }
+      const active = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+      const idx = active ? focusables.indexOf(active) : -1;
+      e.preventDefault();
+      if (e.shiftKey) {
+        const next = idx <= 0 ? focusables[focusables.length - 1] : focusables[idx - 1];
+        next.focus({ preventScroll: true });
+      } else {
+        const next = idx < 0 || idx >= focusables.length - 1 ? focusables[0] : focusables[idx + 1];
+        next.focus({ preventScroll: true });
+      }
+    }
+  };
+
   if (!speedPanelPosition) return null;
 
   const activeDomId = allNavigable[activeIdx]?.domId;
@@ -431,6 +473,7 @@ export function SpeedPanel({
     <>
       {/* Backdrop — click to dismiss */}
       <div
+        aria-hidden="true"
         onClick={closeSpeedPanel}
         onContextMenu={(e) => e.preventDefault()}
         style={{ position: 'absolute', inset: 0, zIndex: 'var(--wf-z-speed)' as unknown as number }}
@@ -439,8 +482,12 @@ export function SpeedPanel({
       <div
         ref={panelRef}
         data-testid="wf-speed-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Speed Panel"
+        tabIndex={-1}
         onContextMenu={(e) => e.preventDefault()}
-        onKeyDown={handleKeyDown}
+        onKeyDown={handlePanelKeyDown}
         style={{
           position: 'absolute',
           left: offset.left || speedPanelPosition.x,
@@ -554,18 +601,18 @@ export function SpeedPanel({
           <input
             ref={inputRef}
             data-testid="wf-speed-panel-search"
-            role="combobox"
-            aria-expanded="true"
-            aria-autocomplete="list"
-            aria-controls="wf-speed-listbox"
-            aria-activedescendant={activeDomId}
+            role={speedPanelEditMode ? undefined : 'combobox'}
+            aria-expanded={speedPanelEditMode ? undefined : 'true'}
+            aria-autocomplete={speedPanelEditMode ? undefined : 'list'}
+            aria-controls={speedPanelEditMode ? undefined : 'wf-speed-listbox'}
+            aria-activedescendant={speedPanelEditMode ? undefined : activeDomId}
             aria-label="Search Speed Panel actions"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Quick action..."
             style={{
               background: 'var(--wf-bg-app)', color: 'var(--wf-text-primary)', border: 'none',
-              padding: 'var(--wf-space-2) var(--wf-space-3)', fontSize: 12, outline: 'none', flex: 1, minWidth: 0,
+              padding: 'var(--wf-space-2) var(--wf-space-3)', fontSize: 12, flex: 1, minWidth: 0,
             }}
           />
           <button
@@ -625,7 +672,7 @@ export function SpeedPanel({
                   }}
                   style={{
                     background: isActive ? 'var(--wf-accent)' : 'var(--wf-bg-app)',
-                    color: isActive ? 'var(--wf-bg-app)' : 'var(--wf-text-secondary)',
+                    color: isActive ? 'var(--wf-on-accent)' : 'var(--wf-text-secondary)',
                     border: `1px solid ${isActive ? 'var(--wf-accent)' : 'var(--wf-border-default)'}`,
                     borderRadius: 999,
                     padding: '1px 7px',
@@ -661,7 +708,7 @@ export function SpeedPanel({
         {/* Scrollable body */}
         <div
           id="wf-speed-listbox"
-          role="listbox"
+          role={speedPanelEditMode ? 'region' : 'listbox'}
           aria-label={speedPanelContext ? `Speed Panel — ${speedPanelContext.type}` : 'Speed Panel — Canvas'}
           style={{ overflow: 'auto', flex: 1 }}
         >
@@ -679,8 +726,8 @@ export function SpeedPanel({
                     <div
                       id="wf-sp-opt-quick-fix"
                       data-testid="wf-sp-quick-fix-row"
-                      role="option"
-                      aria-selected={idx === activeIdx}
+                      role={speedPanelEditMode ? undefined : 'option'}
+                      aria-selected={speedPanelEditMode ? undefined : idx === activeIdx}
                       onClick={() => onOpenQuickFix(qf)}
                       style={{
                         display: 'flex',
@@ -694,8 +741,8 @@ export function SpeedPanel({
                         borderBottom: '1px solid var(--wf-border-default)',
                       }}
                     >
-                      <span aria-hidden="true" style={{ fontSize: 13, width: 16, textAlign: 'center', color: 'var(--wf-warning)' }}>!</span>
-                      <span style={{ flex: 1, fontWeight: 600 }}>{qf.label}</span>
+                      <span aria-hidden="true" style={{ fontSize: 13, width: 16, textAlign: 'center', color: 'var(--wf-warning-text)' }}>!</span>
+                      <span style={{ flex: 1, fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{qf.label}</span>
                       <span
                         data-testid="wf-sp-quick-fix-count"
                         style={{
@@ -703,7 +750,8 @@ export function SpeedPanel({
                           padding: '0 6px',
                           borderRadius: 10,
                           background: 'color-mix(in srgb, var(--wf-warning) 20%, var(--wf-bg-control))',
-                          color: 'var(--wf-warning)',
+                          color: 'var(--wf-warning-text)',
+                          flexShrink: 0,
                         }}
                       >
                         {qf.countLabel}
@@ -772,29 +820,30 @@ export function SpeedPanel({
                       <div key={domId} role="presentation">
                         <div
                           id={domId}
-                          role="option"
-                          aria-selected={idx === activeIdx}
+                          role={speedPanelEditMode ? undefined : 'option'}
+                          aria-selected={speedPanelEditMode ? undefined : idx === activeIdx}
                           onClick={() => { if (!speedPanelEditMode) runMacro(m); }}
                           style={{
                             display: 'flex', alignItems: 'center', gap: 'var(--wf-space-2)',
-                            padding: 'var(--wf-space-1) var(--wf-space-2)', cursor: 'pointer', fontSize: 12,
+                            padding: 'var(--wf-space-1) var(--wf-space-2)', cursor: speedPanelEditMode ? 'default' : 'pointer', fontSize: 12,
                             background: idx === activeIdx ? 'var(--wf-bg-hover)' : 'transparent',
                             color: 'var(--wf-text-primary)',
+                            minWidth: 0,
                           }}
                         >
-                          <span style={{ color: 'var(--wf-success-text)', fontSize: 10, flexShrink: 0 }}>{'\u25B6'}</span>
+                          <span aria-hidden="true" style={{ color: 'var(--wf-success-text)', fontSize: 10, flexShrink: 0 }}>{'\u25B6'}</span>
                           {speedPanelEditMode ? (
                             <input
                               value={m.name}
                               aria-label={`Macro name for ${m.name}`}
                               onClick={(e) => e.stopPropagation()}
                               onChange={(e) => updateMacro(m.id, { name: e.target.value })}
-                              style={{ background: 'transparent', border: '1px solid var(--wf-border-default)', color: 'var(--wf-text-primary)', fontSize: 12, padding: '1px 4px', flex: 1, outline: 'none', minWidth: 0 }}
+                              style={{ background: 'transparent', border: '1px solid var(--wf-border-default)', color: 'var(--wf-text-primary)', fontSize: 12, padding: '1px 4px', flex: 1, minWidth: 0 }}
                             />
                           ) : (
-                            <span style={{ flex: 1 }}>{m.name}</span>
+                            <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</span>
                           )}
-                          <span style={{ color: 'var(--wf-text-muted)', fontSize: 9 }}>{m.steps.length} step{m.steps.length !== 1 ? 's' : ''}</span>
+                          <span style={{ color: 'var(--wf-text-muted)', fontSize: 9, flexShrink: 0 }}>{m.steps.length} step{m.steps.length !== 1 ? 's' : ''}</span>
                           {speedPanelEditMode && (
                             <>
                               <button
@@ -849,8 +898,9 @@ export function SpeedPanel({
                             })}
                             <select
                               value=""
+                              aria-label={`Add step to macro ${m.name}`}
                               onChange={(e) => { if (e.target.value) addStepToMacro(m.id, e.target.value); }}
-                              style={{ background: 'var(--wf-bg-app)', color: 'var(--wf-text-muted)', border: '1px solid var(--wf-border-default)', fontSize: 10, padding: '2px', width: '100%', marginTop: 2, borderRadius: 2 }}
+                              style={{ background: 'var(--wf-bg-app)', color: 'var(--wf-text-primary)', border: '1px solid var(--wf-border-default)', fontSize: 10, padding: '2px', width: '100%', marginTop: 2, borderRadius: 2 }}
                             >
                               <option value="">+ Add step...</option>
                               {SPEED_PANEL_ACTIONS.filter((a) => a.macroSafe).map((a) => (
@@ -936,11 +986,12 @@ export function SpeedPanel({
                             padding: 'var(--wf-space-1) var(--wf-space-2)', cursor: 'pointer', fontSize: 12,
                             background: idx === activeIdx ? 'var(--wf-bg-hover)' : 'transparent',
                             color: 'var(--wf-text-primary)',
+                            minWidth: 0,
                           }}
                         >
-                          <span style={{ color: 'var(--wf-success-text)', fontSize: 10, flexShrink: 0 }}>{'\u25B6'}</span>
-                          <span style={{ flex: 1 }}>{m.name}</span>
-                          <span style={{ color: 'var(--wf-text-muted)', fontSize: 9 }}>{m.steps.length} step{m.steps.length !== 1 ? 's' : ''}</span>
+                          <span aria-hidden="true" style={{ color: 'var(--wf-success-text)', fontSize: 10, flexShrink: 0 }}>{'\u25B6'}</span>
+                          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</span>
+                          <span style={{ color: 'var(--wf-text-muted)', fontSize: 9, flexShrink: 0 }}>{m.steps.length} step{m.steps.length !== 1 ? 's' : ''}</span>
                         </div>
                       );
                     })}
@@ -975,29 +1026,48 @@ export function SpeedPanel({
                       <div
                         id={headingId}
                         role="presentation"
-                        style={{ ...SECTION_STYLE, display: 'flex', alignItems: 'center', cursor: 'pointer' }}
-                        onClick={() => toggleGroupCollapse(g.group.id)}
+                        style={{ ...SECTION_STYLE, display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}
                       >
-                        <span style={{ marginRight: 4, fontSize: 8 }}>{collapsed ? '\u25B6' : '\u25BC'}</span>
                         {speedPanelEditMode ? (
-                          <input
-                            value={g.group.name}
-                            aria-label={`Group name for ${g.group.name}`}
-                            onClick={(e) => e.stopPropagation()}
-                            onChange={(e) => updateGroup(g.group.id, { name: e.target.value })}
-                            style={{ background: 'transparent', border: '1px solid var(--wf-border-default)', color: 'var(--wf-text-primary)', fontSize: 10, padding: '1px 4px', flex: 1, outline: 'none', minWidth: 0 }}
-                          />
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => toggleGroupCollapse(g.group.id)}
+                              aria-expanded={!collapsed}
+                              aria-label={`${collapsed ? 'Expand' : 'Collapse'} group ${g.group.name}`}
+                              style={{ background: 'transparent', border: 'none', color: 'inherit', fontSize: 8, cursor: 'pointer', padding: '0 2px 0 0', flexShrink: 0 }}
+                            >
+                              {collapsed ? '\u25B6' : '\u25BC'}
+                            </button>
+                            <input
+                              value={g.group.name}
+                              aria-label={`Group name for ${g.group.name}`}
+                              onClick={(e) => e.stopPropagation()}
+                              onChange={(e) => updateGroup(g.group.id, { name: e.target.value })}
+                              style={{ background: 'transparent', border: '1px solid var(--wf-border-default)', color: 'var(--wf-text-primary)', fontSize: 10, padding: '1px 4px', flex: 1, minWidth: 0 }}
+                            />
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); removeGroup(g.group.id); }}
+                              style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--wf-danger-text)', fontSize: 10, marginLeft: 4, padding: 0, flexShrink: 0 }}
+                              title="Delete group"
+                              aria-label={`Delete group ${g.group.name}`}
+                            >{'\u2715'}</button>
+                          </>
                         ) : (
-                          <span style={{ flex: 1 }}>{g.group.name}</span>
-                        )}
-                        {speedPanelEditMode && (
                           <button
                             type="button"
-                            onClick={(e) => { e.stopPropagation(); removeGroup(g.group.id); }}
-                            style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--wf-danger-text)', fontSize: 10, marginLeft: 4, padding: 0 }}
-                            title="Delete group"
-                            aria-label={`Delete group ${g.group.name}`}
-                          >{'\u2715'}</button>
+                            onClick={() => toggleGroupCollapse(g.group.id)}
+                            aria-expanded={!collapsed}
+                            style={{
+                              background: 'transparent', border: 'none', color: 'inherit', font: 'inherit',
+                              letterSpacing: 'inherit', textTransform: 'inherit', padding: 0, cursor: 'pointer',
+                              display: 'flex', alignItems: 'center', flex: 1, minWidth: 0, textAlign: 'left',
+                            }}
+                          >
+                            <span aria-hidden="true" style={{ marginRight: 4, fontSize: 8, flexShrink: 0 }}>{collapsed ? '\u25B6' : '\u25BC'}</span>
+                            <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.group.name}</span>
+                          </button>
                         )}
                       </div>
                       {!collapsed && g.rows.map((row, i) => {
@@ -1099,9 +1169,9 @@ export function SpeedPanel({
                           color: 'var(--wf-text-primary)',
                         }}
                       >
-                        <span style={{ color: 'var(--wf-success-text)', fontSize: 10, flexShrink: 0 }}>{'\u25B6'}</span>
-                        <span style={{ flex: 1 }}>{m.name}</span>
-                        <span style={{ color: 'var(--wf-text-muted)', fontSize: 9 }}>{m.steps.length} step{m.steps.length !== 1 ? 's' : ''}</span>
+                        <span aria-hidden="true" style={{ color: 'var(--wf-success-text)', fontSize: 10, flexShrink: 0 }}>{'\u25B6'}</span>
+                        <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</span>
+                        <span style={{ color: 'var(--wf-text-muted)', fontSize: 9, flexShrink: 0 }}>{m.steps.length} step{m.steps.length !== 1 ? 's' : ''}</span>
                       </div>
                     );
                   })}
@@ -1279,24 +1349,16 @@ function CommandRow({
 
   return (
     <div
-      id={domId}
-      data-testid={testIdPrefix ? `${testIdPrefix}-${command.id}` : `wf-sp-row-${command.id}`}
-      role="option"
-      aria-selected={active}
-      aria-disabled={isDisabled ? 'true' : undefined}
-      aria-describedby={reasonId}
       draggable={draggable}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
       onDrop={onDrop}
       onDragEnd={onDragEnd}
-      onClick={() => onExecute(row)}
       style={{
         display: 'flex',
         flexDirection: 'column',
         gap: 1,
         padding: 'var(--wf-space-1) var(--wf-space-2)',
-        cursor: isDisabled ? 'not-allowed' : 'pointer',
         fontSize: 12,
         background: active ? 'var(--wf-bg-hover)' : 'transparent',
         color: isDisabled ? 'var(--wf-text-muted)' : 'var(--wf-text-primary)',
@@ -1309,7 +1371,7 @@ function CommandRow({
           onClick={(e) => { e.stopPropagation(); onTogglePin(command.id); }}
           style={{
             background: 'transparent', border: 'none', cursor: 'pointer', fontSize: 11,
-            color: isPinned ? 'var(--wf-warning)' : 'var(--wf-text-muted)', userSelect: 'none', flexShrink: 0, padding: 0,
+            color: isPinned ? 'var(--wf-warning-text)' : 'var(--wf-text-muted)', userSelect: 'none', flexShrink: 0, padding: 0,
           }}
           title={isPinned ? 'Unpin' : 'Pin'}
           aria-label={isPinned ? `Unpin ${label}` : `Pin ${label}`}
@@ -1317,12 +1379,31 @@ function CommandRow({
         >
           {isPinned ? '\u2605' : '\u2606'}
         </button>
-        <span style={{ color: 'var(--wf-text-muted)', fontSize: 14, width: 20, textAlign: 'center', flexShrink: 0 }}>
-          {commandGlyph(command)}
-        </span>
-        <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          <HighlightedText text={label} ranges={matchRanges} />
-        </span>
+        <div
+          id={domId}
+          data-testid={testIdPrefix ? `${testIdPrefix}-${command.id}` : `wf-sp-row-${command.id}`}
+          role={editMode ? undefined : 'option'}
+          aria-selected={editMode ? undefined : active}
+          aria-disabled={isDisabled ? 'true' : undefined}
+          aria-describedby={reasonId}
+          onClick={() => onExecute(row)}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 'var(--wf-space-2)',
+            cursor: isDisabled ? 'not-allowed' : 'pointer',
+          }}
+        >
+          <span aria-hidden="true" style={{ color: 'var(--wf-text-muted)', fontSize: 14, width: 20, textAlign: 'center', flexShrink: 0 }}>
+            {commandGlyph(command)}
+          </span>
+          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <HighlightedText text={label} ranges={matchRanges} />
+          </span>
+          {!scalarPill && !onScalarPillOpen && <CommandBadgeLabel badge={badge} />}
+        </div>
         {scalarPill ? (
           <input
             ref={scalarPillRef}
@@ -1341,7 +1422,6 @@ function CommandRow({
               color: 'var(--wf-text-primary)',
               border: `1px solid ${scalarPill.error ? 'var(--wf-danger)' : 'var(--wf-accent)'}`,
               borderRadius: 3,
-              outline: 'none',
             }}
           />
         ) : onScalarPillOpen ? (
@@ -1363,9 +1443,7 @@ function CommandRow({
           >
             Tab: Value
           </button>
-        ) : (
-          <CommandBadgeLabel badge={badge} />
-        )}
+        ) : null}
         {editMode && isPinned && (
           <span style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
             <button
@@ -1440,10 +1518,10 @@ function CommandRow({
 export function StepExportBadge({ badge }: { badge: StepChoiceOption['badge'] }) {
   if (!badge) return null;
   const colorMap: Record<NonNullable<StepChoiceOption['badge']>['tone'], string> = {
-    native: 'var(--wf-success-text, #4ade80)',
-    mapped: 'var(--wf-info, #60a5fa)',
-    dropped: 'var(--wf-warning, #fbbf24)',
-    blocked: 'var(--wf-danger-text, #f87171)',
+    native: 'var(--wf-success-text)',
+    mapped: 'var(--wf-info-text)',
+    dropped: 'var(--wf-warning-text)',
+    blocked: 'var(--wf-danger-text)',
     neutral: 'var(--wf-text-muted)',
   };
   return (
@@ -1496,6 +1574,9 @@ export function SpeedPanelStepView({
   onSelectOption: (opt: StepChoiceOption) => void;
   onSubmitInput?: () => void;
 }) {
+  const stepListboxId = 'wf-sp-step-listbox';
+  const activeStepOptId = filteredOptions[activeIdx] ? `wf-sp-step-opt-${activeIdx}` : undefined;
+
   return (
     <div data-testid="wf-sp-step-view" style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
       <div
@@ -1551,6 +1632,11 @@ export function SpeedPanelStepView({
             <input
               ref={stepInputRef}
               data-testid="wf-sp-step-filter"
+              role="combobox"
+              aria-expanded="true"
+              aria-autocomplete="list"
+              aria-controls={stepListboxId}
+              aria-activedescendant={activeStepOptId}
               aria-label={currentStep.title}
               value={stepFilter}
               placeholder={currentStep.placeholder}
@@ -1563,11 +1649,11 @@ export function SpeedPanelStepView({
                 border: 'none',
                 padding: 'var(--wf-space-2) var(--wf-space-3)',
                 fontSize: 12,
-                outline: 'none',
               }}
             />
           </div>
           <div
+            id={stepListboxId}
             role="listbox"
             aria-label={currentStep.title}
             style={{ maxHeight: 260, overflow: 'auto' }}
@@ -1575,6 +1661,7 @@ export function SpeedPanelStepView({
             {filteredOptions.map((opt, i) => (
               <div
                 key={opt.id}
+                id={`wf-sp-step-opt-${i}`}
                 role="option"
                 data-testid={`wf-sp-step-opt-${opt.id}`}
                 aria-selected={i === activeIdx}
@@ -1587,10 +1674,10 @@ export function SpeedPanelStepView({
                   cursor: 'pointer',
                   fontSize: 12,
                   background: i === activeIdx ? 'var(--wf-bg-hover)' : 'transparent',
-                  color: opt.kind === 'create' ? 'var(--wf-accent, #60a5fa)' : 'var(--wf-text-primary)',
+                  color: opt.kind === 'create' ? 'var(--wf-accent-text)' : 'var(--wf-text-primary)',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'space-between', minWidth: 0 }}>
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{opt.label}</span>
                   <StepExportBadge badge={opt.badge} />
                 </div>
@@ -1630,7 +1717,6 @@ export function SpeedPanelStepView({
                 borderRadius: 4,
                 padding: '6px 8px',
                 fontSize: 12,
-                outline: 'none',
               }}
             />
           </label>
@@ -1654,13 +1740,14 @@ export function SpeedPanelStepView({
               type="submit"
               data-testid="wf-sp-step-confirm"
               style={{
-                background: 'var(--wf-accent, #2563eb)',
+                background: 'var(--wf-accent)',
                 border: 'none',
-                color: '#fff',
+                color: 'var(--wf-on-accent)',
                 borderRadius: 4,
                 padding: '4px 10px',
                 fontSize: 11,
                 cursor: 'pointer',
+                fontWeight: 600,
               }}
             >
               Apply
@@ -1745,7 +1832,6 @@ function SpeedPanelCreateMacroView({
             borderRadius: 4,
             padding: '5px 8px',
             fontSize: 12,
-            outline: 'none',
           }}
         />
 
@@ -1801,7 +1887,7 @@ function SpeedPanelCreateMacroView({
           <button
             type="submit"
             data-testid="wf-sp-create-macro-save"
-            style={{ background: 'var(--wf-accent)', border: 'none', color: 'var(--wf-bg-app)', borderRadius: 4, fontSize: 11, padding: '3px 10px', cursor: 'pointer', fontWeight: 600 }}
+            style={{ background: 'var(--wf-accent)', border: 'none', color: 'var(--wf-on-accent)', borderRadius: 4, fontSize: 11, padding: '3px 10px', cursor: 'pointer', fontWeight: 600 }}
           >Save Macro</button>
         </div>
       </form>

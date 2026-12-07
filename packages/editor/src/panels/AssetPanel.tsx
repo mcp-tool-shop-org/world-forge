@@ -6,9 +6,7 @@ import type { AssetKind } from '@world-forge/schema';
 import { sectionHeader as sectionTitle, inputBase as inputStyle, buttonFullWidth as addBtnStyle, buttonCompact as smallBtnStyle, labelText } from '../ui/styles.js';
 import { pushToast } from '../ui/Toast.js';
 import { checkInlineAssetPath } from '../file-load.js';
-import { EmptyState, KIND_TOKEN } from './shared.js';
-
-const KIND_COLORS: Record<AssetKind, string> = KIND_TOKEN as Record<AssetKind, string>;
+import { EmptyState, KIND_BADGE_STYLE } from './shared.js';
 
 const KINDS: AssetKind[] = ['portrait', 'sprite', 'background', 'icon', 'tileset'];
 
@@ -81,6 +79,7 @@ export function AssetPanel() {
   const renderAssetCard = (a: typeof assets[0]) => {
     const isOrphan = !referencedIds.has(a.id);
     const isExpanded = expandedId === a.id;
+    const badgeStyle = KIND_BADGE_STYLE[a.kind] ?? { bg: 'var(--wf-bg-hover)', fg: 'var(--wf-text-primary)' };
     return (
       <div
         key={a.id}
@@ -96,38 +95,51 @@ export function AssetPanel() {
           borderRadius: 4, padding: 8, marginBottom: 4,
           background: isExpanded ? 'var(--wf-bg-panel)' : 'var(--wf-bg-app)', cursor: 'grab',
         }}
-        onClick={() => setExpandedId(isExpanded ? null : a.id)}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
           {/* FT-027: Drag grip handle */}
-          <span style={{ fontSize: 10, color: 'var(--wf-text-muted)', cursor: 'grab', userSelect: 'none' }} title="Drag onto a zone or entity to assign this asset">{'\u2630'}</span>
-          <span style={{
-            fontSize: 10, fontWeight: 600, color: '#fff', padding: '1px 6px',
-            borderRadius: 3, background: KIND_COLORS[a.kind],
-          }}>
-            {a.kind}
-          </span>
-          <span style={{ fontSize: 12, color: 'var(--wf-text-primary)', flex: 1 }}>{a.label}</span>
-          {/* FT-028: Generic name advisory */}
-          {isGenericAssetName(a.label) && (
-            <span
-              title="Consider a descriptive name like 'npc-merchant-01'"
-              style={{ fontSize: 10, color: 'var(--wf-warning)', cursor: 'help' }}
-            >
-              {'\u26A0'} name
-            </span>
-          )}
-          {isOrphan && <span style={{ fontSize: 10, color: 'var(--wf-warning)' }}>unused</span>}
+          <span aria-hidden="true" style={{ fontSize: 10, color: 'var(--wf-text-muted)', cursor: 'grab', userSelect: 'none', flexShrink: 0 }} title="Drag onto a zone or entity to assign this asset">{'\u2630'}</span>
           <button
-            onClick={(e) => { e.stopPropagation(); removeAsset(a.id); }}
-            style={{ ...smallBtnStyle, background: 'var(--wf-danger)', color: '#fff', border: 'none' }}
+            type="button"
+            aria-expanded={isExpanded}
+            onClick={() => setExpandedId(isExpanded ? null : a.id)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0,
+              background: 'transparent', border: 'none', padding: 0, cursor: 'pointer',
+              textAlign: 'left', font: 'inherit', color: 'inherit',
+            }}
+          >
+            <span style={{
+              fontSize: 10, fontWeight: 600, color: badgeStyle.fg, padding: '1px 6px',
+              borderRadius: 3, background: badgeStyle.bg, flexShrink: 0,
+            }}>
+              {a.kind}
+            </span>
+            <span style={{ fontSize: 12, color: 'var(--wf-text-primary)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.label}</span>
+            {/* FT-028: Generic name advisory */}
+            {isGenericAssetName(a.label) && (
+              <span
+                title="Consider a descriptive name like 'npc-merchant-01'"
+                style={{ fontSize: 10, color: 'var(--wf-warning-text)', flexShrink: 0 }}
+              >
+                {'\u26A0'} name
+              </span>
+            )}
+            {isOrphan && <span style={{ fontSize: 10, color: 'var(--wf-warning-text)', flexShrink: 0 }}>unused</span>}
+          </button>
+          <button
+            type="button"
+            aria-label={`Delete asset ${a.label}`}
+            title={`Delete asset ${a.label}`}
+            onClick={() => removeAsset(a.id)}
+            style={{ ...smallBtnStyle, background: 'var(--wf-danger)', color: 'var(--wf-on-danger)', border: 'none', flexShrink: 0 }}
           >
             x
           </button>
         </div>
-        <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginTop: 2 }}>{a.path || '(no path)'}</div>
+        <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginTop: 2, overflowWrap: 'anywhere' }}>{a.path || '(no path)'}</div>
         {a.tags.length > 0 && (
-          <div style={{ fontSize: 10, color: 'var(--wf-text-muted)', marginTop: 2 }}>{a.tags.join(', ')}</div>
+          <div style={{ fontSize: 10, color: 'var(--wf-text-muted)', marginTop: 2, overflowWrap: 'anywhere' }}>{a.tags.join(', ')}</div>
         )}
 
         {isExpanded && (
@@ -175,7 +187,7 @@ export function AssetPanel() {
                 style={{
                   fontSize: 11,
                   marginBottom: 4,
-                  color: pathAlertById[a.id].tone === 'error' ? 'var(--wf-danger-text)' : 'var(--wf-warning)',
+                  color: pathAlertById[a.id].tone === 'error' ? 'var(--wf-danger-text)' : 'var(--wf-warning-text)',
                 }}
               >
                 {pathAlertById[a.id].text}
@@ -254,17 +266,30 @@ export function AssetPanel() {
                 key={pack.id}
                 style={{
                   border: '1px solid var(--wf-border-default)', borderRadius: 4, padding: 8, marginBottom: 4,
-                  background: isExpanded ? 'var(--wf-bg-panel)' : 'var(--wf-bg-app)', cursor: 'pointer',
+                  background: isExpanded ? 'var(--wf-bg-panel)' : 'var(--wf-bg-app)',
                 }}
-                onClick={() => setExpandedPackId(isExpanded ? null : pack.id)}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 10, fontWeight: 600, color: '#fff', padding: '1px 6px', borderRadius: 3, background: 'var(--wf-text-muted)' }}>pack</span>
-                  <span style={{ fontSize: 12, color: 'var(--wf-text-primary)', flex: 1 }}>{pack.label}</span>
-                  <span style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>v{pack.version} ({packAssetCount})</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
                   <button
-                    onClick={(e) => { e.stopPropagation(); removeAssetPack(pack.id); }}
-                    style={{ ...smallBtnStyle, background: 'var(--wf-danger)', color: '#fff', border: 'none' }}
+                    type="button"
+                    aria-expanded={isExpanded}
+                    onClick={() => setExpandedPackId(isExpanded ? null : pack.id)}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0,
+                      background: 'transparent', border: 'none', padding: 0, cursor: 'pointer',
+                      textAlign: 'left', font: 'inherit', color: 'inherit',
+                    }}
+                  >
+                    <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--wf-bg-app)', padding: '1px 6px', borderRadius: 3, background: 'var(--wf-text-muted)', flexShrink: 0 }}>pack</span>
+                    <span style={{ fontSize: 12, color: 'var(--wf-text-primary)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pack.label}</span>
+                    <span style={{ fontSize: 10, color: 'var(--wf-text-muted)', flexShrink: 0 }}>v{pack.version} ({packAssetCount})</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Delete pack ${pack.label}`}
+                    title={`Delete pack ${pack.label}`}
+                    onClick={() => removeAssetPack(pack.id)}
+                    style={{ ...smallBtnStyle, background: 'var(--wf-danger)', color: 'var(--wf-on-danger)', border: 'none', flexShrink: 0 }}
                   >
                     x
                   </button>
@@ -320,9 +345,10 @@ export function AssetPanel() {
       )}
 
       {/* Filters and group-by */}
-      <div style={{ display: 'flex', gap: 4, marginTop: 8, alignItems: 'center' }}>
+      <div style={{ display: 'flex', gap: 4, marginTop: 8, alignItems: 'center', minWidth: 0 }}>
         <select
-          style={{ ...inputStyle, flex: '0 0 auto', width: 'auto' }}
+          aria-label="Filter assets by kind"
+          style={{ ...inputStyle, flex: '0 0 auto', width: 'auto', minWidth: 0 }}
           value={filterKind}
           onChange={(e) => setFilterKind(e.target.value as AssetKind | '')}
         >
@@ -330,7 +356,8 @@ export function AssetPanel() {
           {KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
         </select>
         <input
-          style={{ ...inputStyle, flex: 1 }}
+          aria-label="Search assets"
+          style={{ ...inputStyle, flex: 1, minWidth: 0 }}
           placeholder="Search..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -364,7 +391,7 @@ export function AssetPanel() {
               if (packAssets.length === 0) return null;
               return (
                 <div key={pack.id}>
-                  <div style={{ fontSize: 11, color: 'var(--wf-accent)', fontWeight: 600, margin: '8px 0 4px' }}>
+                  <div style={{ fontSize: 11, color: 'var(--wf-accent-text)', fontWeight: 600, margin: '8px 0 4px' }}>
                     {pack.label} ({packAssets.length})
                   </div>
                   {packAssets.map(renderAssetCard)}
@@ -392,7 +419,7 @@ export function AssetPanel() {
       {/* FT-027: Drag-and-drop hint tooltip */}
       {draggingAssetId && (
         <div style={{
-          position: 'sticky', bottom: 0, fontSize: 10, color: 'var(--wf-accent)',
+          position: 'sticky', bottom: 0, fontSize: 10, color: 'var(--wf-accent-text)',
           background: 'color-mix(in srgb, var(--wf-bg-panel) 95%, transparent)', padding: '6px 8px', borderRadius: 4,
           border: '1px solid var(--wf-border-default)', marginTop: 4, textAlign: 'center',
         }}>
@@ -402,7 +429,7 @@ export function AssetPanel() {
 
       {/* Diagnostics */}
       {(orphanCount > 0 || orphanedPackCount > 0 || unassignedCount > 0) && (
-        <div style={{ fontSize: 11, color: 'var(--wf-warning)', marginTop: 8 }}>
+        <div style={{ fontSize: 11, color: 'var(--wf-warning-text)', marginTop: 8 }}>
           {orphanCount > 0 && <div>{orphanCount} asset{orphanCount !== 1 ? 's' : ''} unreferenced</div>}
           {orphanedPackCount > 0 && <div>{orphanedPackCount} pack{orphanedPackCount !== 1 ? 's' : ''} with no assets</div>}
           {unassignedCount > 0 && project.assetPacks.length > 0 && (

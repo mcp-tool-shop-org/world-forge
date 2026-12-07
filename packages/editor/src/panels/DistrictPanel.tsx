@@ -5,7 +5,7 @@ import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
 import { frameBounds } from '../viewport.js';
 import { getCanvasSize } from '../frame-helpers.js';
 import { inputBase as sharedInputStyle } from '../ui/styles.js';
-import { ConfirmButton, DraftRecordTextarea, EmptyState } from './shared.js';
+import { ConfirmButton, DraftRecordTextarea, EmptyState, onEnter } from './shared.js';
 import { inputCompact } from '../ui/styles.js';
 import type { DistrictMetrics } from '@world-forge/schema';
 
@@ -76,26 +76,41 @@ export function DistrictPanel() {
 
         return (
           <div key={d.id} style={{ marginBottom: 6, padding: 4, background: 'var(--wf-bg-panel)', borderRadius: 3, fontSize: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              <span style={{ cursor: 'pointer', color: 'var(--wf-text-muted)', fontSize: 10 }}
-                onClick={() => setExpanded(isExpanded ? null : d.id)}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
+              <span
+                role="button"
+                tabIndex={0}
+                aria-expanded={isExpanded}
+                aria-label={`${isExpanded ? 'Collapse' : 'Expand'} district ${d.name}`}
+                onClick={() => setExpanded(isExpanded ? null : d.id)}
+                onKeyDown={onEnter(() => setExpanded(isExpanded ? null : d.id))}
+                style={{ cursor: 'pointer', color: 'var(--wf-text-muted)', fontSize: 10, padding: '2px 4px', flexShrink: 0, userSelect: 'none' }}
+              >
                 {isExpanded ? '\u25BC' : '\u25B6'}
               </span>
               <input
-                style={{ background: 'transparent', border: 'none', color: 'var(--wf-text-primary)', fontSize: 12, flex: 1 }}
+                aria-label={`District name for ${d.name}`}
+                style={{ background: 'transparent', border: 'none', color: 'var(--wf-text-primary)', fontSize: 12, flex: 1, minWidth: 0 }}
                 value={d.name}
                 onChange={(e) => updateDistrict(d.id, { name: e.target.value })}
               />
             </div>
-            <div
-              style={{ fontSize: 10, color: d.zoneIds.length > 0 ? 'var(--wf-accent)' : 'var(--wf-text-muted)', cursor: d.zoneIds.length > 0 ? 'pointer' : 'default', paddingLeft: 14 }}
-              onClick={() => d.zoneIds.length > 0 && handleFrameDistrict(d.id)}
-            >
-              {d.zoneIds.length} zones{factions.length > 0 ? ` · ${factions.length} factions` : ''}{hotspots.length > 0 ? ` · ${hotspots.length} hotspots` : ''}
-            </div>
+            {d.zoneIds.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => handleFrameDistrict(d.id)}
+                style={{ fontSize: 10, color: 'var(--wf-accent-text)', background: 'transparent', border: 'none', cursor: 'pointer', padding: '2px 0 0 18px', textAlign: 'left', display: 'block' }}
+              >
+                {d.zoneIds.length} zones{factions.length > 0 ? ` · ${factions.length} factions` : ''}{hotspots.length > 0 ? ` · ${hotspots.length} hotspots` : ''}
+              </button>
+            ) : (
+              <div style={{ fontSize: 10, color: 'var(--wf-text-muted)', paddingLeft: 18 }}>
+                {d.zoneIds.length} zones{factions.length > 0 ? ` · ${factions.length} factions` : ''}{hotspots.length > 0 ? ` · ${hotspots.length} hotspots` : ''}
+              </div>
+            )}
             {selectedZoneIds.length > 0 && (
-              <button onClick={() => handleAssignZone(d.id)}
-                style={{ fontSize: 10, background: 'var(--wf-bg-control)', color: 'var(--wf-accent)', border: '1px solid var(--wf-border-default)', borderRadius: 2, cursor: 'pointer', padding: '1px 4px', marginTop: 2 }}>
+              <button type="button" onClick={() => handleAssignZone(d.id)}
+                style={{ fontSize: 10, background: 'var(--wf-bg-control)', color: 'var(--wf-accent-text)', border: '1px solid var(--wf-border-default)', borderRadius: 2, cursor: 'pointer', padding: '1px 4px', marginTop: 2 }}>
                 + Assign {selectedZoneIds.length === 1 ? 'selected zone' : `${selectedZoneIds.length} zones`}
               </button>
             )}
@@ -105,28 +120,29 @@ export function DistrictPanel() {
                 {/* Metrics */}
                 <div style={sectionLabel}>Metrics</div>
                 {(['commerce', 'morale', 'safety', 'stability'] as (keyof DistrictMetrics)[]).map((k) => (
-                  <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, marginBottom: 2 }}>
-                    <span style={{ width: 52, color: 'var(--wf-text-muted)' }}>{k}</span>
+                  <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, marginBottom: 2, minWidth: 0 }}>
+                    <span style={{ width: 52, color: 'var(--wf-text-muted)', flexShrink: 0 }}>{k}</span>
                     <input type="range" min={0} max={100} value={d.baseMetrics[k]}
-                      style={{ flex: 1 }}
+                      aria-label={`${d.name} ${k}`}
+                      style={{ flex: 1, minWidth: 0 }}
                       onChange={(e) => updateDistrict(d.id, { baseMetrics: { ...d.baseMetrics, [k]: parseInt(e.target.value) } })} />
-                    <span style={{ width: 24, color: 'var(--wf-text-primary)', fontSize: 10, textAlign: 'right' }}>{d.baseMetrics[k]}</span>
+                    <span style={{ width: 24, color: 'var(--wf-text-primary)', fontSize: 10, textAlign: 'right', flexShrink: 0 }}>{d.baseMetrics[k]}</span>
                   </label>
                 ))}
 
                 {/* Tags */}
                 <div style={sectionLabel}>Tags</div>
-                <input style={inputStyle} value={d.tags.join(', ')} placeholder="comma-separated"
+                <input aria-label={`Tags for ${d.name}`} style={inputStyle} value={d.tags.join(', ')} placeholder="comma-separated"
                   onChange={(e) => updateDistrict(d.id, { tags: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
 
                 {/* Controlling Faction */}
                 <div style={sectionLabel}>Controlling Faction</div>
-                <input style={inputStyle} value={d.controllingFaction ?? ''} placeholder="faction ID"
+                <input aria-label={`Controlling faction for ${d.name}`} style={inputStyle} value={d.controllingFaction ?? ''} placeholder="faction ID"
                   onChange={(e) => updateDistrict(d.id, { controllingFaction: e.target.value || undefined })} />
 
                 {/* Economy Profile */}
                 <div style={sectionLabel}>Economy — Supply Categories</div>
-                <input style={inputStyle} value={d.economyProfile.supplyCategories.join(', ')} placeholder="e.g. weapons, potions"
+                <input aria-label={`Supply categories for ${d.name}`} style={inputStyle} value={d.economyProfile.supplyCategories.join(', ')} placeholder="e.g. weapons, potions"
                   onChange={(e) => updateDistrict(d.id, { economyProfile: { ...d.economyProfile, supplyCategories: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) } })} />
                 <div style={sectionLabel}>Economy — Scarcity Defaults</div>
                 <DraftRecordTextarea
@@ -143,24 +159,24 @@ export function DistrictPanel() {
                 <div style={sectionLabel}>Faction Presences</div>
                 {factions.map((f) => (
                   <div key={f.factionId} style={{ padding: 3, background: 'var(--wf-bg-app)', borderRadius: 2, marginBottom: 3 }}>
-                    <div style={{ fontSize: 11, color: 'var(--wf-text-primary)' }}>{f.factionId}</div>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, marginTop: 2 }}>
-                      <span style={{ color: 'var(--wf-text-muted)', width: 50 }}>influence</span>
-                      <input type="range" min={0} max={100} value={f.influence} style={{ flex: 1 }}
+                    <div style={{ fontSize: 11, color: 'var(--wf-text-primary)', overflowWrap: 'anywhere' }}>{f.factionId}</div>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, marginTop: 2, minWidth: 0 }}>
+                      <span style={{ color: 'var(--wf-text-muted)', width: 50, flexShrink: 0 }}>influence</span>
+                      <input type="range" min={0} max={100} value={f.influence} style={{ flex: 1, minWidth: 0 }}
                         onChange={(e) => updateFaction(f.factionId, { influence: parseInt(e.target.value) })} />
-                      <span style={{ width: 20, color: 'var(--wf-text-primary)' }}>{f.influence}</span>
+                      <span style={{ width: 20, color: 'var(--wf-text-primary)', flexShrink: 0 }}>{f.influence}</span>
                     </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, marginTop: 1 }}>
-                      <span style={{ color: 'var(--wf-text-muted)', width: 50 }}>alert</span>
-                      <input type="range" min={0} max={100} value={f.alertLevel} style={{ flex: 1 }}
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, marginTop: 1, minWidth: 0 }}>
+                      <span style={{ color: 'var(--wf-text-muted)', width: 50, flexShrink: 0 }}>alert</span>
+                      <input type="range" min={0} max={100} value={f.alertLevel} style={{ flex: 1, minWidth: 0 }}
                         onChange={(e) => updateFaction(f.factionId, { alertLevel: parseInt(e.target.value) })} />
-                      <span style={{ width: 20, color: 'var(--wf-text-primary)' }}>{f.alertLevel}</span>
+                      <span style={{ width: 20, color: 'var(--wf-text-primary)', flexShrink: 0 }}>{f.alertLevel}</span>
                     </label>
-                    <button style={{ ...smallBtn, color: 'var(--wf-danger-text)' }}
+                    <button type="button" style={{ ...smallBtn, color: 'var(--wf-danger-text)' }}
                       onClick={() => removeFaction(f.factionId)}>remove</button>
                   </div>
                 ))}
-                <button style={smallBtn} onClick={() => {
+                <button type="button" style={smallBtn} onClick={() => {
                   addFaction({
                     factionId: `faction-${Date.now()}`,
                     districtIds: [d.id],
@@ -173,23 +189,23 @@ export function DistrictPanel() {
                 <div style={sectionLabel}>Pressure Hotspots</div>
                 {hotspots.map((h) => (
                   <div key={h.id} style={{ padding: 3, background: 'var(--wf-bg-app)', borderRadius: 2, marginBottom: 3 }}>
-                    <div style={{ fontSize: 11, color: 'var(--wf-text-primary)' }}>{h.id}</div>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, marginTop: 2 }}>
-                      <span style={{ color: 'var(--wf-text-muted)', width: 50 }}>type</span>
-                      <input style={{ ...inputStyle, marginTop: 0, fontSize: 10 }} value={h.pressureType}
+                    <div style={{ fontSize: 11, color: 'var(--wf-text-primary)', overflowWrap: 'anywhere' }}>{h.id}</div>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, marginTop: 2, minWidth: 0 }}>
+                      <span style={{ color: 'var(--wf-text-muted)', width: 50, flexShrink: 0 }}>type</span>
+                      <input aria-label={`Hotspot ${h.id} type`} style={{ ...inputStyle, marginTop: 0, fontSize: 10, flex: 1, minWidth: 0 }} value={h.pressureType}
                         onChange={(e) => updatePressureHotspot(h.id, { pressureType: e.target.value })} />
                     </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, marginTop: 1 }}>
-                      <span style={{ color: 'var(--wf-text-muted)', width: 50 }}>prob</span>
-                      <input style={{ ...inputStyle, marginTop: 0, fontSize: 10 }} type="number" min={0} max={1} step={0.05} value={h.baseProbability}
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, marginTop: 1, minWidth: 0 }}>
+                      <span style={{ color: 'var(--wf-text-muted)', width: 50, flexShrink: 0 }}>prob</span>
+                      <input aria-label={`Hotspot ${h.id} probability`} style={{ ...inputStyle, marginTop: 0, fontSize: 10, flex: 1, minWidth: 0 }} type="number" min={0} max={1} step={0.05} value={h.baseProbability}
                         onChange={(e) => updatePressureHotspot(h.id, { baseProbability: parseFloat(e.target.value) || 0 })} />
                     </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, marginTop: 1 }}>
-                      <span style={{ color: 'var(--wf-text-muted)', width: 50 }}>tags</span>
-                      <input style={{ ...inputStyle, marginTop: 0, fontSize: 10 }} value={h.tags.join(', ')}
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, marginTop: 1, minWidth: 0 }}>
+                      <span style={{ color: 'var(--wf-text-muted)', width: 50, flexShrink: 0 }}>tags</span>
+                      <input aria-label={`Hotspot ${h.id} tags`} style={{ ...inputStyle, marginTop: 0, fontSize: 10, flex: 1, minWidth: 0 }} value={h.tags.join(', ')}
                         onChange={(e) => updatePressureHotspot(h.id, { tags: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
                     </label>
-                    <button style={{ ...smallBtn, color: 'var(--wf-danger-text)' }}
+                    <button type="button" style={{ ...smallBtn, color: 'var(--wf-danger-text)' }}
                       onClick={() => removePressureHotspot(h.id)}>remove</button>
                   </div>
                 ))}
@@ -249,6 +265,6 @@ const inputStyle: React.CSSProperties = {
   ...inputCompact, fontSize: 11, padding: '2px 5px',
 };
 const smallBtn: React.CSSProperties = {
-  fontSize: 10, background: 'transparent', color: 'var(--wf-accent)', border: 'none',
+  fontSize: 10, background: 'transparent', color: 'var(--wf-accent-text)', border: 'none',
   cursor: 'pointer', padding: '2px 0', marginTop: 2,
 };

@@ -165,13 +165,15 @@ function EntityPlacePalette({
         {(['all', ...ALL_ROLES] as const).map((role) => (
           <button
             key={role}
+            type="button"
+            aria-pressed={role === activeRole}
             onClick={() => setActiveRole(role)}
             data-testid={`role-pill-${role}`}
             style={{
               padding: '2px 8px', fontSize: 11, borderRadius: 10, cursor: 'pointer',
               border: role === activeRole ? '1px solid var(--wf-accent)' : '1px solid var(--wf-border-default)',
               background: role === activeRole ? 'var(--wf-accent)' : 'var(--wf-bg-control)',
-              color: role === activeRole ? '#fff' : 'var(--wf-text-muted)',
+              color: role === activeRole ? 'var(--wf-on-accent)' : 'var(--wf-text-muted)',
             }}
           >
             {role === 'all' ? 'All' : role} ({roleCounts[role] ?? 0})
@@ -186,16 +188,22 @@ function EntityPlacePalette({
           filteredEntities.map((ep) => (
             <div
               key={ep.entityId}
-              role="button"
-              tabIndex={0}
-              data-testid={`wf-entity-row-${ep.entityId}`}
-              onClick={() => onSelect(ep.entityId)}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(ep.entityId); } }}
-              style={{ padding: '2px 0', display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}
+              style={{ padding: '2px 0', display: 'flex', gap: 6, alignItems: 'center', minWidth: 0 }}
             >
               <VisibilityToggle id={ep.entityId} />
-              <span style={{ color: 'var(--wf-text-primary)' }}>{ep.name ?? ep.entityId}</span>
-              <span style={{ color: 'var(--wf-text-muted)', fontSize: 10 }}>{ep.role}</span>
+              <button
+                type="button"
+                data-testid={`wf-entity-row-${ep.entityId}`}
+                onClick={() => onSelect(ep.entityId)}
+                style={{
+                  flex: 1, minWidth: 0, display: 'flex', gap: 6, alignItems: 'center',
+                  background: 'transparent', border: 'none', padding: 0, cursor: 'pointer',
+                  textAlign: 'left', font: 'inherit',
+                }}
+              >
+                <span style={{ color: 'var(--wf-text-primary)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ep.name ?? ep.entityId}</span>
+                <span style={{ color: 'var(--wf-text-muted)', fontSize: 10, flexShrink: 0 }}>{ep.role}</span>
+              </button>
             </div>
           ))
         )}

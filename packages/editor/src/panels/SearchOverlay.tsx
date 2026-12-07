@@ -52,10 +52,10 @@ const TYPE_ICONS: Record<SearchResult['type'], string> = {
 };
 
 const TYPE_COLORS: Record<SearchResult['type'], string> = {
-  zone: 'var(--wf-accent)', entity: 'var(--wf-success-text)', landmark: 'var(--wf-accent)', spawn: 'var(--wf-warning)',
-  district: 'var(--wf-accent)', dialogue: 'var(--wf-warning)', tree: 'var(--wf-accent)', connection: 'var(--wf-text-muted)', encounter: 'var(--wf-danger)',
-  item: 'var(--wf-warning)', loot: 'var(--wf-accent)', transition: 'var(--wf-text-muted)',
-  'region-preset': 'var(--wf-accent)', 'encounter-preset': 'var(--wf-danger)', 'starter-kit': 'var(--wf-warning)', dependency: 'var(--wf-warning)', review: 'var(--wf-accent)', guide: 'var(--wf-accent)',
+  zone: 'var(--wf-accent-text)', entity: 'var(--wf-success-text)', landmark: 'var(--wf-accent-text)', spawn: 'var(--wf-warning-text)',
+  district: 'var(--wf-accent-text)', dialogue: 'var(--wf-warning-text)', tree: 'var(--wf-accent-text)', connection: 'var(--wf-text-muted)', encounter: 'var(--wf-danger-text)',
+  item: 'var(--wf-warning-text)', loot: 'var(--wf-accent-text)', transition: 'var(--wf-text-muted)',
+  'region-preset': 'var(--wf-accent-text)', 'encounter-preset': 'var(--wf-danger-text)', 'starter-kit': 'var(--wf-warning-text)', dependency: 'var(--wf-warning-text)', review: 'var(--wf-accent-text)', guide: 'var(--wf-accent-text)',
 };
 
 export function buildSearchIndex(project: WorldProject): SearchResult[] {
@@ -522,9 +522,8 @@ export function SearchOverlay() {
             aria-controls={SEARCH_LISTBOX_ID}
             aria-activedescendant={activeOptionId}
             style={{
-              width: '100%', background: 'var(--wf-bg-app)', border: '1px solid var(--wf-border-default)',
+              width: '100%', boxSizing: 'border-box', background: 'var(--wf-bg-app)', border: '1px solid var(--wf-border-default)',
               borderRadius: 4, padding: '8px 10px', color: 'var(--wf-text-primary)', fontSize: 13,
-              outline: 'none',
             }}
           />
         </div>
@@ -553,12 +552,12 @@ export function SearchOverlay() {
                     onClick={() => activateNavItem(item)}
                     style={{
                       padding: 'var(--wf-space-1) var(--wf-space-3)', cursor: 'pointer', fontSize: 12,
-                      color: 'var(--wf-text-muted)', display: 'flex', alignItems: 'center', gap: 6,
+                      color: 'var(--wf-text-muted)', display: 'flex', alignItems: 'center', gap: 6, minWidth: 0,
                       background: i === activeIdx ? 'var(--wf-bg-elevated)' : 'transparent',
                     }}
                   >
-                    <span style={{ fontSize: 14, width: 16, textAlign: 'center', color: 'var(--wf-text-muted)' }}>{'\u23F0'}</span>
-                    {item.term}
+                    <span style={{ fontSize: 14, width: 16, textAlign: 'center', color: 'var(--wf-text-muted)', flexShrink: 0 }}>{'\u23F0'}</span>
+                    <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.term}</span>
                   </div>
                 </Fragment>
               );
@@ -573,7 +572,7 @@ export function SearchOverlay() {
                   aria-selected={i === activeIdx}
                   onClick={() => handleSelect(r)}
                   style={{
-                    padding: 'var(--wf-space-2) var(--wf-space-3)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8,
+                    padding: 'var(--wf-space-2) var(--wf-space-3)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, minWidth: 0,
                     background: i === activeIdx ? 'var(--wf-bg-elevated)' : 'transparent',
                   }}
                 >
@@ -583,8 +582,8 @@ export function SearchOverlay() {
                   }} title={r.type}>
                     {TYPE_ICONS[r.type]}
                   </span>
-                  <span style={{ color: 'var(--wf-text-primary)', fontSize: 12 }}>{r.label}</span>
-                  <span style={{ color: 'var(--wf-text-muted)', fontSize: 11, marginLeft: 'auto' }}>{r.detail}</span>
+                  <span style={{ color: 'var(--wf-text-primary)', fontSize: 12, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{r.label}</span>
+                  <span style={{ color: 'var(--wf-text-muted)', fontSize: 11, marginLeft: 'auto', minWidth: 0, maxWidth: '45%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flexShrink: 0 }}>{r.detail}</span>
                 </div>
               </Fragment>
             );

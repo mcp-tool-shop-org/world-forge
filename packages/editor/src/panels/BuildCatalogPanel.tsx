@@ -1,9 +1,9 @@
 // BuildCatalogPanel.tsx — character creation catalog editor
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, type BuildsSubTab } from '../store/editor-store.js';
-import { DraftRecordInput, EmptyState, useFocusHighlight } from './shared.js';
+import { DraftRecordInput, EmptyState, onEnter, useFocusHighlight } from './shared.js';
 import { sectionHeader as sectionTitle, labelText as labelStyle, inputBase as inputStyle, buttonFullWidth as addBtnStyle, buttonCompact as smallBtnStyle, buttonRemove as xBtnStyle, cardItem as itemStyle, hintText as hintStyle, activeTabBg as ACTIVE_TAB_BG } from '../ui/styles.js';
 import type { BuildCatalogDefinition, ArchetypeDefinition, BackgroundDefinition, TraitDefinition, DisciplineDefinition, TraitEffect } from '@world-forge/schema';
 
@@ -36,6 +36,7 @@ export function BuildCatalogPanel() {
   const { buildsSubTab, setBuildsSubTab } = useEditorStore();
   const focusRef = useFocusHighlight('builds');
   const cat = project.buildCatalog;
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   if (!cat) {
     return (
@@ -62,29 +63,62 @@ export function BuildCatalogPanel() {
   return (
     <div ref={focusRef}>
       {/* Sub-tab bar */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginBottom: 10 }}>
-        {subTabs.map((t) => (
-          <button key={t.id} onClick={() => setBuildsSubTab(t.id)} style={{
-            fontSize: 10, padding: '3px 8px', cursor: 'pointer', borderRadius: 3,
-            background: buildsSubTab === t.id ? ACTIVE_TAB_BG : 'var(--wf-bg-control)',
-            color: buildsSubTab === t.id ? '#fff' : 'var(--wf-text-muted)',
-            border: '1px solid var(--wf-border-default)',
-          }}>{t.label}</button>
-        ))}
+      <div
+        role="tablist"
+        aria-label="Build catalog sections"
+        style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginBottom: 10 }}
+      >
+        {subTabs.map((t, i) => {
+          const active = buildsSubTab === t.id;
+          return (
+            <button
+              key={t.id}
+              ref={(el) => { tabRefs.current[t.id] = el; }}
+              id={`wf-builds-tab-${t.id}`}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-controls="wf-builds-tabpanel"
+              tabIndex={active ? 0 : -1}
+              onClick={() => setBuildsSubTab(t.id)}
+              onKeyDown={(e) => {
+                let nextIdx: number | null = null;
+                if (e.key === 'ArrowRight') nextIdx = (i + 1) % subTabs.length;
+                else if (e.key === 'ArrowLeft') nextIdx = (i - 1 + subTabs.length) % subTabs.length;
+                else if (e.key === 'Home') nextIdx = 0;
+                else if (e.key === 'End') nextIdx = subTabs.length - 1;
+                if (nextIdx !== null) {
+                  e.preventDefault();
+                  const nextTab = subTabs[nextIdx].id;
+                  setBuildsSubTab(nextTab);
+                  tabRefs.current[nextTab]?.focus();
+                }
+              }}
+              style={{
+                fontSize: 10, padding: '3px 8px', cursor: 'pointer', borderRadius: 3,
+                background: active ? ACTIVE_TAB_BG : 'var(--wf-bg-control)',
+                color: active ? 'var(--wf-on-accent)' : 'var(--wf-text-muted)',
+                border: '1px solid var(--wf-border-default)',
+              }}
+            >{t.label}</button>
+          );
+        })}
       </div>
 
-      {buildsSubTab === 'config' && <ConfigSection cat={cat} onUpdate={updateBuildCatalogConfig} />}
-      {buildsSubTab === 'archetypes' && <ArchetypeSection cat={cat} trees={project.progressionTrees}
-        onAdd={addArchetype} onUpdate={updateArchetype} onRemove={removeArchetype} />}
-      {buildsSubTab === 'backgrounds' && <BackgroundSection cat={cat}
-        onAdd={addBackground} onUpdate={updateBackground} onRemove={removeBackground} />}
-      {buildsSubTab === 'traits' && <TraitSection cat={cat}
-        onAdd={addTrait} onUpdate={updateTrait} onRemove={removeTrait} />}
-      {buildsSubTab === 'disciplines' && <DisciplineSection cat={cat}
-        onAdd={addDiscipline} onUpdate={updateDiscipline} onRemove={removeDiscipline} />}
-      {buildsSubTab === 'combos' && <CombosSection cat={cat}
-        onAddCT={addCrossTitle} onUpdateCT={updateCrossTitle} onRemoveCT={removeCrossTitle}
-        onAddEnt={addEntanglement} onUpdateEnt={updateEntanglement} onRemoveEnt={removeEntanglement} />}
+      <div id="wf-builds-tabpanel" role="tabpanel" aria-labelledby={`wf-builds-tab-${buildsSubTab}`}>
+        {buildsSubTab === 'config' && <ConfigSection cat={cat} onUpdate={updateBuildCatalogConfig} />}
+        {buildsSubTab === 'archetypes' && <ArchetypeSection cat={cat} trees={project.progressionTrees}
+          onAdd={addArchetype} onUpdate={updateArchetype} onRemove={removeArchetype} />}
+        {buildsSubTab === 'backgrounds' && <BackgroundSection cat={cat}
+          onAdd={addBackground} onUpdate={updateBackground} onRemove={removeBackground} />}
+        {buildsSubTab === 'traits' && <TraitSection cat={cat}
+          onAdd={addTrait} onUpdate={updateTrait} onRemove={removeTrait} />}
+        {buildsSubTab === 'disciplines' && <DisciplineSection cat={cat}
+          onAdd={addDiscipline} onUpdate={updateDiscipline} onRemove={removeDiscipline} />}
+        {buildsSubTab === 'combos' && <CombosSection cat={cat}
+          onAddCT={addCrossTitle} onUpdateCT={updateCrossTitle} onRemoveCT={removeCrossTitle}
+          onAddEnt={addEntanglement} onUpdateEnt={updateEntanglement} onRemoveEnt={removeEntanglement} />}
+      </div>
     </div>
   );
 }
@@ -177,7 +211,7 @@ function ArchetypeSection({ cat, trees, onAdd, onUpdate, onRemove }: {
               </div>
             </>
           ) : (
-            <div onClick={() => setEditing(a.id)} style={{ cursor: 'pointer' }}>
+            <div role="button" tabIndex={0} aria-label={`Edit archetype ${a.name}`} onClick={() => setEditing(a.id)} onKeyDown={onEnter(() => setEditing(a.id))} style={{ cursor: 'pointer' }}>
               <div style={{ fontSize: 12, color: 'var(--wf-text-primary)' }}>{a.name}</div>
               <div style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>{a.id}</div>
             </div>
@@ -236,7 +270,7 @@ function BackgroundSection({ cat, onAdd, onUpdate, onRemove }: {
               </div>
             </>
           ) : (
-            <div onClick={() => setEditing(b.id)} style={{ cursor: 'pointer' }}>
+            <div role="button" tabIndex={0} aria-label={`Edit background ${b.name}`} onClick={() => setEditing(b.id)} onKeyDown={onEnter(() => setEditing(b.id))} style={{ cursor: 'pointer' }}>
               <div style={{ fontSize: 12, color: 'var(--wf-text-primary)' }}>{b.name}</div>
               <div style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>{b.id}</div>
             </div>
@@ -295,7 +329,7 @@ function TraitSection({ cat, onAdd, onUpdate, onRemove }: {
               </div>
             </>
           ) : (
-            <div onClick={() => setEditing(t.id)} style={{ cursor: 'pointer' }}>
+            <div role="button" tabIndex={0} aria-label={`Edit trait ${t.name}`} onClick={() => setEditing(t.id)} onKeyDown={onEnter(() => setEditing(t.id))} style={{ cursor: 'pointer' }}>
               <div style={{ fontSize: 12, color: 'var(--wf-text-primary)' }}>
                 {t.name} <span style={{ fontSize: 10, color: t.category === 'flaw' ? 'var(--wf-danger-text)' : 'var(--wf-success-text)' }}>({t.category})</span>
               </div>
@@ -363,7 +397,7 @@ function DisciplineSection({ cat, onAdd, onUpdate, onRemove }: {
               </div>
             </>
           ) : (
-            <div onClick={() => setEditing(d.id)} style={{ cursor: 'pointer' }}>
+            <div role="button" tabIndex={0} aria-label={`Edit discipline ${d.name}`} onClick={() => setEditing(d.id)} onKeyDown={onEnter(() => setEditing(d.id))} style={{ cursor: 'pointer' }}>
               <div style={{ fontSize: 12, color: 'var(--wf-text-primary)' }}>{d.name}</div>
               <div style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>verb: {d.grantedVerb || '(none)'}</div>
             </div>
@@ -430,7 +464,7 @@ function CombosSection({ cat, onAddCT, onUpdateCT, onRemoveCT, onAddEnt, onUpdat
               </div>
             </>
           ) : (
-            <div onClick={() => setEditingTitle(key)} style={{ cursor: 'pointer' }}>
+            <div role="button" tabIndex={0} aria-label={`Edit cross-title ${ct.title}`} onClick={() => setEditingTitle(key)} onKeyDown={onEnter(() => setEditingTitle(key))} style={{ cursor: 'pointer' }}>
               <div style={{ fontSize: 12, color: 'var(--wf-text-primary)' }}>{ct.title}</div>
               <div style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>{ct.archetypeId} + {ct.disciplineId}</div>
             </div>
@@ -478,7 +512,7 @@ function CombosSection({ cat, onAddCT, onUpdateCT, onRemoveCT, onAddEnt, onUpdat
               </div>
             </>
           ) : (
-            <div onClick={() => setEditingEnt(e.id)} style={{ cursor: 'pointer' }}>
+            <div role="button" tabIndex={0} aria-label={`Edit entanglement ${e.description || e.id}`} onClick={() => setEditingEnt(e.id)} onKeyDown={onEnter(() => setEditingEnt(e.id))} style={{ cursor: 'pointer' }}>
               <div style={{ fontSize: 12, color: 'var(--wf-text-primary)' }}>{e.description || e.id}</div>
               <div style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>{e.archetypeId} + {e.disciplineId}</div>
             </div>
@@ -527,8 +561,8 @@ export function EffectListEditor({ effects, onChange }: {
       <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 4 }}>Effects</div>
       {effects.length === 0 && <div style={hintStyle}>No effects. Add one below.</div>}
       {effects.map((eff, i) => (
-        <div key={i} style={{ display: 'flex', gap: 4, marginBottom: 3, alignItems: 'center' }}>
-          <select style={{ ...inputStyle, width: 90, marginTop: 0 }} value={eff.type}
+        <div key={i} style={{ display: 'flex', gap: 4, marginBottom: 3, alignItems: 'center', minWidth: 0 }}>
+          <select aria-label={`Effect ${i + 1} type`} style={{ ...inputStyle, width: 90, minWidth: 0, marginTop: 0 }} value={eff.type}
             onChange={(e) => {
               const nextType = e.target.value as TraitEffect['type'];
               onChange(effects.map((ef, idx) => idx === i ? createDefaultTraitEffect(nextType) : ef));
@@ -539,7 +573,7 @@ export function EffectListEditor({ effects, onChange }: {
             <option value="verb-access">verb</option>
             <option value="faction-modifier">faction</option>
           </select>
-          <input style={{ ...inputStyle, width: 60, marginTop: 0 }} placeholder="key"
+          <input aria-label={`Effect ${i + 1} target`} style={{ ...inputStyle, width: 60, flex: 1, minWidth: 0, marginTop: 0 }} placeholder="key"
             value={getTraitEffectTargetValue(eff)}
             onChange={(e) => {
               const key = eff.type === 'stat-modifier' ? 'stat' : eff.type === 'resource-modifier' ? 'resource'
@@ -547,13 +581,13 @@ export function EffectListEditor({ effects, onChange }: {
               onChange(effects.map((ef, idx) => idx === i ? { ...ef, [key]: e.target.value } : ef));
             }} />
           {(eff.type === 'stat-modifier' || eff.type === 'resource-modifier' || eff.type === 'faction-modifier') && (
-            <input style={{ ...inputStyle, width: 40, marginTop: 0 }} type="number"
+            <input aria-label={`Effect ${i + 1} amount`} style={{ ...inputStyle, width: 40, flexShrink: 0, marginTop: 0 }} type="number"
               value={eff.amount ?? 0} onChange={(e) => onChange(effects.map((ef, idx) => idx === i ? { ...ef, amount: Number(e.target.value) } : ef))} />
           )}
-          <button onClick={() => onChange(effects.filter((_, idx) => idx !== i))} style={xBtnStyle} aria-label="Remove effect">&times;</button>
+          <button type="button" onClick={() => onChange(effects.filter((_, idx) => idx !== i))} style={{ ...xBtnStyle, flexShrink: 0 }} aria-label="Remove effect">&times;</button>
         </div>
       ))}
-      <button onClick={() => onChange([...effects, createDefaultTraitEffect('stat-modifier')])}
+      <button type="button" onClick={() => onChange([...effects, createDefaultTraitEffect('stat-modifier')])}
         style={{ ...addBtnStyle, fontSize: 10 }}>+ effect</button>
     </div>
   );

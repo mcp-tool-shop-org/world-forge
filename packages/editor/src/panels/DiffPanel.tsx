@@ -69,32 +69,34 @@ export function DiffPanel() {
 
         return (
           <div key={dd.domain} style={{ marginBottom: 8 }}>
-            <div
+            <button
+              type="button"
+              aria-expanded={!isCollapsed}
               onClick={() => toggleDomain(dd.domain)}
               style={{
-                display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                padding: '4px 6px', cursor: 'pointer', borderRadius: 4,
+                width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                padding: '4px 6px', cursor: 'pointer', borderRadius: 4, font: 'inherit',
                 background: 'var(--wf-bg-panel)', border: '1px solid var(--wf-bg-control)',
               }}
             >
               <span style={{ color: 'var(--wf-text-primary)' }}>
                 {isCollapsed ? '\u25B6' : '\u25BC'} {label}
               </span>
-              <span style={{ fontSize: 11, color: changeCount === 0 ? 'var(--wf-success-text)' : 'var(--wf-accent)' }}>
+              <span style={{ fontSize: 11, color: changeCount === 0 ? 'var(--wf-success-text)' : 'var(--wf-accent-text)' }}>
                 {changeCount === 0 ? 'no changes' : `${changeCount} change${changeCount !== 1 ? 's' : ''}`}
               </span>
-            </div>
+            </button>
             {!isCollapsed && changeCount > 0 && (
               <div style={{ paddingLeft: 12, marginTop: 4 }}>
                 {dd.objects.filter((o) => o.status !== 'unchanged').map((obj) => (
                   <div key={obj.id} style={{ marginBottom: 6 }}>
-                    <div style={{ color: STATUS_COLORS[obj.status], fontSize: 11, fontWeight: 600 }}>
+                    <div style={{ color: STATUS_COLORS[obj.status], fontSize: 11, fontWeight: 600, overflowWrap: 'anywhere' }}>
                       {obj.name ?? obj.id} — {obj.status}
                     </div>
                     {obj.fieldDiffs.length > 0 && (
                       <div style={{ paddingLeft: 8, fontSize: 11 }}>
                         {obj.fieldDiffs.map((fd, i) => (
-                          <div key={i} style={{ marginBottom: 2 }}>
+                          <div key={i} style={{ marginBottom: 2, overflowWrap: 'anywhere' }}>
                             <span style={{ color: 'var(--wf-text-muted)' }}>{fd.field}: </span>
                             <span style={{ color: 'var(--wf-danger-text)', textDecoration: 'line-through', opacity: 0.7 }}>
                               {formatValue(fd.before)}

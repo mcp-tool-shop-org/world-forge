@@ -34,7 +34,7 @@ const inp: CSSProperties = {
   background: 'var(--wf-bg-app)', color: 'var(--wf-text-primary)',
   border: '1px solid var(--wf-border-default)', borderRadius: 3, marginTop: 2,
 };
-const grid2: CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 };
+const grid2: CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 6 };
 const actionBtn: CSSProperties = { ...buttonBase, fontSize: 11, padding: '4px 8px' };
 const csv = (s: string): string[] => s.split(',').map((x) => x.trim()).filter(Boolean);
 
@@ -163,7 +163,7 @@ export function ExtendedSelectionInspector() {
     const m = target.market;
     if (!m) {
       return (
-        <div data-testid="wf-extended-selection-inspector" style={{ fontSize: 12, color: 'var(--wf-warning)', padding: '8px 0' }}>
+        <div data-testid="wf-extended-selection-inspector" style={{ fontSize: 12, color: 'var(--wf-warning-text)', padding: '8px 0' }}>
           This market node was deleted.
         </div>
       );
@@ -172,7 +172,7 @@ export function ExtendedSelectionInspector() {
       <div data-testid="wf-extended-selection-inspector">
         <PanelHeader title="Market Properties" />
         <div style={card}>
-          <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 6 }}>
+          <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 6, overflowWrap: 'anywhere' }}>
             ID: <code>{m.id}</code> {target.zone ? `\u00B7 Zone: ${target.zone.name}` : ''}
           </div>
           <label style={lbl}>Supply categories (comma-separated)
@@ -214,7 +214,7 @@ export function ExtendedSelectionInspector() {
     const c = target.station;
     if (!c) {
       return (
-        <div data-testid="wf-extended-selection-inspector" style={{ fontSize: 12, color: 'var(--wf-warning)', padding: '8px 0' }}>
+        <div data-testid="wf-extended-selection-inspector" style={{ fontSize: 12, color: 'var(--wf-warning-text)', padding: '8px 0' }}>
           This crafting station was deleted.
         </div>
       );
@@ -223,7 +223,7 @@ export function ExtendedSelectionInspector() {
       <div data-testid="wf-extended-selection-inspector">
         <PanelHeader title="Crafting Station Properties" />
         <div style={card}>
-          <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 6 }}>
+          <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 6, overflowWrap: 'anywhere' }}>
             ID: <code>{c.id}</code> {target.zone ? `\u00B7 Zone: ${target.zone.name}` : ''}
           </div>
           <label style={lbl}>Station type
@@ -251,7 +251,7 @@ export function ExtendedSelectionInspector() {
     const b = target.building;
     if (!b) {
       return (
-        <div data-testid="wf-extended-selection-inspector" style={{ fontSize: 12, color: 'var(--wf-warning)', padding: '8px 0' }}>
+        <div data-testid="wf-extended-selection-inspector" style={{ fontSize: 12, color: 'var(--wf-warning-text)', padding: '8px 0' }}>
           This building was deleted.
         </div>
       );
@@ -260,7 +260,7 @@ export function ExtendedSelectionInspector() {
       <div data-testid="wf-extended-selection-inspector">
         <PanelHeader title="Building Properties" />
         <div style={card}>
-          <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 6 }}>
+          <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 6, overflowWrap: 'anywhere' }}>
             ID: <code>{b.id}</code> {target.zone ? `\u00B7 Zone: ${target.zone.name}` : ''}
           </div>
           <label style={lbl}>Name
@@ -308,7 +308,7 @@ export function ExtendedSelectionInspector() {
     const h = target.hub;
     if (!h) {
       return (
-        <div data-testid="wf-extended-selection-inspector" style={{ fontSize: 12, color: 'var(--wf-warning)', padding: '8px 0' }}>
+        <div data-testid="wf-extended-selection-inspector" style={{ fontSize: 12, color: 'var(--wf-warning-text)', padding: '8px 0' }}>
           This hub was deleted.
         </div>
       );
@@ -317,7 +317,7 @@ export function ExtendedSelectionInspector() {
       <div data-testid="wf-extended-selection-inspector">
         <PanelHeader title="Hub Properties" />
         <div style={card}>
-          <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 6 }}>
+          <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 6, overflowWrap: 'anywhere' }}>
             ID: <code>{h.id}</code> {target.zone ? `\u00B7 Zone: ${target.zone.name}` : ''}
           </div>
           <label style={lbl}>Name
@@ -355,7 +355,7 @@ export function ExtendedSelectionInspector() {
     const s = target.stronghold;
     if (!s) {
       return (
-        <div data-testid="wf-extended-selection-inspector" style={{ fontSize: 12, color: 'var(--wf-warning)', padding: '8px 0' }}>
+        <div data-testid="wf-extended-selection-inspector" style={{ fontSize: 12, color: 'var(--wf-warning-text)', padding: '8px 0' }}>
           This stronghold was deleted.
         </div>
       );
@@ -364,7 +364,7 @@ export function ExtendedSelectionInspector() {
       <div data-testid="wf-extended-selection-inspector">
         <PanelHeader title="Stronghold Properties" />
         <div style={card}>
-          <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 6 }}>
+          <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 6, overflowWrap: 'anywhere' }}>
             ID: <code>{s.id}</code> {target.zone ? `\u00B7 Zone: ${target.zone.name}` : ''}
           </div>
           <label style={lbl}>Name
@@ -403,7 +403,7 @@ export function ExtendedSelectionInspector() {
     const pl = target.placement;
     if (!pl) {
       return (
-        <div data-testid="wf-extended-selection-inspector" style={{ fontSize: 12, color: 'var(--wf-warning)', padding: '8px 0' }}>
+        <div data-testid="wf-extended-selection-inspector" style={{ fontSize: 12, color: 'var(--wf-warning-text)', padding: '8px 0' }}>
           This prop placement was deleted.
         </div>
       );
@@ -412,10 +412,10 @@ export function ExtendedSelectionInspector() {
       <div data-testid="wf-extended-selection-inspector">
         <PanelHeader title="Prop Placement" />
         <div style={card}>
-          <div style={{ fontSize: 12, color: 'var(--wf-text-primary)', fontWeight: 600, marginBottom: 4 }}>
+          <div style={{ fontSize: 12, color: 'var(--wf-text-primary)', fontWeight: 600, marginBottom: 4, overflowWrap: 'anywhere' }}>
             {target.definition?.name ?? pl.propId}
           </div>
-          <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 8 }}>
+          <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 8, overflowWrap: 'anywhere' }}>
             <div>Placement ID: <code>{pl.id}</code></div>
             <div>Prop definition: <code>{pl.propId}</code></div>
             <div>Grid position: ({pl.gridX}, {pl.gridY})</div>
@@ -454,10 +454,10 @@ export function ExtendedSelectionInspector() {
     <div data-testid="wf-extended-selection-inspector">
       <PanelHeader title="Tile Placement" />
       <div style={card}>
-        <div style={{ fontSize: 12, color: 'var(--wf-text-primary)', fontWeight: 600, marginBottom: 4 }}>
+        <div style={{ fontSize: 12, color: 'var(--wf-text-primary)', fontWeight: 600, marginBottom: 4, overflowWrap: 'anywhere' }}>
           {target.tile ? `Tile: ${target.tile.tileId}` : 'Painted Tile'}
         </div>
-        <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 8 }}>
+        <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 8, overflowWrap: 'anywhere' }}>
           {target.layer && <div>Layer: {target.layer.name} (<code>{target.layer.id}</code>)</div>}
           {gx != null && gy != null && <div>Grid cell: ({gx}, {gy})</div>}
           {target.zone && <div>Containing zone: {target.zone.name}</div>}

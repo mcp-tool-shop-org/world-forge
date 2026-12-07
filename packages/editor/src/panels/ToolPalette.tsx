@@ -114,31 +114,32 @@ export function ToolPalette() {
       {toolEntries.map((t) => (
         <button
           key={t.id}
+          type="button"
           onClick={() => runCommand(t.commandId, { setTool })}
           style={{
             display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left',
             padding: '4px 8px', marginBottom: 2, cursor: 'pointer', fontSize: 12,
             background: activeTool === t.id ? ACTIVE_TAB_BG : 'var(--wf-bg-control)',
-            color: activeTool === t.id ? '#fff' : 'var(--wf-text-primary)',
+            color: activeTool === t.id ? 'var(--wf-on-accent)' : 'var(--wf-text-primary)',
             border: '1px solid var(--wf-border-default)', borderRadius: 3,
           }}
         >
           <span style={{ width: 16, textAlign: 'center', flexShrink: 0 }} aria-hidden>{t.icon}</span>
-          <span style={{ flex: 1 }}>{t.label}</span>
-          <kbd style={{ fontSize: 10, color: activeTool === t.id ? '#fff' : 'var(--wf-text-muted)' }}>{t.key}</kbd>
+          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.label}</span>
+          <kbd style={{ fontSize: 10, color: activeTool === t.id ? 'var(--wf-on-accent)' : 'var(--wf-text-muted)', flexShrink: 0 }}>{t.key}</kbd>
         </button>
       ))}
 
       <div style={{ marginTop: 12, fontSize: 11, color: 'var(--wf-text-muted)' }}>Viewport</div>
       <div style={{ display: 'flex', gap: 4, marginBottom: 4, alignItems: 'center' }}>
-        <button style={btnStyle} onClick={() => setViewport({ zoom: Math.min(MAX_ZOOM, viewport.zoom + 0.1) })}>+</button>
+        <button type="button" aria-label="Zoom in" title="Zoom in" style={btnStyle} onClick={() => setViewport({ zoom: Math.min(MAX_ZOOM, viewport.zoom + 0.1) })}>+</button>
         <span style={{ fontSize: 11, color: 'var(--wf-text-primary)', minWidth: 36, textAlign: 'center' }}>{zoomPercent}%</span>
-        <button style={btnStyle} onClick={() => setViewport({ zoom: Math.max(MIN_ZOOM, viewport.zoom - 0.1) })}>-</button>
+        <button type="button" aria-label="Zoom out" title="Zoom out" style={btnStyle} onClick={() => setViewport({ zoom: Math.max(MIN_ZOOM, viewport.zoom - 0.1) })}>-</button>
       </div>
       <div style={{ display: 'flex', gap: 4, marginBottom: 4, flexWrap: 'wrap' }}>
-        <button style={btnStyle} onClick={fitToContent}>Fit</button>
-        <button style={{ ...btnStyle, opacity: selCount > 0 ? 1 : 0.4 }} onClick={centerOnSelected} disabled={selCount === 0}>Center</button>
-        <button style={btnStyle} onClick={resetViewport}>Reset</button>
+        <button type="button" style={btnStyle} onClick={fitToContent}>Fit</button>
+        <button type="button" style={{ ...btnStyle, opacity: selCount > 0 ? 1 : 0.4 }} onClick={centerOnSelected} disabled={selCount === 0}>Center</button>
+        <button type="button" style={btnStyle} onClick={resetViewport}>Reset</button>
       </div>
 
       <div style={{ marginTop: 12, fontSize: 11, color: 'var(--wf-text-muted)' }}>Layers</div>

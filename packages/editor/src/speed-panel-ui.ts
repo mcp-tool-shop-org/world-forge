@@ -1457,15 +1457,16 @@ export function createSpeedPanelCallbacks<TRef = { current: { focus?: (opts?: { 
     };
   };
 
-  const handleKeyDown = (e: SpeedPanelKeyDispatchEvent) => {
+  const handleKeyDown = (e: SpeedPanelKeyDispatchEvent): boolean => {
     if (deps.createMacroState) {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
         deps.setCreateMacroState?.(null);
         deps.closeSpeedPanel();
+        return true;
       }
-      return;
+      return false;
     }
     if (deps.macroReplaceFlow && deps.setMacroReplaceFlow) {
       const replaceFlow = deps.macroReplaceFlow;
@@ -1475,7 +1476,7 @@ export function createSpeedPanelCallbacks<TRef = { current: { focus?: (opts?: { 
         replaceView.currentPrompt.options,
         replaceFlow.filter,
       );
-      dispatchStepKeyAction(e, {
+      return dispatchStepKeyAction(e, {
         flow: replaceView.stepStack,
         filteredOptions: filteredReplaceOptions,
         activeStepIdx: replaceFlow.activeIdx,
@@ -1490,8 +1491,7 @@ export function createSpeedPanelCallbacks<TRef = { current: { focus?: (opts?: { 
         },
         onSelectOption: onSelectReplaceOption,
         onSubmitInput: () => {},
-      });
-      return;
+      }) !== 'none';
     }
     if (deps.quickFixFlow && deps.setQuickFixFlow) {
       const qfFlow = deps.quickFixFlow;
@@ -1500,7 +1500,7 @@ export function createSpeedPanelCallbacks<TRef = { current: { focus?: (opts?: { 
       const activeStep = qfView.stepStack.steps[qfView.stepStack.steps.length - 1];
       const options = activeStep?.kind === 'choice' ? activeStep.options : [];
       const filteredQfOptions = filterStepOptions(options, qfFlow.filter);
-      dispatchStepKeyAction(e, {
+      return dispatchStepKeyAction(e, {
         flow: qfView.stepStack,
         filteredOptions: filteredQfOptions,
         activeStepIdx: qfFlow.activeIdx,
@@ -1515,13 +1515,12 @@ export function createSpeedPanelCallbacks<TRef = { current: { focus?: (opts?: { 
         },
         onSelectOption: onSelectQuickFixOption,
         onSubmitInput: () => {},
-      });
-      return;
+      }) !== 'none';
     }
     if (deps.stepFlow) {
       const currentStep = deps.stepFlow.steps[deps.stepFlow.steps.length - 1];
       const activeText = currentStep?.kind === 'input' ? deps.stepInputDraft : deps.stepFilter;
-      dispatchStepKeyAction(e, {
+      return dispatchStepKeyAction(e, {
         flow: deps.stepFlow,
         filteredOptions: deps.filteredStepOptions,
         activeStepIdx: deps.stepActiveIdx,
@@ -1531,10 +1530,9 @@ export function createSpeedPanelCallbacks<TRef = { current: { focus?: (opts?: { 
         onSetActiveIdx: deps.setStepActiveIdx,
         onSelectOption: onSelectStepOption,
         onSubmitInput: onSubmitStep,
-      });
-      return;
+      }) !== 'none';
     }
-    dispatchSpeedPanelKeyAction(e, {
+    return dispatchSpeedPanelKeyAction(e, {
       view: deps.view,
       allNavigable: deps.allNavigable,
       activeIdx: deps.activeIdx,
@@ -1548,7 +1546,7 @@ export function createSpeedPanelCallbacks<TRef = { current: { focus?: (opts?: { 
       runMacro,
       openScalarPill,
       openQuickFix: onOpenQuickFix,
-    });
+    }) !== 'none';
   };
 
   return {

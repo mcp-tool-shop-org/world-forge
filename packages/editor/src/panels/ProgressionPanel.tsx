@@ -112,14 +112,16 @@ export function ProgressionPanel() {
     <div ref={focusRef}>
       <div style={sectionTitle}>Trees</div>
       {trees.map((t) => (
-        <div key={t.id}
+        <button key={t.id}
+          type="button"
+          aria-pressed={selectedTreeId === t.id}
           onClick={() => { setSelectedTreeId(t.id); setEditingNodeId(null); }}
-          style={{ ...itemStyle, borderColor: selectedTreeId === t.id ? 'var(--wf-accent)' : 'var(--wf-border-default)', cursor: 'pointer' }}>
-          <div style={{ fontSize: 12, color: 'var(--wf-text-primary)' }}>{t.name}</div>
-          <div style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>{t.nodes.length} node(s) | currency: {t.currency}</div>
-        </div>
+          style={{ ...itemStyle, width: '100%', textAlign: 'left', borderColor: selectedTreeId === t.id ? 'var(--wf-accent)' : 'var(--wf-border-default)', cursor: 'pointer', font: 'inherit' }}>
+          <div style={{ fontSize: 12, color: 'var(--wf-text-primary)', overflowWrap: 'anywhere' }}>{t.name}</div>
+          <div style={{ fontSize: 10, color: 'var(--wf-text-muted)', overflowWrap: 'anywhere' }}>{t.nodes.length} node(s) | currency: {t.currency}</div>
+        </button>
       ))}
-      <button onClick={handleAddTree} style={addBtnStyle}>+ Add Tree</button>
+      <button type="button" onClick={handleAddTree} style={addBtnStyle}>+ Add Tree</button>
 
       {selectedTree && (
         <div style={{ marginTop: 12, borderTop: '1px solid var(--wf-bg-control)', paddingTop: 8 }}>
@@ -132,7 +134,7 @@ export function ProgressionPanel() {
             <input style={inputStyle} value={selectedTree.currency} placeholder="e.g. xp, skill-points"
               onChange={(e) => updateProgressionTree(selectedTree.id, { currency: e.target.value })} />
           </label>
-          <button onClick={() => { removeProgressionTree(selectedTree.id); setSelectedTreeId(null); }}
+          <button type="button" onClick={() => { removeProgressionTree(selectedTree.id); setSelectedTreeId(null); }}
             style={{ ...smallBtnStyle, color: 'var(--wf-danger-text)', marginBottom: 8 }}>Delete Tree</button>
 
           <div style={sectionTitle}>Nodes ({selectedTree.nodes.length})</div>
@@ -145,23 +147,34 @@ export function ProgressionPanel() {
                   onRemove={(nodeId) => { removeProgressionNode(selectedTree.id, nodeId); setEditingNodeId(null); }}
                   onDone={() => setEditingNodeId(null)} />
               ) : (
-                <div onClick={() => setEditingNodeId(node.id)} style={{ cursor: 'pointer' }}>
-                  <div style={{ fontSize: 12, color: 'var(--wf-text-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    {node.name} <span style={{ fontSize: 10, color: 'var(--wf-warning)' }}>({node.cost} {selectedTree.currency})</span>
-                    {/* FT-025: cross-link hint */}
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', minWidth: 0 }}>
+                    <button
+                      type="button"
+                      onClick={() => setEditingNodeId(node.id)}
+                      style={{
+                        flex: 1, minWidth: 0, background: 'transparent', border: 'none', padding: 0,
+                        textAlign: 'left', cursor: 'pointer', font: 'inherit', fontSize: 12, color: 'var(--wf-text-primary)',
+                        display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap',
+                      }}
+                    >
+                      <span>{node.name}</span>
+                      <span style={{ fontSize: 10, color: 'var(--wf-warning-text)' }}>({node.cost} {selectedTree.currency})</span>
+                    </button>
+                    {/* FT-025: cross-link hint as sibling button */}
                     {(nodeEntityRefs.get(node.id)?.length ?? 0) > 0 && (
-                      <span
+                      <button
+                        type="button"
                         data-testid={`cross-link-${node.id}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
+                        onClick={() => {
                           const first = nodeEntityRefs.get(node.id)?.[0];
                           if (first) { selectEntity(first.entityId, false); setRightTab('map'); }
                         }}
-                        style={{ fontSize: 10, color: 'var(--wf-accent)', cursor: 'pointer' }}
+                        style={{ background: 'transparent', border: 'none', padding: 0, fontSize: 10, color: 'var(--wf-accent-text)', cursor: 'pointer', flexShrink: 0 }}
                         title={`Referenced by: ${nodeEntityRefs.get(node.id)!.map((r) => r.name).join(', ')}`}
                       >
                         (used by {nodeEntityRefs.get(node.id)!.length} entit{nodeEntityRefs.get(node.id)!.length === 1 ? 'y' : 'ies'})
-                      </span>
+                      </button>
                     )}
                   </div>
                   {node.requires && node.requires.length > 0 && (
@@ -172,7 +185,7 @@ export function ProgressionPanel() {
               )}
             </div>
           ))}
-          <button onClick={handleAddNode} style={addBtnStyle}>+ Add Node</button>
+          <button type="button" onClick={handleAddNode} style={addBtnStyle}>+ Add Node</button>
         </div>
       )}
     </div>
@@ -212,8 +225,8 @@ function NodeEditor({ node, treeId, allNodes, onUpdate, onRemove, onDone }: {
       <ProgressionEffectEditor effects={node.effects}
         onChange={(effects) => onUpdate(treeId, node.id, { effects })} />
       <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-        <button onClick={onDone} style={smallBtnStyle}>Done</button>
-        <button onClick={() => onRemove(node.id)} style={{ ...smallBtnStyle, color: 'var(--wf-danger-text)' }}>Delete</button>
+        <button type="button" onClick={onDone} style={smallBtnStyle}>Done</button>
+        <button type="button" onClick={() => onRemove(node.id)} style={{ ...smallBtnStyle, color: 'var(--wf-danger-text)' }}>Delete</button>
       </div>
     </>
   );
@@ -227,20 +240,20 @@ function ProgressionEffectEditor({ effects, onChange }: {
       <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 4 }}>Effects</div>
       {effects.length === 0 && <div style={hintStyle}>No effects. Add one below.</div>}
       {effects.map((eff, i) => (
-        <div key={i} style={{ display: 'flex', gap: 4, marginBottom: 3, alignItems: 'center' }}>
-          <input style={{ ...inputStyle, width: 80, marginTop: 0 }} value={eff.type} placeholder="type"
+        <div key={i} style={{ display: 'flex', gap: 4, marginBottom: 3, alignItems: 'center', minWidth: 0 }}>
+          <input aria-label={`Progression effect ${i + 1} type`} style={{ ...inputStyle, width: 80, flex: 1, minWidth: 0, marginTop: 0 }} value={eff.type} placeholder="type"
             onChange={(e) => onChange(effects.map((ef, idx) => idx === i ? { ...ef, type: e.target.value } : ef))} />
-          <select style={{ ...inputStyle, width: 60, marginTop: 0 }} value={eff.target ?? ''}
+          <select aria-label={`Progression effect ${i + 1} target`} style={{ ...inputStyle, width: 60, flexShrink: 0, marginTop: 0 }} value={eff.target ?? ''}
             onChange={(e) => onChange(effects.map((ef, idx) => idx === i ? { ...ef, target: (e.target.value || undefined) as ProgressionEffect['target'] } : ef))}>
             <option value="">-</option>
             <option value="actor">actor</option>
             <option value="target">target</option>
             <option value="zone">zone</option>
           </select>
-          <button onClick={() => onChange(effects.filter((_, idx) => idx !== i))} style={xBtnStyle} aria-label="Remove effect">&times;</button>
+          <button type="button" onClick={() => onChange(effects.filter((_, idx) => idx !== i))} style={{ ...xBtnStyle, flexShrink: 0 }} aria-label="Remove effect">&times;</button>
         </div>
       ))}
-      <button onClick={() => onChange([...effects, { type: 'grant-verb', params: {} }])}
+      <button type="button" onClick={() => onChange([...effects, { type: 'grant-verb', params: {} }])}
         style={{ ...addBtnStyle, fontSize: 10 }}>+ effect</button>
     </div>
   );
