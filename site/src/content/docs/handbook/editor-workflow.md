@@ -25,7 +25,7 @@ How it is drawn, which is a different grid from the canvas:
 | `presentation.floor` | `long-quay` → `stone_wet` |
 | `presentation.zoneCells` | counting-house `[2,2]`, weighing-floor `[5,2]`, bonded-warehouse `[8,2]`, long-quay `[5,5]`, customs-shed `[8,5]`, crooked-stair `[5,8]` |
 
-Occupancy cells are copied onto `presentation.occupancy`. They are not computed from `entityPlacements` `gridX` / `gridY`. The full list, and which layer hears each knob, is [Authoring levers](./levers/).
+Occupancy cells are copied onto `presentation.occupancy`. They are not computed from `entityPlacements` `gridX` / `gridY`. The full list, and which layer hears each knob, is [Authoring levers](../levers/).
 
 Export both lanes from a world-forge checkout:
 

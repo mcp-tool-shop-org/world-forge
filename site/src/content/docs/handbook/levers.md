@@ -51,7 +51,7 @@ Play from the stage checkout with `node tools/play.mjs`. The sidecar is TCP `--l
 
 ## Where the rest of the book is
 
-- Types and the eight presentation advisories: [Schema & Types](./schema/).
-- What the Godot exporter keeps, approximates, and drops: [Godot Export](./export-godot/).
-- What the engine actually loads: [Engine Export](./export/).
+- Types and the eight presentation advisories: [Schema & Types](../schema/).
+- What the Godot exporter keeps, approximates, and drops: [Godot Export](../export-godot/).
+- What the engine actually loads: [Engine Export](../export/).
 - How the client draws a lever you already set: the stage handbook's authoring levers, and the engine's [Visual Clients](https://mcp-tool-shop-org.github.io/ai-rpg-engine/handbook/66-visual-clients/).
