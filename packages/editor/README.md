@@ -21,7 +21,7 @@ React 19 web app for [World Forge](https://github.com/mcp-tool-shop-org/world-fo
 - **World modeling, loot & transitions** — a project-level Strata panel (vertical layers + connectors, zone assignment), a Hazard Library with a typed effects-union editor, weighted Loot Tables, zone entry-gate conditions with live validity hints, and intra/inter-zone Zone Transitions
 - **Batch editing** — batch district assignment, batch tag add, and batch delete when multiple zones selected
 - **Preset system** — region and encounter presets with merge/overwrite application, 9 built-in region presets, 10 built-in encounter presets, custom preset CRUD with localStorage persistence
-- **Keyboard shortcuts** — centralized hotkey registry with 29 bindings including tool switching, Escape, Ctrl+A, Ctrl+D, Ctrl+K, Delete, Arrow nudge, Enter (open details), P (apply preset), Shift+P (save preset)
+- **Keyboard shortcuts** — centralized hotkey registry with bindings including tool switching, Escape, Ctrl+A, Ctrl+D, Ctrl+K, Delete, Arrow nudge, Enter (open details), `[` / `]` (cycle zones), P (apply preset), Shift+P (save preset)
 - **Double-click** — double-click any canvas object to select it, switch to Map tab, and center viewport
 - **Speed Panel** — press `Q` (configurable single-key trigger via top-bar **Options**) or double-right-click the canvas to open a floating command palette with overlapping scope chips, context-aware actions, pinnable favorites, frecency recents, Quick Fix repairs, custom groups, lightweight macros, search filtering, and keyboard navigation
 - **Workspace tabs (14)** — Map, Player, Builds, Trees, Dialogue, Objects, Presets, Assets, Issues, Deps (Dependency Manager with one-click broken-reference and orphan repairs), Review (health snapshot, project metadata editor, statistics, Markdown/JSON summary export), Guide, plus contextual post-import Import and Diff tabs
@@ -32,6 +32,20 @@ React 19 web app for [World Forge](https://github.com/mcp-tool-shop-org/world-fo
 - **Templates & starter kits** — genre starters, starter kits, and sample worlds for quick onboarding
 
 ## Quick Start
+
+### Zero-install hosted studio
+
+Open the live browser bundle at [`https://mcp-tool-shop-org.github.io/world-forge/app/`](https://mcp-tool-shop-org.github.io/world-forge/app/) (or add `?sample=chapel-threshold` to open directly into the Chapel Threshold sample when no autosave session is active).
+
+### Zero-clone CLI launcher
+
+```bash
+npx @world-forge/editor
+# or customize host / port without auto-opening a browser tab:
+world-forge-editor --port 4173 --no-open
+```
+
+### Local monorepo development
 
 ```bash
 npm install

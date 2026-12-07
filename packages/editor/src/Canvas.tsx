@@ -6,6 +6,7 @@ import { useEditorStore, getSelectionCount, getSelectedZoneId, getSelectedConnec
 import { useModalStore } from './store/modal-store.js';
 import { getConnectionEndpoints, findConnectionAt, getKindStyle, connectionMidpoint } from './connection-lines.js';
 import { centerOnZone, zoomAtPoint, computeWheelZoomDelta, MIN_ZOOM, MAX_ZOOM } from './viewport.js';
+import { computeMinimapLayout, hitTestMinimapZone } from './minimap.js';
 import { findAllHitsAt, findAllInRect, filterHiddenSelection, tileHitId, tileMatchesSelection, type HitResult } from './hit-testing.js';
 import { computeSnap, getNonSelectedEdges, computeResizeSnap, SNAP_GUIDE_COLOR, type SnapGuide } from './snap.js';
 import { getHandles, findHandleAt, applyResize, HANDLE_SCREEN_RADIUS, type HandleKind, type ResizeResult } from './resize-handles.js';
@@ -1231,6 +1232,15 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     redo: () => useProjectStore.getState().redo(),
     copySelection: useEditorStore.getState().copySelection,
     setConnectionStart,
+    focusZone: (zoneId: string) => {
+      const zone = project.zones.find((z) => z.id === zoneId);
+      if (!zone) return;
+      selectZone(zoneId, false);
+      const canvas = canvasRef.current;
+      const cw = canvas?.offsetWidth || 800;
+      const ch = canvas?.offsetHeight || 600;
+      setViewport(centerOnZone(zone, tileSize, cw, ch));
+    },
     // F-6c8800aa: this used to be a hardcoded no-op ("paste handled by
     // project-store when available") — project-store's pasteClipboard action
     // never arrived, so Ctrl+V did nothing while README/CHANGELOG/SCORECARD
@@ -2046,21 +2056,9 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     const cw = canvas.offsetWidth;
     const ch = canvas.offsetHeight;
 
-    // Compute world bounds
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const z of project.zones) {
-      minX = Math.min(minX, z.gridX);
-      minY = Math.min(minY, z.gridY);
-      maxX = Math.max(maxX, z.gridX + z.gridWidth);
-      maxY = Math.max(maxY, z.gridY + z.gridHeight);
-    }
-    if (!isFinite(minX)) return null;
-    const pad = 2;
-    minX -= pad; minY -= pad; maxX += pad; maxY += pad;
-    const bw = maxX - minX;
-    const bh = maxY - minY;
-    if (bw <= 0 || bh <= 0) return null;
-    const scale = Math.min(minimapWidth / bw, minimapHeight / bh);
+    const layout = computeMinimapLayout(project.zones, minimapWidth, minimapHeight);
+    if (!layout) return null;
+    const { minX, minY, maxX, maxY, scale } = layout;
 
     const distColors = readZonePalette();
 
@@ -2071,9 +2069,14 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     const vpH = ch / (viewport.zoom * tileSize);
 
     const handleMinimapClick = (e: React.MouseEvent<HTMLDivElement>) => {
+      e.stopPropagation();
       const rect = e.currentTarget.getBoundingClientRect();
       const mx = e.clientX - rect.left;
       const my = e.clientY - rect.top;
+      const hitZone = hitTestMinimapZone(mx, my, project.zones, layout, hiddenIds);
+      if (hitZone) {
+        selectZone(hitZone.id, e.shiftKey);
+      }
       const gridX = mx / scale + minX;
       const gridY = my / scale + minY;
       const newPanX = (gridX - vpW / 2) * tileSize;
@@ -2100,7 +2103,8 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       <div
         role="button"
         tabIndex={0}
-        aria-label="World minimap — click or use arrow keys to pan"
+        data-testid="wf-minimap"
+        aria-label="World minimap — click a zone to select and pan, or use arrow keys to pan"
         onClick={handleMinimapClick}
         onKeyDown={handleMinimapKeyDown}
         style={{
@@ -2115,18 +2119,26 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         }}
       >
         {project.zones.map((z) => {
+          if (hiddenIds.has(z.id)) return null;
           const distIdx = project.districts.findIndex((d) => d.id === z.parentDistrictId);
           const color = distColors[distIdx % distColors.length] ?? '#888';
+          const isSelected = selection.zones.includes(z.id);
           return (
-            <div key={z.id} style={{
-              position: 'absolute',
-              left: (z.gridX - minX) * scale,
-              top: (z.gridY - minY) * scale,
-              width: z.gridWidth * scale,
-              height: z.gridHeight * scale,
-              background: color + '40',
-              border: `1px solid ${color}80`,
-            }} />
+            <div
+              key={z.id}
+              data-testid={`wf-minimap-zone-${z.id}`}
+              data-selected={isSelected ? 'true' : undefined}
+              style={{
+                position: 'absolute',
+                left: (z.gridX - minX) * scale,
+                top: (z.gridY - minY) * scale,
+                width: z.gridWidth * scale,
+                height: z.gridHeight * scale,
+                boxSizing: 'border-box',
+                background: isSelected ? 'color-mix(in srgb, var(--wf-accent) 28%, transparent)' : color + '40',
+                border: isSelected ? '2px solid var(--wf-accent)' : `1px solid ${color}80`,
+              }}
+            />
           );
         })}
         {/* Viewport rectangle */}
