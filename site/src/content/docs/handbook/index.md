@@ -40,8 +40,7 @@ The knobs, and which layer hears each one, are on [Authoring levers](./levers/).
 - **Select & edit** — multi-select, box-select, drag-move, Ctrl+D duplicate, Ctrl+C/V copy-paste with ID remapping
 - **Canvas tools** — minimap, viewport culling, connection preview, context menu, per-object visibility, performance stats overlay
 - **Auto-save** — 30-second throttled auto-save with 3-version recovery history
-- **Templates** — 6 layout templates (zone arrangements) and 5 dialogue templates (conversation starters)
-- **Batch operations** — zone merge, batch entity placement (grid/random/circle patterns)
+- **Batch operations** — zone merge (via Speed Panel / context menu); programmatic layout templates (`LAYOUT_TEMPLATES`), dialogue templates (`DIALOGUE_TEMPLATES`), and batch entity placement (`batchPlaceEntities`) also exist as internal `@world-forge/editor` APIs
 - **Theme** — dark/light mode toggle with localStorage persistence
 - **Export** a validated content pack targeting AI RPG Engine, Unreal Engine 5, or Godot 4 — with per-target readiness badges, configurable options, and post-download receipts
 - **Import** from ContentPack or ExportResult JSON with structured fidelity reporting and repair suggestions

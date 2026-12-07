@@ -8,7 +8,7 @@ sidebar:
 The `@world-forge/export-ai-rpg` package converts a `WorldProject` into a set of JSON files that ai-rpg-engine can load directly.
 
 :::note[Other export targets]
-World Forge also exports to **[Unreal Engine 5](/docs/handbook/export-unreal/)** and **[Godot 4](/docs/handbook/export-godot/)**. This page covers the AI RPG Engine pipeline.
+World Forge also exports to **[Unreal Engine 5](../export-unreal/)** and **[Godot 4](../export-godot/)**. This page covers the AI RPG Engine pipeline.
 :::
 
 ## Pipeline Steps
@@ -39,19 +39,29 @@ type ContentPack = {
   entities: EntityBlueprint[];
   placements: ExportedPlacement[];    // where entities stand (not on the blueprint)
   zones: ExportedZone[];              // includes entryGate, not bare ZoneDefinition
-  districts: DistrictDefinition[];
+  connections: ExportedConnection[];
+  districts: ExportedDistrict[];
   dialogues: DialogueDefinition[];
   items: ItemDefinition[];
+  itemPlacements: ExportedItemPlacement[];
   playerTemplate?: ExportedPlayerTemplate;
+  spawnPoints: ExportedSpawnPoint[];
   buildCatalog?: ExportedBuildCatalog;
   progressionTrees: ProgressionTreeDefinition[];
   encounterAnchors: EncounterAnchor[];
   factionPresences: FactionPresence[];
   pressureHotspots: PressureHotspot[];
   hazardDefinitions: HazardDefinition[];
-  lootTables: LootTable[];
+  lootTables: ExportedLootTable[];
+  landmarks: ExportedLandmark[];
+  strata: Stratum[];
+  stratumLinks: StratumLink[];
+  transitions: TransitionEntity[];
   craftingStations: CraftingStation[];
   marketNodes: MarketNode[];
+  buildings: Building[];
+  hubs: Hub[];
+  strongholds: Stronghold[];
 };
 ```
 
@@ -108,6 +118,7 @@ Role-based defaults are applied when the author hasn't specified values:
 | npc | npc | passive | — |
 | enemy | enemy | aggressive | hostile |
 | merchant | npc | passive | merchant, trader |
+| quest-giver | npc | passive | quest-giver |
 | companion | npc | follower | recruitable, companion |
 | boss | enemy | territorial | hostile, boss, elite |
 
@@ -138,25 +149,27 @@ When running `world-forge-export --validate-only`, mapped and dropped types pass
 
 ## Import Pipeline
 
-World Forge can import exported JSON back into the editor. The import pipeline reverses the export process with 8 converters:
+World Forge can import exported JSON back into the editor. The import pipeline reverses the export process with 10 converters:
 
 | Converter | Input | Output |
 |-----------|-------|--------|
-| `importZones` | ZoneDefinition[] | Zone[] |
-| `importDistricts` | DistrictDefinition[] | District[] |
+| `importZones` | ExportedZone[] / ZoneDefinition[] | Zone[] |
+| `importDistricts` | ExportedDistrict[] | District[] |
 | `importEntities` | EntityBlueprint[] | EntityPlacement[] |
 | `importItems` | ItemDefinition[] | ItemPlacement[] |
 | `importDialogues` | DialogueDefinition[] | DialogueDefinition[] |
 | `importPlayerTemplate` | ExportedPlayerTemplate | PlayerTemplate |
 | `importBuildCatalog` | ExportedBuildCatalog | BuildCatalogDefinition |
 | `importProgressionTrees` | ProgressionTreeDefinition[] | ProgressionTreeDefinition[] |
+| `importConnections` | ExportedConnection[] | ZoneConnection[] |
+| `importSpawnPoints` | ExportedSpawnPoint[] | SpawnPoint[] |
 
-The `importProject()` function auto-detects the input format (WorldProject, ExportResult, or ContentPack) and orchestrates all converters.
+The `importProject()` function auto-detects the input format (`WorldProject`, `ExportResult`, `ContentPack`, or `ProjectBundle`), parses object inputs, and orchestrates all converters.
 
 ```typescript
 import { importProject } from '@world-forge/export-ai-rpg';
 
-const result = importProject(jsonString);
+const result = importProject(JSON.parse(jsonString));
 
 if (result.success) {
   const { project, format, lossless, fidelityReport } = result;
@@ -289,4 +302,4 @@ Inferred modes generate a `mode-inferred` fidelity entry at the `approximated` l
 
 ## Dogfood: Chapel Threshold
 
-The `dogfood/` directory contains a full export test using the Chapel Threshold fixture — 5 zones, 2 districts, 4 entities, 3 items, 1 dialogue, 1 player template, 1 build catalog, 2 progression trees. Running `npx tsx dogfood/chapel-threshold.ts` exports the fixture and performs a gap analysis against engine expectations. As of v1.2, the gap analysis reports zero gaps — full engine handshake.
+The `dogfood/` directory contains a full export test using `chapelExportableProject` (the Chapel Threshold export fixture) — 5 zones, 2 districts, 4 entities, 3 items, 1 dialogue, 1 player template, 1 build catalog, 2 progression trees. Running `npx tsx dogfood/chapel-threshold.ts` exports `chapelExportableProject` and validates the export output against engine expectations.

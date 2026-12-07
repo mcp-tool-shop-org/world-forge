@@ -40,7 +40,6 @@ export default defineConfig({
         },
       ],
       customCss: ['./src/styles/starlight-custom.css'],
-      disable404Route: true,
     }),
   ],
   vite: {

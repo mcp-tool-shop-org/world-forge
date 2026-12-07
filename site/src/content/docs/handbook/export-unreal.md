@@ -25,21 +25,27 @@ The `@world-forge/export-unreal` package converts a `WorldProject` into a direct
 # Export a pack
 npx world-forge-export-unreal project.json --out ./my-pack
 
+# Override world scale (default: 100 cm per tile)
+npx world-forge-export-unreal project.json --out ./my-pack --tile-size-cm 150
+
 # Include an integrity hash in the pack metadata
 npx world-forge-export-unreal project.json --out ./my-pack --sign
 
 # Validate only
 npx world-forge-export-unreal project.json --validate-only
 
-# Verbose output — fidelity breakdown per domain
-npx world-forge-export-unreal project.json --out ./my-pack --verbose
+# Verbose output — fidelity breakdown per domain (add --warnings-only to hide lossless/info entries)
+npx world-forge-export-unreal project.json --out ./my-pack --verbose --warnings-only
 ```
 
-### Review a pack without re-exporting (v4.4.0)
+### Review and verify a pack without re-exporting
 
 ```bash
 # Human-readable summary: zone + entity counts, FormatVersion, signature state, size
 npx world-forge-export-unreal --summary ./my-pack
+
+# Verify pack Signature (exits non-zero on mismatch or unsigned pack)
+npx world-forge-export-unreal --verify ./my-pack
 
 # Diff two packs structurally (e.g., "what changed since the last export?")
 npx world-forge-export-unreal --diff ./my-pack-v1 ./my-pack-v2
@@ -48,20 +54,23 @@ npx world-forge-export-unreal --diff ./my-pack-v1 ./my-pack-v2
 npx world-forge-export-unreal --diff ./my-pack-v1 ./my-pack-v2 --detailed
 ```
 
-`--summary` and `--diff` short-circuit before the export pipeline, so they don't need a `project.json` argument.
+`--summary`, `--verify`, and `--diff` short-circuit before the export pipeline, so they don't need a `project.json` argument.
 
 ## Pack Format Version (UE-FT-008)
 
-Every pack records its format version in `pack.Meta.FormatVersion`. As of v4.4.0 the current version is **`1.1.0`**.
+Every pack records its format version in `pack.Meta.FormatVersion`. The current format version is **`1.3.0`**.
 
 **Versioning rules:**
 - **Major bump** — a required field was added, an existing field's semantics changed, or a field was removed. Old loaders cannot read the new pack.
 - **Minor bump** — an optional field was added. Old loaders can read the new pack and will ignore the unknown field.
 - **Patch bump** — docs, formatting, or non-structural changes.
 
-**Import behavior** — `importFromUnreal(dir)` runs `migratePack` before the major-keyed dispatcher:
+**Import behavior** — `importFromUnreal(pack)` runs `migratePack` before the major-keyed dispatcher:
 - **Unknown major** — hard error, names the version. The loader in your UE5 project should handle this error by refusing to load the pack and surfacing a message to the operator.
-- **Older minor** — the migration chain runs pure per-version steps to bring `Meta` up to the current version. Today the chain is `v1.0.0 → v1.1.0` (no-op, because the only change is an optional additive field). Future versions extend the chain.
+- **Older minor** — the migration chain runs pure per-version steps to bring `Meta` up to the current version:
+  - `1.0.0 → 1.1.0` — additive optional `Signature` (`UE-FT-007`)
+  - `1.1.0 → 1.2.0` — additive `Strata`, `Tiles`, `Props`, `Hazards` pack arrays
+  - `1.2.0 → 1.3.0` — additive `Spawns[]` `PlayerStart` locations
 - **Newer minor** — the pack loads; a forward-compat warning lands in the fidelity report naming the version, so the UE5 loader can tell the operator "this pack is newer than your loader supports, some fields may be ignored."
 
 ## Pack Signing (UE-FT-007)
@@ -89,7 +98,7 @@ type UnrealPackMeta = {
 Import does **not** auto-verify (backward-compat: old packs have no signature and must still load). Verification is opt-in:
 
 ```typescript
-import { verifyPackSignature } from '@world-forge/export-unreal';
+import { verifyPackSignature } from '@world-forge/export-unreal/signing';
 
 const { valid, reason } = verifyPackSignature(pack.Meta);
 if (!valid) {
@@ -139,25 +148,30 @@ Every export produces a `FidelityReport` with per-domain entries. Common reason 
 import {
   exportToUnreal,
   importFromUnreal,
-  verifyPackSignature,
-  summarizePack,
-  diffPacks,
   UNREAL_PACK_FORMAT_VERSION,
 } from '@world-forge/export-unreal';
+import { composeSignedMeta, verifyPackSignature } from '@world-forge/export-unreal/signing';
+import { summarizePack } from '@world-forge/export-unreal/summary';
+import { diffPacks } from '@world-forge/export-unreal/diff';
 
-// Export
-const result = await exportToUnreal(project, {
-  outDir: './my-pack',
-  signing: { algorithm: 'sha256' }, // optional
-});
+// Export (synchronous, browser-safe; returns UnrealExportResult | UnrealExportError)
+const result = exportToUnreal(project, { tileSizeCm: 100 });
+if (!result.success) {
+  throw new Error(result.errors.map((e) => e.message).join('; '));
+}
 
-// Review
+// Optional Node-side SHA-256 signing on Meta
+const signedMeta = composeSignedMeta(result.contentPack.Meta, { algorithm: 'sha256' });
+const signedPack = { ...result.contentPack, Meta: signedMeta };
+const sigCheck = verifyPackSignature(signedPack.Meta);
+
+// Review on-disk packs (Node-only subpaths)
 console.log(await summarizePack('./my-pack'));
 console.log(await diffPacks('./my-pack-v1', './my-pack-v2'));
 
-// Import (loader side)
-const imported = await importFromUnreal('./my-pack');
-if (imported.fidelity.some((e) => e.reason === 'format-version-forward-compat')) {
+// Import (synchronous; expects a parsed UnrealContentPack object)
+const imported = importFromUnreal(signedPack);
+if (imported.success && imported.fidelity.entries.some((e) => e.reason === 'format-version-forward-compat')) {
   console.warn('Pack is newer than our loader.');
 }
 ```

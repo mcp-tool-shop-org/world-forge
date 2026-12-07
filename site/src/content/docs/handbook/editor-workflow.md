@@ -66,7 +66,7 @@ When creating objects, the editor uses mode-appropriate defaults so new content 
 |---------|---------|-------|-------|------------|
 | Connection kind | door | channel | docking | trail |
 | Entity role | enemy | enemy | npc | enemy |
-| Encounter type | patrol | pirate | pirate | patrol |
+| Encounter type | patrol | patrol (with `pirate` in suggested list) | patrol (with `pirate` in suggested list) | patrol |
 | Zone name pattern | Chamber N | Waters N | Sector N | Area N |
 
 The Connection Properties dropdown reorders all 12 connection kinds by mode relevance — the mode's primary kinds appear first, with remaining kinds in an "Other" section. Encounter Properties shows a datalist of mode-suggested encounter types. Zone Properties displays clickable tag chips from the mode profile's suggested tags.
@@ -227,7 +227,7 @@ The canvas uses a real camera model with pan and zoom. All content is drawn in w
 | Center on any zone | Double-click a zone on the canvas |
 | Reset to origin at 100% | Click **Reset** in viewport controls |
 
-The viewport auto-fits all content when a project first loads, so zones at any grid position are immediately visible.
+The viewport auto-fits all content once on initial Canvas mount (when zones are present), so initial zones are framed in view; click **Fit** in the viewport controls after loading another project.
 
 ### Minimap
 
@@ -243,7 +243,7 @@ Toggle the performance overlay from the tool palette to see object count, render
 
 ### Context Menu
 
-Right-click any object on the canvas for a context menu with 7 actions: properties, delete, duplicate, copy, hide, and context-specific operations like "Connect from here" or "Place entity here".
+Right-click any object (or empty canvas) for a context menu with up to 7 matching actions: Edit Properties, Delete, Duplicate, Assign District, Set Elevation, and context-specific operations like "Connect From Here", "Place Entity Here", "Place Encounter Here", or "Swap Direction".
 
 ### Per-Object Visibility
 
@@ -389,7 +389,7 @@ The Selection Actions panel also includes zone-specific batch operations when zo
 | Q (configurable) | Open Speed Panel at the pointer over the canvas (or at selection/centre when canvas is focused) |
 | Double-right-click | Upgrade the compact right-click menu into the Speed Panel in place |
 
-Tool-switching keys (V/Z/C/E/L/S) are bare single keys with no modifier. They are ignored when focus is in a text input, so typing in property fields or search never triggers a tool switch.
+Tool-switching keys (V/Z/C/E/L/S/T/O/N/I) are bare single keys with no modifier. They are ignored when focus is in a text input, so typing in property fields or search never triggers a tool switch.
 
 ### Undo/Redo Labels
 
@@ -397,7 +397,7 @@ Each undo entry carries a descriptive action label (e.g., "Move 3 zones", "Delet
 
 ### Auto-Save
 
-The editor auto-saves your project to localStorage every 30 seconds (throttled — only writes when changes exist). Up to 3 recovery versions are retained. If the editor detects an auto-save on startup, a recovery prompt offers to restore the saved project or discard it. An unsaved-changes guard (`beforeunload`) prevents accidental tab closure.
+The editor auto-saves your project to localStorage every 30 seconds (throttled — only writes when changes exist). Up to 3 recovery versions are retained. On startup, if an auto-save is present, the editor restores it automatically and displays a toast notification (or leaves a corrupted auto-save in place and shows an error toast). An unsaved-changes guard (`beforeunload`) prevents accidental tab closure.
 
 ### Copy & Paste
 
@@ -415,13 +415,13 @@ Region presets configure an entire district in one click — tags, controlling f
 |--------|-------|---------|-------------|
 | Crypt District | dungeon, interior | undead-horde | Commerce 5, Safety 10 |
 | Market Ward | district, world | merchant-guild | Commerce 90, Safety 55 |
-| Chapel Grounds | district, dungeon | chapel-order | Commerce 15, Safety 70 |
-| Smuggler Dock | district, ocean | smuggler-ring | Commerce 70, Safety 20 |
+| Chapel Grounds | district, dungeon | clergy | Commerce 25, Safety 75 |
+| Smuggler Dock | district, ocean | smuggler-ring | Commerce 60, Safety 15 |
 | Ocean Port | ocean | harbor-master | Commerce 75, Safety 45 |
-| Space Station Hub | space | station-authority | Commerce 60, Safety 65 |
-| Wilderness Camp | wilderness | ranger-corps | Commerce 10, Safety 30 |
-| Dungeon Vault | dungeon, interior | vault-keeper | Commerce 5, Safety 15 |
-| City Slum | district, world | street-gang | Commerce 40, Safety 15 |
+| Space Station Hub | space | station-authority | Commerce 70, Safety 60 |
+| Wilderness Camp | wilderness | — | Commerce 10, Safety 25 |
+| Dungeon Vault | dungeon, interior | guardian-constructs | Commerce 0, Safety 10 |
+| City Slum | district, world | street-gang | Commerce 30, Safety 15 |
 
 Presets are **filtered by the current authoring mode** — incompatible presets are hidden, with a "N hidden by mode" count shown below the list. This keeps the preset browser relevant to what you're building.
 
@@ -594,17 +594,27 @@ Click the **▾ Scene Preview** header to collapse/expand the panel.
 
 ### Layer Toggles
 
-The **Layers** section in the tool palette provides 7 visibility toggles:
+The **Layers** section in the tool palette provides 11 layer visibility toggles and 3 editor toggles:
 
-| Toggle | Canvas Effect | Preview Effect |
-|--------|--------------|----------------|
+| Layer Toggle | Canvas Effect | Preview Effect |
+|--------------|--------------|----------------|
 | Grid | Grid lines on/off | — |
 | Connections | Connection lines on/off | — |
 | Entities | Entity circles on/off | Entity list on/off |
 | Landmarks | Diamond markers on/off | Landmark list on/off |
 | Spawns | Spawn squares on/off | Spawn list on/off |
 | Backgrounds | — | Background/tileset badges on/off |
+| Tiles | Tile layers on/off | — |
+| Props | Prop placements on/off | — |
 | Ambient | Zone tint overlays on/off | Ambient layer entries on/off |
+| Minimap | Minimap overlay on/off | — |
+| Show Elevation | Zone elevation overlays on/off | — |
+
+Below the divider, 3 editor toggles control canvas assistance and diagnostics:
+
+- **Snap to Objects** — object-to-object alignment snapping and guide lines during drag/resize
+- **Perf Stats** — object count, render time, and zoom overlay
+- **Show renderer diagnostics** — renderer diagnostics overlay
 
 ## 14. Starter Kits
 
@@ -654,50 +664,19 @@ Imported kits are tagged with a blue "imported" badge so you can tell them apart
 
 Use the mode filter pills at the top of the Starter Kits tab to show only kits compatible with a specific mode. Kits can support multiple modes — a kit tagged with both "dungeon" and "interior" appears under either filter.
 
-## 15. Layout & Dialogue Templates
-
-### Layout Templates
-
-Six prebuilt zone arrangements are available from the Speed Panel or Template Manager. Each template creates a set of connected zones in a specific pattern:
-
-| Template | Zones | Pattern |
-|----------|-------|---------|
-| Linear Corridor | 4 | Straight sequence of rooms |
-| Hub and Spoke | 5 | Central room with 4 branches |
-| Loop | 4 | Circular zone arrangement |
-| Grid Quarter | 4 | 2×2 city block layout |
-| T-Junction | 3 | Three-way intersection |
-| Grand Hall | 5 | Large central area with flanking wings |
-
-The first three are dungeon-oriented; the latter three suit district/city modes.
-
-### Dialogue Templates
-
-Five conversation starters provide ready-made dialogue trees:
-
-| Template | Nodes | Use Case |
-|----------|-------|----------|
-| Greeting | 3 | NPC introduction with friendly/suspicious branches |
-| Quest Giver | 5 | Accept/decline quest with requirements check |
-| Merchant | 4 | Buy/sell/browse with inventory conditions |
-| Warning | 3 | Danger ahead with choice to proceed or retreat |
-| Farewell | 2 | Simple goodbye with optional follow-up |
+## 15. Zone Merge & Programmatic Helpers
 
 ### Zone Merge
 
-Select 2+ zones and use **Merge Zones** (from the Selection Actions panel or Speed Panel) to combine them into one. The merge reassigns all connections, entities, items, landmarks, spawns, and encounters from the absorbed zones to the surviving zone, then removes the absorbed zones. This is a single undo step.
+Select 2+ zones (or select a zone and pick additional targets during spatial picking) and use **Merge Zones** from the **Speed Panel** or right-click **context menu** to combine them into one. The merge reassigns all connections, entities, items, landmarks, spawns, and encounters from the absorbed zones to the surviving zone, then removes the absorbed zones. This is a single undo step.
 
-### Batch Entity Placement
+### Programmatic / Internal APIs (not yet wired into UI)
 
-Place multiple entities at once using one of three patterns:
+The following helper modules exist in `@world-forge/editor` as programmatic/internal APIs and are not yet exposed in the editor UI:
 
-| Pattern | Description |
-|---------|-------------|
-| **Grid** | Evenly spaced in rows and columns within the zone |
-| **Random** | Randomly distributed positions within the zone bounds |
-| **Circle** | Arranged in a circle around the zone center |
-
-Access batch placement from the Speed Panel or Selection Actions panel.
+- **Layout Templates (`LAYOUT_TEMPLATES`)** — 6 programmatic zone-arrangement generators (`Small Room Set`, `Corridor Complex`, `Boss Arena`, `City Block`, `Market Square`, `Harbor Front`).
+- **Dialogue Templates (`DIALOGUE_TEMPLATES`)** — 5 programmatic dialogue tree starters (`Greeting`, `Quest Giver`, `Merchant`, `Warning`, `Farewell`).
+- **Batch Entity Placement (`batchPlaceEntities`)** — store action (`grid`, `random`, or `circle` placement patterns within a zone).
 
 ## 16. Export
 
@@ -910,12 +889,13 @@ World Forge supports keyboard-driven navigation, tool switching, object-tree sel
 
 | Area | How |
 |------|-----|
-| Tool switching | V, Z, C, E, L, S (bare keys, input-safe) |
+| Tool switching | V, Z, C, E, L, S, T, O, N, I (bare keys, input-safe) |
 | Object selection | Ctrl+K search → Enter; Object tree → Tab + Enter/Space |
 | Nudge/move | Arrow keys (Shift = 5×) |
 | Duplicate/delete | Ctrl+D, Del/Backspace |
 | Open details | Enter |
 | Presets | P / Shift+P |
+| Speed Panel | Q (configurable) to open at pointer or selection/canvas center; Esc to close |
 | Modals | Focus trap, Escape to close, Tab cycles within |
 | Export/import | Tab to buttons, Enter to execute |
 | Validation/issues | Tab through issue list |
@@ -929,7 +909,6 @@ World Forge supports keyboard-driven navigation, tool switching, object-tree sel
 | Zone resizing | Drag resize handles |
 | Connection drawing | Click source zone → click target zone |
 | Canvas panning | Mouse wheel, spacebar+drag, or right-click drag |
-| Speed Panel | Double-right-click to open |
 
 ### Screen Reader Support
 
