@@ -2,8 +2,20 @@
   "schemaVersion": "5.0.0",
   "entities": [
     {
+      "aiProfile": "cautious",
+      "baseResources": {
+        "hp": 10,
+        "stamina": 4
+      },
+      "baseStats": {
+        "instinct": 4,
+        "vigor": 2,
+        "will": 4
+      },
+      "custom": {
+        "stall": "north-arch"
+      },
       "id": "npc-quartermaster",
-      "type": "npc",
       "name": "Quartermaster Hale",
       "tags": [
         "merchant",
@@ -12,23 +24,23 @@
         "faction:tidewardens",
         "dialogue:dlg-quartermaster"
       ],
-      "aiProfile": "cautious",
-      "baseStats": {
-        "vigor": 2,
-        "instinct": 4,
-        "will": 4
-      },
-      "baseResources": {
-        "hp": 10,
-        "stamina": 4
-      },
-      "custom": {
-        "stall": "north-arch"
-      }
+      "type": "npc"
     },
     {
+      "aiProfile": "aggressive",
+      "baseResources": {
+        "hp": 30,
+        "stamina": 8
+      },
+      "baseStats": {
+        "instinct": 3,
+        "vigor": 6,
+        "will": 5
+      },
+      "custom": {
+        "chronicleKey": "drowned"
+      },
       "id": "enemy-vault-drowned",
-      "type": "enemy",
       "name": "The Drowned",
       "tags": [
         "hostile",
@@ -37,728 +49,716 @@
         "undead",
         "faction:tidewardens"
       ],
-      "aiProfile": "aggressive",
-      "baseStats": {
-        "vigor": 6,
-        "instinct": 3,
-        "will": 5
-      },
-      "baseResources": {
-        "hp": 30,
-        "stamina": 8
-      },
-      "custom": {
-        "chronicleKey": "drowned"
-      }
+      "type": "enemy"
     },
     {
+      "aiProfile": "skirmisher",
+      "baseResources": {
+        "hp": 11,
+        "stamina": 7
+      },
+      "baseStats": {
+        "instinct": 5,
+        "vigor": 3,
+        "will": 2
+      },
+      "custom": {
+        "recruitCost": "3"
+      },
       "id": "npc-gantry-runner",
-      "type": "npc",
       "name": "Runner Vess",
       "tags": [
         "recruitable",
         "companion",
         "faction:gantry-guild"
       ],
-      "aiProfile": "skirmisher",
-      "baseStats": {
-        "vigor": 3,
-        "instinct": 5,
-        "will": 2
-      },
-      "baseResources": {
-        "hp": 11,
-        "stamina": 7
-      },
-      "custom": {
-        "recruitCost": "3"
-      }
+      "type": "npc"
     }
   ],
   "placements": [
     {
-      "entityId": "npc-quartermaster",
-      "zoneId": "zone-surface-yard",
       "dialogueId": "dlg-quartermaster",
+      "entityId": "npc-quartermaster",
       "spawnCondition": {
-        "type": "time-of-day",
         "params": {
           "when": "night"
-        }
-      }
+        },
+        "type": "time-of-day"
+      },
+      "zoneId": "zone-surface-yard"
     },
     {
       "entityId": "enemy-vault-drowned",
-      "zoneId": "zone-under-vault",
       "spawnCondition": {
-        "type": "quest-progress",
         "params": {
           "id": "vault-key",
           "stage": "opened"
-        }
-      }
+        },
+        "type": "quest-progress"
+      },
+      "zoneId": "zone-under-vault"
     },
     {
       "entityId": "npc-gantry-runner",
-      "zoneId": "zone-sky-gantry",
       "spawnCondition": {
-        "type": "player-level",
         "params": {
           "op": ">=",
           "value": 5
-        }
-      }
+        },
+        "type": "player-level"
+      },
+      "zoneId": "zone-sky-gantry"
     }
   ],
   "zones": [
     {
-      "id": "zone-surface-yard",
-      "name": "Surface Yard",
-      "tags": [
-        "outdoor",
-        "safe",
-        "town"
-      ],
       "description": [
         {
           "text": "A cobbled yard open to the sky."
         }
       ],
-      "neighbors": [
-        "zone-under-vault"
-      ],
-      "light": 9,
-      "noise": 4,
-      "hazards": [
-        "loose cobbles"
-      ],
-      "interactables": [
-        "notice board",
-        "well"
-      ],
-      "exits": [
-        {
-          "targetZoneId": "zone-under-vault",
-          "label": "vault stair",
-          "condition": {
-            "type": "has-item",
-            "params": {
-              "id": "rope"
-            }
-          }
-        }
-      ],
       "entryGate": {
         "conditions": [
           {
-            "type": "party-size",
             "params": {
               "op": ">=",
               "value": 3
-            }
+            },
+            "type": "party-size"
           },
           {
-            "type": "has-flag",
             "params": {
               "id": "bridge-repaired"
-            }
+            },
+            "type": "has-flag"
           }
         ],
         "mode": "soft",
         "reason": "The yard gate needs three hands on the winch."
       },
+      "exits": [
+        {
+          "condition": {
+            "params": {
+              "id": "rope"
+            },
+            "type": "has-item"
+          },
+          "label": "vault stair",
+          "targetZoneId": "zone-under-vault"
+        }
+      ],
       "hazardRefs": [
         "hazard-scalding-steam"
       ],
+      "hazards": [
+        "loose cobbles"
+      ],
+      "id": "zone-surface-yard",
+      "interactables": [
+        "notice board",
+        "well"
+      ],
+      "light": 9,
+      "name": "Surface Yard",
+      "neighbors": [
+        "zone-under-vault"
+      ],
+      "noise": 4,
       "scene": {
-        "timeOfDay": "dusk",
-        "dressingDensity": "normal"
+        "dressingDensity": "normal",
+        "timeOfDay": "dusk"
       },
-      "stratumId": "stratum-surface"
+      "stratumId": "stratum-surface",
+      "tags": [
+        "outdoor",
+        "safe",
+        "town"
+      ]
     },
     {
-      "id": "zone-under-vault",
-      "name": "Undervault",
-      "tags": [
-        "indoor",
-        "dark",
-        "underground",
-        "chokepoint"
-      ],
       "description": [
         {
           "text": "A flooded vault under the yard."
         }
       ],
-      "neighbors": [
-        "zone-surface-yard",
-        "zone-sky-gantry"
-      ],
-      "light": 1,
-      "noise": 2,
-      "hazards": [
-        "standing water"
-      ],
-      "interactables": [
-        "sealed door"
-      ],
-      "exits": [
-        {
-          "targetZoneId": "zone-surface-yard",
-          "label": "stair up",
-          "condition": {
-            "type": "always",
-            "params": {}
-          }
-        },
-        {
-          "targetZoneId": "zone-sky-gantry",
-          "label": "shaft ladder",
-          "condition": {
-            "type": "party-level",
-            "params": {
-              "op": ">=",
-              "value": 10
-            }
-          }
-        }
-      ],
       "entryGate": {
         "conditions": [
           {
-            "type": "has-item",
             "params": {
               "id": "rope"
-            }
+            },
+            "type": "has-item"
           },
           {
-            "type": "party-class",
             "params": {
               "id": "delver"
-            }
+            },
+            "type": "party-class"
           },
           {
-            "type": "party-member",
             "params": {
               "id": "npc-quartermaster"
-            }
+            },
+            "type": "party-member"
           }
         ],
         "mode": "hard",
         "reason": "No one goes down without rope and a delver."
       },
+      "exits": [
+        {
+          "condition": {
+            "params": {},
+            "type": "always"
+          },
+          "label": "stair up",
+          "targetZoneId": "zone-surface-yard"
+        },
+        {
+          "condition": {
+            "params": {
+              "op": ">=",
+              "value": 10
+            },
+            "type": "party-level"
+          },
+          "label": "shaft ladder",
+          "targetZoneId": "zone-sky-gantry"
+        }
+      ],
       "hazardRefs": [
         "hazard-black-water",
         "hazard-void-drop"
       ],
+      "hazards": [
+        "standing water"
+      ],
+      "id": "zone-under-vault",
+      "interactables": [
+        "sealed door"
+      ],
+      "light": 1,
+      "name": "Undervault",
+      "neighbors": [
+        "zone-surface-yard",
+        "zone-sky-gantry"
+      ],
+      "noise": 2,
       "scene": {
-        "timeOfDay": "night",
-        "dressingDensity": "normal"
+        "dressingDensity": "normal",
+        "timeOfDay": "night"
       },
-      "stratumId": "stratum-under"
+      "stratumId": "stratum-under",
+      "tags": [
+        "indoor",
+        "dark",
+        "underground",
+        "chokepoint"
+      ]
     },
     {
-      "id": "zone-sky-gantry",
-      "name": "Sky Gantry",
-      "tags": [
-        "outdoor",
-        "high",
-        "ambush"
-      ],
       "description": [
         {
           "text": "A gantry strung between two towers."
         }
       ],
-      "neighbors": [
-        "zone-under-vault"
-      ],
-      "light": 7,
-      "noise": 6,
-      "hazards": [
-        "crosswind"
-      ],
-      "interactables": [
-        "signal lamp",
-        "nothing here"
-      ],
-      "exits": [
-        {
-          "targetZoneId": "zone-under-vault",
-          "label": "drop shaft",
-          "condition": {
-            "type": "has-flag",
-            "params": {
-              "id": "bridge-repaired"
-            }
-          }
-        }
-      ],
       "entryGate": {
         "conditions": [
           {
-            "type": "party-level",
             "params": {
               "op": ">=",
               "value": 10
-            }
+            },
+            "type": "party-level"
           },
           {
-            "type": "party-size",
             "params": {
               "op": ">=",
               "value": 3
-            }
+            },
+            "type": "party-size"
           }
         ],
         "mode": "hard",
         "reason": "The gantry will not hold a green party."
       },
+      "exits": [
+        {
+          "condition": {
+            "params": {
+              "id": "bridge-repaired"
+            },
+            "type": "has-flag"
+          },
+          "label": "drop shaft",
+          "targetZoneId": "zone-under-vault"
+        }
+      ],
       "hazardRefs": [
         "hazard-void-drop"
       ],
+      "hazards": [
+        "crosswind"
+      ],
+      "id": "zone-sky-gantry",
+      "interactables": [
+        "signal lamp",
+        "nothing here"
+      ],
+      "light": 7,
+      "name": "Sky Gantry",
+      "neighbors": [
+        "zone-under-vault"
+      ],
+      "noise": 6,
       "scene": {
-        "timeOfDay": "day",
-        "dressingDensity": "normal"
+        "dressingDensity": "normal",
+        "timeOfDay": "day"
       },
-      "stratumId": "stratum-sky"
+      "stratumId": "stratum-sky",
+      "tags": [
+        "outdoor",
+        "high",
+        "ambush"
+      ]
     }
   ],
   "connections": [
     {
-      "fromZoneId": "zone-surface-yard",
-      "toZoneId": "zone-under-vault",
-      "kind": "stairs",
       "bidirectional": true,
-      "label": "vault stair",
       "condition": {
-        "type": "has-item",
         "params": {
           "id": "rope"
-        }
-      }
+        },
+        "type": "has-item"
+      },
+      "fromZoneId": "zone-surface-yard",
+      "kind": "stairs",
+      "label": "vault stair",
+      "toZoneId": "zone-under-vault"
     },
     {
-      "fromZoneId": "zone-under-vault",
-      "toZoneId": "zone-sky-gantry",
-      "kind": "secret",
       "bidirectional": false,
-      "label": "shaft ladder",
       "condition": {
-        "type": "party-level",
         "params": {
           "op": ">=",
           "value": 10
-        }
-      }
+        },
+        "type": "party-level"
+      },
+      "fromZoneId": "zone-under-vault",
+      "kind": "secret",
+      "label": "shaft ladder",
+      "toZoneId": "zone-sky-gantry"
     }
   ],
   "districts": [
     {
-      "id": "district-harbourside",
-      "name": "Harbourside",
-      "zoneIds": [
-        "zone-surface-yard",
-        "zone-under-vault"
-      ],
-      "tags": [
-        "docks",
-        "poor"
-      ],
-      "controllingFaction": "tidewardens",
       "baseMetrics": {
         "commerce": 55,
         "morale": 35,
         "stability": 45,
         "surveillance": 40
       },
+      "controllingFaction": "tidewardens",
       "economyProfile": {
-        "supplyCategories": [
-          "food",
-          "rope",
-          "salvage"
-        ],
+        "baseline": {
+          "food": 0.4
+        },
         "scarcityDefaults": {
           "food": 0.4,
           "rope": 0.2,
           "salvage": 0.7
         },
-        "baseline": {
-          "food": 0.4
-        }
-      }
+        "supplyCategories": [
+          "food",
+          "rope",
+          "salvage"
+        ]
+      },
+      "id": "district-harbourside",
+      "name": "Harbourside",
+      "tags": [
+        "docks",
+        "poor"
+      ],
+      "zoneIds": [
+        "zone-surface-yard",
+        "zone-under-vault"
+      ]
     },
     {
-      "id": "district-upper-works",
-      "name": "Upper Works",
-      "zoneIds": [
-        "zone-sky-gantry"
-      ],
-      "tags": [
-        "industrial",
-        "guarded"
-      ],
-      "controllingFaction": "gantry-guild",
       "baseMetrics": {
         "commerce": 70,
         "morale": 60,
         "stability": 65,
         "surveillance": 75
       },
+      "controllingFaction": "gantry-guild",
       "economyProfile": {
-        "supplyCategories": [
-          "iron",
-          "tools"
-        ],
+        "baseline": {},
         "scarcityDefaults": {
           "iron": 0.15,
           "tools": 0.3
         },
-        "baseline": {}
-      }
+        "supplyCategories": [
+          "iron",
+          "tools"
+        ]
+      },
+      "id": "district-upper-works",
+      "name": "Upper Works",
+      "tags": [
+        "industrial",
+        "guarded"
+      ],
+      "zoneIds": [
+        "zone-sky-gantry"
+      ]
     }
   ],
   "dialogues": [
     {
-      "id": "dlg-quartermaster",
-      "speakers": [
-        "npc-quartermaster"
-      ],
       "entryNodeId": "greet",
+      "id": "dlg-quartermaster",
       "nodes": {
-        "greet": {
-          "id": "greet",
-          "speaker": "Quartermaster",
-          "text": "Rope is three marks. Down is free.",
-          "choices": [
-            {
-              "id": "buy-rope",
-              "text": "I will take the rope.",
-              "nextNodeId": "sold",
-              "condition": {
-                "type": "faction-rep",
-                "params": {
-                  "id": "tidewardens",
-                  "op": ">",
-                  "value": 0
-                }
-              },
-              "effects": [
-                {
-                  "type": "grant-item",
-                  "target": "actor",
-                  "params": {
-                    "itemId": "item-rope"
-                  }
-                }
-              ]
-            },
-            {
-              "id": "leave",
-              "text": "Another time.",
-              "nextNodeId": "end"
-            }
-          ],
-          "effects": [
-            {
-              "type": "set-flag",
-              "target": "zone",
-              "params": {
-                "flag": "met-quartermaster"
-              }
-            }
-          ]
-        },
-        "sold": {
-          "id": "sold",
-          "speaker": "Quartermaster",
-          "text": "Mind the third rung.",
-          "nextNodeId": "end",
-          "effects": [
-            {
-              "type": "adjust-standing",
-              "target": "actor",
-              "params": {
-                "faction": "tidewardens",
-                "amount": 2
-              }
-            }
-          ]
-        },
         "end": {
           "id": "end",
           "speaker": "Quartermaster",
           "text": "Go on, then."
+        },
+        "greet": {
+          "choices": [
+            {
+              "condition": {
+                "params": {
+                  "id": "tidewardens",
+                  "op": ">",
+                  "value": 0
+                },
+                "type": "faction-rep"
+              },
+              "effects": [
+                {
+                  "params": {
+                    "itemId": "item-rope"
+                  },
+                  "target": "actor",
+                  "type": "grant-item"
+                }
+              ],
+              "id": "buy-rope",
+              "nextNodeId": "sold",
+              "text": "I will take the rope."
+            },
+            {
+              "id": "leave",
+              "nextNodeId": "end",
+              "text": "Another time."
+            }
+          ],
+          "effects": [
+            {
+              "params": {
+                "flag": "met-quartermaster"
+              },
+              "target": "zone",
+              "type": "set-flag"
+            }
+          ],
+          "id": "greet",
+          "speaker": "Quartermaster",
+          "text": "Rope is three marks. Down is free."
+        },
+        "sold": {
+          "effects": [
+            {
+              "params": {
+                "amount": 2,
+                "faction": "tidewardens"
+              },
+              "target": "actor",
+              "type": "adjust-standing"
+            }
+          ],
+          "id": "sold",
+          "nextNodeId": "end",
+          "speaker": "Quartermaster",
+          "text": "Mind the third rung."
         }
-      }
+      },
+      "speakers": [
+        "npc-quartermaster"
+      ]
     }
   ],
   "items": [
     {
-      "id": "item-rope",
-      "name": "Tarred Rope",
       "description": "Forty feet, tarred against the wet.",
-      "slot": "tool",
-      "rarity": "common",
-      "statModifiers": {
-        "vigor": 1
-      },
-      "resourceModifiers": {
-        "stamina": 1
-      },
       "grantedTags": [
         "roped"
       ],
       "grantedVerbs": [
         "rappel"
-      ]
+      ],
+      "id": "item-rope",
+      "name": "Tarred Rope",
+      "rarity": "common",
+      "resourceModifiers": {
+        "stamina": 1
+      },
+      "slot": "tool",
+      "statModifiers": {
+        "vigor": 1
+      }
     },
     {
-      "id": "item-lantern",
-      "name": "Shuttered Lantern",
       "description": "Burns low and long.",
-      "slot": "accessory",
-      "rarity": "uncommon",
-      "statModifiers": {
-        "instinct": 1
-      },
       "grantedTags": [
         "lit"
       ],
+      "id": "item-lantern",
+      "name": "Shuttered Lantern",
       "provenance": {
         "flags": [
           "contraband"
         ]
+      },
+      "rarity": "uncommon",
+      "slot": "accessory",
+      "statModifiers": {
+        "instinct": 1
       }
     },
     {
+      "description": "Found in gantry locker",
       "id": "item-tide-ration",
       "name": "Tide Ration",
-      "description": "Found in gantry locker",
-      "slot": "trinket",
       "rarity": "common",
       "resourceModifiers": {
         "stamina": 2
-      }
+      },
+      "slot": "trinket"
     }
   ],
   "itemPlacements": [],
   "playerTemplate": {
-    "name": "Surveyor",
-    "defaultArchetypeId": "arch-delver",
-    "defaultBackgroundId": "bg-dockhand",
-    "baseStats": {
-      "vigor": 3,
-      "instinct": 4,
-      "will": 3
-    },
     "baseResources": {
       "hp": 12,
       "stamina": 6
+    },
+    "baseStats": {
+      "instinct": 4,
+      "vigor": 3,
+      "will": 3
+    },
+    "custom": {
+      "chronicle": true,
+      "house": "tidewardens",
+      "ledgerSeed": 7
+    },
+    "defaultArchetypeId": "arch-delver",
+    "defaultBackgroundId": "bg-dockhand",
+    "name": "Surveyor",
+    "spawnPointId": "sp-yard",
+    "startingEquipment": {
+      "tool": "item-lantern"
     },
     "startingInventory": [
       "item-rope",
       "item-lantern"
     ],
-    "startingEquipment": {
-      "tool": "item-lantern"
-    },
-    "spawnPointId": "sp-yard",
     "tags": [
       "player",
       "surveyor"
-    ],
-    "custom": {
-      "chronicle": true,
-      "ledgerSeed": 7,
-      "house": "tidewardens"
-    }
+    ]
   },
   "spawnPoints": [
     {
-      "id": "sp-yard",
-      "zoneId": "zone-surface-yard",
-      "isDefault": true,
       "gridX": 2,
-      "gridY": 2
+      "gridY": 2,
+      "id": "sp-yard",
+      "isDefault": true,
+      "zoneId": "zone-surface-yard"
     },
     {
-      "id": "sp-gantry",
-      "zoneId": "zone-sky-gantry",
-      "isDefault": false,
       "gridX": 18,
-      "gridY": 2
+      "gridY": 2,
+      "id": "sp-gantry",
+      "isDefault": false,
+      "zoneId": "zone-sky-gantry"
     }
   ],
   "buildCatalog": {
-    "packId": "c0-vocabulary-coverage",
-    "statBudget": 12,
-    "maxTraits": 2,
-    "requiredFlaws": 1,
     "archetypes": [
       {
+        "description": "Goes down where the maps stop.",
+        "grantedVerbs": [
+          "rappel"
+        ],
         "id": "arch-delver",
         "name": "Delver",
-        "description": "Goes down where the maps stop.",
-        "statPriorities": {
-          "vigor": 2,
-          "instinct": 3,
-          "will": 1
-        },
+        "progressionTreeId": "tree-delving",
         "resourceOverrides": {
           "stamina": 8
         },
-        "startingTags": [
-          "delver"
-        ],
         "startingInventory": [
           "item-rope"
         ],
-        "progressionTreeId": "tree-delving",
-        "grantedVerbs": [
-          "rappel"
-        ]
+        "startingTags": [
+          "delver"
+        ],
+        "statPriorities": {
+          "instinct": 3,
+          "vigor": 2,
+          "will": 1
+        }
       }
     ],
     "backgrounds": [
       {
+        "description": "Hauled rope before you carried it.",
+        "factionModifiers": {
+          "tidewardens": 10
+        },
         "id": "bg-dockhand",
         "name": "Dockhand",
-        "description": "Hauled rope before you carried it.",
-        "statModifiers": {
-          "vigor": 1
-        },
-        "startingTags": [
-          "dockhand"
-        ],
         "startingInventory": [
           "item-lantern"
         ],
-        "factionModifiers": {
-          "tidewardens": 10
+        "startingTags": [
+          "dockhand"
+        ],
+        "statModifiers": {
+          "vigor": 1
         }
-      }
-    ],
-    "traits": [
-      {
-        "id": "trait-sure-footed",
-        "name": "Sure-Footed",
-        "description": "Wet stone does not frighten you.",
-        "category": "perk",
-        "effects": [
-          {
-            "type": "stat-modifier",
-            "stat": "vigor",
-            "amount": 1
-          }
-        ],
-        "incompatibleWith": [
-          "trait-vertigo"
-        ]
-      },
-      {
-        "id": "trait-vertigo",
-        "name": "Vertigo",
-        "description": "Height turns your stomach.",
-        "category": "flaw",
-        "effects": [
-          {
-            "type": "stat-modifier",
-            "stat": "will",
-            "amount": -1
-          }
-        ],
-        "incompatibleWith": [
-          "trait-sure-footed"
-        ]
-      }
-    ],
-    "disciplines": [
-      {
-        "id": "disc-shoring",
-        "name": "Shoring",
-        "description": "You brace what others flee.",
-        "grantedVerb": "shore",
-        "passive": {
-          "type": "resource-modifier",
-          "resource": "stamina",
-          "amount": 2
-        },
-        "drawback": {
-          "type": "stat-modifier",
-          "stat": "instinct",
-          "amount": -1
-        },
-        "requiredTags": [
-          "delver"
-        ]
       }
     ],
     "crossTitles": [
       {
         "archetypeId": "arch-delver",
         "disciplineId": "disc-shoring",
-        "title": "Pitwright",
         "tags": [
           "title",
+          "delver"
+        ],
+        "title": "Pitwright"
+      }
+    ],
+    "disciplines": [
+      {
+        "description": "You brace what others flee.",
+        "drawback": {
+          "amount": -1,
+          "stat": "instinct",
+          "type": "stat-modifier"
+        },
+        "grantedVerb": "shore",
+        "id": "disc-shoring",
+        "name": "Shoring",
+        "passive": {
+          "amount": 2,
+          "resource": "stamina",
+          "type": "resource-modifier"
+        },
+        "requiredTags": [
           "delver"
         ]
       }
     ],
     "entanglements": [
       {
-        "id": "ent-pitwright",
         "archetypeId": "arch-delver",
-        "disciplineId": "disc-shoring",
         "description": "Bracing a shaft you already know pays double.",
+        "disciplineId": "disc-shoring",
         "effects": [
           {
-            "type": "grant-tag",
-            "tag": "pitwright"
+            "tag": "pitwright",
+            "type": "grant-tag"
           }
-        ]
+        ],
+        "id": "ent-pitwright"
+      }
+    ],
+    "maxTraits": 2,
+    "packId": "c0-vocabulary-coverage",
+    "requiredFlaws": 1,
+    "statBudget": 12,
+    "traits": [
+      {
+        "category": "perk",
+        "description": "Wet stone does not frighten you.",
+        "effects": [
+          {
+            "amount": 1,
+            "stat": "vigor",
+            "type": "stat-modifier"
+          }
+        ],
+        "id": "trait-sure-footed",
+        "incompatibleWith": [
+          "trait-vertigo"
+        ],
+        "name": "Sure-Footed"
+      },
+      {
+        "category": "flaw",
+        "description": "Height turns your stomach.",
+        "effects": [
+          {
+            "amount": -1,
+            "stat": "will",
+            "type": "stat-modifier"
+          }
+        ],
+        "id": "trait-vertigo",
+        "incompatibleWith": [
+          "trait-sure-footed"
+        ],
+        "name": "Vertigo"
       }
     ]
   },
   "progressionTrees": [
     {
+      "currency": "insight",
       "id": "tree-delving",
       "name": "Delving",
-      "currency": "insight",
       "nodes": [
         {
-          "id": "node-rope-sense",
-          "name": "Rope Sense",
-          "description": "You feel a bad knot before it slips.",
           "cost": 1,
+          "description": "You feel a bad knot before it slips.",
           "effects": [
             {
-              "type": "stat-modifier",
-              "target": "actor",
               "params": {
-                "stat": "instinct",
-                "amount": 1
-              }
+                "amount": 1,
+                "stat": "instinct"
+              },
+              "target": "actor",
+              "type": "stat-modifier"
             }
-          ]
+          ],
+          "id": "node-rope-sense",
+          "name": "Rope Sense"
         },
         {
-          "id": "node-deep-lungs",
-          "name": "Deep Lungs",
-          "description": "Flooded galleries stop being a wall.",
           "cost": 2,
-          "requires": [
-            "node-rope-sense"
-          ],
+          "description": "Flooded galleries stop being a wall.",
           "effects": [
             {
-              "type": "resource-modifier",
-              "target": "actor",
               "params": {
-                "resource": "stamina",
-                "amount": 2
-              }
+                "amount": 2,
+                "resource": "stamina"
+              },
+              "target": "actor",
+              "type": "resource-modifier"
             }
+          ],
+          "id": "node-deep-lungs",
+          "name": "Deep Lungs",
+          "requires": [
+            "node-rope-sense"
           ]
         }
       ]
@@ -766,28 +766,28 @@
   ],
   "encounterAnchors": [
     {
-      "id": "enc-vault",
-      "zoneId": "zone-under-vault",
+      "cooldownTurns": 4,
       "encounterType": "ambush",
       "enemyIds": [
         "enemy-vault-drowned"
       ],
+      "id": "enc-vault",
       "probability": 0.45,
-      "cooldownTurns": 4,
       "tags": [
         "undead",
         "water"
-      ]
+      ],
+      "zoneId": "zone-under-vault"
     }
   ],
   "factionPresences": [
     {
-      "factionId": "tidewardens",
+      "alertLevel": 25,
       "districtIds": [
         "district-harbourside"
       ],
+      "factionId": "tidewardens",
       "influence": 65,
-      "alertLevel": 25,
       "patrolRoutes": [
         {
           "zoneIds": [
@@ -798,12 +798,12 @@
       ]
     },
     {
-      "factionId": "gantry-guild",
+      "alertLevel": 45,
       "districtIds": [
         "district-upper-works"
       ],
+      "factionId": "gantry-guild",
       "influence": 80,
-      "alertLevel": 45,
       "patrolRoutes": [
         {
           "zoneIds": [
@@ -815,162 +815,162 @@
   ],
   "pressureHotspots": [
     {
-      "id": "ph-vault",
-      "zoneId": "zone-under-vault",
-      "pressureType": "flooding",
       "baseProbability": 0.35,
+      "id": "ph-vault",
+      "pressureType": "flooding",
       "tags": [
         "water",
         "structural"
-      ]
+      ],
+      "zoneId": "zone-under-vault"
     }
   ],
   "hazardDefinitions": [
     {
-      "id": "hazard-scalding-steam",
-      "name": "Scalding Steam",
+      "blocksVision": true,
       "effects": [
         {
-          "kind": "damage",
           "amount": 0.05,
           "amountIsPercentMaxHp": true,
-          "tickOn": "turn-end",
-          "durationTicks": 3
+          "durationTicks": 3,
+          "kind": "damage",
+          "tickOn": "turn-end"
         }
       ],
-      "trigger": "per-turn",
-      "moveCostDelta": 1,
-      "passable": "yes",
-      "blocksVision": true,
-      "weatherConditions": [
-        "cold"
-      ],
+      "id": "hazard-scalding-steam",
       "immuneTags": [
         "heat-resist"
       ],
+      "moveCostDelta": 1,
+      "name": "Scalding Steam",
+      "passable": "yes",
       "tags": [
         "heat",
         "vision"
-      ]
-    },
-    {
-      "id": "hazard-black-water",
-      "name": "Black Water",
-      "effects": [
-        {
-          "kind": "status",
-          "statusId": "status-chilled",
-          "chance": 0.5,
-          "stacking": "refresh"
-        },
-        {
-          "kind": "ignite",
-          "igniteChance": 0
-        }
       ],
-      "trigger": "on-enter",
-      "moveCostDelta": 2,
-      "passable": "flying-only",
-      "blocksVision": false,
-      "weatherConditions": [],
-      "immuneTags": [
-        "cold-immune"
-      ],
-      "tags": [
-        "water",
+      "trigger": "per-turn",
+      "weatherConditions": [
         "cold"
       ]
     },
     {
-      "id": "hazard-void-drop",
-      "name": "Void Drop",
+      "blocksVision": false,
+      "effects": [
+        {
+          "chance": 0.5,
+          "kind": "status",
+          "stacking": "refresh",
+          "statusId": "status-chilled"
+        },
+        {
+          "igniteChance": 0,
+          "kind": "ignite"
+        }
+      ],
+      "id": "hazard-black-water",
+      "immuneTags": [
+        "cold-immune"
+      ],
+      "moveCostDelta": 2,
+      "name": "Black Water",
+      "passable": "flying-only",
+      "tags": [
+        "water",
+        "cold"
+      ],
+      "trigger": "on-enter",
+      "weatherConditions": []
+    },
+    {
+      "blocksVision": false,
       "effects": [
         {
           "kind": "instakill"
         }
       ],
-      "trigger": "on-exit",
-      "moveCostDelta": 0,
-      "passable": "never",
-      "blocksVision": false,
-      "weatherConditions": [
-        "storm"
-      ],
+      "id": "hazard-void-drop",
       "immuneTags": [
         "flight"
       ],
+      "moveCostDelta": 0,
+      "name": "Void Drop",
+      "passable": "never",
       "tags": [
         "fall",
         "lethal"
+      ],
+      "trigger": "on-exit",
+      "weatherConditions": [
+        "storm"
       ]
     },
     {
-      "id": "hazard-timed-collapse",
-      "name": "Timed Collapse",
       "effects": [
         {
-          "kind": "damage",
           "amount": 4,
+          "kind": "damage",
           "tickOn": "turn-start"
         }
       ],
-      "trigger": "timed",
+      "id": "hazard-timed-collapse",
+      "name": "Timed Collapse",
       "tags": [
         "structural"
-      ]
+      ],
+      "trigger": "timed"
     }
   ],
   "lootTables": [
     {
-      "id": "loot-vault-silt",
-      "rolls": 2,
       "entries": [
         {
-          "itemId": "item-lantern",
-          "weight": 3,
-          "quantity": {
-            "min": 1,
-            "max": 1
-          },
           "condition": {
-            "type": "random-probability",
             "params": {
               "p": 0.25
-            }
+            },
+            "type": "random-probability"
           },
-          "rarity": "uncommon"
+          "itemId": "item-lantern",
+          "quantity": {
+            "max": 1,
+            "min": 1
+          },
+          "rarity": "uncommon",
+          "weight": 3
         },
         {
-          "itemId": "item-rope",
-          "weight": 7,
-          "quantity": {
-            "min": 1,
-            "max": 2
-          },
           "condition": {
-            "type": "never",
-            "params": {}
+            "params": {},
+            "type": "never"
           },
-          "rarity": "common"
+          "itemId": "item-rope",
+          "quantity": {
+            "max": 2,
+            "min": 1
+          },
+          "rarity": "common",
+          "weight": 7
         },
         {
-          "itemId": "item-rope",
-          "weight": 1,
-          "quantity": {
-            "min": 1,
-            "max": 1
-          },
           "condition": {
-            "type": "faction-rep",
             "params": {
               "id": "tidewardens",
               "op": ">",
               "value": 50
-            }
+            },
+            "type": "faction-rep"
           },
-          "rarity": "rare"
+          "itemId": "item-rope",
+          "quantity": {
+            "max": 1,
+            "min": 1
+          },
+          "rarity": "rare",
+          "weight": 1
         }
       ],
+      "id": "loot-vault-silt",
+      "rolls": 2,
       "tags": [
         "vault",
         "silt"
@@ -979,29 +979,29 @@
   ],
   "landmarks": [
     {
-      "id": "lm-tide-stone",
-      "name": "Tide Stone",
-      "zoneId": "zone-surface-yard",
+      "description": "A salt-pitted stone marking high water.",
       "gridX": 4,
       "gridY": 4,
+      "id": "lm-tide-stone",
+      "interactionType": "inspect",
+      "name": "Tide Stone",
       "tags": [
         "sacred",
         "marker"
       ],
-      "interactionType": "inspect",
-      "description": "A salt-pitted stone marking high water."
+      "zoneId": "zone-surface-yard"
     },
     {
-      "id": "lm-guild-seal",
-      "name": "Guild Seal",
-      "zoneId": "zone-sky-gantry",
+      "description": "The gantry guild seal, cast in brass.",
       "gridX": 20,
       "gridY": 6,
+      "id": "lm-guild-seal",
+      "interactionType": "use",
+      "name": "Guild Seal",
       "tags": [
         "faction"
       ],
-      "interactionType": "use",
-      "description": "The gantry guild seal, cast in brass."
+      "zoneId": "zone-sky-gantry"
     }
   ],
   "strata": [
@@ -1009,159 +1009,159 @@
       "id": "stratum-under",
       "name": "Undervaults",
       "order": -1,
-      "zRange": {
-        "floor": -14,
-        "ceiling": -2
-      },
+      "tags": [
+        "flooded"
+      ],
       "visibleStrata": [
         "stratum-surface"
       ],
-      "tags": [
-        "flooded"
-      ]
+      "zRange": {
+        "ceiling": -2,
+        "floor": -14
+      }
     },
     {
       "id": "stratum-surface",
       "name": "Surface",
       "order": 0,
-      "zRange": {
-        "floor": -1,
-        "ceiling": 8
-      },
+      "tags": [
+        "default"
+      ],
       "visibleStrata": [
         "stratum-under",
         "stratum-sky"
       ],
-      "tags": [
-        "default"
-      ]
+      "zRange": {
+        "ceiling": 8,
+        "floor": -1
+      }
     },
     {
       "id": "stratum-sky",
       "name": "Gantries",
       "order": 1,
-      "zRange": {
-        "floor": 38,
-        "ceiling": 50
-      },
+      "tags": [
+        "exposed"
+      ],
       "visibleStrata": [
         "stratum-surface"
       ],
-      "tags": [
-        "exposed"
-      ]
+      "zRange": {
+        "ceiling": 50,
+        "floor": 38
+      }
     }
   ],
   "stratumLinks": [
     {
-      "id": "link-vault-stair",
-      "fromStratumId": "stratum-surface",
-      "toStratumId": "stratum-under",
-      "fromZoneId": "zone-surface-yard",
-      "toZoneId": "zone-under-vault",
       "bidirectional": true,
-      "linkType": "stairs"
+      "fromStratumId": "stratum-surface",
+      "fromZoneId": "zone-surface-yard",
+      "id": "link-vault-stair",
+      "linkType": "stairs",
+      "toStratumId": "stratum-under",
+      "toZoneId": "zone-under-vault"
     },
     {
-      "id": "link-shaft",
-      "fromStratumId": "stratum-under",
-      "toStratumId": "stratum-sky",
-      "fromZoneId": "zone-under-vault",
-      "toZoneId": "zone-sky-gantry",
       "bidirectional": false,
-      "linkType": "shaft"
+      "fromStratumId": "stratum-under",
+      "fromZoneId": "zone-under-vault",
+      "id": "link-shaft",
+      "linkType": "shaft",
+      "toStratumId": "stratum-sky",
+      "toZoneId": "zone-sky-gantry"
     }
   ],
   "transitions": [
     {
-      "id": "trans-cargo-lift",
-      "zoneId": "zone-under-vault",
-      "targetZoneId": "zone-sky-gantry",
-      "type": "cargo-lift",
-      "gridX": 12,
-      "gridY": 18,
-      "label": "Undervault → Gantry Lift",
       "animation": "lift-rise",
       "durationSeconds": 6,
+      "gridX": 12,
+      "gridY": 18,
+      "id": "trans-cargo-lift",
+      "label": "Undervault → Gantry Lift",
       "tags": [
         "vertical",
         "slow"
-      ]
+      ],
+      "targetZoneId": "zone-sky-gantry",
+      "type": "cargo-lift",
+      "zoneId": "zone-under-vault"
     }
   ],
   "craftingStations": [
     {
-      "id": "station-ropewalk",
-      "zoneId": "zone-surface-yard",
-      "stationType": "ropewalk",
       "availableRecipes": [
         "recipe-splice-rope",
         "recipe-tar-line"
-      ]
+      ],
+      "id": "station-ropewalk",
+      "stationType": "ropewalk",
+      "zoneId": "zone-surface-yard"
     }
   ],
   "marketNodes": [
     {
+      "contrabandAvailable": true,
       "id": "market-yard-stall",
-      "zoneId": "zone-surface-yard",
       "merchantEntityId": "npc-quartermaster",
+      "priceModifier": 1.15,
       "supplyCategories": [
         "rope",
         "food"
       ],
-      "priceModifier": 1.15,
-      "contrabandAvailable": true
+      "zoneId": "zone-surface-yard"
     }
   ],
   "buildings": [
     {
-      "id": "bld-harbour-office",
-      "name": "Harbour Office",
       "buildingType": "office",
       "gridX": 2,
       "gridY": 8,
-      "width": 4,
       "height": 3,
-      "zoneId": "zone-surface-yard",
+      "id": "bld-harbour-office",
       "interiorZoneId": "zone-under-vault",
+      "name": "Harbour Office",
       "tags": [
         "civic",
         "enterable"
-      ]
+      ],
+      "width": 4,
+      "zoneId": "zone-surface-yard"
     }
   ],
   "hubs": [
     {
+      "connectedZoneIds": [
+        "zone-under-vault"
+      ],
+      "hubType": "market-square",
       "id": "hub-yard-square",
       "name": "Yard Square",
-      "zoneId": "zone-surface-yard",
-      "hubType": "market-square",
       "serviceTypes": [
         "market",
         "tavern"
       ],
-      "connectedZoneIds": [
-        "zone-under-vault"
-      ],
       "tags": [
         "hub",
         "busy"
-      ]
+      ],
+      "zoneId": "zone-surface-yard"
     }
   ],
   "strongholds": [
     {
-      "id": "hold-gantry-keep",
-      "name": "Gantry Keep",
-      "zoneId": "zone-sky-gantry",
-      "factionId": "gantry-guild",
       "defenseLevel": 4,
+      "factionId": "gantry-guild",
       "garrisonEntityIds": [
         "npc-gantry-runner"
       ],
+      "id": "hold-gantry-keep",
+      "name": "Gantry Keep",
       "tags": [
         "fortified"
-      ]
+      ],
+      "zoneId": "zone-sky-gantry"
     }
   ]
 }
