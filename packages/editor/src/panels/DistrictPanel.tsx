@@ -5,7 +5,7 @@ import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
 import { frameBounds } from '../viewport.js';
 import { getCanvasSize } from '../frame-helpers.js';
 import { inputBase as sharedInputStyle } from '../ui/styles.js';
-import { ConfirmButton, EmptyState } from './shared.js';
+import { ConfirmButton, DraftRecordTextarea, EmptyState } from './shared.js';
 import { inputCompact } from '../ui/styles.js';
 import type { DistrictMetrics } from '@world-forge/schema';
 
@@ -129,17 +129,15 @@ export function DistrictPanel() {
                 <input style={inputStyle} value={d.economyProfile.supplyCategories.join(', ')} placeholder="e.g. weapons, potions"
                   onChange={(e) => updateDistrict(d.id, { economyProfile: { ...d.economyProfile, supplyCategories: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) } })} />
                 <div style={sectionLabel}>Economy — Scarcity Defaults</div>
-                <textarea style={{ ...inputStyle, minHeight: 40, resize: 'vertical' }}
-                  value={Object.entries(d.economyProfile.scarcityDefaults).map(([k, v]) => `${k}=${v}`).join('\n')}
+                <DraftRecordTextarea
+                  style={{ ...inputStyle, minHeight: 40, resize: 'vertical' }}
+                  value={d.economyProfile.scarcityDefaults}
+                  ownerKey={d.id}
                   placeholder="key=value per line"
-                  onChange={(e) => {
-                    const obj: Record<string, number> = {};
-                    for (const line of e.target.value.split('\n')) {
-                      const [k, v] = line.split('=');
-                      if (k?.trim() && v?.trim()) obj[k.trim()] = parseFloat(v.trim()) || 0;
-                    }
-                    updateDistrict(d.id, { economyProfile: { ...d.economyProfile, scarcityDefaults: obj } });
-                  }} />
+                  format={formatScarcityDefaults}
+                  parse={parseScarcityDefaults}
+                  onChange={(obj) => updateDistrict(d.id, { economyProfile: { ...d.economyProfile, scarcityDefaults: obj } })}
+                />
 
                 {/* Faction Presences */}
                 <div style={sectionLabel}>Faction Presences</div>
@@ -221,6 +219,29 @@ export function DistrictPanel() {
       </button>
     </div>
   );
+}
+
+export function parseScarcityDefaults(text: string): Record<string, number> {
+  const obj: Record<string, number> = {};
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq <= 0) continue;
+    const key = trimmed.slice(0, eq).trim();
+    const rawVal = trimmed.slice(eq + 1).trim();
+    if (!key || rawVal === '') continue;
+    const n = Number(rawVal);
+    if (Number.isFinite(n)) obj[key] = n;
+  }
+  return obj;
+}
+
+export function formatScarcityDefaults(value: Record<string, number>): string {
+  return Object.entries(value)
+    .filter(([, v]) => Number.isFinite(v))
+    .map(([k, v]) => `${k}=${v}`)
+    .join('\n');
 }
 
 const sectionLabel: React.CSSProperties = { fontSize: 10, color: 'var(--wf-text-muted)', marginTop: 6, marginBottom: 2 };

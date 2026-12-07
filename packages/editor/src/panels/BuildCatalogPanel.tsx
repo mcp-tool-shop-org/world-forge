@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, type BuildsSubTab } from '../store/editor-store.js';
-import { EmptyState, useFocusHighlight } from './shared.js';
+import { DraftRecordInput, EmptyState, useFocusHighlight } from './shared.js';
 import { sectionHeader as sectionTitle, labelText as labelStyle, inputBase as inputStyle, buttonFullWidth as addBtnStyle, buttonCompact as smallBtnStyle, buttonRemove as xBtnStyle, cardItem as itemStyle, hintText as hintStyle, activeTabBg as ACTIVE_TAB_BG } from '../ui/styles.js';
 import type { BuildCatalogDefinition, ArchetypeDefinition, BackgroundDefinition, TraitDefinition, DisciplineDefinition, TraitEffect } from '@world-forge/schema';
 
@@ -162,10 +162,10 @@ function ArchetypeSection({ cat, trees, onAdd, onUpdate, onRemove }: {
                 <input style={inputStyle} value={(a.grantedVerbs ?? []).join(', ')} placeholder="e.g. strike, block"
                   onChange={(e) => onUpdate(a.id, { grantedVerbs: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
               </label>
-              <RecordNumberField label="Stat Priorities" testId="wf-arch-stat-priorities"
+              <RecordNumberField label="Stat Priorities" testId="wf-arch-stat-priorities" ownerKey={a.id}
                 value={a.statPriorities} placeholder="e.g. vigor:2, instinct:1"
                 onChange={(statPriorities) => onUpdate(a.id, { statPriorities })} />
-              <RecordNumberField label="Resource Overrides" testId="wf-arch-resource-overrides"
+              <RecordNumberField label="Resource Overrides" testId="wf-arch-resource-overrides" ownerKey={a.id}
                 value={a.resourceOverrides ?? {}} placeholder="e.g. hp:100, mana:50"
                 onChange={(resourceOverrides) => onUpdate(a.id, { resourceOverrides })} />
               <CsvField label="Starting Inventory" testId="wf-arch-starting-inventory"
@@ -221,10 +221,10 @@ function BackgroundSection({ cat, onAdd, onUpdate, onRemove }: {
                 <input style={inputStyle} value={b.startingTags.join(', ')} placeholder="e.g. traveler, noble"
                   onChange={(e) => onUpdate(b.id, { startingTags: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
               </label>
-              <RecordNumberField label="Stat Modifiers" testId="wf-bg-stat-modifiers"
+              <RecordNumberField label="Stat Modifiers" testId="wf-bg-stat-modifiers" ownerKey={b.id}
                 value={b.statModifiers} placeholder="e.g. instinct:1"
                 onChange={(statModifiers) => onUpdate(b.id, { statModifiers })} />
-              <RecordNumberField label="Faction Modifiers" testId="wf-bg-faction-modifiers"
+              <RecordNumberField label="Faction Modifiers" testId="wf-bg-faction-modifiers" ownerKey={b.id}
                 value={b.factionModifiers ?? {}} placeholder="e.g. harbour:5"
                 onChange={(factionModifiers) => onUpdate(b.id, { factionModifiers })} />
               <CsvField label="Starting Inventory" testId="wf-bg-starting-inventory"
@@ -559,7 +559,7 @@ export function EffectListEditor({ effects, onChange }: {
   );
 }
 
-function parseRecordNumbers(text: string): Record<string, number> {
+export function parseRecordNumbers(text: string): Record<string, number> {
   const next: Record<string, number> = {};
   for (const part of text.split(',')) {
     const trimmed = part.trim();
@@ -567,21 +567,37 @@ function parseRecordNumbers(text: string): Record<string, number> {
     const colon = trimmed.lastIndexOf(':');
     if (colon <= 0) continue;
     const key = trimmed.slice(0, colon).trim();
-    const n = Number(trimmed.slice(colon + 1).trim());
-    if (key && Number.isFinite(n)) next[key] = n;
+    const rawVal = trimmed.slice(colon + 1).trim();
+    if (!key || rawVal === '') continue;
+    const n = Number(rawVal);
+    if (Number.isFinite(n)) next[key] = n;
   }
   return next;
 }
 
-function RecordNumberField({ label, value, placeholder, testId, onChange }: {
-  label: string; value: Record<string, number>; placeholder: string; testId: string;
+function formatRecordNumbers(value: Record<string, number>): string {
+  return Object.entries(value)
+    .filter(([, v]) => Number.isFinite(v))
+    .map(([k, v]) => `${k}:${v}`)
+    .join(', ');
+}
+
+export function RecordNumberField({ label, value, placeholder, testId, ownerKey, onChange }: {
+  label: string; value: Record<string, number>; placeholder: string; testId: string; ownerKey?: string;
   onChange: (next: Record<string, number>) => void;
 }) {
-  const text = Object.entries(value).map(([k, v]) => `${k}:${v}`).join(', ');
   return (
     <label style={labelStyle}>{label}
-      <input style={inputStyle} data-testid={testId} value={text} placeholder={placeholder}
-        onChange={(e) => onChange(parseRecordNumbers(e.target.value))} />
+      <DraftRecordInput
+        style={inputStyle}
+        testId={testId}
+        value={value}
+        ownerKey={ownerKey}
+        placeholder={placeholder}
+        format={formatRecordNumbers}
+        parse={parseRecordNumbers}
+        onChange={onChange}
+      />
       <div style={hintStyle}>Comma-separated key:number pairs.</div>
     </label>
   );

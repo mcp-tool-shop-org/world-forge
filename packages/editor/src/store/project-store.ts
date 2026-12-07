@@ -935,6 +935,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         exits: (z.exits ?? []).filter((e) => e.targetZoneId !== id),
       })),
     connections: p.connections.filter((c) => c.fromZoneId !== id && c.toZoneId !== id),
+    districts: p.districts.map((d) => ({ ...d, zoneIds: d.zoneIds.filter((zid) => zid !== id) })),
   }), 'Delete zone'),
   resizeZone: (zoneId, result) => get().updateProject((p) => ({
     ...p, zones: p.zones.map((z) => z.id === zoneId ? { ...z, ...result } : z),

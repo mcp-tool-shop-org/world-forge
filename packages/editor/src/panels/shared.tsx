@@ -241,3 +241,97 @@ export function useFocusHighlight(domain: string) {
 
   return ref;
 }
+
+// ── Draft-backed key:number / key=value inputs (F-9b5eb698) ───
+
+interface DraftRecordControlProps<T extends Record<string, number | undefined> | undefined> {
+  value: T;
+  ownerKey?: string;
+  format: (val: T) => string;
+  parse: (raw: string) => Record<string, number>;
+  onChange: (next: Record<string, number>) => void;
+  style?: CSSProperties;
+  placeholder?: string;
+  testId?: string;
+}
+
+function useDraftRecordField<T extends Record<string, number | undefined> | undefined>({
+  value,
+  ownerKey,
+  format,
+  parse,
+  onChange,
+}: Pick<DraftRecordControlProps<T>, 'value' | 'ownerKey' | 'format' | 'parse' | 'onChange'>) {
+  const canonical = format(value);
+  const lastCanonicalRef = useRef(canonical);
+  const [state, setState] = useState(() => ({
+    draft: canonical,
+    lastCanonical: canonical,
+    ownerKey,
+  }));
+
+  if (state.ownerKey !== ownerKey || state.lastCanonical !== canonical) {
+    lastCanonicalRef.current = canonical;
+    setState({ draft: canonical, lastCanonical: canonical, ownerKey });
+  }
+
+  const displayed =
+    state.ownerKey === ownerKey && state.lastCanonical === canonical
+      ? state.draft
+      : canonical;
+
+  const handleChange = (raw: string) => {
+    const parsed = parse(raw);
+    const nextCanonical = format(parsed as T);
+    const prevCanonical = lastCanonicalRef.current;
+    lastCanonicalRef.current = nextCanonical;
+    setState({ draft: raw, lastCanonical: nextCanonical, ownerKey });
+    if (nextCanonical !== prevCanonical) {
+      onChange(parsed);
+    }
+  };
+
+  const handleBlur = () => {
+    setState((prev) =>
+      prev.draft === prev.lastCanonical
+        ? prev
+        : { draft: prev.lastCanonical, lastCanonical: prev.lastCanonical, ownerKey: prev.ownerKey },
+    );
+  };
+
+  return { displayed, handleChange, handleBlur };
+}
+
+/** Single-line key:number input that preserves in-progress draft text while editing. */
+export function DraftRecordInput<T extends Record<string, number | undefined> | undefined>(
+  props: DraftRecordControlProps<T>,
+) {
+  const { displayed, handleChange, handleBlur } = useDraftRecordField(props);
+  return (
+    <input
+      style={props.style}
+      {...(props.testId ? { 'data-testid': props.testId } : {})}
+      value={displayed}
+      placeholder={props.placeholder}
+      onChange={(e) => handleChange(e.target.value)}
+      onBlur={handleBlur}
+    />
+  );
+}
+
+/** Multi-line key=value textarea that preserves in-progress draft text while editing. */
+export function DraftRecordTextarea<T extends Record<string, number | undefined> | undefined>(
+  props: DraftRecordControlProps<T>,
+) {
+  const { displayed, handleChange, handleBlur } = useDraftRecordField(props);
+  return (
+    <textarea
+      style={props.style}
+      {...(props.testId ? { 'data-testid': props.testId } : {})}
+      value={displayed}
+      placeholder={props.placeholder}
+      onChange={(e) => handleChange(e.target.value)}
+      onBlur={handleBlur}
+    />
+  );
+}

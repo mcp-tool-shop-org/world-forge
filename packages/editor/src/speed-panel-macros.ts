@@ -354,7 +354,7 @@ export function executeMacroAtomic(
 
   let workingProject: WorldProject = structuredClone(stores.project);
 
-  const effectiveContext: HitResult | null = replacements?.targetZoneId
+  let effectiveContext: HitResult | null = replacements?.targetZoneId
     ? { type: 'zone', id: replacements.targetZoneId }
     : context;
   let workingSelection: SelectionSet = stores.selection
@@ -527,15 +527,28 @@ export function executeMacroAtomic(
     if (cmdId === 'duplicate') {
       const hit = effectiveContext;
       const sel = { zones: [] as string[], entities: [] as string[], landmarks: [] as string[], spawns: [] as string[], encounters: [] as string[] };
-      if (hit && (hit.type === 'zone' || hit.type === 'entity' || hit.type === 'landmark')) {
-        const key = hit.type === 'zone' ? 'zones' : hit.type === 'entity' ? 'entities' : 'landmarks';
+      if (
+        hit &&
+        (hit.type === 'zone' || hit.type === 'entity' || hit.type === 'landmark' || hit.type === 'spawn' || hit.type === 'encounter')
+      ) {
+        const key = hit.type === 'zone' ? 'zones'
+          : hit.type === 'entity' ? 'entities'
+          : hit.type === 'landmark' ? 'landmarks'
+          : hit.type === 'spawn' ? 'spawns'
+          : 'encounters';
         sel[key] = [hit.id];
       } else if (
-        workingSelection.zones.length + workingSelection.entities.length + workingSelection.landmarks.length > 0
+        workingSelection.zones.length +
+        workingSelection.entities.length +
+        workingSelection.landmarks.length +
+        workingSelection.spawns.length +
+        workingSelection.encounters.length > 0
       ) {
         sel.zones = [...workingSelection.zones];
         sel.entities = [...workingSelection.entities];
         sel.landmarks = [...workingSelection.landmarks];
+        sel.spawns = [...workingSelection.spawns];
+        sel.encounters = [...workingSelection.encounters];
       } else {
         steps.push({ action: cmdId, success: false });
         return abort(i, cmdId, 'context mismatch');
@@ -562,11 +575,35 @@ export function executeMacroAtomic(
           steps.push({ action: cmdId, success: false });
           return abort(i, cmdId, 'context mismatch');
         }
+        const [fromId, toId] = parsed;
+        const conn = workingProject.connections.find(
+          (c) => c.fromZoneId === fromId && c.toZoneId === toId,
+        );
+        const remainingConnections = workingProject.connections.filter(
+          (c) => !(c.fromZoneId === fromId && c.toZoneId === toId),
+        );
+        const stillHasForward = remainingConnections.some(
+          (c) =>
+            (c.fromZoneId === fromId && c.toZoneId === toId) ||
+            (c.bidirectional && c.fromZoneId === toId && c.toZoneId === fromId),
+        );
+        const stillHasReverse = remainingConnections.some(
+          (c) =>
+            (c.fromZoneId === toId && c.toZoneId === fromId) ||
+            (c.bidirectional && c.fromZoneId === fromId && c.toZoneId === toId),
+        );
         workingProject = {
           ...workingProject,
-          connections: workingProject.connections.filter(
-            (c) => !(c.fromZoneId === parsed[0] && c.toZoneId === parsed[1]),
-          ),
+          connections: remainingConnections,
+          zones: workingProject.zones.map((z) => {
+            if (z.id === fromId && !stillHasForward) {
+              return { ...z, neighbors: z.neighbors.filter((n) => n !== toId) };
+            }
+            if (conn?.bidirectional && z.id === toId && !stillHasReverse) {
+              return { ...z, neighbors: z.neighbors.filter((n) => n !== fromId) };
+            }
+            return z;
+          }),
         };
       } else {
         const key = SELECTION_KIND_KEY[hit.type as SelectionKind];
@@ -602,14 +639,34 @@ export function executeMacroAtomic(
       const [from, to] = parsed;
       const existing = workingProject.connections.find((c) => c.fromZoneId === from && c.toZoneId === to);
       if (existing) {
+        const connections = workingProject.connections.map((c) =>
+          c.fromZoneId === from && c.toZoneId === to
+            ? { ...c, fromZoneId: to, toZoneId: from }
+            : c,
+        );
+        let zones = workingProject.zones;
+        if (!existing.bidirectional) {
+          const stillHasForward = connections.some(
+            (c) =>
+              (c.fromZoneId === from && c.toZoneId === to) ||
+              (c.bidirectional && c.fromZoneId === to && c.toZoneId === from),
+          );
+          zones = workingProject.zones.map((z) => {
+            if (z.id === from && !stillHasForward) {
+              return { ...z, neighbors: z.neighbors.filter((n) => n !== to) };
+            }
+            if (z.id === to && !z.neighbors.includes(from)) {
+              return { ...z, neighbors: [...z.neighbors, from] };
+            }
+            return z;
+          });
+        }
         workingProject = {
           ...workingProject,
-          connections: workingProject.connections.map((c) =>
-            c.fromZoneId === from && c.toZoneId === to
-              ? { ...c, fromZoneId: to, toZoneId: from }
-              : c,
-          ),
+          connections,
+          zones,
         };
+        effectiveContext = { type: 'connection', id: `${to}::${from}` };
         projectMutated = true;
       }
       steps.push({ action: cmdId, success: true });

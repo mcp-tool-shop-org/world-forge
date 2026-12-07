@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
 import type { EntityPlacement, EntityRole } from '@world-forge/schema';
-import { PanelHeader, VisibilityToggle } from './shared.js';
+import { DraftRecordInput, PanelHeader, VisibilityToggle } from './shared.js';
 import { labelText, inputCompact, buttonDangerFull as deleteBtnStyle } from '../ui/styles.js';
 import {
   ALL_ROLES, parseCsv, formatCsv, parseNamedNumbers, formatNamedNumbers,
@@ -83,18 +83,26 @@ function EntityInspector({ entity, onDelete }: { entity: EntityPlacement; onDele
         {condErr && <div style={{ fontSize: 10, color: 'var(--wf-danger-text)' }} title={condErr}>⚠ unrecognized condition</div>}
       </label>
       <label style={labelStyle}>Stats (name:value, comma-separated)
-        <input style={inputStyle} value={formatNamedNumbers(entity.stats)} placeholder="vigor:3, instinct:2"
-          onChange={(e) => {
-            const stats = parseNamedNumbers(e.target.value);
-            patch({ stats: Object.keys(stats).length ? stats : undefined });
-          }} />
+        <DraftRecordInput
+          style={inputStyle}
+          value={entity.stats}
+          ownerKey={entity.entityId}
+          placeholder="vigor:3, instinct:2"
+          format={formatNamedNumbers}
+          parse={parseNamedNumbers}
+          onChange={(stats) => patch({ stats: Object.keys(stats).length ? stats : undefined })}
+        />
       </label>
       <label style={labelStyle}>Resources (name:value, comma-separated)
-        <input style={inputStyle} value={formatNamedNumbers(entity.resources)} placeholder="hp:10, stamina:5"
-          onChange={(e) => {
-            const resources = parseNamedNumbers(e.target.value);
-            patch({ resources: Object.keys(resources).length ? resources : undefined });
-          }} />
+        <DraftRecordInput
+          style={inputStyle}
+          value={entity.resources}
+          ownerKey={entity.entityId}
+          placeholder="hp:10, stamina:5"
+          format={formatNamedNumbers}
+          parse={parseNamedNumbers}
+          onChange={(resources) => patch({ resources: Object.keys(resources).length ? resources : undefined })}
+        />
       </label>
       <label style={labelStyle}>Tags (comma-separated)
         <input style={inputStyle} value={formatCsv(entity.tags)}

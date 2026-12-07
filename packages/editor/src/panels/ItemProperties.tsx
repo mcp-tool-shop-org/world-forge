@@ -3,13 +3,14 @@ import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
 import { nextId } from '../ids.js';
 import type { ItemRarity, ItemSlot } from '@world-forge/schema';
-import { PanelHeader, EmptyState, useFocusHighlight } from './shared.js';
+import { DraftRecordInput, PanelHeader, EmptyState, useFocusHighlight } from './shared.js';
 import { buttonBase } from '../ui/styles.js';
 import {
   ITEM_SLOTS, ITEM_RARITIES, defaultItemPlacement,
   withAddedItem, withUpdatedItem, withRemovedItem,
-  parseModifiers, formatNamedNumbers, parseCsv, emptyToUndef,
+  formatNamedNumbers, parseCsv, emptyToUndef,
 } from './item-loot-transition-helpers.js';
+import { parseNamedNumbers } from './entity-properties-helpers.js';
 
 const card: CSSProperties = { border: '1px solid var(--wf-border-default)', borderRadius: 4, padding: 6, marginBottom: 6, background: 'var(--wf-bg-panel)' };
 const rowHead: CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 };
@@ -91,12 +92,24 @@ export function ItemProperties() {
             </select>
           </label>
           <label style={lbl}>Stat modifiers (name:value)
-            <input style={inp} value={formatNamedNumbers(it.statModifiers)}
-              onChange={(e) => patch(it.itemId, { statModifiers: parseModifiers(e.target.value) })} />
+            <DraftRecordInput
+              style={inp}
+              value={it.statModifiers}
+              ownerKey={it.itemId}
+              format={formatNamedNumbers}
+              parse={parseNamedNumbers}
+              onChange={(rec) => patch(it.itemId, { statModifiers: Object.keys(rec).length > 0 ? rec : undefined })}
+            />
           </label>
           <label style={lbl}>Resource modifiers (name:value)
-            <input style={inp} value={formatNamedNumbers(it.resourceModifiers)}
-              onChange={(e) => patch(it.itemId, { resourceModifiers: parseModifiers(e.target.value) })} />
+            <DraftRecordInput
+              style={inp}
+              value={it.resourceModifiers}
+              ownerKey={it.itemId}
+              format={formatNamedNumbers}
+              parse={parseNamedNumbers}
+              onChange={(rec) => patch(it.itemId, { resourceModifiers: Object.keys(rec).length > 0 ? rec : undefined })}
+            />
           </label>
           <label style={lbl}>Granted tags (comma-separated)
             <input style={inp} value={(it.grantedTags ?? []).join(', ')}
