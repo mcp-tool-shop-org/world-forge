@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, type RightTab, type EditorTool } from '../store/editor-store.js';
+import { useModalStore } from '../store/modal-store.js';
 import { HOTKEY_BINDINGS, getHotkeyList } from '../hotkeys.js';
 import { getModeProfile } from '../mode-profiles.js';
 import { useKitStore } from '../kits/index.js';
@@ -25,7 +26,7 @@ interface Step {
 
 export function ChecklistPanel() {
   const { project } = useProjectStore();
-  const { hasExported, setRightTab, setTool, dismissChecklist } = useEditorStore();
+  const { hasExported, setRightTab, setLeftCollapsed, setTool, dismissChecklist } = useEditorStore();
   const activeKitId = useEditorStore((s) => s.activeKitId);
   const { kits } = useKitStore();
 
@@ -52,8 +53,8 @@ export function ChecklistPanel() {
     },
     {
       id: 'zone',
-      label: hint('zone')?.label ?? 'Add a zone',
-      description: hint('zone')?.description ?? 'Use the Zone tool to create a named location.',
+      label: hint('zone')?.label ?? 'Add a second zone',
+      description: hint('zone')?.description ?? 'Use the Zone tool to create another named location.',
       isComplete: project.zones.length > 1, tab: 'map', tool: 'zone-paint',
     },
     {
@@ -76,7 +77,9 @@ export function ChecklistPanel() {
       tab: 'dialogue',
     },
     {
-      id: 'export', label: 'Export your world', description: 'Generate a pack for AI RPG Engine.',
+      id: 'export',
+      label: 'Export your world',
+      description: 'Generate a pack for AI RPG Engine, Unreal Engine 5, or Godot 4 (or a .wfproject.json bundle).',
       isComplete: hasExported, tab: 'issues',
     },
     {
@@ -111,6 +114,13 @@ export function ChecklistPanel() {
   const { completed, total, allDone } = computeChecklistProgress(steps);
 
   const handleClick = (step: Step) => {
+    if (step.id === 'export') {
+      useModalStore.getState().openModal('export');
+      return;
+    }
+    if (step.id === 'district') {
+      setLeftCollapsed(false);
+    }
     setRightTab(step.tab);
     if (step.tool) setTool(step.tool);
   };
@@ -181,7 +191,7 @@ export function ChecklistPanel() {
 
       {allDone && (
         <button
-          onClick={() => setRightTab('issues')}
+          onClick={() => useModalStore.getState().openModal('export')}
           style={{ ...buttonBase, width: '100%', background: 'var(--wf-success)', color: '#fff', marginTop: 12 }}
         >
           Go to Export

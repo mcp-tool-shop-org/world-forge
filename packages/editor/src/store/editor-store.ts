@@ -143,6 +143,7 @@ function toggleInArray(arr: string[], id: string): string[] {
 
 interface EditorState {
   activeTool: EditorTool;
+  leftCollapsed: boolean;
   rightTab: RightTab;
   rightCollapsed: boolean;
   buildsSubTab: BuildsSubTab;
@@ -182,6 +183,7 @@ interface EditorState {
   setProjectBundleSource: (source: 'local' | 'imported' | null) => void;
 
   setTool: (tool: EditorTool) => void;
+  setLeftCollapsed: (collapsed: boolean) => void;
   setRightTab: (tab: RightTab) => void;
   setRightCollapsed: (collapsed: boolean) => void;
   setBuildsSubTab: (tab: BuildsSubTab) => void;
@@ -218,6 +220,7 @@ interface EditorState {
   setViewport: (vp: Partial<ViewportState>) => void;
   resetViewport: () => void;
   dismissChecklist: () => void;
+  showGuide: () => void;
   markExported: () => void;
   resetChecklist: () => void;
   setActiveKitId: (id: string | null) => void;
@@ -365,6 +368,7 @@ let _warnedHiddenWrite = false;
 
 export const useEditorStore = create<EditorState>((set, get) => ({
   activeTool: 'select',
+  leftCollapsed: false,
   rightTab: 'map',
   rightCollapsed: false,
   buildsSubTab: 'config',
@@ -411,6 +415,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     connectionStart: null,
     pendingConnectionKind: tool === 'connection' ? s.pendingConnectionKind : null,
   })),
+  setLeftCollapsed: (collapsed) => set({ leftCollapsed: collapsed }),
   setRightTab: (tab) => set({ rightTab: tab }),
   setRightCollapsed: (collapsed) => set({ rightCollapsed: collapsed }),
   setBuildsSubTab: (tab) => set({ buildsSubTab: tab }),
@@ -504,6 +509,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setViewport: (vp) => set((s) => ({ viewport: sanitizeViewport(vp, s.viewport) })),
   resetViewport: () => set({ viewport: { ...DEFAULT_VIEWPORT } }),
   dismissChecklist: () => set({ checklistDismissed: true }),
+  showGuide: () => set({ checklistDismissed: false, rightTab: 'guide', rightCollapsed: false }),
   markExported: () => set({ hasExported: true }),
   resetChecklist: () => set({ checklistDismissed: false, hasExported: false, activeKitId: null, projectBundleSource: null, rightTab: 'guide' }),
   setProjectBundleSource: (source) => set({ projectBundleSource: source }),

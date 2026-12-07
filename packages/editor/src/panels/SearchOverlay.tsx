@@ -16,7 +16,7 @@ import { reviewSnapshotToMarkdown, summaryFilename } from '../review/export-summ
 import { defaultDownloadViaAnchor } from '../save-project.js';
 
 export interface SearchResult {
-  type: 'zone' | 'entity' | 'landmark' | 'spawn' | 'district' | 'dialogue' | 'tree' | 'connection' | 'encounter' | 'item' | 'loot' | 'transition' | 'region-preset' | 'encounter-preset' | 'starter-kit' | 'dependency' | 'review';
+  type: 'zone' | 'entity' | 'landmark' | 'spawn' | 'district' | 'dialogue' | 'tree' | 'connection' | 'encounter' | 'item' | 'loot' | 'transition' | 'region-preset' | 'encounter-preset' | 'starter-kit' | 'dependency' | 'review' | 'guide';
   id: string;
   label: string;
   detail: string;
@@ -27,7 +27,7 @@ const TYPE_CATEGORY: Record<SearchResult['type'], string> = {
   district: 'Places', dialogue: 'People', tree: 'Review', connection: 'Places',
   encounter: 'People', item: 'Places', loot: 'Places', transition: 'Places',
   'region-preset': 'Kits', 'encounter-preset': 'Kits',
-  'starter-kit': 'Kits', dependency: 'Review', review: 'Review',
+  'starter-kit': 'Kits', dependency: 'Review', review: 'Review', guide: 'Review',
 };
 
 const TYPE_ICONS: Record<SearchResult['type'], string> = {
@@ -48,13 +48,14 @@ const TYPE_ICONS: Record<SearchResult['type'], string> = {
   'starter-kit': '\u25A8',
   dependency: '\u26A0',
   review: '\u2630',
+  guide: '?',
 };
 
 const TYPE_COLORS: Record<SearchResult['type'], string> = {
   zone: 'var(--wf-accent)', entity: 'var(--wf-success-text)', landmark: 'var(--wf-accent)', spawn: 'var(--wf-warning)',
   district: 'var(--wf-accent)', dialogue: 'var(--wf-warning)', tree: 'var(--wf-accent)', connection: 'var(--wf-text-muted)', encounter: 'var(--wf-danger)',
   item: 'var(--wf-warning)', loot: 'var(--wf-accent)', transition: 'var(--wf-text-muted)',
-  'region-preset': 'var(--wf-accent)', 'encounter-preset': 'var(--wf-danger)', 'starter-kit': 'var(--wf-warning)', dependency: 'var(--wf-warning)', review: 'var(--wf-accent)',
+  'region-preset': 'var(--wf-accent)', 'encounter-preset': 'var(--wf-danger)', 'starter-kit': 'var(--wf-warning)', dependency: 'var(--wf-warning)', review: 'var(--wf-accent)', guide: 'var(--wf-accent)',
 };
 
 export function buildSearchIndex(project: WorldProject): SearchResult[] {
@@ -148,9 +149,10 @@ export function buildSearchIndex(project: WorldProject): SearchResult[] {
     results.push({ type: 'dependency', id: `dep-${edge.sourceId}-${edge.fieldName}`, label: edge.message, detail: edge.domain });
   }
 
-  // Review actions
+  // Review & Guide actions
   results.push({ type: 'review', id: 'open-review', label: 'Project Review', detail: 'Open review panel' });
   results.push({ type: 'review', id: 'export-summary', label: 'Export Summary', detail: 'Download review summary (Markdown)' });
+  results.push({ type: 'guide', id: 'open-guide', label: 'Guide & Keyboard Shortcuts', detail: 'Open getting started guide and hotkey cheat sheet' });
 
   return results;
 }
@@ -283,7 +285,7 @@ export function SearchOverlay() {
     if (query.trim()) return results.map((result) => ({ kind: 'result' as const, result }));
     const recents: NavItem[] = recentSearches.map((term) => ({ kind: 'recent' as const, term }));
     const catalog: NavItem[] = searchIndex
-      .filter((r) => r.type === 'review' || r.type === 'starter-kit')
+      .filter((r) => r.type === 'review' || r.type === 'guide' || r.type === 'starter-kit')
       .slice(0, 10)
       .map((result) => ({ kind: 'result' as const, result }));
     return [...recents, ...catalog];
@@ -405,6 +407,8 @@ export function SearchOverlay() {
       } else {
         setRightTab('review');
       }
+    } else if (result.type === 'guide') {
+      useEditorStore.getState().showGuide();
     }
   }, [query, project, dismiss, selectZone, selectEntity, selectLandmark, selectSpawn, selectEncounter, selectConnection, setSelection, setViewport, setRightTab, setFocusTarget]);
 

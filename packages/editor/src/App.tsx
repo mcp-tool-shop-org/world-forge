@@ -9,20 +9,30 @@ import {
   flushAutoSaveIfDirty,
   AUTOSAVE_SAVE_HINT,
 } from './store/project-store.js';
-import { saveProjectFile } from './save-project.js';
-import { resetFileInput, validateJsonUploadFile } from './file-load.js';
+import { saveProjectFile, defaultDownloadViaAnchor } from './save-project.js';
+import {
+  resetFileInput,
+  validateJsonUploadFile,
+  classifyUploadedJsonEnvelope,
+  getLoadEnvelopeGuidanceError,
+  readRawAutoSaveForRescue,
+} from './file-load.js';
 import { ScopedErrorBoundary } from './ErrorBoundary.js';
 import { validateProject } from '@world-forge/schema';
-import { useEditorStore, getSelectedZoneId, getSelectionCount, type RightTab } from './store/editor-store.js';
+import { buildFidelityReport } from '@world-forge/export-ai-rpg';
+import { prepareProjectImport } from './projects/index.js';
+import { useEditorStore, getSelectedZoneId, getSelectionCount, type EditorTool, type RightTab } from './store/editor-store.js';
 import { notifySpeedPanelLoadWarnings } from './store/speed-panel-store.js';
 import { ToastHost, pushToast } from './ui/Toast.js';
 import { useModalStore } from './store/modal-store.js';
-import { ToolPalette } from './panels/ToolPalette.js';
+import { ToolPalette, TOOL_PALETTE_TOOLS } from './panels/ToolPalette.js';
 import { TilePalette } from './panels/TilePalette.js';
 import { PropPalette } from './panels/PropPalette.js';
 import { ZoneProperties } from './panels/ZoneProperties.js';
 import { EconomyPanel } from './panels/EconomyPanel.js';
 import { TownStructuresPanel } from './panels/TownStructuresPanel.js';
+import { ItemProperties } from './panels/ItemProperties.js';
+import { ExtendedSelectionInspector } from './panels/ExtendedSelectionInspector.js';
 import { StrataPanel } from './panels/StrataPanel.js';
 import { HazardLibraryPanel } from './panels/HazardLibraryPanel.js';
 import { DistrictPanel } from './panels/DistrictPanel.js';
@@ -53,6 +63,33 @@ import { confirmDiscard } from './modal-guards.js';
 import { buttonBase, buttonPrimary, toolbarRow } from './ui/styles.js';
 import { SAMPLE_WORLDS } from './templates/samples.js';
 
+const RIGHT_TAB_SURFACE_LABELS: Record<RightTab, string> = {
+  map: 'Map',
+  player: 'Player',
+  builds: 'Builds',
+  trees: 'Trees',
+  dialogue: 'Dialogue',
+  objects: 'Objects',
+  presets: 'Presets',
+  assets: 'Assets',
+  issues: 'Issues',
+  deps: 'Dependencies',
+  review: 'Review',
+  guide: 'Guide',
+  'import-summary': 'Import Summary',
+  diff: 'Diff',
+};
+
+/** F-f2433ae8: map raw EditorTool enum slug to human Tool Palette label for the status bar. */
+export function formatActiveToolLabel(tool: EditorTool): string {
+  return TOOL_PALETTE_TOOLS.find((t) => t.id === tool)?.label ?? tool;
+}
+
+/** F-f2433ae8: map raw RightTab id to human-readable panel surface name for ScopedErrorBoundary. */
+export function formatRightTabSurfaceName(tab: RightTab): string {
+  return `${RIGHT_TAB_SURFACE_LABELS[tab] ?? tab} panel`;
+}
+
 /** FT-030: persisted theme, else prefers-color-scheme, else dark. */
 export function getInitialTheme(): 'dark' | 'light' {
   try {
@@ -69,7 +106,12 @@ export function getInitialTheme(): 'dark' | 'light' {
 
 export function App() {
   const { project, dirty, loadProject, markClean, undo, redo, getUndoCount, getRedoCount, getUndoLabel, getRedoLabel } = useProjectStore();
-  const { activeTool, selection, selectedConnection, rightTab, setRightTab, rightCollapsed, setRightCollapsed, viewport, checklistDismissed, showSpeedPanel, showMinimap } = useEditorStore();
+  const {
+    activeTool, setTool, selection, selectedConnection, clearSelection,
+    leftCollapsed, setLeftCollapsed,
+    rightTab, setRightTab, rightCollapsed, setRightCollapsed,
+    viewport, checklistDismissed, showSpeedPanel, showMinimap,
+  } = useEditorStore();
   const selectedZoneId = getSelectedZoneId(selection);
   const selectionCount = getSelectionCount(selection);
   const importFidelity = useEditorStore((s) => s.importFidelity);
@@ -78,8 +120,8 @@ export function App() {
   const openModal = useModalStore((s) => s.openModal);
   const activeModal = useModalStore((s) => s.activeModal);
   const closeModal = useModalStore((s) => s.closeModal);
-  const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [recoveryRescueAvailable, setRecoveryRescueAvailable] = useState(false);
   const [fileLoading, setFileLoading] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveMenuOpen, setSaveMenuOpen] = useState(false);
@@ -120,9 +162,10 @@ export function App() {
       if (outcome.loaded) {
         pushToast('Recovered unsaved project from last session', 'success', 4000);
       } else {
+        setRecoveryRescueAvailable(true);
         pushToast(
-          'Could not recover the last session — the autosave looked corrupted and was left in place for troubleshooting.',
-          'error', 6000,
+          'Could not recover the last session — raw autosave was preserved in localStorage["wf-autosave"]. Download it from the banner above before New, Load, or Save clears it.',
+          'error', 8000,
         );
       }
     }
@@ -236,6 +279,42 @@ export function App() {
       const raw = reader.result;
       try {
         const p = JSON.parse(raw as string);
+        // F-2af64456: intercept non-WorldProject envelopes before loadProject()
+        // so Starter Kits (.wfkit.json) and engine export packs never wipe the
+        // active canvas + wf-autosave into an empty 0-zone project, while valid
+        // .wfproject.json bundles unwrap cleanly with provenance.
+        const envelopeKind = classifyUploadedJsonEnvelope(p, file.name);
+        const envelopeGuidance = getLoadEnvelopeGuidanceError(envelopeKind);
+        if (envelopeGuidance) {
+          setFileError(envelopeGuidance);
+          return;
+        }
+        if (envelopeKind === 'project-bundle') {
+          const bundleRes = prepareProjectImport(p);
+          if (!bundleRes.ok) {
+            setFileError(`Cannot load project bundle: ${bundleRes.error} Click Import in the top bar for bundle diagnostics.`);
+            return;
+          }
+          if (!bundleRes.isValid) {
+            const firstErr = bundleRes.validationErrors[0] ?? 'schema validation failed';
+            setFileError(
+              `Project bundle has ${bundleRes.validationErrors.length} validation error${bundleRes.validationErrors.length === 1 ? '' : 's'} (${firstErr}). Click Import in the top bar to inspect all errors.`,
+            );
+            return;
+          }
+          const bundleLoaded = loadProject(bundleRes.project);
+          if (!bundleLoaded) {
+            setFileError('Failed to load project bundle.');
+            return;
+          }
+          setRecoveryRescueAvailable(false);
+          useEditorStore.getState().resetChecklist();
+          useEditorStore.getState().setImportFidelity(buildFidelityReport([]), 'project-bundle');
+          useEditorStore.getState().setImportSnapshot(structuredClone(bundleRes.project));
+          useEditorStore.getState().setProjectBundleSource('imported');
+          pushToast(`Loaded project bundle "${bundleRes.bundle.name}".`, 'success', 3500);
+          return;
+        }
         // EU-010 / F-b7d3a887: loadProject() now structurally normalizes the
         // incoming project (backfilling every array/object field it expects)
         // and reports failure via its boolean return instead of throwing —
@@ -246,6 +325,7 @@ export function App() {
           if (!ok) {
             setFileError('Failed to load project: the file does not look like a World Forge project (expected a JSON object with project fields).');
           } else {
+            setRecoveryRescueAvailable(false);
             const validation = validateProject(useProjectStore.getState().project);
             if (!validation.valid) {
               pushToast(
@@ -446,8 +526,50 @@ export function App() {
           Redo{getRedoCount() > 0 ? ` (${getRedoCount()})` : ''}
         </button>
         <button onClick={() => openModal('export')} style={{ ...buttonPrimary, marginLeft: 'auto' }}>Export</button>
-        <input ref={fileInput} type="file" accept=".json" style={{ display: 'none' }} onChange={handleFileChange} />
+        <input ref={fileInput} type="file" accept=".json,.wfproject.json" style={{ display: 'none' }} onChange={handleFileChange} />
       </div>
+
+      {/* F-2af64456: actionable rescue banner when boot crash recovery fails so the user can save raw wf-autosave JSON before New/Load/Save clears it */}
+      {recoveryRescueAvailable && (
+        <div
+          data-testid="wf-recovery-failed-banner"
+          role="alert"
+          aria-live="assertive"
+          style={{
+            display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px',
+            background: 'var(--wf-danger-bg, #3d1214)', borderBottom: '1px solid var(--wf-danger, #f85149)',
+            color: 'var(--wf-danger, #f85149)', fontSize: 12,
+          }}
+        >
+          <span style={{ flex: 1 }}>
+            Crash recovery failed — raw snapshot kept in <code>localStorage[&apos;wf-autosave&apos;]</code>. Download a copy now (using New, Load, or Save will overwrite it).
+          </span>
+          <button
+            type="button"
+            data-testid="wf-download-raw-autosave"
+            onClick={() => {
+              const raw = readRawAutoSaveForRescue();
+              if (!raw) {
+                pushToast('No raw autosave data found in localStorage["wf-autosave"].', 'warning', 3500);
+                setRecoveryRescueAvailable(false);
+                return;
+              }
+              void defaultDownloadViaAnchor(raw, 'wf-autosave-recovery.json', 1000, 'application/json');
+            }}
+            style={{ ...buttonBase, fontSize: 11, padding: '2px 8px' }}
+          >
+            Download raw autosave JSON
+          </button>
+          <button
+            type="button"
+            onClick={() => setRecoveryRescueAvailable(false)}
+            aria-label="Dismiss crash recovery warning"
+            style={{ background: 'none', border: 'none', color: 'var(--wf-danger, #f85149)', cursor: 'pointer', fontSize: 14 }}
+          >
+            {'\u2715'}
+          </button>
+        </div>
+      )}
 
       {/* ED-B-008: oversize auto-save warning. Persistent (no dismiss) since the
           suspension is structural — it ends when the project shrinks. */}
@@ -547,7 +669,7 @@ export function App() {
           position: 'relative', zIndex: 1, flexShrink: 0,
         }}>
           <button
-            onClick={() => setLeftCollapsed((c) => !c)}
+            onClick={() => setLeftCollapsed(!leftCollapsed)}
             title={leftCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-label={leftCollapsed ? 'Expand left sidebar' : 'Collapse left sidebar'}
             style={{
@@ -719,27 +841,57 @@ export function App() {
                 aria-labelledby={`wf-tab-${rightTab}`}
                 style={{ flex: 1, overflow: 'auto', padding: 8 }}
               >
-                <ScopedErrorBoundary variant="panel" surfaceName={`${rightTab} panel`} resetKey={`${project.id}:${rightTab}`}>
-                {rightTab === 'map' && (
-                  <>
-                    {getSelectionCount(selection) >= 2 && <SelectionActionsPanel />}
-                    {selectedConnection && <ConnectionProperties />}
-                    {selection.encounters.length === 1 && <EncounterProperties />}
-                    {selection.landmarks.length === 1 && <LandmarkProperties />}
-                    {selection.spawns.length === 1 && <SpawnProperties />}
-                    {selectedZoneId && <ZoneProperties />}
-                    {selectedZoneId && <EconomyPanel />}
-                    {selectedZoneId && <TownStructuresPanel />}
-                    {(activeTool === 'entity-place' || selection.entities.length === 1) && <EntityProperties />}
-                    {!selectedZoneId && getSelectionCount(selection) < 2 && activeTool !== 'entity-place' && selection.entities.length !== 1 && selection.landmarks.length !== 1 && selection.spawns.length !== 1 && selection.encounters.length !== 1 && !selectedConnection && <StrataPanel />}
-                    {!selectedZoneId && getSelectionCount(selection) < 2 && activeTool !== 'entity-place' && selection.entities.length !== 1 && selection.landmarks.length !== 1 && selection.spawns.length !== 1 && selection.encounters.length !== 1 && !selectedConnection && <HazardLibraryPanel />}
-                    {!selectedZoneId && selection.zones.length <= 1 && activeTool !== 'entity-place' && selection.entities.length !== 1 && selection.landmarks.length !== 1 && selection.spawns.length !== 1 && selection.encounters.length !== 1 && !selectedConnection && (
-                      <div style={{ fontSize: 12, color: 'var(--wf-text-muted)', padding: '8px 0' }}>
-                        Select a zone or use a tool to see properties.
-                      </div>
-                    )}
-                  </>
-                )}
+                <ScopedErrorBoundary variant="panel" surfaceName={formatRightTabSurfaceName(rightTab)} resetKey={`${project.id}:${rightTab}`}>
+                {rightTab === 'map' && (() => {
+                  const hasMapTarget = selectionCount > 0 || Boolean(selectedConnection) || activeTool === 'entity-place';
+                  return (
+                    <>
+                      {hasMapTarget && (
+                        <div
+                          data-testid="wf-world-settings-bar"
+                          style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6,
+                            padding: '4px 6px', marginBottom: 8, borderRadius: 4,
+                            background: 'var(--wf-bg-panel)', border: '1px solid var(--wf-border-default)',
+                            fontSize: 11, color: 'var(--wf-text-muted)',
+                          }}
+                        >
+                          <span>Strata, Hazards &amp; Loot</span>
+                          <button
+                            type="button"
+                            data-testid="wf-world-settings-btn"
+                            onClick={() => {
+                              clearSelection();
+                              if (activeTool === 'entity-place') setTool('select');
+                            }}
+                            style={{ ...buttonBase, padding: '2px 6px', fontSize: 10 }}
+                            title="Deselect to edit Strata, Hazards & Loot Tables (Esc)"
+                          >
+                            World Settings (Esc)
+                          </button>
+                        </div>
+                      )}
+                      {getSelectionCount(selection) >= 2 && <SelectionActionsPanel />}
+                      {selectedConnection && <ConnectionProperties />}
+                      {selection.encounters.length === 1 && <EncounterProperties />}
+                      {selection.landmarks.length === 1 && <LandmarkProperties />}
+                      {selection.spawns.length === 1 && <SpawnProperties />}
+                      {selectedZoneId && <ZoneProperties />}
+                      {selectedZoneId && <EconomyPanel />}
+                      {selectedZoneId && <TownStructuresPanel />}
+                      {(activeTool === 'entity-place' || selection.entities.length === 1) && <EntityProperties />}
+                      {!selectedZoneId && selectionCount === 1 && (selection.items?.length ?? 0) === 1 && <ItemProperties />}
+                      {selectionCount === 1 && <ExtendedSelectionInspector />}
+                      {!hasMapTarget && <StrataPanel />}
+                      {!hasMapTarget && <HazardLibraryPanel />}
+                      {!hasMapTarget && (
+                        <div style={{ fontSize: 12, color: 'var(--wf-text-muted)', padding: '8px 0' }}>
+                          Select a zone or use a tool to see properties.
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
                 {rightTab === 'player' && <PlayerTemplatePanel />}
                 {rightTab === 'builds' && <BuildCatalogPanel />}
                 {rightTab === 'trees' && <ProgressionPanel />}
@@ -769,7 +921,7 @@ export function App() {
         background: 'var(--wf-bg-panel)', borderTop: '1px solid var(--wf-border-default)', fontSize: 11, color: 'var(--wf-text-muted)',
       }}>
         <span>Mode: {getModeProfile(project.mode).icon} {getModeProfile(project.mode).label}</span>
-        <span>Tool: {activeTool}</span>
+        <span>Tool: {formatActiveToolLabel(activeTool)}</span>
         <span>Zones: {project.zones.length}</span>
         <span>Entities: {project.entityPlacements.length}</span>
         <span>Assets: {project.assets.length}</span>
