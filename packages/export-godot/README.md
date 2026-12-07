@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./logo.png" alt="World Forge" width="400">
+  <img src="https://raw.githubusercontent.com/mcp-tool-shop-org/world-forge/main/packages/export-godot/logo.png" alt="World Forge" width="400">
 </p>
 
 # @world-forge/export-godot

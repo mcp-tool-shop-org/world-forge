@@ -8,7 +8,7 @@
 import type { WorldProject, Zone, ParallaxLayer } from '@world-forge/schema';
 import type { FidelityEntry } from './fidelity.js';
 import { gridToGodot2D, extentToGodot2D, resolveTileSize, type GodotVec2 } from './coordinate-transform.js';
-import { sanitizeNodeName } from './node-naming.js';
+import { sanitizeNodeName, uniqueResourcePath } from './node-naming.js';
 
 export interface GodotZoneResource {
     /** Resource path: res://world_data/zones/<id>.tres */
@@ -101,7 +101,8 @@ export function convertZones(project: WorldProject): ConvertZonesResult {
         return deduped;
     };
 
-    const zones: GodotZoneResource[] = project.zones.map((z) => convertZone(z, tileSize, fidelity, uniqueZoneNodeName));
+    const seenResourcePaths = new Set<string>();
+    const zones: GodotZoneResource[] = project.zones.map((z) => convertZone(z, tileSize, fidelity, uniqueZoneNodeName, seenResourcePaths));
     return { zones, fidelity };
 }
 
@@ -110,6 +111,7 @@ function convertZone(
     tileSize: number,
     fidelity: FidelityEntry[],
     uniqueZoneNodeName: (zoneId: string, base: string) => string,
+    seenResourcePaths: Set<string>,
 ): GodotZoneResource {
     const position = gridToGodot2D(z.gridX, z.gridY, tileSize);
     const size = extentToGodot2D(z.gridWidth, z.gridHeight, tileSize);
@@ -141,7 +143,7 @@ function convertZone(
     }
 
     return {
-        resourcePath: `res://world_data/zones/${z.id}.tres`,
+        resourcePath: uniqueResourcePath(seenResourcePaths, 'res://world_data/zones', z.id, 'zone'),
         id: z.id,
         displayName: z.name,
         description: z.description,

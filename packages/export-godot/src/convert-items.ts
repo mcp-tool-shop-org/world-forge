@@ -9,7 +9,7 @@
 import type { WorldProject, ItemPlacement, Zone } from '@world-forge/schema';
 import type { FidelityEntry } from './fidelity.js';
 import { gridToGodot2D, resolveTileSize, type GodotVec2 } from './coordinate-transform.js';
-import { sanitizeNodeName } from './node-naming.js';
+import { sanitizeNodeName, uniqueResourcePath } from './node-naming.js';
 
 export interface GodotItemResource {
     /** Resource path: res://world_data/items/<itemId>.tres */
@@ -53,6 +53,7 @@ export function convertItems(project: WorldProject): ConvertItemsResult {
     // not de-dup, even though duplicate display names — two "Health Potion"
     // placements in one zone — are ordinary content).
     const seenNamesByZone = new Map<string, Map<string, number>>();
+    const seenResourcePaths = new Set<string>();
     const uniqueNodeName = (zoneId: string, base: string): string => {
         let seen = seenNamesByZone.get(zoneId);
         if (!seen) {
@@ -98,7 +99,7 @@ export function convertItems(project: WorldProject): ConvertItemsResult {
         const localPosition = gridToGodot2D(gridX - zone.gridX, gridY - zone.gridY, tileSize);
 
         items.push({
-            resourcePath: `res://world_data/items/${item.itemId}.tres`,
+            resourcePath: uniqueResourcePath(seenResourcePaths, 'res://world_data/items', item.itemId, 'item'),
             itemId: item.itemId,
             displayName: item.name,
             description: item.description,

@@ -653,7 +653,7 @@ describe('buildWorldScene — typed hazards (world modeling)', () => {
     it('emits a hazard as an Area2D region with an inline collision rect + metadata', () => {
         const tscn = buildWorldScene({ ...baseInput([makeZone()]), hazards: [hazard] });
         expect(tscn).toContain('[node name="Hazards" type="Node2D" parent="."]');
-        expect(tscn).toContain('[node name="Hazard_z1_lava" type="Area2D" parent="Hazards"]');
+        expect(tscn).toContain('[node name="Hazard_z1_lava" type="Area2D" parent="Hazards" groups=["wf_hazards"]]');
         expect(tscn).toContain('position = Vector2(64, 32)');
         expect(tscn).toContain('metadata/hazard_id = "lava"');
         expect(tscn).toContain('metadata/trigger = "per-turn"');
@@ -969,5 +969,64 @@ describe('buildWorldScene — zone 2.5D metadata (F-af27217d)', () => {
         expect(tscn).toContain('metadata/parallax_count = 1');
         expect(tscn).toContain('metadata/parallax_layers =');
         expect(tscn).toContain('far');
+    });
+
+    it('F-ac56d2ec: deduplicates colliding ParallaxLayer sibling names within a zone', () => {
+        const tscn = buildWorldScene(baseInput([makeZone({
+            parallaxLayers: [
+                { id: 'bg-1', depth: 100, assetRef: 'sky1', scrollFactor: 0.2 },
+                { id: 'bg/1', depth: 50, assetRef: 'sky2', scrollFactor: 0.5 },
+            ],
+        })]));
+        expect(tscn).toContain('[node name="Layer_bg_1" type="ParallaxLayer" parent="ZoneA/Parallax"]');
+        expect(tscn).toContain('[node name="Layer_bg_1_2" type="ParallaxLayer" parent="ZoneA/Parallax"]');
+        expect(tscn).toContain('parent="ZoneA/Parallax/Layer_bg_1_2"');
+    });
+
+    it('F-f54345c3: emits single gravity = 0 when gravityDirection is none and attaches Gravity CollisionShape2D', () => {
+        const tscn = buildWorldScene(baseInput([makeZone({
+            size: { x: 160, y: 96 },
+            physicsMode: 'zero-g',
+            gravityOverride: 980,
+            gravityDirection: 'none',
+        })]));
+        const gravityBlock = tscn.slice(tscn.indexOf('[node name="Gravity" type="Area2D"'));
+        const nextNode = gravityBlock.indexOf('\n[node ', 1);
+        const block = nextNode >= 0 ? gravityBlock.slice(0, nextNode) : gravityBlock;
+        expect((block.match(/^gravity = /gm) ?? []).length).toBe(1);
+        expect(block).toContain('gravity = 0');
+        expect(tscn).toContain('[sub_resource type="RectangleShape2D" id="GravityShape_0"]');
+        expect(tscn).toContain('size = Vector2(160, 96)');
+        expect(tscn).toContain('[node name="Region" type="CollisionShape2D" parent="ZoneA/Gravity"]');
+        expect(tscn).toContain('shape = SubResource("GravityShape_0")');
+        const ext = (tscn.match(/\[ext_resource /g) ?? []).length;
+        const sub = (tscn.match(/\[sub_resource /g) ?? []).length;
+        const header = tscn.match(/load_steps=(\d+)/);
+        expect(Number(header?.[1])).toBe(ext + sub + 1);
+    });
+
+    it('F-b8bb537a: emits groups=["wf_hazards"] on hazard Area2Ds and groups=["wf_gated_zones"] on gated zones', () => {
+        const hazard: GodotHazardPlacement = {
+            nodeName: 'Hazard_z1_lava', hazardId: 'lava', zoneId: 'zone-a', position: { x: 64, y: 32 },
+            size: { w: 128, h: 64 }, trigger: 'per-turn', moveCostDelta: 2, passable: 'flying-only',
+            blocksVision: true, effects: 'damage:8@turn-end', effectCount: 1,
+        };
+        const tscn = buildWorldScene({
+            ...baseInput([makeZone()]),
+            hazards: [hazard],
+            zoneGates: { 'zone-a': { zoneId: 'zone-a', conditions: ['item:key'], mode: 'hard' } },
+        });
+        expect(tscn).toContain('[node name="Hazard_z1_lava" type="Area2D" parent="Hazards" groups=["wf_hazards"]]');
+        expect(tscn).toContain('[node name="ZoneA" type="Node2D" parent="." groups=["wf_gated_zones"]]');
+    });
+
+    it('F-8dc522a0: escapes CR in strings and refuses NaN/Infinity inside Vector2/Color constructors', () => {
+        const clean = buildWorldScene(baseInput([makeZone({ description: 'a\r\nb' })]));
+        expect(clean).toContain('metadata/description = "a\\r\\nb"');
+
+        expect(() => buildWorldScene(baseInput([makeZone({ position: { x: Number.NaN, y: 0 } })])))
+            .toThrow(/refusing to emit an unparseable scene/);
+        expect(() => buildWorldScene(baseInput([makeZone({ position: { x: Infinity, y: 0 } })])))
+            .toThrow(/refusing to emit an unparseable scene/);
     });
 });

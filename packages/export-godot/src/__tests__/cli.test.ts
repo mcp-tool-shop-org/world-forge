@@ -6,9 +6,11 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { writeFile, rm, mkdtemp, access, readFile, mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { execFile } from 'node:child_process';
+import { writeFile, rm, mkdtemp, access, readFile, mkdir, symlink } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { runGodotCli, USAGE } from '../cli.js';
 import { GODOT_PACK_FORMAT_VERSION } from '../export.js';
 import { minimalProject } from '../../../schema/src/__tests__/fixtures/minimal.js';
@@ -135,10 +137,13 @@ describe('CLI: world-forge-export-godot', () => {
         expect(godot).toContain('ui_right=');
         expect(godot).toContain('ui_up=');
         expect(godot).toContain('ui_down=');
+        expect(godot).toContain('[autoload]');
+        expect(godot).toContain('WorldRuntime="*res://scripts/world_runtime.gd"');
         await access(join(outDir, 'world.tscn'));
         await access(join(outDir, 'world_data', 'zones', 'zone-entrance.tres'));
         await access(join(outDir, 'world_data', 'items', 'item-torch.tres'));
         await access(join(outDir, 'scripts', 'player.gd'));
+        await access(join(outDir, 'scripts', 'world_runtime.gd'));
         const tscn = await readFile(join(outDir, 'world.tscn'), 'utf-8');
         expect(tscn).toContain('[node name="Player" type="CharacterBody2D" parent="."]');
         expect(tscn).toContain('[ext_resource type="Resource" path="res://world_data/items/item-torch.tres"');
@@ -223,5 +228,23 @@ describe('CLI: world-forge-export-godot', () => {
             copied = false;
         }
         expect(copied).toBe(false);
+    });
+
+    it('F-98d563d2: executes when invoked via a symlink (npm .bin shim)', async () => {
+        const distCli = resolve(dirname(fileURLToPath(import.meta.url)), '../../dist/cli.js');
+        const linkPath = join(tmpDir, 'bin-shim-godot.mjs');
+        try {
+            await symlink(distCli, linkPath);
+        } catch {
+            // Windows without Developer Mode may forbid symlinks for unprivileged users; skip gracefully.
+            return;
+        }
+        const out = await new Promise<{ code: number; stdout: string }>((res) => {
+            execFile('node', [linkPath, '--help'], { timeout: 10_000 }, (err, stdout) => {
+                res({ code: err ? 1 : 0, stdout });
+            });
+        });
+        expect(out.code).toBe(0);
+        expect(out.stdout).toContain('Usage: world-forge-export-godot');
     });
 });

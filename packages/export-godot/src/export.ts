@@ -30,10 +30,10 @@ import { buildWorldScene } from './scene-builder.js';
 import { buildFidelityReport, type FidelityEntry, type FidelityReport } from './fidelity.js';
 import { collectDroppedFieldFidelity } from './field-coverage.js';
 import { serializeResource } from './tres-serializer.js';
-import { planAuthoredAssetCopies, type GodotAssetCopy } from './copy-assets.js';
+import { planAuthoredAssetCopies, type AssetFsAdapter, type GodotAssetCopy } from './copy-assets.js';
 import { PLAYER_MOVE_SCRIPT, PLAYER_SCRIPT_PATH, WORLD_RUNTIME_SCRIPT, WORLD_RUNTIME_SCRIPT_PATH } from './godot-project.js';
 
-export type { GodotAssetCopy } from './copy-assets.js';
+export type { GodotAssetCopy, AssetFsAdapter } from './copy-assets.js';
 
 /**
  * Pack format version (semver). Bump rules:
@@ -107,6 +107,13 @@ export interface GodotExportOptions {
      * When omitted, image-copy planning is skipped.
      */
     assetBaseDir?: string;
+    /**
+     * Optional filesystem adapter for local asset probing (injected by Node CLI;
+     * omitted in browser builds so the browser bundle stays free of node:fs/node:path).
+     */
+    assetFs?: AssetFsAdapter;
+    /** Opt-in to allow copying authored asset files outside assetBaseDir. */
+    allowOutsideBaseDir?: boolean;
     /**
      * Emit the stage join graph instead of the playable pawn scene.
      * See SceneBuildInput.joinGraph. Default false — a Godot project export
@@ -213,6 +220,8 @@ export function exportToGodot(
             tilesets: project.tilesets ?? [],
             props: project.props ?? [],
             baseDir: options.assetBaseDir,
+            fs: options.assetFs,
+            allowOutsideBaseDir: options.allowOutsideBaseDir,
         });
         assetCopies = planned.copies;
         fidelityEntries.push(...planned.fidelity);
@@ -305,6 +314,23 @@ export function exportToGodot(
         gridHeight: project.map.gridHeight,
     };
 
+    let tresFiles: Record<string, string>;
+    try {
+        tresFiles = collectTresFiles({
+            zones: zonesResult.zones,
+            districts: districtsResult.districts,
+            dialogues: dialoguesResult.dialogues,
+            lootTables: lootResult.lootTables,
+            items: itemsResult.items,
+        });
+    } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        return {
+            success: false,
+            errors: [{ path: 'tres', message }],
+        };
+    }
+
     const contentPack: GodotContentPack = {
         meta,
         zones: zonesResult.zones,
@@ -329,13 +355,7 @@ export function exportToGodot(
         hazards: hazardsResult.placements,
         zoneGates: Object.values(gatesResult.zoneGates),
         files: {
-            ...collectTresFiles({
-                zones: zonesResult.zones,
-                districts: districtsResult.districts,
-                dialogues: dialoguesResult.dialogues,
-                lootTables: lootResult.lootTables,
-                items: itemsResult.items,
-            }),
+            ...tresFiles,
             [PLAYER_SCRIPT_PATH]: PLAYER_MOVE_SCRIPT,
             [WORLD_RUNTIME_SCRIPT_PATH]: WORLD_RUNTIME_SCRIPT,
         },

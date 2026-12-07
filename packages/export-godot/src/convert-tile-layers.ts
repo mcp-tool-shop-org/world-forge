@@ -19,7 +19,7 @@ import type { WorldProject } from '@world-forge/schema';
 import { formatDroppedIdentities, type FidelityEntry } from './fidelity.js';
 import { resolveTileSize } from './coordinate-transform.js';
 import { sanitizeNodeName } from './node-naming.js';
-import { deriveGodotFilename } from './convert-assets.js';
+import { deriveGodotFilename, disambiguateAssetPath } from './convert-assets.js';
 
 /**
  * Editor / renderer-2d tag→color table for tilesets with no imagePath.
@@ -134,6 +134,15 @@ export function convertTileLayers(project: WorldProject): ConvertTileLayersResul
         }
     }
     const tilesetById = new Map(tilesets.map((ts) => [ts.id, ts]));
+    const claimedTilesetPaths = new Map<string, string>();
+    const texPathByTilesetId = new Map<string, string>();
+    for (const ts of tilesets) {
+        if (!ts.imagePath) continue;
+        texPathByTilesetId.set(
+            ts.id,
+            disambiguateAssetPath('res://assets/tilesets', ts.id, ts.imagePath, claimedTilesetPaths),
+        );
+    }
 
     const tileLayers: GodotTileLayer[] = [];
 
@@ -182,7 +191,7 @@ export function convertTileLayers(project: WorldProject): ConvertTileLayersResul
                 sourceIndexByTileset.set(def.tilesetId, sourceId);
                 atlasSources.push({
                     tilesetId: def.tilesetId,
-                    texturePath: tilesetTexturePath(def.tilesetId, ts.imagePath ?? ''),
+                    texturePath: texPathByTilesetId.get(def.tilesetId) ?? tilesetTexturePath(def.tilesetId, ts.imagePath ?? ''),
                     tileWidth: ts.tileWidth,
                     tileHeight: ts.tileHeight,
                     sourceId,

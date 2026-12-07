@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // cli.ts — world-forge-export-godot CLI
 
+import { realpathSync } from 'node:fs';
 import { copyFile, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { exportToGodot, GODOT_PACK_FORMAT_VERSION } from './export.js';
 import type { WorldProject } from '@world-forge/schema';
 import { buildProjectGodot } from './godot-project.js';
-import { resourcePathToRel } from './copy-assets.js';
+import { nodeAssetFs, resourcePathToRel } from './copy-assets-node.js';
 
 export const USAGE = `Usage: world-forge-export-godot <project.json> [options]
 
@@ -59,7 +60,9 @@ function invokedAsCli(): boolean {
     const entry = process.argv[1];
     if (!entry) return false;
     try {
-        return import.meta.url === pathToFileURL(resolve(entry)).href;
+        const selfPath = realpathSync(fileURLToPath(import.meta.url));
+        const entryPath = realpathSync(resolve(entry));
+        return pathToFileURL(selfPath).href === pathToFileURL(entryPath).href;
     } catch {
         return false;
     }
@@ -124,6 +127,7 @@ export async function runGodotCli(args: string[], io: CliIo = defaultIo): Promis
     const result = exportToGodot(project, {
         includeWorldTscn,
         assetBaseDir: dirname(projectAbs),
+        assetFs: nodeAssetFs,
     });
 
     if (!result.success) {

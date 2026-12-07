@@ -7,6 +7,7 @@
 
 import type { WorldProject, ItemRarity } from '@world-forge/schema';
 import type { FidelityEntry } from './fidelity.js';
+import { uniqueResourcePath } from './node-naming.js';
 
 export interface GodotLootEntry {
     itemId: string;
@@ -38,12 +39,13 @@ export function convertLootTables(project: WorldProject): ConvertLootTablesResul
     const fidelity: FidelityEntry[] = [];
     const lootTables: GodotLootTableResource[] = [];
     const tables = project.lootTables ?? [];
+    const seenResourcePaths = new Set<string>();
 
     for (const table of tables) {
         const totalWeight = table.entries.reduce((sum, e) => sum + e.weight, 0);
 
         lootTables.push({
-            resourcePath: `res://world_data/loot/${table.id}.tres`,
+            resourcePath: uniqueResourcePath(seenResourcePaths, 'res://world_data/loot', table.id, 'loot'),
             id: table.id,
             rolls: table.rolls ?? 1,
             entries: table.entries.map((e) => ({
