@@ -858,12 +858,17 @@ describe('Wave 2 fixes: stratumId, fidelity recovery reconciliation, loot condit
       expect(noEntriesRes.project.lootTables![0].entries).toEqual([]);
     }
 
-    // Null element in lootTables gets caught cleanly as ImportError
+    // F-06e3c29b (supersedes F-9651beae converterFailed fallback on [null]):
+    // Null element in lootTables degrades gracefully per entry with malformed-entry-dropped fidelity.
     const nullTablePack = {
       ...exported.contentPack,
       lootTables: [null],
     };
     const nullTableRes = importFromContentPack(nullTablePack as unknown as typeof exported.contentPack);
-    expect(nullTableRes.success).toBe(false);
+    expect(nullTableRes.success).toBe(true);
+    if (nullTableRes.success) {
+      expect(nullTableRes.project.lootTables).toEqual([]);
+      expect(nullTableRes.fidelityReport.entries.some((e) => e.reason === 'malformed-entry-dropped')).toBe(true);
+    }
   });
 });

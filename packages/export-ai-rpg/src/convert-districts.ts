@@ -7,6 +7,7 @@
 import type { WorldProject } from '@world-forge/schema';
 import type { DistrictDefinition, SupplyCategory } from '@ai-rpg-engine/modules';
 import type { FidelityEntry } from './fidelity.js';
+import { sortRecord } from './json-clone.js';
 
 /** The eight engine SupplyCategory values economy-core actually keys on. */
 export const ENGINE_SUPPLY_CATEGORIES: readonly SupplyCategory[] = [
@@ -63,8 +64,8 @@ export function convertDistricts(
   }
   return project.districts.map((d) => {
     const supplyCategories = [...(d.economyProfile?.supplyCategories ?? [])];
-    const scarcityDefaults = { ...(d.economyProfile?.scarcityDefaults ?? {}) };
-    const baseline: Partial<Record<SupplyCategory, number>> = {};
+    const scarcityDefaults = sortRecord(d.economyProfile?.scarcityDefaults ?? {});
+    const baselineRaw: Partial<Record<SupplyCategory, number>> = {};
     const unknownSupply: string[] = [];
     const unknownScarcity: string[] = [];
 
@@ -73,11 +74,12 @@ export function convertDistricts(
     }
     for (const [cat, value] of Object.entries(scarcityDefaults)) {
       if (isSupplyCategory(cat)) {
-        baseline[cat] = value;
+        baselineRaw[cat] = value;
       } else {
         unknownScarcity.push(cat);
       }
     }
+    const baseline = sortRecord(baselineRaw as Record<string, number>) as Partial<Record<SupplyCategory, number>>;
 
     if (unknownSupply.length > 0) {
       const msg =
@@ -115,8 +117,8 @@ export function convertDistricts(
     return {
       id: d.id,
       name: d.name,
-      zoneIds: d.zoneIds,
-      tags: d.tags,
+      zoneIds: [...d.zoneIds],
+      tags: [...d.tags],
       controllingFaction: d.controllingFaction,
       baseMetrics: {
         commerce: d.baseMetrics.commerce,

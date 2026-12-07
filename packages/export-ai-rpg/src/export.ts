@@ -62,6 +62,7 @@ import { convertBuildCatalog, type ExportedBuildCatalog } from './convert-build-
 import { convertProgressionTrees } from './convert-progression-trees.js';
 import { convertManifest, convertPackMeta } from './convert-pack.js';
 import { computeContentHash } from './content-hash.js';
+import { cloneAndSortJson } from './json-clone.js';
 import { buildFidelityReport, type FidelityEntry, type FidelityReport } from './fidelity.js';
 import {
   convertEncounterAnchors,
@@ -522,8 +523,9 @@ export function exportToEngine(
 
     // 8. Build manifest and pack metadata
     manifest = convertManifest(project);
-    // AIR-B-008: Pass warnings so invalid/fallback tone messages reach the CLI.
-    packMeta = convertPackMeta(project, warnings);
+    // AIR-B-008 / F-1ccde3cd: Pass warnings + fidelityEntries so genre/tone/difficulty/tagline
+    // approximations reach both ExportResult.warnings and ExportResult.fidelity without console.warn noise.
+    packMeta = convertPackMeta(project, warnings, fidelityEntries);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return {
@@ -651,31 +653,68 @@ export function exportToEngine(
   // different insertion semantics for integer-like keys), we sort keys
   // alphabetically when assembling each sub-map, and we also assemble the
   // top-level assetBindings in a fixed alphabetical order.
-  const assets = project.assets.length > 0 ? project.assets : undefined;
+  const assets = project.assets.length > 0 ? cloneAndSortJson(project.assets) : undefined;
   let assetBindings: AssetBindingMap | undefined;
   if (assets) {
     const sortedObject = <V>(source: Record<string, V>): Record<string, V> => {
       const sorted: Record<string, V> = {};
-      for (const k of Object.keys(source).sort()) sorted[k] = source[k];
+      for (const k of Object.keys(source).sort()) sorted[k] = cloneAndSortJson(source[k]);
       return sorted;
     };
 
     const zoneBindingsRaw: Record<string, { backgroundId?: string; tilesetId?: string }> = {};
     for (const z of project.zones) {
       if (z.backgroundId || z.tilesetId) {
-        zoneBindingsRaw[z.id] = { backgroundId: z.backgroundId, tilesetId: z.tilesetId };
+        zoneBindingsRaw[z.id] = {
+          ...(z.backgroundId ? { backgroundId: z.backgroundId } : {}),
+          ...(z.tilesetId ? { tilesetId: z.tilesetId } : {}),
+        };
       }
     }
     const entityBindingsRaw: Record<string, { portraitId?: string; spriteId?: string }> = {};
     for (const e of project.entityPlacements) {
       if (e.portraitId || e.spriteId) {
-        entityBindingsRaw[e.entityId] = { portraitId: e.portraitId, spriteId: e.spriteId };
+        const next = {
+          ...(e.portraitId ? { portraitId: e.portraitId } : {}),
+          ...(e.spriteId ? { spriteId: e.spriteId } : {}),
+        };
+        const existing = entityBindingsRaw[e.entityId];
+        if (!existing) {
+          entityBindingsRaw[e.entityId] = next;
+        } else if (existing.portraitId !== next.portraitId || existing.spriteId !== next.spriteId) {
+          const msg = `Entity "${e.entityId}" appears multiple times in entityPlacements with conflicting asset bindings — keeping first placement's bindings in assetBindings.entities.`;
+          warnings.push(msg);
+          fidelityEntries.push({
+            level: 'approximated',
+            domain: 'assets',
+            severity: 'warning',
+            entityId: e.entityId,
+            fieldPath: 'assetBindings.entities',
+            message: msg,
+            reason: 'duplicate-entity-binding-conflict',
+          });
+        }
       }
     }
     const itemBindingsRaw: Record<string, { iconId?: string }> = {};
     for (const i of project.itemPlacements) {
       if (i.iconId) {
-        itemBindingsRaw[i.itemId] = { iconId: i.iconId };
+        const existing = itemBindingsRaw[i.itemId];
+        if (!existing) {
+          itemBindingsRaw[i.itemId] = { iconId: i.iconId };
+        } else if (existing.iconId !== i.iconId) {
+          const msg = `Item "${i.itemId}" appears multiple times in itemPlacements with conflicting iconId values ('${existing.iconId}' vs '${i.iconId}') — keeping '${existing.iconId}' in assetBindings.items.`;
+          warnings.push(msg);
+          fidelityEntries.push({
+            level: 'approximated',
+            domain: 'assets',
+            severity: 'warning',
+            entityId: i.itemId,
+            fieldPath: 'iconId',
+            message: msg,
+            reason: 'duplicate-item-icon-conflict',
+          });
+        }
       }
     }
     const landmarkBindingsRaw: Record<string, { iconId?: string }> = {};
@@ -700,149 +739,93 @@ export function exportToEngine(
     assetBindings = Object.keys(assembled).length > 0 ? assembled : undefined;
   }
 
-  // 12. Collect asset packs for round-trip preservation
-  const assetPacks = project.assetPacks.length > 0 ? project.assetPacks : undefined;
+  // 12. Collect asset packs for round-trip preservation (F-9bcffb2c: deep-clone)
+  const assetPacks = project.assetPacks.length > 0 ? cloneAndSortJson(project.assetPacks) : undefined;
 
-  // AIR-FT-001 / AIR-FT-005: Assemble the ContentPack with deterministic key
-  // order. `_debug` and `schemaVersion` go FIRST (when present) so they are
-  // easy to spot at the top of the JSON. The rest of the fields keep their
-  // historical order so release-profile output is byte-identical to the
-  // pre-options signature.
-  const contentPack: ContentPack = {
-    entities,
-    // C3/P1: immediately after `entities`, because it is about them and the two
-    // are read together at intake.
-    placements,
-    zones,
-    connections,
-    districts,
-    dialogues,
-    items,
-    itemPlacements,
-    playerTemplate,
-    spawnPoints,
-    buildCatalog,
-    progressionTrees,
-    encounterAnchors,
-    factionPresences: project.factionPresences,
-    pressureHotspots: project.pressureHotspots,
-    // C3/P3. `?? []` because `hazardDefinitions` is optional on WorldProject
-    // (additive since v4.5) — an empty array is a claim the hash covers, and it
-    // keeps the key's presence unconditional so the pack shape does not vary.
-    hazardDefinitions: project.hazardDefinitions ?? [],
-    // F-ee46a52c. Same `?? []` discipline as hazardDefinitions above — raw
-    // pass-through, unconditional key presence, see the ContentPack.lootTables
-    // doc comment for why this is not routed through a dedicated converter.
-    lootTables: convertedLootTables,
-    landmarks,
-    strata: project.strata ?? [],
-    stratumLinks: project.stratumLinks ?? [],
-    transitions: project.transitions ?? [],
-    // F-f216da1a. No `?? []` — both are REQUIRED on WorldProject (see the
-    // ContentPack.craftingStations doc comment above for why that matters
-    // here specifically).
-    craftingStations: project.craftingStations,
-    marketNodes: project.marketNodes,
-    // F-5f16cf2e. Optional on WorldProject (additive v4.5) — `?? []` so the
-    // key is unconditional, same as lootTables / hazardDefinitions.
-    buildings: project.buildings ?? [],
-    hubs: project.hubs ?? [],
-    strongholds: project.strongholds ?? [],
+  // AIR-FT-001 / AIR-FT-005 / F-9bcffb2c: Assemble the ContentPack with deterministic
+  // key order at every depth and zero shared mutable references with WorldProject.
+  // `_debug` and `schemaVersion` go FIRST (when present) so they are easy to spot at
+  // the top of the JSON; `_debug` keeps its documented field ordering.
+  const normalizedDomains = {
+    entities: cloneAndSortJson(entities),
+    placements: cloneAndSortJson(placements),
+    zones: cloneAndSortJson(zones),
+    connections: cloneAndSortJson(connections),
+    districts: cloneAndSortJson(districts),
+    dialogues: cloneAndSortJson(dialogues),
+    items: cloneAndSortJson(items),
+    itemPlacements: cloneAndSortJson(itemPlacements),
+    playerTemplate: playerTemplate ? cloneAndSortJson(playerTemplate) : undefined,
+    spawnPoints: cloneAndSortJson(spawnPoints),
+    buildCatalog: buildCatalog ? cloneAndSortJson(buildCatalog) : undefined,
+    progressionTrees: cloneAndSortJson(progressionTrees),
+    encounterAnchors: cloneAndSortJson(encounterAnchors),
+    factionPresences: cloneAndSortJson(project.factionPresences),
+    pressureHotspots: cloneAndSortJson(project.pressureHotspots),
+    hazardDefinitions: cloneAndSortJson(project.hazardDefinitions ?? []),
+    lootTables: cloneAndSortJson(convertedLootTables),
+    landmarks: cloneAndSortJson(landmarks),
+    strata: cloneAndSortJson(project.strata ?? []),
+    stratumLinks: cloneAndSortJson(project.stratumLinks ?? []),
+    transitions: cloneAndSortJson(project.transitions ?? []),
+    craftingStations: cloneAndSortJson(project.craftingStations),
+    marketNodes: cloneAndSortJson(project.marketNodes),
+    buildings: cloneAndSortJson(project.buildings ?? []),
+    hubs: cloneAndSortJson(project.hubs ?? []),
+    strongholds: cloneAndSortJson(project.strongholds ?? []),
   };
 
-  if (profile === 'debug' || emitSchemaVersion) {
-    // Rebuild with the metadata keys in front, preserving insertion order.
-    const prefixed: ContentPack = {
-      entities: [],
-      placements: [],
-      zones: [],
-      connections: [],
-      districts: [],
-      dialogues: [],
-      items: [],
-      itemPlacements: [],
-      spawnPoints: [],
-      progressionTrees: [],
-      encounterAnchors: [],
-      factionPresences: [],
-      pressureHotspots: [],
-      hazardDefinitions: [],
-      lootTables: [],
-      landmarks: [],
-      strata: [],
-      stratumLinks: [],
-      transitions: [],
-      craftingStations: [],
-      marketNodes: [],
-      buildings: [],
-      hubs: [],
-      strongholds: [],
-    };
-    // Wipe the placeholder keys so we can re-insert them in the canonical order
-    // *after* the metadata keys.
-    for (const k of Object.keys(prefixed) as (keyof ContentPack)[]) {
-      delete (prefixed as Record<string, unknown>)[k as string];
-    }
-
-    if (profile === 'debug') {
-      prefixed._debug = {
-        timestamp: options?.debugTimestamp ?? new Date().toISOString(),
-        schemaVersion: resolveSchemaVersion(),
-        sourceProjectId: project.id,
-        fidelityVerbose: true,
-      };
-    }
-    if (emitSchemaVersion) {
-      prefixed.schemaVersion = resolveSchemaVersion();
-    }
-
-    prefixed.entities = contentPack.entities;
-    prefixed.placements = contentPack.placements;
-    prefixed.zones = contentPack.zones;
-    prefixed.connections = contentPack.connections;
-    prefixed.districts = contentPack.districts;
-    prefixed.dialogues = contentPack.dialogues;
-    prefixed.items = contentPack.items;
-    prefixed.itemPlacements = contentPack.itemPlacements;
-    if (contentPack.playerTemplate) prefixed.playerTemplate = contentPack.playerTemplate;
-    prefixed.spawnPoints = contentPack.spawnPoints;
-    if (contentPack.buildCatalog) prefixed.buildCatalog = contentPack.buildCatalog;
-    prefixed.progressionTrees = contentPack.progressionTrees;
-    prefixed.encounterAnchors = contentPack.encounterAnchors;
-    prefixed.factionPresences = contentPack.factionPresences;
-    prefixed.pressureHotspots = contentPack.pressureHotspots;
-    prefixed.hazardDefinitions = contentPack.hazardDefinitions;
-    prefixed.lootTables = contentPack.lootTables;
-    prefixed.landmarks = contentPack.landmarks;
-    prefixed.strata = contentPack.strata;
-    prefixed.stratumLinks = contentPack.stratumLinks;
-    prefixed.transitions = contentPack.transitions;
-    prefixed.craftingStations = contentPack.craftingStations;
-    prefixed.marketNodes = contentPack.marketNodes;
-    prefixed.buildings = contentPack.buildings;
-    prefixed.hubs = contentPack.hubs;
-    prefixed.strongholds = contentPack.strongholds;
-
-    return {
-      success: true,
-      contentPack: prefixed,
-      // C1/P2: stamp the content hash. It can only be computed once the pack is
-      // FINAL, which is why it is attached here rather than inside
-      // convertManifest — that function sees only the project.
-      manifest: { ...manifest, contentHash: computeContentHash(prefixed) },
-      packMeta,
-      warnings,
-      fidelity: buildFidelityReport(fidelityEntries),
-      assets,
-      assetBindings,
-      assetPacks,
+  const finalPack = {} as ContentPack;
+  if (profile === 'debug') {
+    finalPack._debug = {
+      timestamp: options?.debugTimestamp ?? new Date().toISOString(),
+      schemaVersion: resolveSchemaVersion(),
+      sourceProjectId: project.id,
+      fidelityVerbose: true,
     };
   }
+  if (emitSchemaVersion) {
+    finalPack.schemaVersion = resolveSchemaVersion();
+  }
+  finalPack.entities = normalizedDomains.entities;
+  finalPack.placements = normalizedDomains.placements;
+  finalPack.zones = normalizedDomains.zones;
+  finalPack.connections = normalizedDomains.connections;
+  finalPack.districts = normalizedDomains.districts;
+  finalPack.dialogues = normalizedDomains.dialogues;
+  finalPack.items = normalizedDomains.items;
+  finalPack.itemPlacements = normalizedDomains.itemPlacements;
+  if (normalizedDomains.playerTemplate) finalPack.playerTemplate = normalizedDomains.playerTemplate;
+  finalPack.spawnPoints = normalizedDomains.spawnPoints;
+  if (normalizedDomains.buildCatalog) finalPack.buildCatalog = normalizedDomains.buildCatalog;
+  finalPack.progressionTrees = normalizedDomains.progressionTrees;
+  finalPack.encounterAnchors = normalizedDomains.encounterAnchors;
+  finalPack.factionPresences = normalizedDomains.factionPresences;
+  finalPack.pressureHotspots = normalizedDomains.pressureHotspots;
+  finalPack.hazardDefinitions = normalizedDomains.hazardDefinitions;
+  finalPack.lootTables = normalizedDomains.lootTables;
+  finalPack.landmarks = normalizedDomains.landmarks;
+  finalPack.strata = normalizedDomains.strata;
+  finalPack.stratumLinks = normalizedDomains.stratumLinks;
+  finalPack.transitions = normalizedDomains.transitions;
+  finalPack.craftingStations = normalizedDomains.craftingStations;
+  finalPack.marketNodes = normalizedDomains.marketNodes;
+  finalPack.buildings = normalizedDomains.buildings;
+  finalPack.hubs = normalizedDomains.hubs;
+  finalPack.strongholds = normalizedDomains.strongholds;
 
   return {
     success: true,
-    contentPack,
-    manifest: { ...manifest, contentHash: computeContentHash(contentPack) },
+    contentPack: finalPack,
+    // C1/P2: stamp the content hash. It can only be computed once the pack is
+    // FINAL, which is why it is attached here rather than inside
+    // convertManifest — that function sees only the project.
+    manifest: {
+      ...manifest,
+      modules: [...manifest.modules],
+      contentPacks: [...manifest.contentPacks],
+      contentHash: computeContentHash(finalPack),
+    },
     packMeta,
     warnings,
     fidelity: buildFidelityReport(fidelityEntries),
