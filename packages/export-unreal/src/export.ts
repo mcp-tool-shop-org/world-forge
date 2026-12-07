@@ -48,10 +48,14 @@ export interface UnrealPackMeta {
    */
   FormatVersion: string;
   /**
-   * UE-FT-007: optional integrity hash over the pack Meta. Present only when
-   * export was run with the `signing` option (`--sign` on the CLI). Importers
-   * do NOT auto-verify — callers use `verifyPackSignature(meta)` explicitly
-   * (see signing.ts).
+   * UE-FT-007: optional integrity hash over the pack `Meta` and (for on-disk
+   * signed packs via CLI `--sign` or `applyPackSigning(..., { packDir })`)
+   * every exported payload file under `Signature.files`. Importers do NOT
+   * auto-verify — Node callers verifying an on-disk pack should call
+   * `verifyPackSignature(meta, { packDir })` or `await verifyPackPayloadOnDisk(meta, packDir)`
+   * from `@world-forge/export-unreal/signing` (calling `verifyPackSignature(meta)`
+   * without `{ packDir }` verifies only in-memory `Meta` and the embedded
+   * `Signature.files` map without hashing payload files on disk).
    */
   Signature?: PackSignature;
 }

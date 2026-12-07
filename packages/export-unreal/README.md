@@ -38,30 +38,38 @@ if (!result.success) {
 npx world-forge-export-unreal project.json --out ./UnrealPack
 npx world-forge-export-unreal project.json --validate-only
 npx world-forge-export-unreal project.json --out ./UnrealPack --sign
+npx world-forge-export-unreal project.json --out ./UnrealPack --warnings-only --strict
 npx world-forge-export-unreal --summary ./UnrealPack
 npx world-forge-export-unreal --verify ./UnrealPack
 npx world-forge-export-unreal --diff ./prev ./new [--detailed]
+npx world-forge-export-unreal --version
 ```
 
 ### `--sign` (UE-FT-007)
 
-Attaches an optional integrity hash to `pack.json` under `Meta.Signature`:
+Attaches an optional SHA-256 integrity manifest to `pack.json` under `Meta.Signature`, covering both `Meta` (`signedFields`) and per-file SHA-256 digests (`Signature.files`) for every exported payload file on disk:
 
 ```json
 {
   "Signature": {
     "algorithm": "sha256",
     "value": "<64-char hex>",
-    "signedFields": ["Id", "Name", "Description", "Version", "...", "FormatVersion"]
+    "signedFields": ["Id", "Name", "Description", "Version", "...", "FormatVersion"],
+    "files": {
+      "actors/manifest.json": "<64-char sha256 hex>",
+      "connections.json": "<64-char sha256 hex>",
+      "world-partition.json": "<64-char sha256 hex>",
+      "zones/zone-entrance.json": "<64-char sha256 hex>"
+    }
   }
 }
 ```
 
-The signature is an integrity check, not a MAC — anyone with the pack can re-hash it. The UE5 loader or a CI step calls `verifyPackSignature(meta)` from `@world-forge/export-unreal/signing` (Node-only; the package root is browser-safe and does not load `node:crypto`) to detect tampering between export and import. CLI `--verify` exits non-zero on mismatch. Omit `--sign` for unsigned packs (default, backward compatible).
+The signature is an integrity check, not a MAC — anyone with the pack can re-hash it. To verify an on-disk pack in Node or CI, pass `{ packDir }` to `verifyPackSignature(meta, { packDir })` (or call `await verifyPackPayloadOnDisk(meta, packDir)`) from `@world-forge/export-unreal/signing` (Node-only; the package root is browser-safe and does not load `node:crypto`). Calling `verifyPackSignature(meta)` without `{ packDir }` checks only in-memory `Meta` and the embedded `Signature.files` map without hashing payload files on disk. CLI `--verify` verifies both `Meta` and all payload files on disk and exits non-zero on mismatch, missing files, unexpected unsigned payload files, or an unsigned pack. Omit `--sign` for unsigned packs (default, backward compatible).
 
 ### `--summary <pack-dir>` / `--verify <pack-dir>` / `--diff <prev> <new>` (UE-FT-005)
 
-Human-readable change review over exported packs. `--summary` prints counts + FormatVersion + signed-or-not (and valid/INVALID when a Signature is present). `--verify` re-hashes Meta and exits non-zero on mismatch or an unsigned pack. `--diff` compares two pack directories and reports added / removed / changed zones, districts, actors, parallax layers, transitions, and spawns, plus FormatVersion and Signature changes. Add `--detailed` to list the ids.
+Human-readable change review over exported packs. `--summary` prints counts + `FormatVersion` + signature status (running full-pack payload verification on disk when `Signature` is present, and exiting 0 even if `INVALID` so operators can inspect broken packs). `--verify` verifies `Meta` plus all signed payload files on disk (`zones/*.json`, `districts/*.json`, `actors/*.json`, `connections.json`, `world-partition.json`) and exits 1 on mismatch or an unsigned pack. `--diff` compares two pack directories and reports added / removed / changed zones, districts, actors, parallax layers, transitions, and spawns, plus `FormatVersion` and `Signature` changes (exiting 0 even when differences exist). Add `--detailed` to list the ids.
 
 ## Pack format versioning (UE-FT-008)
 
@@ -94,6 +102,8 @@ UnrealPack/
   world-partition.json            — grid cell hints (gridWidth/gridHeight → UE cells)
   fidelity.json                   — what was lossless / approximated / dropped
 ```
+
+Re-exporting into an existing `--out` directory automatically prunes stale `zones/*.json` and `districts/*.json` files from removed or renamed zones and districts before writing (and before `--sign` computes `Signature.files`).
 
 Each zone file carries transformed coordinates in Unreal units (centimetres, Z-up, Y-flipped) and 2.5D-specific fields (elevation, parallax layers, skyline ref, StratumId/ZBand, EntryGate, HazardRefs). `TilesetAssetId` is kept; the cell grid and walkable collision live in `actors/tiles.json` so a loader can reconstruct the gameplay plane. ParallaxLayers also live on each zone asset, so loaders can pick the zone files **or** `actors/parallax-manifest.json` — not both, or backdrops spawn twice.
 

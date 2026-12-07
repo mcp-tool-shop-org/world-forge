@@ -46,9 +46,13 @@ export interface SummaryError {
   hint?: string;
 }
 
+function stripUtf8Bom(raw: string): string {
+  return raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw;
+}
+
 async function readJson<T>(path: string): Promise<T> {
   const raw = await readFile(path, 'utf-8');
-  return JSON.parse(raw) as T;
+  return JSON.parse(stripUtf8Bom(raw)) as T;
 }
 
 async function listJsonFiles(dir: string): Promise<string[]> {

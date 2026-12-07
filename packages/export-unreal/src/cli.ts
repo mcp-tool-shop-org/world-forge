@@ -1,11 +1,17 @@
 #!/usr/bin/env node
 // cli.ts — world-forge-export-unreal CLI
 
-import { realpathSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { readFile, readdir, stat, unlink, writeFile, mkdir } from 'node:fs/promises';
-import { resolve, join } from 'node:path';
+import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { exportToUnreal, applyPackSigning, UNREAL_PACK_FORMAT_VERSION } from './export.js';
+import {
+  exportToUnreal,
+  applyPackSigning,
+  UNREAL_PACK_FORMAT_VERSION,
+  type UnrealExportResult,
+} from './export.js';
+import type { FidelityEntry, FidelitySummary } from './fidelity.js';
 import { summarizePack, formatSummary } from './summary.js';
 import { diffPacks, formatDiff } from './diff.js';
 import type { WorldProject } from '@world-forge/schema';
@@ -14,28 +20,38 @@ import type { WorldProject } from '@world-forge/schema';
 // "pack format" line stays in sync with the exporter. New Meta fields may land
 // in minor versions (e.g. UE-FT-007 signing, UE-FT-008 version migration) —
 // callers are told to rely on the format version, not a frozen field list.
-const USAGE = `Usage: world-forge-export-unreal <project.json> [options]
+export const USAGE = `Usage: world-forge-export-unreal <project.json> [options]
        world-forge-export-unreal --summary <pack-dir>
        world-forge-export-unreal --verify <pack-dir>
        world-forge-export-unreal --diff <prev-dir> <new-dir>  [--detailed]
 
 Export options:
-  --out <dir>        Output directory (default: ./UnrealPack).
-                     <dir> must be a path and must not start with '-'
-  --tile-size-cm N   Override world scale (default: 100 cm per tile)
-  --sign             Attach a sha256 integrity hash to Meta.Signature
-  --validate-only    Validate without writing files
-  --verbose          Show detailed export diagnostics
-  --warnings-only    With --verbose, hide lossless/info fidelity entries
-  --help             Show this help
+  --out <dir>          Output directory (default: ./UnrealPack).
+                       Also accepts --out=<dir>. <dir> must be a path and must not start with '-'
+  --tile-size-cm N     Override world scale (default: 100 cm per tile; also --tile-size-cm=N)
+  --sign               Attach a sha256 integrity hash (Meta + payload files) to Meta.Signature
+  --validate-only      Validate without writing files
+  --verbose            Show detailed export diagnostics
+  --warnings-only      Show non-lossless/warning fidelity entries (hides lossless/info)
+  --strict             Exit 1 when fidelity reports dropped entries or incomplete actors
+  -v, -V, --version    Print package and pack format versions and exit 0
+  -h, --help           Show this help
 
 Summary / diff options:
-  --summary <dir>    Print summary of the pack at <dir>.
-                     <dir> must be a path and must not start with '-'
-  --verify <dir>     Verify pack Signature; exit non-zero on mismatch or unsigned.
-                     <dir> must be a path and must not start with '-'
-  --diff <a> <b>     Compare packs at <a> (previous) and <b> (new)
-  --detailed         With --diff, list added/removed/changed ids
+  --summary <dir>      Print summary of the pack at <dir> (also --summary=<dir>).
+                       <dir> must be a path and must not start with '-'
+  --verify <dir>       Verify pack Signature (Meta + payload files on disk);
+                       exit non-zero on mismatch or unsigned (also --verify=<dir>).
+                       <dir> must be a path and must not start with '-'
+  --diff <a> <b>       Compare packs at <a> (previous) and <b> (new)
+  --detailed           With --diff, list added/removed/changed ids
+
+Exit codes:
+  0  success (export completed, --validate-only passed, --summary printed even when
+     Signature is INVALID, or --diff completed even when changes exist)
+  1  error (bad args, unreadable/invalid input, validation failure, write failure,
+     --strict triggered by dropped/incomplete content, or --verify on an unsigned
+     or tampered pack)
 
 Pack format version: ${UNREAL_PACK_FORMAT_VERSION}
   Additional Meta fields may be added in minor versions (e.g. integrity hash,
@@ -43,8 +59,8 @@ Pack format version: ${UNREAL_PACK_FORMAT_VERSION}
 
 Produces (under --out):
   pack.json                      — manifest (includes pack format version; Meta fields may grow in minor versions)
-  zones/<id>.json                — one Primary Data Asset JSON per zone
-  districts/<id>.json            — one per district
+  zones/<id>.json                — one Primary Data Asset JSON per zone (stale files pruned on re-export)
+  districts/<id>.json            — one per district (stale files pruned on re-export)
   actors/manifest.json           — entity placements grouped by zone, BP-class tag per role
   actors/parallax-manifest.json  — one parallax actor per ParallaxLayer across all zones
   actors/transitions.json        — placed transition entities (elevators, warps, lifts)
@@ -55,22 +71,317 @@ Produces (under --out):
   actors/spawns.json             — PlayerStart spawn locations (cm, Z-up)
   connections.json               — ZoneConnection → LevelStreamingHint
   world-partition.json           — grid cell hints (gridWidth/gridHeight → UE cells)
-  fidelity.json                  — what was lossless / approximated / dropped`;
+  fidelity.json                  — what was lossless / approximated / dropped
+
+See also: world-forge-export-godot (Godot 4), world-forge-export (AI RPG Engine).`;
+
+function getPackageVersion(): string {
+  try {
+    const pkgPath = resolve(dirname(fileURLToPath(import.meta.url)), '../package.json');
+    const parsed = JSON.parse(readFileSync(pkgPath, 'utf-8')) as { version?: unknown };
+    return typeof parsed.version === 'string' && parsed.version.length > 0 ? parsed.version : '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+}
+
+function stripUtf8Bom(raw: string): string {
+  return raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw;
+}
+
+async function fileExists(path: string): Promise<boolean> {
+  try {
+    const st = await stat(path);
+    return st.isFile();
+  } catch {
+    return false;
+  }
+}
+
+function detectExportedPackKind(parsed: unknown): string | null {
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const rec = parsed as Record<string, unknown>;
+  if ('zones' in rec && 'map' in rec) return null;
+  if (typeof rec.FormatVersion === 'string' && typeof rec.SourceProjectId === 'string') {
+    return 'Unreal pack.json';
+  }
+  if (
+    rec.Meta !== null &&
+    typeof rec.Meta === 'object' &&
+    !Array.isArray(rec.Meta) &&
+    typeof (rec.Meta as Record<string, unknown>).FormatVersion === 'string'
+  ) {
+    return 'Unreal content pack';
+  }
+  if (
+    rec.meta !== null &&
+    typeof rec.meta === 'object' &&
+    !Array.isArray(rec.meta) &&
+    typeof (rec.meta as Record<string, unknown>).formatVersion === 'string'
+  ) {
+    return 'Godot pack.json';
+  }
+  return null;
+}
+
+function formatFidelitySummaryLine(summary: FidelitySummary, indent = ''): string {
+  return `${indent}Fidelity: ${summary.losslessPercent}% lossless (${summary.total} entries, ${summary.dropped} dropped, ${summary.approximated} approximated); incomplete=${summary.incomplete}`;
+}
+
+function reportIncompletePackDiagnostics(result: UnrealExportResult): void {
+  // UE-B-003: surface dropped entities to stderr so users (and CI) see exactly
+  // which actors the pack is missing and why.
+  const droppedActors = result.contentPack.Actors.Dropped;
+  if (droppedActors.length > 0) {
+    console.error(
+      `Warning: pack is INCOMPLETE — ${droppedActors.length} entity placement(s) dropped:`,
+    );
+    for (const d of droppedActors) {
+      console.error(`  - Entity "${d.ActorId}" in missing zone "${d.ZoneId}": ${d.Reason}`);
+    }
+    console.error(
+      `Hint: fix the missing zones in the source project, or remove the stale entity placements. UE5 loader should check Actors.Incomplete on this pack.`,
+    );
+  }
+
+  // F-5aa31629: mirror Actors.Dropped for dropped/ghost-target transitions.
+  const droppedTransitions = result.fidelity.entries.filter(
+    (e) =>
+      e.domain === 'transitions' &&
+      (e.level === 'dropped' || e.level === 'approximated') &&
+      (e.severity === 'warning' || e.severity === 'error'),
+  );
+  if (droppedTransitions.length > 0) {
+    console.error(`Warning: ${droppedTransitions.length} transition(s) dropped:`);
+    for (const e of droppedTransitions) {
+      const id = e.entityId ?? e.fieldPath ?? '(unknown)';
+      console.error(`  - Transition "${id}": ${e.message}${e.reason ? ` (${e.reason})` : ''}`);
+    }
+    console.error(
+      `Hint: fix the missing zoneId/targetZoneId refs in the source project so the UE5 loader can place these lifts/warps.`,
+    );
+  }
+}
+
+function printFidelityEntries(entries: FidelityEntry[], verbose: boolean, warningsOnly: boolean): void {
+  if (!verbose && !warningsOnly) return;
+  // UE-B-008 / F-9a40d48a: `--warnings-only` filters to meaningful entries even without `--verbose`.
+  const filtered = warningsOnly
+    ? entries.filter((e) => e.level !== 'lossless' || e.severity !== 'info')
+    : entries;
+  const header = warningsOnly
+    ? `\n--- Fidelity entries (warnings only: ${filtered.length}/${entries.length}) ---`
+    : '\n--- Fidelity entries ---';
+  console.log(header);
+  for (const e of filtered) {
+    console.log(`  [${e.level}/${e.severity}] ${e.domain}: ${e.message}`);
+  }
+}
+
+function exitIfStrictFailed(result: UnrealExportResult, strict: boolean): void {
+  const s = result.fidelity.summary;
+  const incomplete = s.incomplete || result.contentPack.Actors.Incomplete;
+  if (strict && (incomplete || s.dropped > 0)) {
+    console.error(
+      `Error: --strict failed — fidelity reported ${s.dropped} dropped entr${s.dropped === 1 ? 'y' : 'ies'} (incomplete=${incomplete}).`,
+    );
+    console.error(
+      'Hint: inspect --warnings-only or fidelity.json to resolve dropped fields/references in the source project, or omit --strict.',
+    );
+    process.exit(1);
+  }
+}
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
 
-  if (args.includes('--help') || args.length === 0) {
+  if (args.length === 0) {
     console.log(USAGE);
     process.exit(0);
   }
 
-  // UE-FT-005: read-only subcommands (--summary, --diff) short-circuit before
-  // the export pipeline so they work without a project.json argument.
-  const summaryIdx = args.indexOf('--summary');
-  if (summaryIdx !== -1) {
-    const dir = requirePathArg('--summary', args[summaryIdx + 1], './UnrealPack');
-    const result = await summarizePack(resolve(dir));
+  let wantHelp = false;
+  let wantVersion = false;
+  let summaryDir: string | undefined;
+  let verifyDir: string | undefined;
+  let diffDirs: [string, string] | undefined;
+  let detailed = false;
+  let outDir: string | undefined;
+  let tileSizeRaw: string | undefined;
+  let sign = false;
+  let validateOnly = false;
+  let verbose = false;
+  let warningsOnly = false;
+  let strict = false;
+  const positionals: string[] = [];
+  const exportFlagsUsed: string[] = [];
+
+  const hasModeInArgs = args.some(
+    (a) =>
+      a === '--summary' ||
+      a.startsWith('--summary=') ||
+      a === '--verify' ||
+      a.startsWith('--verify=') ||
+      a === '--diff',
+  );
+
+  for (let i = 0; i < args.length; i++) {
+    const tok = args[i];
+    if (!tok.startsWith('-')) {
+      positionals.push(tok);
+      continue;
+    }
+
+    const eqIdx = tok.startsWith('--') ? tok.indexOf('=') : -1;
+    const flagName = eqIdx !== -1 ? tok.slice(0, eqIdx) : tok;
+    const inlineVal = eqIdx !== -1 ? tok.slice(eqIdx + 1) : undefined;
+
+    if (!KNOWN_FLAGS.has(flagName)) {
+      const suggestion = suggestFlag(flagName);
+      console.error(`Error: unknown option '${tok}'.` + (suggestion ? ` Did you mean ${suggestion}?` : ''));
+      if (args[0]?.startsWith('-') && !hasModeInArgs && suggestion && !STANDALONE_MODE_FLAGS.has(suggestion)) {
+        console.error('Hint: project.json must be the first argument; flags follow.');
+      } else if (!suggestion) {
+        console.error('Hint: run world-forge-export-unreal --help to see valid options.');
+      }
+      process.exit(1);
+    }
+
+    if (flagName === '--diff' && inlineVal !== undefined) {
+      console.error('Error: --diff requires two pack directory paths (e.g., --diff ./prev ./new)');
+      process.exit(1);
+    }
+
+    if (inlineVal !== undefined && !SINGLE_VALUE_FLAGS.has(flagName)) {
+      console.error(`Error: option '${flagName}' does not take a value (got '${tok}').`);
+      process.exit(1);
+    }
+
+    if (flagName === '--help' || flagName === '-h') {
+      wantHelp = true;
+    } else if (flagName === '--version' || flagName === '-v' || flagName === '-V') {
+      wantVersion = true;
+    } else if (flagName === '--summary') {
+      if (summaryDir !== undefined) {
+        console.error('Error: duplicate --summary option — pass --summary only once.');
+        process.exit(1);
+      }
+      const val = inlineVal !== undefined ? inlineVal : args[i + 1];
+      summaryDir = requirePathArg('--summary', val, './UnrealPack');
+      if (inlineVal === undefined) i += 1;
+    } else if (flagName === '--verify') {
+      if (verifyDir !== undefined) {
+        console.error('Error: duplicate --verify option — pass --verify only once.');
+        process.exit(1);
+      }
+      const val = inlineVal !== undefined ? inlineVal : args[i + 1];
+      verifyDir = requirePathArg('--verify', val, './UnrealPack');
+      if (inlineVal === undefined) i += 1;
+    } else if (flagName === '--diff') {
+      if (diffDirs !== undefined) {
+        console.error('Error: duplicate --diff option — pass --diff only once.');
+        process.exit(1);
+      }
+      const prev = args[i + 1];
+      const next = args[i + 2];
+      if (!prev || !next || prev.startsWith('-') || next.startsWith('-')) {
+        console.error('Error: --diff requires two pack directory paths (e.g., --diff ./prev ./new)');
+        process.exit(1);
+      }
+      diffDirs = [prev, next];
+      i += 2;
+    } else if (flagName === '--detailed') {
+      detailed = true;
+    } else if (flagName === '--out') {
+      if (outDir !== undefined) {
+        console.error('Error: duplicate --out option — pass --out only once.');
+        console.error('Hint: world-forge-export-unreal <project.json> [--out ./UnrealPack]');
+        process.exit(1);
+      }
+      const val = inlineVal !== undefined ? inlineVal : args[i + 1];
+      outDir = requirePathArg('--out', val, './UnrealPack');
+      exportFlagsUsed.push('--out');
+      if (inlineVal === undefined) i += 1;
+    } else if (flagName === '--tile-size-cm') {
+      if (tileSizeRaw !== undefined) {
+        console.error('Error: duplicate --tile-size-cm option — pass --tile-size-cm only once.');
+        console.error('Hint: world-forge-export-unreal <project.json> [--tile-size-cm 100]');
+        process.exit(1);
+      }
+      const val = inlineVal !== undefined ? inlineVal : args[i + 1];
+      if (!val) {
+        console.error('Error: --tile-size-cm requires a numeric value (e.g., --tile-size-cm 200)');
+        process.exit(1);
+      }
+      tileSizeRaw = val;
+      exportFlagsUsed.push('--tile-size-cm');
+      if (inlineVal === undefined) i += 1;
+    } else if (flagName === '--sign') {
+      sign = true;
+      exportFlagsUsed.push('--sign');
+    } else if (flagName === '--validate-only') {
+      validateOnly = true;
+      exportFlagsUsed.push('--validate-only');
+    } else if (flagName === '--verbose') {
+      verbose = true;
+      exportFlagsUsed.push('--verbose');
+    } else if (flagName === '--warnings-only') {
+      warningsOnly = true;
+      exportFlagsUsed.push('--warnings-only');
+    } else if (flagName === '--strict') {
+      strict = true;
+      exportFlagsUsed.push('--strict');
+    }
+  }
+
+  if (wantHelp) {
+    console.log(USAGE);
+    process.exit(0);
+  }
+
+  if (wantVersion) {
+    if (
+      summaryDir !== undefined ||
+      verifyDir !== undefined ||
+      diffDirs !== undefined ||
+      detailed ||
+      exportFlagsUsed.length > 0 ||
+      positionals.length > 0
+    ) {
+      console.error('Error: --version cannot be combined with other arguments.');
+      process.exit(1);
+    }
+    console.log(`world-forge-export-unreal v${getPackageVersion()} (pack format ${UNREAL_PACK_FORMAT_VERSION})`);
+    process.exit(0);
+  }
+
+  const activeModes = [
+    summaryDir !== undefined ? '--summary' : null,
+    verifyDir !== undefined ? '--verify' : null,
+    diffDirs !== undefined ? '--diff' : null,
+  ].filter((m): m is string => m !== null);
+
+  if (activeModes.length > 1) {
+    console.error(`Error: ${activeModes.join(' and ')} cannot be combined.`);
+    process.exit(1);
+  }
+
+  // UE-FT-005: read-only subcommands (--summary, --verify, --diff) run after full arg validation.
+  if (summaryDir !== undefined) {
+    if (detailed) {
+      console.error("Error: option '--detailed' cannot be used with --summary (only valid with --diff).");
+      process.exit(1);
+    }
+    if (exportFlagsUsed.length > 0) {
+      console.error(`Error: option '${exportFlagsUsed[0]}' cannot be used with --summary.`);
+      process.exit(1);
+    }
+    if (positionals.length > 0) {
+      console.error(`Error: unexpected argument '${positionals[0]}' with --summary.`);
+      console.error('Hint: world-forge-export-unreal --summary <pack-dir>');
+      process.exit(1);
+    }
+    const result = await summarizePack(resolve(summaryDir));
     if ('error' in result) {
       console.error(`Error: ${result.error}`);
       if (result.hint) console.error(`Hint: ${result.hint}`);
@@ -80,10 +391,21 @@ async function main(): Promise<void> {
     process.exit(0);
   }
 
-  const verifyIdx = args.indexOf('--verify');
-  if (verifyIdx !== -1) {
-    const dir = requirePathArg('--verify', args[verifyIdx + 1], './UnrealPack');
-    const result = await summarizePack(resolve(dir));
+  if (verifyDir !== undefined) {
+    if (detailed) {
+      console.error("Error: option '--detailed' cannot be used with --verify (only valid with --diff).");
+      process.exit(1);
+    }
+    if (exportFlagsUsed.length > 0) {
+      console.error(`Error: option '${exportFlagsUsed[0]}' cannot be used with --verify.`);
+      process.exit(1);
+    }
+    if (positionals.length > 0) {
+      console.error(`Error: unexpected argument '${positionals[0]}' with --verify.`);
+      console.error('Hint: world-forge-export-unreal --verify <pack-dir>');
+      process.exit(1);
+    }
+    const result = await summarizePack(resolve(verifyDir));
     if ('error' in result) {
       console.error(`Error: ${result.error}`);
       if (result.hint) console.error(`Hint: ${result.hint}`);
@@ -102,15 +424,17 @@ async function main(): Promise<void> {
     process.exit(0);
   }
 
-  const diffIdx = args.indexOf('--diff');
-  if (diffIdx !== -1) {
-    const prev = args[diffIdx + 1];
-    const next = args[diffIdx + 2];
-    if (!prev || !next || prev.startsWith('-') || next.startsWith('-')) {
-      console.error('Error: --diff requires two pack directory paths (e.g., --diff ./prev ./new)');
+  if (diffDirs !== undefined) {
+    if (exportFlagsUsed.length > 0) {
+      console.error(`Error: option '${exportFlagsUsed[0]}' cannot be used with --diff.`);
       process.exit(1);
     }
-    const detailed = args.includes('--detailed');
+    if (positionals.length > 0) {
+      console.error(`Error: unexpected argument '${positionals[0]}' with --diff.`);
+      console.error('Hint: world-forge-export-unreal --diff <prev-dir> <new-dir> [--detailed]');
+      process.exit(1);
+    }
+    const [prev, next] = diffDirs;
     const result = await diffPacks(resolve(prev), resolve(next));
     if ('error' in result) {
       console.error(`Error: ${result.error}`);
@@ -121,47 +445,93 @@ async function main(): Promise<void> {
     process.exit(0);
   }
 
-  // F-c0271959: leftover/typo'd flags used to be ignored (or become the
-  // project path). Closed set + Levenshtein suggestion; flags-first is a
-  // usage error, not a missing file named "--out".
-  rejectUnknownOrLeadingFlags(args);
-
-  const projectPath = args[0];
-  const validateOnly = args.includes('--validate-only');
-  const verbose = args.includes('--verbose');
-  const warningsOnly = args.includes('--warnings-only');
-  const sign = args.includes('--sign');
-
-  const outIdx = args.indexOf('--out');
-  const outDir = outIdx !== -1 ? requirePathArg('--out', args[outIdx + 1], './UnrealPack') : './UnrealPack';
-
-  const tileIdx = args.indexOf('--tile-size-cm');
-  if (tileIdx !== -1 && !args[tileIdx + 1]) {
-    console.error('Error: --tile-size-cm requires a numeric value (e.g., --tile-size-cm 200)');
+  if (detailed) {
+    console.error('Error: --detailed is only valid with --diff.');
+    console.error('Hint: world-forge-export-unreal --diff <prev-dir> <new-dir> --detailed');
     process.exit(1);
   }
-  const tileSizeCm = tileIdx !== -1 ? Number(args[tileIdx + 1]) : undefined;
+
+  if (args[0]?.startsWith('-')) {
+    console.error(`Error: expected a project.json path as the first argument (got '${args[0]}').`);
+    console.error('Hint: project.json must be the first argument; flags follow.');
+    process.exit(1);
+  }
+
+  if (positionals.length > 1) {
+    console.error(`Error: unexpected argument '${positionals[1]}'.`);
+    console.error(
+      `Hint: pass --out <dir> to set the output directory (e.g., world-forge-export-unreal ${positionals[0]} --out ${positionals[1]}).`,
+    );
+    process.exit(1);
+  }
+
+  const projectPath = positionals[0];
+  const finalOutDir = outDir ?? './UnrealPack';
+
+  const tileSizeCm = tileSizeRaw !== undefined ? Number(tileSizeRaw) : undefined;
   if (tileSizeCm !== undefined && (!Number.isFinite(tileSizeCm) || tileSizeCm <= 0)) {
-    console.error(`Error: --tile-size-cm must be a positive finite number (got "${args[tileIdx + 1]}")`);
+    console.error(`Error: --tile-size-cm must be a positive finite number (got "${tileSizeRaw}")`);
+    process.exit(1);
+  }
+
+  const projectAbs = resolve(projectPath);
+  let projectStat;
+  try {
+    projectStat = await stat(projectAbs);
+  } catch (err) {
+    console.error(`Error: cannot read "${projectPath}": ${(err as Error).message}`);
+    console.error(
+      'Hint: pass a readable WorldProject JSON file as the first argument (e.g., world-forge-export-unreal ./my-world.json --out ./UnrealPack).',
+    );
+    process.exit(1);
+  }
+
+  if (projectStat.isDirectory()) {
+    const hasPackJson = await fileExists(join(projectAbs, 'pack.json'));
+    if (hasPackJson) {
+      console.error(`Error: "${projectPath}" is an exported Unreal pack directory, not a WorldProject JSON file.`);
+      console.error(
+        `Hint: Did you mean --summary "${projectPath}" or --verify "${projectPath}"? To export, pass an authored WorldProject .json file.`,
+      );
+    } else {
+      console.error(`Error: "${projectPath}" is a directory, not a WorldProject JSON file.`);
+      console.error(
+        `Hint: pass an authored WorldProject .json file path (e.g., ${join(projectPath, 'project.json')}), or use --summary <dir> / --verify <dir> on an exported pack directory.`,
+      );
+    }
     process.exit(1);
   }
 
   let raw: string;
   try {
-    raw = await readFile(resolve(projectPath), 'utf-8');
+    raw = stripUtf8Bom(await readFile(projectAbs, 'utf-8'));
   } catch (err) {
     console.error(`Error: cannot read "${projectPath}": ${(err as Error).message}`);
+    console.error('Hint: pass a readable WorldProject JSON file as the first argument.');
     process.exit(1);
   }
 
-  let project: WorldProject;
+  let parsedJson: unknown;
   try {
-    project = JSON.parse(raw) as WorldProject;
+    parsedJson = JSON.parse(raw);
   } catch (err) {
     console.error(`Error: "${projectPath}" is not valid JSON: ${(err as Error).message}`);
+    console.error(
+      'Hint: check for syntax errors (trailing commas, unquoted keys, or truncated text) in the WorldProject JSON file.',
+    );
     process.exit(1);
   }
 
+  const exportedPackKind = detectExportedPackKind(parsedJson);
+  if (exportedPackKind) {
+    console.error(`Error: "${projectPath}" looks like an exported ${exportedPackKind}, not an authored WorldProject JSON file.`);
+    console.error(
+      `Hint: <project.json> expects an authored WorldProject document. To inspect an exported Unreal pack directory, use --summary "${dirname(projectPath)}" or --verify "${dirname(projectPath)}".`,
+    );
+    process.exit(1);
+  }
+
+  const project = parsedJson as WorldProject;
   const exportOptions: { tileSizeCm?: number } = {};
   if (tileSizeCm !== undefined) exportOptions.tileSizeCm = tileSizeCm;
   const result = exportToUnreal(
@@ -174,16 +544,23 @@ async function main(): Promise<void> {
     for (const e of result.errors) {
       console.error(`  [${e.path}] ${e.message}`);
     }
+    console.error(
+      'Hint: fix the listed validation errors in the source WorldProject JSON, then re-run. Use --validate-only to check without writing files.',
+    );
     process.exit(1);
   }
 
   if (validateOnly) {
     console.log('Validation passed.');
     for (const w of result.warnings) console.log(`  - ${w}`);
+    console.log(formatFidelitySummaryLine(result.fidelity.summary));
+    reportIncompletePackDiagnostics(result);
+    printFidelityEntries(result.fidelity.entries, verbose, warningsOnly);
+    exitIfStrictFailed(result, strict);
     process.exit(0);
   }
 
-  const resolvedOut = resolve(outDir);
+  const resolvedOut = resolve(finalOutDir);
   try {
     const existing = await stat(resolvedOut);
     if (!existing.isDirectory()) {
@@ -342,66 +719,14 @@ async function main(): Promise<void> {
   console.log(
     `  WorldPartition cells: ${result.contentPack.WorldPartition.CellsX} × ${result.contentPack.WorldPartition.CellsY} @ ${result.contentPack.WorldPartition.CellSizeCm} cm`,
   );
-  console.log(
-    `  Fidelity: ${result.fidelity.summary.losslessPercent}% lossless (${result.fidelity.summary.total} entries, ${result.fidelity.summary.dropped} dropped, ${result.fidelity.summary.approximated} approximated)`,
-  );
+  console.log(formatFidelitySummaryLine(result.fidelity.summary, '  '));
 
-  // UE-B-003: surface dropped entities to stderr so users (and CI) see exactly
-  // which actors the pack is missing and why. The manifest/fidelity already
-  // flag this, but stderr is where a user actually looks when something is
-  // off. Also emit as a non-zero-worthy warning — we exit 0 (pack is usable
-  // with gaps), but the Incomplete signal propagates through manifest + stderr.
-  const droppedActors = result.contentPack.Actors.Dropped;
-  if (droppedActors.length > 0) {
-    console.error(
-      `Warning: pack is INCOMPLETE — ${droppedActors.length} entity placement(s) dropped:`,
-    );
-    for (const d of droppedActors) {
-      console.error(`  - Entity "${d.ActorId}" in missing zone "${d.ZoneId}": ${d.Reason}`);
-    }
-    console.error(
-      `Hint: fix the missing zones in the source project, or remove the stale entity placements. UE5 loader should check Actors.Incomplete on this pack.`,
-    );
-  }
-
-  // F-5aa31629: convertTransitions already records Dropped fidelity for
-  // ghost zoneId/targetZoneId, but the operator surface never read it.
-  // Mirror the Actors.Dropped block so a lift that didn't ship is named
-  // on stderr without --verbose.
-  const droppedTransitions = result.fidelity.entries.filter(
-    (e) =>
-      e.domain === 'transitions' &&
-      (e.level === 'dropped' || e.level === 'approximated') &&
-      (e.severity === 'warning' || e.severity === 'error'),
-  );
-  if (droppedTransitions.length > 0) {
-    console.error(`Warning: ${droppedTransitions.length} transition(s) dropped:`);
-    for (const e of droppedTransitions) {
-      const id = e.entityId ?? e.fieldPath ?? '(unknown)';
-      console.error(`  - Transition "${id}": ${e.message}${e.reason ? ` (${e.reason})` : ''}`);
-    }
-    console.error(
-      `Hint: fix the missing zoneId/targetZoneId refs in the source project so the UE5 loader can place these lifts/warps.`,
-    );
-  }
+  reportIncompletePackDiagnostics(result);
 
   for (const w of result.warnings) console.log(`  - ${w}`);
 
-  if (verbose) {
-    // UE-B-008: `--warnings-only` filters to meaningful entries. Default stays
-    // the current wall-of-text so existing dashboards that parse stdout keep
-    // working (back-compat).
-    const entries = warningsOnly
-      ? result.fidelity.entries.filter((e) => e.level !== 'lossless' || e.severity !== 'info')
-      : result.fidelity.entries;
-    const header = warningsOnly
-      ? `\n--- Fidelity entries (warnings only: ${entries.length}/${result.fidelity.entries.length}) ---`
-      : '\n--- Fidelity entries ---';
-    console.log(header);
-    for (const e of entries) {
-      console.log(`  [${e.level}/${e.severity}] ${e.domain}: ${e.message}`);
-    }
-  }
+  printFidelityEntries(result.fidelity.entries, verbose, warningsOnly);
+  exitIfStrictFailed(result, strict);
 }
 
 async function pruneUnreferencedJsonFiles(dir: string, keepFileNames: Set<string>): Promise<void> {
@@ -457,8 +782,9 @@ function requirePathArg(flag: string, value: string | undefined, example: string
   return value;
 }
 
-const KNOWN_FLAGS = [
+const LONG_FLAGS = [
   '--help',
+  '--version',
   '--summary',
   '--verify',
   '--diff',
@@ -469,9 +795,21 @@ const KNOWN_FLAGS = [
   '--validate-only',
   '--verbose',
   '--warnings-only',
+  '--strict',
 ] as const;
 
-const VALUE_FLAGS = new Set(['--out', '--tile-size-cm']);
+const KNOWN_FLAGS = new Set<string>([...LONG_FLAGS, '-h', '-v', '-V']);
+const STANDALONE_MODE_FLAGS = new Set<string>([
+  '--help',
+  '-h',
+  '--version',
+  '-v',
+  '-V',
+  '--summary',
+  '--verify',
+  '--diff',
+]);
+const SINGLE_VALUE_FLAGS = new Set<string>(['--out', '--tile-size-cm', '--summary', '--verify']);
 
 function levenshtein(a: string, b: string): number {
   const m = a.length;
@@ -494,38 +832,22 @@ function levenshtein(a: string, b: string): number {
   return dp[m][n];
 }
 
-function suggestFlag(unknown: string): string {
-  let best: (typeof KNOWN_FLAGS)[number] = KNOWN_FLAGS[0];
+function suggestFlag(unknown: string): string | undefined {
+  const uStem = unknown.replace(/^-+/, '');
+  if (uStem.length < 2) return undefined;
+  let best: string | undefined;
   let bestD = Infinity;
-  for (const flag of KNOWN_FLAGS) {
-    const d = levenshtein(unknown, flag);
-    if (d < bestD) {
+  for (const flag of LONG_FLAGS) {
+    const fStem = flag.replace(/^-+/, '');
+    const maxAllowed = Math.min(3, Math.floor(Math.min(uStem.length, fStem.length) / 2));
+    if (maxAllowed < 1) continue;
+    const d = levenshtein(uStem, fStem);
+    if (d <= maxAllowed && d < bestD) {
       bestD = d;
       best = flag;
     }
   }
   return best;
-}
-
-function rejectUnknownOrLeadingFlags(args: string[]): void {
-  const known = new Set<string>(KNOWN_FLAGS);
-  for (let i = 0; i < args.length; i++) {
-    const tok = args[i];
-    if (!tok.startsWith('-')) continue;
-    if (!known.has(tok)) {
-      console.error(`Error: unknown option '${tok}'. Did you mean ${suggestFlag(tok)}?`);
-      if (args[0]?.startsWith('-')) {
-        console.error('Hint: project.json must be the first argument; flags follow.');
-      }
-      process.exit(1);
-    }
-    if (VALUE_FLAGS.has(tok)) i += 1;
-  }
-  if (args[0]?.startsWith('-')) {
-    console.error(`Error: expected a project.json path as the first argument (got '${args[0]}').`);
-    console.error('Hint: project.json must be the first argument; flags follow.');
-    process.exit(1);
-  }
 }
 
 function invokedAsCli(): boolean {

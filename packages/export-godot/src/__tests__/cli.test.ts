@@ -247,4 +247,123 @@ describe('CLI: world-forge-export-godot', () => {
         expect(out.code).toBe(0);
         expect(out.stdout).toContain('Usage: world-forge-export-godot');
     });
+
+    it('F-1b7897a7 & F-69d16cae: supports -h, --version/-v/-V, --out=<dir>, bounded suggestFlag(), and suppresses misleading first-arg hints', async () => {
+        const capH = capture();
+        expect(await runGodotCli(['-h'], capH.io)).toBe(0);
+        const helpText = capH.stdout.join('\n');
+        expect(helpText).toContain('Usage: world-forge-export-godot');
+        expect(helpText).toContain('scripts/world_runtime.gd');
+        expect(helpText).toContain('WorldRuntime');
+        expect(helpText).toContain('--warnings-only');
+        expect(helpText).toContain('--strict');
+        expect(helpText).toContain('--version');
+
+        for (const flag of ['--version', '-v', '-V']) {
+            const capV = capture();
+            expect(await runGodotCli([flag], capV.io)).toBe(0);
+            expect(capV.stdout.join('\n')).toMatch(/world-forge-export-godot v\d+\.\d+\.\d+/);
+            expect(capV.stdout.join('\n')).toContain(GODOT_PACK_FORMAT_VERSION);
+        }
+
+        const eqOutDir = join(tmpDir, 'inline-eq-out');
+        const capEq = capture();
+        expect(await runGodotCli([validJsonPath, `--out=${eqOutDir}`, '--validate-only'], capEq.io)).toBe(0);
+
+        for (const distant of ['-x', '--bogus']) {
+            const capBad = capture();
+            expect(await runGodotCli([distant], capBad.io)).toBe(1);
+            const err = capBad.stderr.join('\n');
+            expect(err).toContain(`unknown option '${distant}'`);
+            expect(err).not.toContain('Did you mean');
+            expect(err).not.toContain('project.json must be the first argument');
+        }
+
+        const capHelpTypo = capture();
+        expect(await runGodotCli(['--hlp'], capHelpTypo.io)).toBe(1);
+        expect(capHelpTypo.stderr.join('\n')).toContain('Did you mean --help?');
+        expect(capHelpTypo.stderr.join('\n')).not.toContain('project.json must be the first argument');
+
+        const capExportTypo = capture();
+        expect(await runGodotCli(['--verbos', validJsonPath], capExportTypo.io)).toBe(1);
+        expect(capExportTypo.stderr.join('\n')).toContain('Did you mean --verbose?');
+        expect(capExportTypo.stderr.join('\n')).toContain('project.json must be the first argument');
+    });
+
+    it('F-3f844d8f: strips UTF-8 BOM, preserves SyntaxError details, and detects directory or exported pack.json inputs', async () => {
+        const bomPath = join(tmpDir, 'bom-valid.json');
+        await writeFile(bomPath, '\uFEFF' + JSON.stringify(minimalProject, null, 2), 'utf-8');
+        const capBom = capture();
+        expect(await runGodotCli([bomPath, '--validate-only'], capBom.io)).toBe(0);
+        expect(capBom.stdout.join('\n')).toContain('Validation passed.');
+
+        const capSyntax = capture();
+        expect(await runGodotCli([badJsonPath], capSyntax.io)).toBe(1);
+        const syntaxErr = capSyntax.stderr.join('\n');
+        expect(syntaxErr).toContain('is not valid JSON:');
+        expect(syntaxErr).toMatch(/Unexpected token|JSON|position/i);
+        expect(syntaxErr).toContain('Hint:');
+
+        const exportedDir = join(tmpDir, 'exported-dir-input');
+        await runGodotCli([validJsonPath, '--out', exportedDir], capture().io);
+
+        const capDir = capture();
+        expect(await runGodotCli([exportedDir], capDir.io)).toBe(1);
+        const dirErr = capDir.stderr.join('\n');
+        expect(dirErr).toContain('directory');
+        expect(dirErr).not.toContain('EISDIR');
+        expect(dirErr).toContain('Hint:');
+
+        const capPack = capture();
+        expect(await runGodotCli([join(exportedDir, 'pack.json')], capPack.io)).toBe(1);
+        const packErr = capPack.stderr.join('\n');
+        expect(packErr).toContain('exported Godot pack.json');
+        expect(packErr).toContain('Hint:');
+    });
+
+    it('F-b5c693a7: reports dropped/approximated counts, supports standalone --warnings-only, and enforces --strict', async () => {
+        const capVal = capture();
+        expect(await runGodotCli([validJsonPath, '--validate-only', '--warnings-only'], capVal.io)).toBe(0);
+        const valOut = capVal.stdout.join('\n');
+        expect(valOut).toMatch(/Fidelity:.*entries, \d+ dropped, \d+ approximated\); incomplete=/);
+        expect(valOut).toContain('Fidelity entries (warnings only:');
+        expect(valOut).not.toContain('[lossless/info]');
+
+        // Project with dropped field (ambientLayers is dropped in Godot) fails under --strict
+        const projectWithDropped = {
+            ...minimalProject,
+            ambientLayers: [{ id: 'amb-1', name: 'Rain', type: 'rain', intensity: 0.5, zoneIds: ['zone-entrance'] }],
+        };
+        const droppedPath = join(tmpDir, 'with-dropped.json');
+        await writeFile(droppedPath, JSON.stringify(projectWithDropped, null, 2));
+
+        const capStrictFail = capture();
+        expect(await runGodotCli([droppedPath, '--validate-only', '--strict'], capStrictFail.io)).toBe(1);
+        expect(capStrictFail.stderr.join('\n')).toContain('--strict failed');
+
+        // Clean project with 0 dropped entries passes under --strict
+        const cleanLossless = {
+            ...minimalProject,
+            genre: '',
+            tones: [],
+            difficulty: '',
+            narratorTone: '',
+            zones: minimalProject.zones.map((z) => ({ ...z, interactables: [], hazards: [] })),
+            landmarks: [],
+            factionPresences: [],
+            pressureHotspots: [],
+            playerTemplate: undefined,
+            progressionTrees: [],
+            encounterAnchors: [],
+            ambientLayers: [],
+        };
+        const cleanPath = join(tmpDir, 'clean-strict.json');
+        await writeFile(cleanPath, JSON.stringify(cleanLossless, null, 2));
+        const capStrictOk = capture();
+        const strictCode = await runGodotCli([cleanPath, '--validate-only', '--strict', '--warnings-only'], capStrictOk.io);
+        if (strictCode !== 0) {
+            throw new Error(`Expected clean Godot project to pass --strict:\n${capStrictOk.stdout.join('\n')}\n${capStrictOk.stderr.join('\n')}`);
+        }
+        expect(strictCode).toBe(0);
+    });
 });
