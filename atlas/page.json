@@ -92,115 +92,91 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 10,
+      "added": 6,
       "assigned": 0,
-      "changed": 127,
+      "changed": 59,
       "moved": 0,
-      "parts": 12,
+      "parts": 11,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
         "kind": "door",
-        "sentence": "CI now also runs dogfood/__tests__/chapel-threshold-gap-gate.test.ts, dogfood/__tests__/chapel-threshold-unreal-25d-gate.test.ts, dogfood/__tests__/dogfood-runner-exit-codes.test.ts and 12 more.",
+        "sentence": "CI now also runs packages/export-ai-rpg/src/__tests__/wave12-stage-c-amends.test.ts and packages/schema/src/__tests__/wave12-stage-c-humanization.test.ts.",
         "subjects": [
           ".github/workflows/ci.yml",
-          "dogfood/__tests__/chapel-threshold-gap-gate.test.ts",
-          "dogfood/__tests__/chapel-threshold-unreal-25d-gate.test.ts",
-          "dogfood/__tests__/dogfood-runner-exit-codes.test.ts",
-          "dogfood/__tests__/export-stage-fixture-presentation.test.ts",
-          "dogfood/__tests__/godot-smoke-verdict.test.ts",
-          "dogfood/__tests__/multi-target-export-proof-exit-code.test.ts",
-          "dogfood/__tests__/playwright-reporter.test.ts",
-          "dogfood/__tests__/salt-road-presentation.test.ts",
-          "dogfood/__tests__/salt-road-proof.test.ts",
-          "dogfood/__tests__/sandbox-scale.test.ts",
-          "dogfood/__tests__/sync-version.test.ts",
-          "dogfood/__tests__/unreal-smoke-transitions.test.ts",
-          "dogfood/__tests__/vitest-include-floor.test.ts",
-          "packages/export-ai-rpg/src/__tests__/wave9-stage-b-amends.test.ts",
-          "packages/schema/src/__tests__/wave9-stage-b-robustness.test.ts"
+          "packages/export-ai-rpg/src/__tests__/wave12-stage-c-amends.test.ts",
+          "packages/schema/src/__tests__/wave12-stage-c-humanization.test.ts"
         ]
       },
       {
         "kind": "door",
-        "sentence": "Release now also runs dogfood/__tests__/chapel-threshold-gap-gate.test.ts, dogfood/__tests__/chapel-threshold-unreal-25d-gate.test.ts, dogfood/__tests__/dogfood-runner-exit-codes.test.ts and 12 more.",
+        "sentence": "Release now also runs packages/export-ai-rpg/src/__tests__/wave12-stage-c-amends.test.ts and packages/schema/src/__tests__/wave12-stage-c-humanization.test.ts.",
         "subjects": [
           ".github/workflows/release.yml",
-          "dogfood/__tests__/chapel-threshold-gap-gate.test.ts",
-          "dogfood/__tests__/chapel-threshold-unreal-25d-gate.test.ts",
-          "dogfood/__tests__/dogfood-runner-exit-codes.test.ts",
-          "dogfood/__tests__/export-stage-fixture-presentation.test.ts",
-          "dogfood/__tests__/godot-smoke-verdict.test.ts",
-          "dogfood/__tests__/multi-target-export-proof-exit-code.test.ts",
-          "dogfood/__tests__/playwright-reporter.test.ts",
-          "dogfood/__tests__/salt-road-presentation.test.ts",
-          "dogfood/__tests__/salt-road-proof.test.ts",
-          "dogfood/__tests__/sandbox-scale.test.ts",
-          "dogfood/__tests__/sync-version.test.ts",
-          "dogfood/__tests__/unreal-smoke-transitions.test.ts",
-          "dogfood/__tests__/vitest-include-floor.test.ts",
-          "packages/export-ai-rpg/src/__tests__/wave9-stage-b-amends.test.ts",
-          "packages/schema/src/__tests__/wave9-stage-b-robustness.test.ts"
+          "packages/export-ai-rpg/src/__tests__/wave12-stage-c-amends.test.ts",
+          "packages/schema/src/__tests__/wave12-stage-c-humanization.test.ts"
         ]
       },
       {
         "kind": "landing",
-        "sentence": "dogfood/output/unreal/actors/hazards.json is now written by dogfood/chapel-threshold-unreal.ts.",
+        "sentence": "packages/export-ai-rpg/README.md is now read by packages/export-ai-rpg/src/__tests__/wave12-stage-c-amends.test.ts.",
         "subjects": [
-          "dogfood/output/unreal/actors/hazards.json",
-          "dogfood/chapel-threshold-unreal.ts"
+          "packages/export-ai-rpg/README.md",
+          "packages/export-ai-rpg/src/__tests__/wave12-stage-c-amends.test.ts"
         ]
       },
       {
         "kind": "landing",
-        "sentence": "dogfood/output/unreal/actors/props.json is now written by dogfood/chapel-threshold-unreal.ts.",
+        "sentence": "packages/export-ai-rpg/package.json is now also read by packages/export-ai-rpg/src/__tests__/wave12-stage-c-amends.test.ts and packages/export-ai-rpg/src/cli.ts.",
         "subjects": [
-          "dogfood/output/unreal/actors/props.json",
-          "dogfood/chapel-threshold-unreal.ts"
+          "packages/export-ai-rpg/package.json",
+          "packages/export-ai-rpg/src/__tests__/wave12-stage-c-amends.test.ts",
+          "packages/export-ai-rpg/src/cli.ts"
         ]
       },
       {
         "kind": "landing",
-        "sentence": "dogfood/output/unreal/actors/spawns.json is now written by dogfood/chapel-threshold-unreal.ts.",
+        "sentence": "packages/export-godot/package.json is now also read by packages/export-godot/src/cli.ts.",
         "subjects": [
-          "dogfood/output/unreal/actors/spawns.json",
-          "dogfood/chapel-threshold-unreal.ts"
+          "packages/export-godot/package.json",
+          "packages/export-godot/src/cli.ts"
         ]
       },
       {
         "kind": "landing",
-        "sentence": "And 12 more new writers and readers of places.",
+        "sentence": "And 5 more new writers and readers of places.",
         "subjects": []
       },
       {
-        "kind": "sequence",
-        "sentence": "scripts/check-pack.mjs now starts at `runCli`; it started at `packListing`.",
-        "subjects": [
-          "scripts/check-pack.mjs"
-        ]
-      },
-      {
-        "kind": "sequence",
-        "sentence": "scripts/sync-version.mjs now starts at `isExecutedDirectly`; it started at `measureTestCount`.",
-        "subjects": [
-          "scripts/sync-version.mjs"
-        ]
-      },
-      {
         "kind": "counts",
-        "sentence": "10 files added and 127 changed content, across 12 parts.",
+        "sentence": "6 files added and 59 changed content, across 11 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "0dacc98fc05a4c74f533dd83b1ee334110d14181",
-      "generatedAt": "2026-12-07T13:39:47.280Z"
+      "commit": "b3d8c65fa1cd0669b6b550cde8e8100246e5d36e",
+      "generatedAt": "2026-12-07T14:38:39.800Z"
     },
     "unchanged": false
   },
   "changesTogether": [
+    {
+      "a": "packages/editor/src/panels/ImportModal.tsx",
+      "b": "packages/editor/src/panels/import-modal-helpers.ts",
+      "either": 6,
+      "partLabels": [
+        "editor",
+        "editor"
+      ],
+      "parts": [
+        "editor",
+        "editor"
+      ],
+      "relation": "inside",
+      "shared": 5
+    },
     {
       "a": "packages/schema/src/index.ts",
       "b": "packages/schema/src/project.ts",
@@ -215,21 +191,6 @@
       ],
       "relation": "inside",
       "shared": 6
-    },
-    {
-      "a": "packages/editor/src/panels/ImportKitModal.tsx",
-      "b": "packages/editor/src/panels/SearchOverlay.tsx",
-      "either": 7,
-      "partLabels": [
-        "editor",
-        "editor"
-      ],
-      "parts": [
-        "editor",
-        "editor"
-      ],
-      "relation": "inside",
-      "shared": 5
     },
     {
       "a": "packages/export-godot/src/export.ts",
@@ -262,30 +223,30 @@
       "shared": 4
     },
     {
-      "a": "dogfood/godot-smoke/smoke_load_world.gd",
-      "b": "dogfood/worlds/multi-target-proof.ts",
-      "either": 11,
+      "a": "packages/export-godot/src/cli.ts",
+      "b": "packages/export-godot/src/convert-props.ts",
+      "either": 6,
       "partLabels": [
-        "dogfood",
-        "dogfood"
+        "export-godot",
+        "export-godot"
       ],
       "parts": [
-        "dogfood",
-        "dogfood"
+        "export-godot",
+        "export-godot"
       ],
       "relation": "inside",
-      "shared": 7
+      "shared": 4
     }
   ],
   "changesTogetherNote": [
     "6 files changed together with their own tests, as expected.",
     "Confidence is low: fewer than 25 source files reach 10 revisions in the window.",
-    "Window: 180 days; a pair counts from 3 shared commits, since 12 source files reach 10 revisions; the floor rises to 10 when 25 do."
+    "Window: 180 days; a pair counts from 3 shared commits, since 14 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 6,
-  "commit": "b3d8c65fa1cd0669b6b550cde8e8100246e5d36e",
+  "commit": "735d8e458e32323716dee3d639c60231814a2f5e",
   "defaultBranch": "main",
-  "derived": "15 parts, mostly TypeScript (551 files), Astro (4), JavaScript (4), CSS (3), GDScript (1) and HTML (1). Work enters through 11 doors; the busiest is CI, which reaches 11 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-export, world-forge-export-godot and world-forge-export-unreal. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/renderer-2d and @world-forge/schema.",
+  "derived": "15 parts, mostly TypeScript (555 files), Astro (4), JavaScript (4), CSS (3), GDScript (1) and HTML (1). Work enters through 11 doors; the busiest is CI, which reaches 11 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-export, world-forge-export-godot and world-forge-export-unreal. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
     {
       "checks": [
@@ -308,7 +269,7 @@
         "packages/schema/src/"
       ],
       "checksCount": 17,
-      "checksMore": 529,
+      "checksMore": 533,
       "file": ".github/workflows/ci.yml",
       "id": ".github/workflows/ci.yml",
       "landings": [
@@ -333,12 +294,12 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 276
+          "files": 278
         },
         {
           "boundary": "export-ai-rpg",
           "depth": 0,
-          "files": 66
+          "files": 67
         },
         {
           "boundary": "export-godot",
@@ -358,7 +319,7 @@
         {
           "boundary": "schema",
           "depth": 0,
-          "files": 56
+          "files": 57
         },
         {
           "boundary": "scripts",
@@ -424,6 +385,7 @@
         "packages/export-ai-rpg/src/__tests__/swarm-wave32-amends.test.ts",
         "packages/export-ai-rpg/src/__tests__/swarm-wave4-amends.test.ts",
         "packages/export-ai-rpg/src/__tests__/swarm-wave9-amends.test.ts",
+        "packages/export-ai-rpg/src/__tests__/wave12-stage-c-amends.test.ts",
         "packages/export-ai-rpg/src/__tests__/wave4-stage-a-amends.test.ts",
         "packages/export-ai-rpg/src/__tests__/wave9-stage-b-amends.test.ts",
         "packages/export-godot/src/__tests__/",
@@ -451,6 +413,7 @@
         "packages/schema/src/__tests__/validate.test.ts",
         "packages/schema/src/__tests__/version.test.ts",
         "packages/schema/src/__tests__/wave1-schema.test.ts",
+        "packages/schema/src/__tests__/wave12-stage-c-humanization.test.ts",
         "packages/schema/src/__tests__/wave18-schema-humanization.test.ts",
         "packages/schema/src/__tests__/wave9-schema-amends.test.ts",
         "packages/schema/src/__tests__/wave9-stage-b-robustness.test.ts",
@@ -459,8 +422,8 @@
         "site/astro.config.mjs",
         "site/src/"
       ],
-      "runsCount": 81,
-      "runsMore": 255,
+      "runsCount": 83,
+      "runsMore": 258,
       "sends": [
         "uploads coverage to Codecov"
       ],
@@ -492,7 +455,7 @@
         "packages/schema/src/"
       ],
       "checksCount": 17,
-      "checksMore": 529,
+      "checksMore": 533,
       "file": ".github/workflows/release.yml",
       "id": ".github/workflows/release.yml",
       "landings": [
@@ -517,12 +480,12 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 276
+          "files": 278
         },
         {
           "boundary": "export-ai-rpg",
           "depth": 0,
-          "files": 66
+          "files": 67
         },
         {
           "boundary": "export-godot",
@@ -542,7 +505,7 @@
         {
           "boundary": "schema",
           "depth": 0,
-          "files": 56
+          "files": 57
         },
         {
           "boundary": "scripts",
@@ -602,6 +565,7 @@
         "packages/export-ai-rpg/src/__tests__/swarm-wave32-amends.test.ts",
         "packages/export-ai-rpg/src/__tests__/swarm-wave4-amends.test.ts",
         "packages/export-ai-rpg/src/__tests__/swarm-wave9-amends.test.ts",
+        "packages/export-ai-rpg/src/__tests__/wave12-stage-c-amends.test.ts",
         "packages/export-ai-rpg/src/__tests__/wave4-stage-a-amends.test.ts",
         "packages/export-ai-rpg/src/__tests__/wave9-stage-b-amends.test.ts",
         "packages/export-godot/src/__tests__/",
@@ -629,14 +593,15 @@
         "packages/schema/src/__tests__/validate.test.ts",
         "packages/schema/src/__tests__/version.test.ts",
         "packages/schema/src/__tests__/wave1-schema.test.ts",
+        "packages/schema/src/__tests__/wave12-stage-c-humanization.test.ts",
         "packages/schema/src/__tests__/wave18-schema-humanization.test.ts",
         "packages/schema/src/__tests__/wave9-schema-amends.test.ts",
         "packages/schema/src/__tests__/wave9-stage-b-robustness.test.ts",
         "packages/schema/src/__tests__/world-array-fields-validation.test.ts",
         "packages/schema/src/__tests__/zone-exits-validation.test.ts"
       ],
-      "runsCount": 78,
-      "runsMore": 251,
+      "runsCount": 80,
+      "runsMore": 254,
       "sends": [
         "publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm",
         "uploads dist-tarballs/*.tgz to the release"
@@ -1123,16 +1088,16 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-07T14:38:39.800Z",
+  "generatedAt": "2026-12-07T15:31:21.308Z",
   "limits": [
     "10 imports could not be resolved: `dogfood/__tests__/dogfood-runner-exit-codes.test.ts` loads `@ai-rpg-engine/content-schema` when it is installed, which is not declared; `dogfood/export-stage-fixture.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/godot-smoke/smoke_load_world.gd` imports `res://world.tscn`; and 7 more.",
-    "18 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 15 more), so what they import is not known.",
-    "5 writes and 10 reads use paths built at run time and are not named here.",
+    "19 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 16 more), so what they import is not known.",
+    "5 writes and 11 reads use paths built at run time and are not named here.",
     "43 writes go to places this repository does not track, so they are not listed as generated.",
-    "1 write and 82 reads go to a path their caller passes, not to this repository.",
-    "18 writes and 2 reads go to the directory the command is run in (GodotPack/, UnrealPack/ and export/) or a path their caller passes, not to this repository.",
+    "8 writes and 82 reads go to a path their caller passes, not to this repository.",
+    "11 writes and 1 read go to the directory the command is run in (GodotPack/ and export/) or a path their caller passes, not to this repository.",
     "1 read goes to the directory the command is run in (assets), not to this repository.",
-    "9 commands are built at run time and not followed, 3 of them in tests.",
+    "14 commands are built at run time and not followed, 7 of them in tests.",
     "Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window."
   ],
   "mainDoor": ".github/workflows/ci.yml",
@@ -1173,16 +1138,16 @@
   "startReason": "This path follows world-forge-export (a command people run) from its entry, since CI runs only tests, scripts that import no code here and checks.",
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 269,
+  "testFiles": 272,
   "testedBy": {
     "dogfood": 4,
     "e2e": 5,
     "editor": 114,
-    "export-ai-rpg": 71,
+    "export-ai-rpg": 73,
     "export-godot": 48,
     "export-unreal": 39,
     "renderer-2d": 11,
-    "schema": 212,
+    "schema": 214,
     "scripts": 2
   },
   "testedCodeParts": 9,
@@ -1226,7 +1191,7 @@
       ]
     }
   ],
-  "unreadFiles": 18,
+  "unreadFiles": 19,
   "unreadNote": [],
   "untested": [],
   "untestedNote": [],
