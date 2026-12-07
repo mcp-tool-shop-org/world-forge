@@ -20,6 +20,7 @@ import type { ModalId } from './store/modal-store.js';
 import type { EnrichedReviewSnapshot } from './panels/ReviewPanel.js';
 import { reviewSnapshotToMarkdown, summaryFilename } from './review/export-summary.js';
 import type { EncounterPreset, RegionPreset } from './presets/types.js';
+import { resolveCycleZone } from './minimap.js';
 
 /** Closed icon enum so the palette/context menu can style a 16px glyph from tokens. */
 export type SpeedPanelIconId =
@@ -153,6 +154,7 @@ export interface HotkeyContext {
   applyPreset?: () => void;
   savePreset?: () => void;
   setConnectionStart?: (zoneId: string | null) => void;
+  focusZone?: (zoneId: string) => void;
 }
 
 export type HotkeyResult =
@@ -456,6 +458,60 @@ const TOOL_COMMANDS: readonly EditorCommand[] = [
   createToolCommand({ id: 'tool-encounter',  title: 'Encounter Place Tool', tool: 'encounter-place', toolLabel: 'Encounter', toolKey: 'N', toolIcon: '\u2694', key: 'KeyN', description: 'Switch to Encounter Place tool', keywords: ['skirmish', 'monster', 'wave', 'trap', 'danger'],                  order: 27 }),
   createToolCommand({ id: 'tool-item',       title: 'Item Place Tool',      tool: 'item-place',      toolLabel: 'Item',      toolKey: 'I', toolIcon: '\u2726', key: 'KeyI', description: 'Switch to Item Place tool',      keywords: ['loot', 'chest', 'treasure', 'pickup', 'potion', 'weapon'],        order: 28 }),
 ];
+
+function createCycleZoneCommand(spec: {
+  id: 'cycle-zone-prev' | 'cycle-zone-next';
+  title: string;
+  key: 'BracketLeft' | 'BracketRight';
+  label: '[' | ']';
+  description: string;
+  direction: -1 | 1;
+  order: number;
+}): EditorCommand {
+  return {
+    id: spec.id,
+    title: spec.title,
+    category: 'selection',
+    surfaces: ['hotkey'],
+    keywords: ['zone', 'cycle', 'navigate', 'jump', 'focus', spec.direction === 1 ? 'next' : 'previous'],
+    hotkeyId: spec.id,
+    hotkeyBindings: [{
+      key: spec.key,
+      label: spec.label,
+      description: spec.description,
+      order: spec.order,
+    }],
+    when: (ctx) => {
+      const project = ctx.hotkeyCtx?.project ?? ctx.project ?? ctx.stores?.project;
+      if (!project) return true;
+      const hidden = ctx.hotkeyCtx?.hiddenIds;
+      return project.zones.some((z) => !hidden?.has(z.id));
+    },
+    disabledReason: (ctx) => {
+      const project = ctx.hotkeyCtx?.project ?? ctx.project ?? ctx.stores?.project;
+      if (!project) return null;
+      const hidden = ctx.hotkeyCtx?.hiddenIds;
+      return project.zones.some((z) => !hidden?.has(z.id)) ? null : 'No visible zones to cycle';
+    },
+    run: ({ hotkeyCtx, event }) => {
+      if (!hotkeyCtx) return fail('hotkeyCtx unavailable');
+      const target = resolveCycleZone(
+        hotkeyCtx.project.zones,
+        hotkeyCtx.selection,
+        spec.direction,
+        hotkeyCtx.hiddenIds,
+      );
+      if (!target) return { executed: false, handled: false, reason: 'no visible zones' };
+      event?.preventDefault();
+      if (hotkeyCtx.focusZone) {
+        hotkeyCtx.focusZone(target.id);
+      } else {
+        hotkeyCtx.selectAll({ ...emptySelection(), zones: [target.id] }, false);
+      }
+      return { executed: true, handled: true, action: spec.id };
+    },
+  };
+}
 
 /**
  * Single declarative registry of all Speed Panel, right-click context menu,
@@ -1162,6 +1218,24 @@ export const COMMAND_REGISTRY: readonly EditorCommand[] = [
       return { executed: true, handled: true, action: 'save-preset' };
     },
   },
+  createCycleZoneCommand({
+    id: 'cycle-zone-prev',
+    title: 'Select Previous Zone',
+    key: 'BracketLeft',
+    label: '[',
+    description: 'Select and center previous zone',
+    direction: -1,
+    order: 29,
+  }),
+  createCycleZoneCommand({
+    id: 'cycle-zone-next',
+    title: 'Select Next Zone',
+    key: 'BracketRight',
+    label: ']',
+    description: 'Select and center next zone',
+    direction: 1,
+    order: 30,
+  }),
 
   // -- 10 Tool-switch Commands (unified hotkey + ToolPalette) --
   ...TOOL_COMMANDS,

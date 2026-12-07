@@ -318,9 +318,12 @@ export class ErrorBoundary extends Component<Props, State> {
       );
     }
 
+    const baseUrl = import.meta.env?.BASE_URL;
+    const markSrc = baseUrl ? `${baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`}mark.svg` : './mark.svg';
+
     return (
       <div style={{ padding: 40, fontFamily: 'var(--wf-font-family)', color: 'var(--wf-text-primary)', background: 'var(--wf-bg-app)', minHeight: '100vh' }}>
-        <img src="/mark.svg" alt="World Forge" width={32} height={32} style={{ display: 'block', marginBottom: 16 }} />
+        <img src={markSrc} alt="World Forge" width={32} height={32} style={{ display: 'block', marginBottom: 16 }} />
         <h1 style={{ margin: '0 0 12px', fontSize: 24 }}>Something went wrong</h1>
         <p style={{ margin: '0 0 20px', color: 'var(--wf-text-muted)' }}>
           The editor encountered an unexpected error.{' '}

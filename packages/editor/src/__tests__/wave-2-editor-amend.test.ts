@@ -48,11 +48,20 @@ describe('Wave 2 editor amend fixes', () => {
   });
 
   it('F-46148b0e / F-7ad6de5f / F-4ccd84a0: manifest, index.html, tsconfig, README', () => {
-    const pkg = JSON.parse(readPkg('package.json')) as { files: string[]; engines?: Record<string, string> };
+    const pkg = JSON.parse(readPkg('package.json')) as {
+      files: string[];
+      bin?: Record<string, string>;
+      scripts?: Record<string, string>;
+      engines?: Record<string, string>;
+    };
     expect(pkg.files).not.toContain('logo.png');
-    expect(pkg.files).toContain('!public/logo.png');
+    expect(pkg.files).toContain('dist');
+    expect(pkg.files).toContain('!dist/logo.png');
+    expect(pkg.files).toContain('!dist/**/*.map');
+    expect(pkg.files).toContain('bin');
     expect(pkg.files).toContain('!README.*.md');
-    expect(pkg.files).toContain('!src/**/*.test.*');
+    expect(pkg.bin?.['world-forge-editor']).toBe('./bin/world-forge-editor.mjs');
+    expect(pkg.scripts?.prepack).toBe('npm run build');
     expect(pkg.engines?.node).toBe('>=22');
 
     const html = readPkg('index.html');

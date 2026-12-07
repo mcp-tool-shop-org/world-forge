@@ -57,11 +57,18 @@ import { SpeedPanel } from './panels/SpeedPanel.js';
 import { DependencyPanel, useDependencyCount } from './panels/DependencyPanel.js';
 import { ReviewPanel } from './panels/ReviewPanel.js';
 import { ModalLayer } from './panels/ModalLayer.js';
+import { requestTemplateManagerTab } from './panels/TemplateManager.js';
 import { Canvas } from './Canvas.js';
 import { getModeProfile } from './mode-profiles.js';
 import { confirmDiscard } from './modal-guards.js';
 import { buttonBase, buttonPrimary, toolbarRow } from './ui/styles.js';
 import { SAMPLE_WORLDS } from './templates/samples.js';
+import { hasNonEmptyStorageSlot, resolveZeroInstallBootAction } from './boot-sample.js';
+
+const MARK_SRC = (() => {
+  const baseUrl = import.meta.env?.BASE_URL;
+  return baseUrl ? `${baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`}mark.svg` : './mark.svg';
+})();
 
 const RIGHT_TAB_SURFACE_LABELS: Record<RightTab, string> = {
   map: 'Map',
@@ -170,6 +177,26 @@ export function App() {
           'Could not recover the last session — raw autosave was preserved in localStorage["wf-autosave"]. Download it from the banner above before New, Load, or Save clears it.',
           'error', 8000,
         );
+      }
+    } else {
+      const bootAction = resolveZeroInstallBootAction({
+        search: typeof window !== 'undefined' ? window.location.search : '',
+        crashOutcome: outcome,
+        hasAutoSaveSlot: hasNonEmptyStorageSlot('wf-autosave'),
+        hasAutoSaveHistory: hasNonEmptyStorageSlot('wf-autosave-history'),
+      });
+      if (bootAction.kind === 'load-sample') {
+        if (loadProject(bootAction.project)) {
+          useEditorStore.getState().resetChecklist();
+          pushToast(`Loaded sample "${bootAction.project.name}"`, 'info', 3000);
+        }
+      } else if (bootAction.kind === 'load-kit') {
+        if (loadProject(bootAction.project)) {
+          const ed = useEditorStore.getState();
+          ed.resetChecklist();
+          ed.setActiveKitId(bootAction.kitId);
+          pushToast(`Loaded starter kit "${bootAction.kit.name}"`, 'info', 3000);
+        }
       }
     }
     notifySpeedPanelLoadWarnings(pushToast);
@@ -386,6 +413,15 @@ export function App() {
     loadProject(SAMPLE_WORLDS[0].project);
   }, [dirty, loadProject]);
 
+  const handleOpenChapelThreshold = useCallback(() => {
+    if (dirty && !confirmDiscard()) return;
+    const chapel = SAMPLE_WORLDS.find((s) => s.id === 'chapel-threshold')?.project;
+    if (chapel) {
+      loadProject(structuredClone(chapel));
+      useEditorStore.getState().resetChecklist();
+    }
+  }, [dirty, loadProject]);
+
   useEffect(() => {
     if (!saveMenuOpen) return;
     const menuEl = saveMenuRef.current;
@@ -414,7 +450,7 @@ export function App() {
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
       {/* Top bar — F-4ba7e396: toolbarRow + layout tokens; Save menu; wrap; pin Export. */}
       <div style={toolbarRow}>
-        <img src="/mark.svg" alt="World Forge" width={24} height={24} style={{ height: 24, width: 24, flexShrink: 0 }} />
+        <img src={MARK_SRC} alt="World Forge" width={24} height={24} style={{ height: 24, width: 24, flexShrink: 0 }} />
         <strong style={{ color: 'var(--wf-accent-text)', whiteSpace: 'nowrap', flexShrink: 0 }}>World Forge</strong>
         <span
           title={project.name}
@@ -798,10 +834,10 @@ export function App() {
                   borderRadius: 'var(--wf-radius-lg)',
                   boxShadow: 'var(--wf-shadow-panel)',
                   padding: 'var(--wf-space-6) var(--wf-space-5)',
-                  maxWidth: 360,
+                  maxWidth: 420,
                 }}
               >
-                <img src="/mark.svg" alt="" width={32} height={32} style={{ display: 'block', margin: '0 auto 12px' }} />
+                <img src={MARK_SRC} alt="" width={32} height={32} style={{ display: 'block', margin: '0 auto 12px' }} />
                 <div style={{ fontSize: 'var(--wf-font-2xl)', fontWeight: 600, color: 'var(--wf-text-primary)', marginBottom: 6 }}>
                   World Forge
                 </div>
@@ -809,7 +845,19 @@ export function App() {
                   Author a world, then export it to a game engine.
                 </p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
-                  <button type="button" onClick={() => openModal('template-manager')} style={buttonPrimary}>New template</button>
+                  <button type="button" onClick={handleOpenChapelThreshold} style={buttonPrimary} data-testid="wf-open-chapel-threshold">Open Chapel Threshold</button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      requestTemplateManagerTab('starters');
+                      openModal('template-manager');
+                    }}
+                    style={buttonBase}
+                    data-testid="wf-open-starter-kits"
+                  >
+                    Starter Kits
+                  </button>
+                  <button type="button" onClick={() => openModal('template-manager')} style={buttonBase}>New template</button>
                   <button type="button" onClick={handleLoad} style={buttonBase}>Load</button>
                   <button type="button" onClick={() => openModal('import')} style={buttonBase}>Import</button>
                   <button type="button" onClick={handleOpenSample} style={buttonBase} data-testid="wf-open-sample">Open sample</button>

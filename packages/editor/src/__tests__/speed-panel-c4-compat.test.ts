@@ -115,6 +115,8 @@ describe('Speed Panel C4 compatibility contracts (unchanged)', () => {
       'open-details',
       'apply-preset',
       'save-preset',
+      'cycle-zone-prev',
+      'cycle-zone-next',
       'tool-select',
       'tool-zone',
       'tool-connection',
@@ -151,7 +153,7 @@ describe('Speed Panel C4 compatibility contracts (unchanged)', () => {
       ['create-macro-from-recent', 'Create Macro from Recent Actions…'],
     ]);
 
-    expect(HOTKEY_BINDINGS).toHaveLength(29);
+    expect(HOTKEY_BINDINGS).toHaveLength(31);
     expect(TOOL_PALETTE_TOOLS.map((t) => t.id)).toEqual([
       'select',
       'zone-paint',

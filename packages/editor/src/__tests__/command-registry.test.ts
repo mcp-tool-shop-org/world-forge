@@ -63,6 +63,8 @@ const EXPECTED_HOTKEY_ACTION_IDS = [
   'tool-prop',
   'tool-encounter',
   'tool-item',
+  'cycle-zone-prev',
+  'cycle-zone-next',
 ];
 
 const EXPECTED_TOOLS = [
@@ -98,7 +100,7 @@ const ALL_HIT_SAMPLES: Array<HitResult | null> = [
 
 describe('editor command registry (Part 4)', () => {
   it('every registered command defines id, title, category, keywords, when, disabledReason, and run with unique ids', () => {
-    expect(COMMAND_REGISTRY.length).toBe(44);
+    expect(COMMAND_REGISTRY.length).toBe(46);
     const seen = new Set<string>();
     for (const cmd of COMMAND_REGISTRY) {
       expect(typeof cmd.id).toBe('string');
@@ -144,7 +146,7 @@ describe('editor command registry (Part 4)', () => {
       }
     }
 
-    expect(HOTKEY_BINDINGS.length).toBe(29);
+    expect(HOTKEY_BINDINGS.length).toBe(31);
     const hotkeyActions = [...new Set(HOTKEY_BINDINGS.map((b) => b.action))];
     expect(hotkeyActions).toEqual(EXPECTED_HOTKEY_ACTION_IDS);
 
