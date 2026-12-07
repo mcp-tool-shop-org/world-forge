@@ -75,6 +75,29 @@
       "externals": 0,
       "files": [
         {
+          "hash": "87f7bb60945f436cd71815d33d893bb1e7df6f79ff5fce687d15976d29c01a29",
+          "path": ".well-known/m8ven-publisher.txt"
+        }
+      ],
+      "globs": [
+        ".well-known/**"
+      ],
+      "importConfidence": "full",
+      "name": ".well-known",
+      "origin": "authored",
+      "role": "config",
+      "testedBy": 0,
+      "unresolvedSites": 0
+    },
+    {
+      "dynamicReads": 0,
+      "dynamicSpawns": 0,
+      "dynamicSpawnsInTests": 0,
+      "dynamicWrites": 0,
+      "entryPoints": [],
+      "externals": 0,
+      "files": [
+        {
           "hash": "5dc2f2bf01367b961fa91d813e8276d8051088792bbb57c37d8e21fea341894f",
           "path": "assets/logo.png"
         }
@@ -38301,8 +38324,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "86065e3587f5b40a457f846b558c8b44b7692695",
-    "tracked": 726
+    "commit": "a7d2d226e31e29acc76958a79e28a46804cb0a74",
+    "tracked": 727
   },
   "landings": [
     {

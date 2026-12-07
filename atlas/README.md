@@ -1,27 +1,15 @@
 # world-forge: how it works
 
-Mapped at 2026-12-07 from commit 86065e3 by Atlas 1.28.0.
+Mapped at 2026-12-07 from commit a7d2d22 by Atlas 1.28.0.
 
 ## What this is
 
-16 parts, mostly TypeScript (585 files), JavaScript (6), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.
+17 parts, mostly TypeScript (585 files), JavaScript (6), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.
 
-## What changed since 2026-12-07 (51966f7)
+## What changed since 2026-12-07 (86065e3)
 
-- mcp now imports export-ai-rpg.
-- mcp now imports export-godot.
-- mcp now imports export-unreal.
-- And 1 more new import between parts.
-- CI now also runs packages/mcp/src/__tests__/ and packages/schema/src/__tests__/schema-fuzz.test.ts.
-- CI now also checks packages/mcp/src/.
-- Deploy site to GitHub Pages now also checks packages/mcp/src/.
-- And 6 more changes to doors.
-- CHANGELOG.md is now also read by .github/workflows/release.yml.
-- packages/mcp/ is now read by package-lock.json, packages/mcp/src/__tests__/mcp-server.test.ts, server.json and tsconfig.json.
-- packages/mcp/package.json is now read by .github/workflows/release.yml and packages/mcp/src/__tests__/mcp-server.test.ts.
-- And 1 more new writer or reader of a place.
-- mcp is a new part, drawn from `packages/mcp/**`.
-- 11 files added and 23 changed content, across 11 parts.
+- .well-known is a new part, drawn from `.well-known/**`.
+- 1 file added, across 1 part.
 
 ## What comes in
 
@@ -144,7 +132,7 @@ And 20 more candidates.
 
 ## Hand-authored
 
-People write .claude/, .github/, assets/ and site/; 9 writes with paths built at run time may land here.
+People write .claude/, .github/, .well-known/, assets/ and site/; 9 writes with paths built at run time may land here.
 
 ## Where to start
 

@@ -2,6 +2,7 @@
   "authored": [
     ".claude/",
     ".github/",
+    ".well-known/",
     "assets/",
     "site/"
   ],
@@ -96,123 +97,31 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 11,
+      "added": 1,
       "assigned": 0,
-      "changed": 23,
+      "changed": 0,
       "moved": 0,
-      "parts": 11,
+      "parts": 1,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "import-added",
-        "sentence": "mcp now imports export-ai-rpg.",
-        "subjects": [
-          "mcp",
-          "export-ai-rpg"
-        ]
-      },
-      {
-        "kind": "import-added",
-        "sentence": "mcp now imports export-godot.",
-        "subjects": [
-          "mcp",
-          "export-godot"
-        ]
-      },
-      {
-        "kind": "import-added",
-        "sentence": "mcp now imports export-unreal.",
-        "subjects": [
-          "mcp",
-          "export-unreal"
-        ]
-      },
-      {
-        "kind": "import-added",
-        "sentence": "And 1 more new import between parts.",
-        "subjects": []
-      },
-      {
-        "kind": "door",
-        "sentence": "CI now also runs packages/mcp/src/__tests__/ and packages/schema/src/__tests__/schema-fuzz.test.ts.",
-        "subjects": [
-          ".github/workflows/ci.yml",
-          "packages/mcp/src/__tests__/",
-          "packages/schema/src/__tests__/schema-fuzz.test.ts"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "CI now also checks packages/mcp/src/.",
-        "subjects": [
-          ".github/workflows/ci.yml",
-          "packages/mcp/src/"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "Deploy site to GitHub Pages now also checks packages/mcp/src/.",
-        "subjects": [
-          ".github/workflows/pages.yml",
-          "packages/mcp/src/"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "And 6 more changes to doors.",
-        "subjects": []
-      },
-      {
-        "kind": "landing",
-        "sentence": "CHANGELOG.md is now also read by .github/workflows/release.yml.",
-        "subjects": [
-          "CHANGELOG.md",
-          ".github/workflows/release.yml"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "packages/mcp/ is now read by package-lock.json, packages/mcp/src/__tests__/mcp-server.test.ts, server.json and tsconfig.json.",
-        "subjects": [
-          "packages/mcp/",
-          "package-lock.json",
-          "packages/mcp/src/__tests__/mcp-server.test.ts",
-          "server.json",
-          "tsconfig.json"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "packages/mcp/package.json is now read by .github/workflows/release.yml and packages/mcp/src/__tests__/mcp-server.test.ts.",
-        "subjects": [
-          "packages/mcp/package.json",
-          ".github/workflows/release.yml",
-          "packages/mcp/src/__tests__/mcp-server.test.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "And 1 more new writer or reader of a place.",
-        "subjects": []
-      },
-      {
         "kind": "part",
-        "sentence": "mcp is a new part, drawn from `packages/mcp/**`.",
+        "sentence": ".well-known is a new part, drawn from `.well-known/**`.",
         "subjects": [
-          "mcp"
+          ".well-known"
         ]
       },
       {
         "kind": "counts",
-        "sentence": "11 files added and 23 changed content, across 11 parts.",
+        "sentence": "1 file added, across 1 part.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "51966f7b0f3e7552cb4b43b5e887a8ed50c87b51",
-      "generatedAt": "2026-12-07T18:17:01.939Z"
+      "commit": "86065e3587f5b40a457f846b558c8b44b7692695",
+      "generatedAt": "2026-12-07T21:06:58.286Z"
     },
     "unchanged": false
   },
@@ -299,9 +208,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 10 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 3,
-  "commit": "86065e3587f5b40a457f846b558c8b44b7692695",
+  "commit": "a7d2d226e31e29acc76958a79e28a46804cb0a74",
   "defaultBranch": "main",
-  "derived": "16 parts, mostly TypeScript (585 files), JavaScript (6), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
+  "derived": "17 parts, mostly TypeScript (585 files), JavaScript (6), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
     {
       "checks": [
@@ -1354,7 +1263,7 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-07T21:06:58.286Z",
+  "generatedAt": "2026-12-07T22:33:12.107Z",
   "limits": [
     "12 imports could not be resolved: `dogfood/__tests__/dogfood-runner-exit-codes.test.ts` loads `@ai-rpg-engine/content-schema` when it is installed, which is not declared; `dogfood/export-stage-fixture.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/godot-smoke/smoke_load_world.gd` imports `res://world.tscn`; and 9 more.",
     "20 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 17 more), so what they import is not known.",
@@ -1370,6 +1279,7 @@
   "partLabels": {
     ".claude": ".claude",
     ".github": ".github",
+    ".well-known": ".well-known",
     "assets": "assets",
     "docs": "docs",
     "dogfood": "dogfood",
@@ -1385,7 +1295,7 @@
     "scripts": "scripts",
     "site": "site"
   },
-  "parts": 16,
+  "parts": 17,
   "readers": [
     {
       "readers": [],
