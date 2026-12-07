@@ -380,7 +380,7 @@ interface ProjectState {
    * one) so callers can skip selecting/history-pushing on a no-op — mirrors
    * duplicateSelected's own "nothing changed" early return.
    */
-  pasteClipboard: (offset?: { dx: number; dy: number }) => { zones: string[]; entities: string[]; landmarks: string[]; spawns: string[]; encounters: string[] } | null;
+  pasteClipboard: (offset?: { dx: number; dy: number }) => SelectionSet | null;
   alignSelected: (selection: { zones: string[]; entities: string[]; landmarks: string[]; spawns: string[]; encounters: string[] }, axis: AlignAxis) => void;
   distributeSelected: (selection: { zones: string[]; entities: string[]; landmarks: string[]; spawns: string[]; encounters: string[] }, axis: DistributeAxis) => void;
 
@@ -942,10 +942,36 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
   // Connection helpers
   addConnection: (c) => get().updateProject((p) => appendConnectionToProject(p, c), 'Add connection'),
-  updateConnection: (fromId, toId, updates) => get().updateProject((p) => ({
-    ...p, connections: p.connections.map((c) =>
-      c.fromZoneId === fromId && c.toZoneId === toId ? { ...c, ...updates } : c),
-  }), 'Update connection'),
+  updateConnection: (fromId, toId, updates) => get().updateProject((p) => {
+    const prev = p.connections.find((c) => c.fromZoneId === fromId && c.toZoneId === toId);
+    if (!prev) return p;
+    const connections = p.connections.map((c) =>
+      c.fromZoneId === fromId && c.toZoneId === toId ? { ...c, ...updates } : c,
+    );
+    if (updates.bidirectional === undefined || updates.bidirectional === prev.bidirectional) {
+      return { ...p, connections };
+    }
+    const stillHasReverse = connections.some(
+      (c) =>
+        (c.fromZoneId === toId && c.toZoneId === fromId) ||
+        (c.bidirectional && c.fromZoneId === fromId && c.toZoneId === toId),
+    );
+    const zones = p.zones.map((z) => {
+      if (z.id === fromId && !z.neighbors.includes(toId)) {
+        return { ...z, neighbors: [...z.neighbors, toId] };
+      }
+      if (z.id === toId) {
+        if (updates.bidirectional) {
+          return z.neighbors.includes(fromId) ? z : { ...z, neighbors: [...z.neighbors, fromId] };
+        }
+        if (!stillHasReverse) {
+          return { ...z, neighbors: z.neighbors.filter((n) => n !== fromId) };
+        }
+      }
+      return z;
+    });
+    return { ...p, connections, zones };
+  }, 'Update connection'),
   removeConnection: (fromId, toId) => get().updateProject((p) => {
     // F-9ed42a51: inverse of addConnection — strip neighbor entries on both
     // ends when the connection was bidirectional.
@@ -1316,8 +1342,10 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   pasteClipboard: (offset) => {
     const clipboard = useEditorStore.getState().getClipboard();
     if (!clipboard) return null;
+    const copiedZoneIds = new Set(clipboard.zones.map((z) => z.id));
+    const standaloneItems = (clipboard.itemPlacements ?? []).filter((i) => !copiedZoneIds.has(i.zoneId));
     const count = clipboard.zones.length + clipboard.entities.length + clipboard.landmarks.length
-      + clipboard.spawns.length + clipboard.encounters.length;
+      + clipboard.spawns.length + clipboard.encounters.length + standaloneItems.length;
     if (count === 0) return null;
     const { project } = get();
     const { project: newProject, newSelection } = doPaste(clipboard, project, offset);

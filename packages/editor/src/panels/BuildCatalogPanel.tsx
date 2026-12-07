@@ -499,7 +499,27 @@ function CombosSection({ cat, onAddCT, onUpdateCT, onRemoveCT, onAddEnt, onUpdat
   );
 }
 
-function EffectListEditor({ effects, onChange }: {
+export function getTraitEffectTargetValue(eff: TraitEffect): string {
+  switch (eff.type) {
+    case 'stat-modifier': return eff.stat ?? '';
+    case 'resource-modifier': return eff.resource ?? '';
+    case 'grant-tag': return eff.tag ?? '';
+    case 'verb-access': return eff.verb ?? '';
+    case 'faction-modifier': return eff.faction ?? '';
+  }
+}
+
+export function createDefaultTraitEffect(type: TraitEffect['type']): TraitEffect {
+  switch (type) {
+    case 'stat-modifier': return { type: 'stat-modifier', stat: '', amount: 0 };
+    case 'resource-modifier': return { type: 'resource-modifier', resource: '', amount: 0 };
+    case 'grant-tag': return { type: 'grant-tag', tag: '' };
+    case 'verb-access': return { type: 'verb-access', verb: '' };
+    case 'faction-modifier': return { type: 'faction-modifier', faction: '', amount: 0 };
+  }
+}
+
+export function EffectListEditor({ effects, onChange }: {
   effects: TraitEffect[]; onChange: (effects: TraitEffect[]) => void;
 }) {
   return (
@@ -509,7 +529,10 @@ function EffectListEditor({ effects, onChange }: {
       {effects.map((eff, i) => (
         <div key={i} style={{ display: 'flex', gap: 4, marginBottom: 3, alignItems: 'center' }}>
           <select style={{ ...inputStyle, width: 90, marginTop: 0 }} value={eff.type}
-            onChange={(e) => onChange(effects.map((ef, idx) => idx === i ? { ...ef, type: e.target.value as TraitEffect['type'] } : ef))}>
+            onChange={(e) => {
+              const nextType = e.target.value as TraitEffect['type'];
+              onChange(effects.map((ef, idx) => idx === i ? createDefaultTraitEffect(nextType) : ef));
+            }}>
             <option value="stat-modifier">stat-mod</option>
             <option value="resource-modifier">res-mod</option>
             <option value="grant-tag">tag</option>
@@ -517,7 +540,7 @@ function EffectListEditor({ effects, onChange }: {
             <option value="faction-modifier">faction</option>
           </select>
           <input style={{ ...inputStyle, width: 60, marginTop: 0 }} placeholder="key"
-            value={eff.stat ?? eff.resource ?? eff.tag ?? eff.verb ?? eff.faction ?? ''}
+            value={getTraitEffectTargetValue(eff)}
             onChange={(e) => {
               const key = eff.type === 'stat-modifier' ? 'stat' : eff.type === 'resource-modifier' ? 'resource'
                 : eff.type === 'grant-tag' ? 'tag' : eff.type === 'verb-access' ? 'verb' : 'faction';
@@ -530,7 +553,7 @@ function EffectListEditor({ effects, onChange }: {
           <button onClick={() => onChange(effects.filter((_, idx) => idx !== i))} style={xBtnStyle} aria-label="Remove effect">&times;</button>
         </div>
       ))}
-      <button onClick={() => onChange([...effects, { type: 'stat-modifier', stat: '', amount: 0 }])}
+      <button onClick={() => onChange([...effects, createDefaultTraitEffect('stat-modifier')])}
         style={{ ...addBtnStyle, fontSize: 10 }}>+ effect</button>
     </div>
   );

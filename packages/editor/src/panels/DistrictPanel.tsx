@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useProjectStore } from '../store/project-store.js';
+import { assignZonesToDistrictInProject } from '../zone-attached.js';
 import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
 import { frameBounds } from '../viewport.js';
 import { getCanvasSize } from '../frame-helpers.js';
@@ -10,7 +11,7 @@ import type { DistrictMetrics } from '@world-forge/schema';
 
 export function DistrictPanel() {
   const {
-    project, addDistrict, updateDistrict, removeDistrict, updateZone,
+    project, updateProject, addDistrict, updateDistrict, removeDistrict,
     addFaction, updateFaction, removeFaction,
     addPressureHotspot, updatePressureHotspot, removePressureHotspot,
   } = useProjectStore();
@@ -52,12 +53,10 @@ export function DistrictPanel() {
     if (selectedZoneIds.length === 0) return;
     const district = project.districts.find((d) => d.id === districtId);
     if (!district) return;
-    for (const zid of selectedZoneIds) {
-      if (!district.zoneIds.includes(zid)) {
-        updateDistrict(districtId, { zoneIds: [...district.zoneIds, ...selectedZoneIds.filter((z) => !district.zoneIds.includes(z))] });
-      }
-      updateZone(zid, { parentDistrictId: districtId });
-    }
+    updateProject(
+      (p) => assignZonesToDistrictInProject(p, selectedZoneIds, districtId),
+      selectedZoneIds.length === 1 ? 'Assign zone to district' : 'Assign zones to district',
+    );
   };
 
   return (
