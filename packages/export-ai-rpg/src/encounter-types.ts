@@ -86,7 +86,12 @@ function classifyAnchor(ea: EncounterAnchor | null | undefined): AnchorClassific
   return { kind: 'blocked', anchorId, zoneId, encounterType: rawType };
 }
 
+function formatZoneClause(zoneId: string): string {
+  return zoneId ? ` in zone "${zoneId}"` : '';
+}
+
 function buildAdjustment(c: Extract<AnchorClassification, { kind: 'mapped' | 'dropped' }>): AiRpgEncounterAdjustment {
+  const zoneClause = formatZoneClause(c.zoneId);
   if (c.kind === 'mapped') {
     return {
       anchorId: c.anchorId,
@@ -95,7 +100,7 @@ function buildAdjustment(c: Extract<AnchorClassification, { kind: 'mapped' | 'dr
       level: 'approximated',
       targetType: c.targetType,
       reason: 'encounter-type-translated',
-      message: `Encounter anchor "${c.anchorId}" translates "${c.encounterType}" to "${c.targetType}" (tagged worldforge-type:${c.encounterType}).`,
+      message: `Encounter anchor "${c.anchorId}"${zoneClause} translates "${c.encounterType}" to "${c.targetType}" (tagged worldforge-type:${c.encounterType}).`,
     };
   }
   return {
@@ -104,7 +109,7 @@ function buildAdjustment(c: Extract<AnchorClassification, { kind: 'mapped' | 'dr
     encounterType: c.encounterType,
     level: 'dropped',
     reason: 'encounter-type-dropped',
-    message: `Encounter anchor "${c.anchorId}" has type "${c.encounterType}" — left out of the AI RPG pack.`,
+    message: `Encounter anchor "${c.anchorId}"${zoneClause} has type "${c.encounterType}" — left out of the AI RPG pack (AI RPG Engine encounter anchors are combat-only; author hazards via zones[].hazardRefs / hazardDefinitions and points of interest via landmarks[]).`,
   };
 }
 
@@ -140,16 +145,21 @@ export function listAiRpgEncounterBlockers(
   }
   const anchors = Array.isArray(project.encounterAnchors) ? project.encounterAnchors : [];
   const validLabel = AI_RPG_ENCOUNTER_ANCHOR_TYPES.join(', ');
+  const translatedLabel = Object.entries(AI_RPG_ENCOUNTER_TYPE_MAP)
+    .map(([from, to]) => `${from}→${to}`)
+    .join(', ');
+  const droppedLabel = [...AI_RPG_DROPPED_ENCOUNTER_TYPES].join(', ');
   const blockers: AiRpgEncounterBlocker[] = [];
   for (const ea of anchors) {
     const c = classifyAnchor(ea);
     if (c.kind === 'blocked') {
+      const zoneClause = formatZoneClause(c.zoneId);
       blockers.push({
         anchorId: c.anchorId,
         zoneId: c.zoneId,
         encounterType: c.encounterType,
         validTypes: AI_RPG_ENCOUNTER_ANCHOR_TYPES,
-        message: `Encounter anchor "${c.anchorId}" has encounterType "${c.encounterType}" — not loadable by AI RPG Engine (valid types: ${validLabel}).`,
+        message: `Encounter anchor "${c.anchorId}"${zoneClause} has encounterType "${c.encounterType}" — not loadable by AI RPG Engine (valid engine combat types: ${validLabel}; auto-translated World Forge types: ${translatedLabel}; omitted non-combat types: ${droppedLabel} — prefer zones[].hazardRefs or landmarks[]).`,
       });
     }
   }

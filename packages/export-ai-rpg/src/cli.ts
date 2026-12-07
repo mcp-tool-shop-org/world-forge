@@ -7,7 +7,6 @@ import { exportToEngine, splitExportFailureErrors, type ExportProfile, type Expo
 import {
   importProject,
   importFromExportResult,
-  detectImportFormat,
   type ImportResult,
   type ImportError,
 } from './import.js';
@@ -17,40 +16,41 @@ import type { AiRpgEncounterBlocker } from './encounter-types.js';
 import type { AiRpgDialogueSpeakerBlocker } from './convert-dialogues.js';
 
 const USAGE = `Usage: world-forge-export <project.json> [options]
-       world-forge-export --import <file-or-pack-dir> [--out <dir>]
-       world-forge-export --from-pack <pack-dir> [--out <dir>]
+       world-forge-export --import <file-or-pack-dir> [options]
+       world-forge-export --from-pack <pack-dir> [options]
 
 Options:
   --out <dir>               Output directory (default: ./export) (created if missing).
-                            <dir> must be a path and must not start with '-'
-                            Mutually exclusive with --validate-only and --dry-run
-  --import <file>           Import a WorldProject, ContentPack, ExportResult JSON,
-                            or a pack directory. Writes WorldProject JSON to --out
-                            (world-project.json) or stdout if --out is omitted.
-                            Mutually exclusive with <project.json> export.
+                            <dir> must be a directory path and must not start with '-'.
+                            Mutually exclusive with --validate-only and --dry-run.
+  --import <file-or-dir>    Import a WorldProject, ContentPack, ExportResult, ProjectBundle
+                            JSON file, or a pack directory. Writes WorldProject JSON to
+                            --out (world-project.json) or stdout if --out is omitted.
+                            Mutually exclusive with <project.json> export and --from-pack.
   --from-pack <dir>         Import a pack directory as importFromExportResult
                             (content-pack.json + pack-meta.json + manifest.json).
                             Reads sidecar assets.json /
                             asset-bindings.json / asset-packs.json when present.
   --validate-only           Validate without writing files
-                            (mutually exclusive with --out)
-  --profile <name>          Export profile: 'release' (default) or 'debug'
+                            (mutually exclusive with --out and --dry-run)
+  --profile <name>          Export profile: 'release' (default) or 'debug' (export-only).
                             debug adds a _debug block (timestamp, schemaVersion,
                             sourceProjectId, fidelityVerbose) and keeps every
                             fidelity entry. release is the stable, minimal output.
   --dry-run                 Validate + report sizes without writing files
-                            (mutually exclusive with --out)
-  --no-emit-schema-version  Strip the ContentPack.schemaVersion field
-  --emit-schema-version     Force-on. Wins over --no-emit-schema-version and
-                            over WORLD_FORGE_EMIT_SCHEMA_VERSION=0/false/off.
+                            (mutually exclusive with --out and --validate-only)
+  --no-emit-schema-version  Strip the ContentPack.schemaVersion field (export-only)
+  --emit-schema-version     Force-on (export-only). Wins over --no-emit-schema-version
+                            and over WORLD_FORGE_EMIT_SCHEMA_VERSION=0/false/off.
                             (default: schemaVersion IS emitted; the env var
                             WORLD_FORGE_EMIT_SCHEMA_VERSION=0 disables it)
-  --verbose                 Show detailed export diagnostics on every path
+  --verbose                 Show detailed diagnostics on every path
                             (success, --validate-only, --dry-run, and failure;
                             includes err.stack on failure)
   --strict                  Exit 1 when warnings.length > 0 or fidelity has
                             dropped/approximated entries (CI-friendly)
-  --help                    Show this help
+  --version, -V, -v         Print package version and exit
+  --help, -h                Show this help
 
 Produces (under --out):
   content-pack.json         — engine ContentPack
@@ -63,18 +63,26 @@ Produces (under --out):
 
 <project.json> may be the first argument or the first non-option token
 (so \`world-forge-export --validate-only project.json\` is accepted).
+Value flags accept both \`--flag <value>\` and \`--flag=<value>\` syntax.
 Unknown options (any token starting with '-' that is not listed above)
 are errors: the CLI prints "Error: unknown option '<flag>'. See --help."
 and exits 1. This tool has no --pretty flag.
 
 Exit codes:
-  0  success (or --validate-only / --dry-run passed)
-  1  any error (bad args, unreadable input, invalid JSON, validation failure, write failure)
+  0  success (or --validate-only / --dry-run / --help / --version passed)
+  1  any error (bad args, unreadable input, invalid JSON, schema validation failure,
+     AI RPG readiness blocker, import failure, --strict warning/fidelity failure,
+     or write failure)
 
-See also: world-forge-export-unreal (for Unreal Engine 5 2.5D games).`;
+See also: world-forge-export-godot (for Godot 4 2D RPGs),
+          world-forge-export-unreal (for Unreal Engine 5 2.5D games).`;
 
 const FLAGS_NO_VALUE = new Set([
   '--help',
+  '-h',
+  '--version',
+  '-V',
+  '-v',
   '--validate-only',
   '--verbose',
   '--dry-run',
@@ -98,6 +106,12 @@ process.stdout.on('error', (err: NodeJS.ErrnoException) => {
 
 function stripUtf8Bom(raw: string): string {
   return raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw;
+}
+
+async function readPackageVersion(): Promise<string> {
+  const raw = await readFile(new URL('../package.json', import.meta.url), 'utf-8');
+  const pkg = JSON.parse(stripUtf8Bom(raw)) as { version?: unknown };
+  return typeof pkg.version === 'string' && pkg.version.length > 0 ? pkg.version : '0.0.0';
 }
 
 function describeJsonType(value: unknown): string {
@@ -196,9 +210,9 @@ async function writeFilesAtomically(
 }
 
 /** F-4ac43db0: --emit-schema-version wins over --no-emit-schema-version and over env. */
-function resolveEmitSchemaVersion(args: string[]): boolean {
-  if (args.includes('--emit-schema-version')) return true;
-  if (args.includes('--no-emit-schema-version')) return false;
+function resolveEmitSchemaVersion(present: ReadonlySet<string>): boolean {
+  if (present.has('--emit-schema-version')) return true;
+  if (present.has('--no-emit-schema-version')) return false;
   const raw = process.env.WORLD_FORGE_EMIT_SCHEMA_VERSION;
   if (raw !== undefined) {
     const v = raw.trim().toLowerCase();
@@ -316,6 +330,21 @@ async function loadPackDirectory(dir: string): Promise<ExportResult> {
   const contentPack = parsePackJson(contentPackRaw, 'content-pack.json', dir);
   const manifest = parsePackJson(manifestRaw, 'manifest.json', dir);
   const packMeta = parsePackJson(packMetaRaw, 'pack-meta.json', dir);
+  if (contentPack === null || typeof contentPack !== 'object' || Array.isArray(contentPack)) {
+    throw new Error(
+      `invalid content-pack.json in "${dir}": expected a JSON object, got ${describeJsonType(contentPack)}`,
+    );
+  }
+  if (manifest === null || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    throw new Error(
+      `invalid manifest.json in "${dir}": expected a JSON object, got ${describeJsonType(manifest)}`,
+    );
+  }
+  if (packMeta === null || typeof packMeta !== 'object' || Array.isArray(packMeta)) {
+    throw new Error(
+      `invalid pack-meta.json in "${dir}": expected a JSON object, got ${describeJsonType(packMeta)}`,
+    );
+  }
   const assets = await readJsonIfExists(join(dir, 'assets.json'), 'assets.json', dir);
   const assetBindings = await readJsonIfExists(join(dir, 'asset-bindings.json'), 'asset-bindings.json', dir);
   const assetPacks = await readJsonIfExists(join(dir, 'asset-packs.json'), 'asset-packs.json', dir);
@@ -432,6 +461,9 @@ async function runImport(opts: {
         raw = await readBoundedJsonText(importPath, importPath);
       } catch (err) {
         console.error(`Error: ${(err as Error).message}`);
+        if (verbose && err instanceof Error && err.stack) {
+          console.error(err.stack);
+        }
         process.exitCode = 1;
         return;
       }
@@ -443,28 +475,39 @@ async function runImport(opts: {
         console.error(
           `Error: "${importPath}" is not valid JSON — ${detail}. Fix the syntax at that location and re-run.`,
         );
+        if (verbose && err instanceof Error && err.stack) {
+          console.error(err.stack);
+        }
         process.exitCode = 1;
         return;
       }
       imported = importProject(data);
-      if (!imported.success && detectImportFormat(data) === null && !(data && typeof data === 'object' && !Array.isArray(data) && (('bundleVersion' in data && 'project' in data) || ('contentPack' in data && 'manifest' in data)))) {
-        console.error(
-          `Error: "${importPath}" is not a recognized import format. Expected a WorldProject, ContentPack, ExportResult, ProjectBundle, or a pack directory.`,
-        );
-        process.exitCode = 1;
-        return;
-      }
     }
   } catch (err) {
-    console.error(`Error: import failed: ${(err as Error).message}`);
+    console.error(`Import failed: ${(err as Error).message}`);
+    if (verbose && err instanceof Error && err.stack) {
+      console.error(err.stack);
+    }
     process.exitCode = 1;
     return;
   }
 
   if (!imported.success) {
     console.error(`Import failed: ${imported.message}`);
-    for (const e of imported.errors) {
-      console.error(`  [${e.path}] ${e.message}`);
+    const isSingleDuplicateError =
+      imported.errors.length === 1 && imported.errors[0].message === imported.message;
+    if (!isSingleDuplicateError) {
+      for (const e of imported.errors) {
+        console.error(`  [${e.path}] ${e.message}`);
+      }
+    }
+    if (verbose) {
+      console.error('\n--- Verbose Diagnostics ---');
+      console.error(`  Input: ${importPath}`);
+      console.error(`  Import did not succeed (${imported.errors.length} error(s)).`);
+      for (const e of imported.errors) {
+        console.error(`  [${e.path}] ${e.message}`);
+      }
     }
     process.exitCode = 1;
     return;
@@ -482,9 +525,16 @@ async function runImport(opts: {
     if (verbose) {
       console.log('\n--- Verbose Diagnostics ---');
       console.log(`  Format: ${imported.format}`);
+      console.log(`  Lossless: ${imported.lossless ? 'yes' : 'no'}`);
+      console.log(`  Schema valid: ${imported.isValid ? 'yes' : 'no'}`);
       console.log(`  Zones: ${imported.project.zones.length}`);
       console.log(`  Entities: ${imported.project.entityPlacements.length}`);
+      console.log(`  Items: ${imported.project.itemPlacements.length}`);
+      console.log(`  Dialogues: ${imported.project.dialogues.length}`);
       console.log(`  Fidelity entries: ${imported.fidelityReport.entries.length}`);
+      for (const e of imported.fidelityReport.entries) {
+        printFidelityLine(e, '    ');
+      }
     }
     process.exitCode = strictFailureExitCode(imported.warnings, imported.fidelityReport, strict);
     return;
@@ -497,6 +547,20 @@ async function runImport(opts: {
     console.log(`  Entities: ${imported.project.entityPlacements.length}`);
     console.log(`  world-project.json: ${Buffer.byteLength(projectJson, 'utf-8')} bytes`);
     printWarningsAndFidelityList(imported.warnings, imported.fidelityReport);
+    if (verbose) {
+      console.log('\n--- Verbose Diagnostics ---');
+      console.log(`  Format: ${imported.format}`);
+      console.log(`  Lossless: ${imported.lossless ? 'yes' : 'no'}`);
+      console.log(`  Schema valid: ${imported.isValid ? 'yes' : 'no'}`);
+      console.log(`  Zones: ${imported.project.zones.length}`);
+      console.log(`  Entities: ${imported.project.entityPlacements.length}`);
+      console.log(`  Items: ${imported.project.itemPlacements.length}`);
+      console.log(`  Dialogues: ${imported.project.dialogues.length}`);
+      console.log(`  Fidelity entries: ${imported.fidelityReport.entries.length}`);
+      for (const e of imported.fidelityReport.entries) {
+        printFidelityLine(e, '    ');
+      }
+    }
     process.exitCode = strictFailureExitCode(imported.warnings, imported.fidelityReport, strict);
     return;
   }
@@ -504,6 +568,15 @@ async function runImport(opts: {
   if (!hasOut || !outDir) {
     await writeStdout(projectJson.endsWith('\n') ? projectJson : `${projectJson}\n`);
     printWarningsAndFidelityList(imported.warnings, imported.fidelityReport, (...args) => console.error(...args));
+    if (verbose) {
+      console.error('\n--- Verbose Diagnostics ---');
+      console.error(`  Format: ${imported.format}`);
+      console.error(`  Lossless: ${imported.lossless ? 'yes' : 'no'}`);
+      console.error(`  Schema valid: ${imported.isValid ? 'yes' : 'no'}`);
+      console.error(`  Zones: ${imported.project.zones.length}`);
+      console.error(`  Entities: ${imported.project.entityPlacements.length}`);
+      console.error(`  Fidelity entries: ${imported.fidelityReport.entries.length}`);
+    }
     process.exitCode = strictFailureExitCode(imported.warnings, imported.fidelityReport, strict);
     return;
   }
@@ -554,8 +627,14 @@ function isConverterFailure(errors: Array<{ path: string; message: string }>): b
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
 
-  if (args.includes('--help') || args.length === 0) {
+  if (args.includes('--help') || args.includes('-h') || args.length === 0) {
     console.log(USAGE);
+    process.exitCode = 0;
+    return;
+  }
+
+  if (args.includes('--version') || args.includes('-V') || args.includes('-v')) {
+    console.log(await readPackageVersion());
     process.exitCode = 0;
     return;
   }
@@ -564,6 +643,7 @@ async function main(): Promise<void> {
   // F-08ce4899: any leftover token that starts with '-' is an unknown option.
   // F-b2103ece: flag-first invocations take the first non-option as <project.json>.
   // F-cdc8dd23: reject extra positional tokens instead of silently discarding them.
+  // F-4b060808: support --flag=value tokens for FLAGS_WITH_VALUE.
   let projectPath: string | undefined;
   const extraPositionals: string[] = [];
   let leadingFlag: string | undefined;
@@ -574,35 +654,39 @@ async function main(): Promise<void> {
     const tok = args[i];
     if (tok.startsWith('-')) {
       if (leadingFlag === undefined) leadingFlag = tok;
-      if (FLAGS_NO_VALUE.has(tok)) {
+      const eqIdx = tok.startsWith('--') ? tok.indexOf('=') : -1;
+      const flagName = eqIdx > 0 ? tok.slice(0, eqIdx) : tok;
+      const inlineVal = eqIdx > 0 ? tok.slice(eqIdx + 1) : undefined;
+      if (inlineVal === undefined && FLAGS_NO_VALUE.has(tok)) {
         present.add(tok);
         continue;
       }
-      if (FLAGS_WITH_VALUE.has(tok)) {
-        const val = args[i + 1];
+      if (FLAGS_WITH_VALUE.has(flagName)) {
+        const val = inlineVal !== undefined ? inlineVal : args[i + 1];
         if (!val || val.startsWith('-')) {
-          if (tok === '--out') {
+          const displayVal = val && val.length > 0 ? val : '(missing)';
+          if (flagName === '--out') {
             console.error(
-              `Error: --out requires a path value that does not start with '-' (got '${val ?? '(missing)'}')` +
+              `Error: --out requires a path value that does not start with '-' (got '${displayVal}')` +
                 (val?.startsWith('-') ? ` — '${val}' looks like a swallowed flag, not a directory` : ' (e.g., --out ./my-export)'),
             );
-          } else if (tok === '--import' || tok === '--from-pack') {
+          } else if (flagName === '--import' || flagName === '--from-pack') {
             console.error(
-              `Error: ${tok} requires a path value that does not start with '-' (got '${val ?? '(missing)'}')` +
+              `Error: ${flagName} requires a path value that does not start with '-' (got '${displayVal}')` +
                 (val?.startsWith('-') ? ` — '${val}' looks like a swallowed flag, not a path` : ''),
             );
           } else {
             console.error(
-              `Error: --profile requires a value: release | debug (got '${val ?? '(missing)'}')` +
+              `Error: --profile requires a value: release | debug (got '${displayVal}')` +
                 (val?.startsWith('-') ? ` — '${val}' looks like a swallowed flag, not a profile` : ''),
             );
           }
           process.exitCode = 1;
           return;
         }
-        present.add(tok);
-        values.set(tok, val);
-        i++;
+        present.add(flagName);
+        values.set(flagName, val);
+        if (inlineVal === undefined) i++;
         continue;
       }
       console.error(`Error: unknown option '${tok}'. See --help.`);
@@ -639,7 +723,7 @@ async function main(): Promise<void> {
 
   if (!projectPath && !hasImport && !hasFromPack) {
     console.error(
-      `Error: Usage: world-forge-export <project.json> [options] — put the project path first; got '${leadingFlag ?? '(missing)'}'`,
+      `Error: missing input path — pass a <project.json> file (e.g., world-forge-export <project.json> ${leadingFlag ?? '[options]'}), or use --import <file-or-dir> / --from-pack <dir>.`,
     );
     process.exitCode = 1;
     return;
@@ -647,6 +731,12 @@ async function main(): Promise<void> {
 
   if (projectPath && (hasImport || hasFromPack)) {
     console.error('Error: --import / --from-pack do not take a <project.json> argument');
+    process.exitCode = 1;
+    return;
+  }
+
+  if (validateOnly && dryRun) {
+    console.error('Error: --validate-only and --dry-run are mutually exclusive');
     process.exitCode = 1;
     return;
   }
@@ -667,6 +757,20 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (hasImport || hasFromPack) {
+    const exportOnlyFlags = ['--profile', '--emit-schema-version', '--no-emit-schema-version'].filter((f) =>
+      present.has(f),
+    );
+    if (exportOnlyFlags.length > 0) {
+      const modeFlag = hasFromPack ? '--from-pack' : '--import';
+      console.error(
+        `Error: ${exportOnlyFlags.join(', ')} cannot be used with ${modeFlag} (export-only option${exportOnlyFlags.length === 1 ? '' : 's'})`,
+      );
+      process.exitCode = 1;
+      return;
+    }
+  }
+
   const outDir = hasOut ? values.get('--out')! : './export';
 
   const profileRaw = values.get('--profile') ?? 'release';
@@ -681,7 +785,7 @@ async function main(): Promise<void> {
   // Priority: --emit-schema-version (force on) > --no-emit-schema-version
   // (force off) > WORLD_FORGE_EMIT_SCHEMA_VERSION env (0/false/off disables)
   // > default on. The positive flag exists to override the env.
-  const emitSchemaVersion = resolveEmitSchemaVersion(args);
+  const emitSchemaVersion = resolveEmitSchemaVersion(present);
 
   if (hasImport || hasFromPack) {
     const importPath = resolve((hasFromPack ? values.get('--from-pack') : values.get('--import'))!);
@@ -701,7 +805,7 @@ async function main(): Promise<void> {
   // Read project file
   if (!projectPath) {
     console.error(
-      `Error: Usage: world-forge-export <project.json> [options] — put the project path first; got '${leadingFlag ?? '(missing)'}'`,
+      `Error: missing input path — pass a <project.json> file (e.g., world-forge-export <project.json> ${leadingFlag ?? '[options]'}), or use --import <file-or-dir> / --from-pack <dir>.`,
     );
     process.exitCode = 1;
     return;
