@@ -693,26 +693,17 @@ async function main(): Promise<void> {
     };
     process.on('SIGINT', onSignal);
     process.on('SIGTERM', onSignal);
-    try {
-      const watchResult = await watchProjectExport({
-        projectPath,
-        outDir: values.get('--out')!,
-        signal: controller.signal,
-        profile,
-        emitSchemaVersion,
-        verbose,
-        strict,
-      });
-      if (!watchResult.started) {
-        process.exitCode = 1;
-        return;
-      }
-      process.exitCode = 0;
-      return;
-    } finally {
-      process.off('SIGINT', onSignal);
-      process.off('SIGTERM', onSignal);
-    }
+    const watchResult = await watchProjectExport({
+      projectPath,
+      outDir: values.get('--out')!,
+      signal: controller.signal,
+      profile,
+      emitSchemaVersion,
+      verbose,
+      strict,
+    });
+    process.exitCode = watchResult.started ? 0 : 1;
+    return;
   }
   let raw: string;
   try {

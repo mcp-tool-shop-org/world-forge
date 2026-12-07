@@ -720,6 +720,33 @@ const NODE_ATTR_RE = /([A-Za-z_][A-Za-z0-9_]*)="((?:[^"\\]|\\.)*)"/g;
  * a structured `{ success: false, errors }`, so the caller gets a named refusal
  * instead of a broken file.
  */
+const BARE_JS_VALUE_TOKENS = new Set(['undefined', 'null', 'NaN', 'Infinity', '-Infinity']);
+const GODOT_VALUE_CONSTRUCTORS = new Set([
+    'Vector2',
+    'Vector2i',
+    'Color',
+    'PackedVector2Array',
+    'PackedInt32Array',
+    'PackedByteArray',
+]);
+const BARE_TOKEN_IN_ARGS_RE = /\b(?:undefined|null|NaN|Infinity)\b/;
+
+function hasBareJsValueToken(line: string): boolean {
+    if (line.startsWith('[')) return false;
+    const eqIdx = line.indexOf('=');
+    if (eqIdx < 0) return false;
+    const rhs = line.slice(eqIdx + 1).trim();
+    if (!rhs || rhs.startsWith('"')) return false;
+    if (BARE_JS_VALUE_TOKENS.has(rhs)) return true;
+    const openParen = rhs.indexOf('(');
+    if (openParen <= 0) return false;
+    const ctor = rhs.slice(0, openParen).trim();
+    if (!GODOT_VALUE_CONSTRUCTORS.has(ctor)) return false;
+    const closeParen = rhs.indexOf(')', openParen + 1);
+    const args = closeParen >= 0 ? rhs.slice(openParen + 1, closeParen) : rhs.slice(openParen + 1);
+    return BARE_TOKEN_IN_ARGS_RE.test(args);
+}
+
 function assertParseable(scene: string): string {
     const bareTokenOffenders: string[] = [];
     const malformedHeaderOffenders: string[] = [];
@@ -730,10 +757,7 @@ function assertParseable(scene: string): string {
         const line = lines[i];
         // Only the VALUE side: the words are legal inside a quoted string, and a zone
         // legitimately named "The Undefined Berth" must not trip this.
-        if (
-            /=\s*(undefined|null|NaN|-?Infinity)\s*$/.test(line)
-            || /=\s*(?:Vector2i?|Color|Packed(?:Vector2|Int32|Byte)Array)\([^)]*\b(?:undefined|null|NaN|-?Infinity)\b/.test(line)
-        ) {
+        if (hasBareJsValueToken(line)) {
             bareTokenOffenders.push(`line ${i + 1}: ${line}`);
             continue;
         }

@@ -17546,7 +17546,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "6bb83e0dd6f1b4677e0265097384f12d6fddd1f027dad1f544919b85a1af59a8",
+          "hash": "ceb41ac15f28bd4f192238821a75ecb70e68f5bee314b2c0b9aecc6f6813eaef",
           "importNames": [
             {
               "form": "import",
@@ -19702,15 +19702,15 @@
             {
               "in": "main",
               "kind": "catch",
-              "line": 720
+              "line": 711
             },
             {
               "in": "main",
               "kind": "catch",
-              "line": 729
+              "line": 720
             }
           ],
-          "hash": "73c29a88f547ef90d3d3a8ed7e169eb59eb7fd4f14534b34db9db2d49a5fe3fd",
+          "hash": "3e19721a9d7909d88164c9c27dd1a2c2b5b97371026ad9c3b4aaf8a7674fc39d",
           "importNames": [
             {
               "form": "import",
@@ -20370,6 +20370,7 @@
                   "via": "runImport"
                 },
                 {
+                  "branch": "watchMode",
                   "inner": [
                     {
                       "line": 636,
@@ -20384,7 +20385,7 @@
                       "via": "finishIfReady"
                     }
                   ],
-                  "line": 697,
+                  "line": 696,
                   "name": "watchProjectExport",
                   "target": {
                     "file": "packages/export-ai-rpg/src/watch.ts"
@@ -20399,7 +20400,7 @@
                       "via": "stripUtf8Bom"
                     }
                   ],
-                  "line": 719,
+                  "line": 710,
                   "name": "readBoundedJsonText",
                   "target": {
                     "file": "packages/export-ai-rpg/src/watch.ts"
@@ -20497,7 +20498,7 @@
                     }
                   ],
                   "innerTruncated": true,
-                  "line": 743,
+                  "line": 734,
                   "name": "exportToEngine",
                   "target": {
                     "file": "packages/export-ai-rpg/src/export.ts"
@@ -20505,7 +20506,7 @@
                 },
                 {
                   "branch": "!result.success",
-                  "line": 746,
+                  "line": 737,
                   "name": "splitExportFailureErrors",
                   "target": {
                     "file": "packages/export-ai-rpg/src/export.ts"
@@ -20513,7 +20514,7 @@
                 },
                 {
                   "branch": "schemaOrConverterErrors.length > 0",
-                  "line": 751,
+                  "line": 742,
                   "name": "isConverterFailure",
                   "target": {
                     "file": "packages/export-ai-rpg/src/watch.ts"
@@ -20521,7 +20522,7 @@
                 },
                 {
                   "branch": "schemaOrConverterErrors.length > 0",
-                  "line": 757,
+                  "line": 748,
                   "name": "printAiRpgBlockers",
                   "target": {
                     "file": "packages/export-ai-rpg/src/watch.ts"
@@ -20537,7 +20538,7 @@
             {
               "calls": [
                 {
-                  "line": 869,
+                  "line": 860,
                   "name": "strictFailureExitCode",
                   "target": {
                     "file": "packages/export-ai-rpg/src/watch.ts"
@@ -25108,7 +25109,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "34a20f7eb9c395c3e42f7eab44918086b2f1813403b22165d6abfeb350bf7dd3",
+          "hash": "b0f01a2cb1e5934a597208302d0108d26503d6a4a4e77d9d2381f476c745d68c",
           "importNames": [
             {
               "form": "import",
@@ -26992,25 +26993,25 @@
             {
               "in": "assertParseable",
               "kind": "throw",
-              "line": 765
+              "line": 789
             },
             {
               "in": "assertParseable",
               "kind": "throw",
-              "line": 775
+              "line": 799
             },
             {
               "in": "assertParseable",
               "kind": "throw",
-              "line": 786
+              "line": 810
             },
             {
               "in": "assertParseable",
               "kind": "throw",
-              "line": 802
+              "line": 826
             }
           ],
-          "hash": "b99b48d6a32e31f78df8b748076dff95ef31816c416d0e4210d5f70fb739a4b9",
+          "hash": "f083d0dcb1c56880472cef24d7dd58c41753a78553af4273f8a7cea69834da38",
           "importOrder": [
             "packages/export-godot/src/convert-zones.ts",
             "packages/export-godot/src/convert-entities.ts",
@@ -31520,7 +31521,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "fc5825720ee971ba4e63a2000c4fb548966792950162447fbad81fef6c3d18b2",
+          "hash": "9f1f04ac997e9c7f730e56fe2dc255fa43e959cda81066f524591990e58c2363",
           "path": "README.md"
         },
         {
@@ -37208,7 +37209,7 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "d153792bf4ff187e25c1c8a2e5cf47f33ae13549",
+    "commit": "fffdd215951241dcf33a27f5c98ddeba719c7dc7",
     "tracked": 716
   },
   "landings": [

@@ -807,6 +807,19 @@ describe('CLI: world-forge-export', () => {
     let stdout = '';
     let stderr = '';
     let edited = false;
+    let sigintSent = false;
+
+    const maybeStopAfterRebuild = () => {
+      if (
+        !sigintSent &&
+        process.platform !== 'win32' &&
+        stdout.includes('[watch:rebuild] Exported to') &&
+        stderr.includes('[watch:--strict]')
+      ) {
+        sigintSent = true;
+        setTimeout(() => child.kill('SIGINT'), 30);
+      }
+    };
 
     const exitResult = await new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolveExit, rejectExit) => {
       const timer = setTimeout(() => {
@@ -825,13 +838,12 @@ describe('CLI: world-forge-export', () => {
           const tmpSave = join(tmpDir, '.watch-live.json.tmp');
           void writeFile(tmpSave, JSON.stringify(updated, null, 2)).then(() => rename(tmpSave, watchProjPath));
         }
-        if (process.platform !== 'win32' && stdout.includes('[watch:rebuild] Exported to')) {
-          child.kill('SIGINT');
-        }
+        maybeStopAfterRebuild();
       });
 
       child.stderr.on('data', (chunk) => {
         stderr += chunk.toString('utf8');
+        maybeStopAfterRebuild();
       });
 
       child.on('exit', (code, signal) => {
@@ -872,6 +884,7 @@ describe('CLI: world-forge-export', () => {
     );
 
     let termStdout = '';
+    let sigtermSent = false;
     const termExit = await new Promise<{ code: number | null }>((resolveExit, rejectExit) => {
       const timer = setTimeout(() => {
         sigtermChild.kill('SIGKILL');
@@ -880,8 +893,9 @@ describe('CLI: world-forge-export', () => {
 
       sigtermChild.stdout.on('data', (chunk) => {
         termStdout += chunk.toString('utf8');
-        if (process.platform !== 'win32' && termStdout.includes('[watch:initial] Exported to')) {
-          sigtermChild.kill('SIGTERM');
+        if (!sigtermSent && process.platform !== 'win32' && termStdout.includes('[watch:initial] Exported to')) {
+          sigtermSent = true;
+          setTimeout(() => sigtermChild.kill('SIGTERM'), 30);
         }
       });
       sigtermChild.on('exit', (code) => {

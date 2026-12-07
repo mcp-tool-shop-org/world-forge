@@ -1,14 +1,14 @@
 # world-forge: how it works
 
-Mapped at 2026-12-07 from commit d153792 by Atlas 1.28.0.
+Mapped at 2026-12-07 from commit fffdd21 by Atlas 1.28.0.
 
 ## What this is
 
 15 parts, mostly TypeScript (579 files), JavaScript (6), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 13 doors; the busiest is CI, which reaches 11 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot and world-forge-export-unreal. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/renderer-2d and @world-forge/schema.
 
-## What changed since 2026-12-07 (30e86f7)
+## What changed since 2026-12-07 (d153792)
 
-Nothing structural changed since 2026-12-07; 17 files changed content.
+Nothing structural changed since 2026-12-07; 5 files changed content.
 
 ## What comes in
 

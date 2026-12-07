@@ -235,7 +235,7 @@
       "confidence": "full",
       "highWater": null,
       "name": "schema",
-      "qualifyingSourceCommits": 32,
+      "qualifyingSourceCommits": 33,
       "rebaseline": null
     },
     {
@@ -345,8 +345,8 @@
         "path": ".polyglot-pins.json"
       },
       {
-        "commits": 32,
-        "lines": 463,
+        "commits": 33,
+        "lines": 490,
         "path": "CHANGELOG.md"
       },
       {
@@ -380,8 +380,8 @@
         "path": "README.ja.md"
       },
       {
-        "commits": 42,
-        "lines": 357,
+        "commits": 43,
+        "lines": 359,
         "path": "README.md"
       },
       {
@@ -420,8 +420,8 @@
         "path": "assets/logo.png"
       },
       {
-        "commits": 27,
-        "lines": 1164,
+        "commits": 28,
+        "lines": 1180,
         "path": "atlas/README.md"
       },
       {
@@ -430,18 +430,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 27,
-        "lines": 6184,
+        "commits": 28,
+        "lines": 6269,
         "path": "atlas/page.json"
       },
       {
-        "commits": 27,
-        "lines": 19729,
+        "commits": 28,
+        "lines": 19921,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 27,
-        "lines": 88031,
+        "commits": 28,
+        "lines": 88093,
         "path": "atlas/structure.json"
       },
       {
@@ -470,13 +470,13 @@
         "path": "docs/c0-alignment/README.md"
       },
       {
-        "commits": 19,
-        "lines": 6861,
+        "commits": 20,
+        "lines": 6863,
         "path": "docs/c0-alignment/export-table.json"
       },
       {
-        "commits": 18,
-        "lines": 847,
+        "commits": 19,
+        "lines": 849,
         "path": "docs/c0-alignment/export-table.md"
       },
       {
@@ -485,8 +485,8 @@
         "path": "docs/c0-alignment/fixture-manifest.json"
       },
       {
-        "commits": 17,
-        "lines": 2552,
+        "commits": 18,
+        "lines": 2554,
         "path": "docs/c0-alignment/fixture-pack.json"
       },
       {
@@ -785,13 +785,13 @@
         "path": "multitask.md"
       },
       {
-        "commits": 20,
-        "lines": 3263,
+        "commits": 21,
+        "lines": 3285,
         "path": "package-lock.json"
       },
       {
-        "commits": 16,
-        "lines": 46,
+        "commits": 17,
+        "lines": 48,
         "path": "package.json"
       },
       {
@@ -865,8 +865,8 @@
         "path": "packages/editor/logo.png"
       },
       {
-        "commits": 15,
-        "lines": 73,
+        "commits": 16,
+        "lines": 75,
         "path": "packages/editor/package.json"
       },
       {
@@ -2025,8 +2025,8 @@
         "path": "packages/export-ai-rpg/logo.png"
       },
       {
-        "commits": 14,
-        "lines": 84,
+        "commits": 15,
+        "lines": 86,
         "path": "packages/export-ai-rpg/package.json"
       },
       {
@@ -2390,8 +2390,8 @@
         "path": "packages/export-godot/logo.png"
       },
       {
-        "commits": 16,
-        "lines": 65,
+        "commits": 17,
+        "lines": 67,
         "path": "packages/export-godot/package.json"
       },
       {
@@ -2710,8 +2710,8 @@
         "path": "packages/export-unreal/logo.png"
       },
       {
-        "commits": 16,
-        "lines": 85,
+        "commits": 17,
+        "lines": 87,
         "path": "packages/export-unreal/package.json"
       },
       {
@@ -2940,8 +2940,8 @@
         "path": "packages/renderer-2d/logo.png"
       },
       {
-        "commits": 12,
-        "lines": 31,
+        "commits": 13,
+        "lines": 33,
         "path": "packages/renderer-2d/package.json"
       },
       {
@@ -3100,8 +3100,8 @@
         "path": "packages/schema/logo.png"
       },
       {
-        "commits": 12,
-        "lines": 31,
+        "commits": 13,
+        "lines": 33,
         "path": "packages/schema/package.json"
       },
       {
@@ -3220,8 +3220,8 @@
         "path": "packages/schema/src/__tests__/wave15-scripts-polish.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 168,
+        "commits": 2,
+        "lines": 172,
         "path": "packages/schema/src/__tests__/wave18-pack-and-proofs.test.ts"
       },
       {
@@ -3335,8 +3335,8 @@
         "path": "packages/schema/src/town.ts"
       },
       {
-        "commits": 31,
-        "lines": 3941,
+        "commits": 32,
+        "lines": 3943,
         "path": "packages/schema/src/validate.ts"
       },
       {
@@ -3545,9 +3545,9 @@
     "level": "low",
     "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2026-12-07T17:37:50.146Z",
+  "generatedAt": "2026-12-07T17:46:22.003Z",
   "generatedFrom": {
-    "commit": "d153792bf4ff187e25c1c8a2e5cf47f33ae13549"
+    "commit": "fffdd215951241dcf33a27f5c98ddeba719c7dc7"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -3561,9 +3561,9 @@
     {
       "a": "CHANGELOG.md",
       "b": "README.md",
-      "either": 41,
-      "shared": 21,
-      "strength": 0.512195
+      "either": 42,
+      "shared": 22,
+      "strength": 0.52381
     },
     {
       "a": "README.es.md",
@@ -3608,27 +3608,6 @@
       "strength": 1
     },
     {
-      "a": "README.es.md",
-      "b": "packages/editor/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
-      "a": "README.es.md",
-      "b": "packages/renderer-2d/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
-      "a": "README.es.md",
-      "b": "packages/schema/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
       "a": "README.fr.md",
       "b": "README.hi.md",
       "either": 11,
@@ -3664,27 +3643,6 @@
       "strength": 1
     },
     {
-      "a": "README.fr.md",
-      "b": "packages/editor/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
-      "a": "README.fr.md",
-      "b": "packages/renderer-2d/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
-      "a": "README.fr.md",
-      "b": "packages/schema/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
       "a": "README.hi.md",
       "b": "README.it.md",
       "either": 11,
@@ -3713,27 +3671,6 @@
       "strength": 1
     },
     {
-      "a": "README.hi.md",
-      "b": "packages/editor/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
-      "a": "README.hi.md",
-      "b": "packages/renderer-2d/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
-      "a": "README.hi.md",
-      "b": "packages/schema/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
       "a": "README.it.md",
       "b": "README.ja.md",
       "either": 11,
@@ -3755,27 +3692,6 @@
       "strength": 1
     },
     {
-      "a": "README.it.md",
-      "b": "packages/editor/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
-      "a": "README.it.md",
-      "b": "packages/renderer-2d/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
-      "a": "README.it.md",
-      "b": "packages/schema/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
       "a": "README.ja.md",
       "b": "README.pt-BR.md",
       "either": 11,
@@ -3790,27 +3706,6 @@
       "strength": 1
     },
     {
-      "a": "README.ja.md",
-      "b": "packages/editor/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
-      "a": "README.ja.md",
-      "b": "packages/renderer-2d/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
-      "a": "README.ja.md",
-      "b": "packages/schema/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
       "a": "README.pt-BR.md",
       "b": "README.zh.md",
       "either": 11,
@@ -3818,109 +3713,67 @@
       "strength": 1
     },
     {
-      "a": "README.pt-BR.md",
-      "b": "packages/editor/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
-      "a": "README.pt-BR.md",
-      "b": "packages/renderer-2d/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
-      "a": "README.pt-BR.md",
-      "b": "packages/schema/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
-      "a": "README.zh.md",
-      "b": "packages/editor/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
-      "a": "README.zh.md",
-      "b": "packages/renderer-2d/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
-      "a": "README.zh.md",
-      "b": "packages/schema/package.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
       "a": "atlas/README.md",
       "b": "atlas/page.json",
-      "either": 22,
-      "shared": 22,
+      "either": 23,
+      "shared": 23,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/statistics.json",
-      "either": 22,
-      "shared": 22,
+      "either": 23,
+      "shared": 23,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/structure.json",
-      "either": 22,
-      "shared": 22,
+      "either": 23,
+      "shared": 23,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/statistics.json",
-      "either": 22,
-      "shared": 22,
+      "either": 23,
+      "shared": 23,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/structure.json",
-      "either": 22,
-      "shared": 22,
+      "either": 23,
+      "shared": 23,
       "strength": 1
     },
     {
       "a": "atlas/statistics.json",
       "b": "atlas/structure.json",
-      "either": 22,
-      "shared": 22,
+      "either": 23,
+      "shared": 23,
       "strength": 1
     },
     {
       "a": "docs/c0-alignment/export-table.json",
       "b": "docs/c0-alignment/export-table.md",
-      "either": 14,
-      "shared": 13,
-      "strength": 0.928571
+      "either": 15,
+      "shared": 14,
+      "strength": 0.933333
     },
     {
       "a": "docs/c0-alignment/export-table.json",
       "b": "docs/c0-alignment/fixture-pack.json",
-      "either": 15,
-      "shared": 12,
-      "strength": 0.8
+      "either": 16,
+      "shared": 13,
+      "strength": 0.8125
     },
     {
       "a": "docs/c0-alignment/export-table.md",
       "b": "docs/c0-alignment/fixture-pack.json",
-      "either": 15,
-      "shared": 11,
-      "strength": 0.733333
+      "either": 16,
+      "shared": 12,
+      "strength": 0.75
     },
     {
       "a": "docs/c0-alignment/fixture-manifest.json",
@@ -3967,128 +3820,128 @@
     {
       "a": "package-lock.json",
       "b": "package.json",
+      "either": 19,
+      "shared": 11,
+      "strength": 0.578947
+    },
+    {
+      "a": "package-lock.json",
+      "b": "packages/editor/package.json",
+      "either": 17,
+      "shared": 9,
+      "strength": 0.529412
+    },
+    {
+      "a": "package-lock.json",
+      "b": "packages/export-ai-rpg/package.json",
+      "either": 16,
+      "shared": 11,
+      "strength": 0.6875
+    },
+    {
+      "a": "package-lock.json",
+      "b": "packages/export-godot/package.json",
       "either": 18,
       "shared": 10,
       "strength": 0.555556
     },
     {
       "a": "package-lock.json",
-      "b": "packages/editor/package.json",
-      "either": 16,
-      "shared": 8,
-      "strength": 0.5
-    },
-    {
-      "a": "package-lock.json",
-      "b": "packages/export-ai-rpg/package.json",
-      "either": 15,
+      "b": "packages/export-unreal/package.json",
+      "either": 18,
       "shared": 10,
-      "strength": 0.666667
-    },
-    {
-      "a": "package-lock.json",
-      "b": "packages/export-godot/package.json",
-      "either": 17,
-      "shared": 9,
-      "strength": 0.529412
-    },
-    {
-      "a": "package-lock.json",
-      "b": "packages/export-unreal/package.json",
-      "either": 17,
-      "shared": 9,
-      "strength": 0.529412
+      "strength": 0.555556
     },
     {
       "a": "package-lock.json",
       "b": "packages/renderer-2d/package.json",
-      "either": 15,
-      "shared": 9,
-      "strength": 0.6
+      "either": 16,
+      "shared": 10,
+      "strength": 0.625
     },
     {
       "a": "package-lock.json",
       "b": "packages/schema/package.json",
-      "either": 15,
-      "shared": 9,
-      "strength": 0.6
+      "either": 16,
+      "shared": 10,
+      "strength": 0.625
     },
     {
       "a": "package.json",
       "b": "packages/editor/package.json",
-      "either": 16,
-      "shared": 8,
-      "strength": 0.5
+      "either": 17,
+      "shared": 9,
+      "strength": 0.529412
     },
     {
       "a": "package.json",
       "b": "packages/export-ai-rpg/package.json",
-      "either": 16,
-      "shared": 9,
-      "strength": 0.5625
+      "either": 17,
+      "shared": 10,
+      "strength": 0.588235
     },
     {
       "a": "package.json",
       "b": "packages/export-godot/package.json",
-      "either": 17,
-      "shared": 9,
-      "strength": 0.529412
+      "either": 18,
+      "shared": 10,
+      "strength": 0.555556
     },
     {
       "a": "package.json",
       "b": "packages/export-unreal/package.json",
-      "either": 17,
-      "shared": 9,
-      "strength": 0.529412
+      "either": 18,
+      "shared": 10,
+      "strength": 0.555556
     },
     {
       "a": "package.json",
       "b": "packages/renderer-2d/package.json",
-      "either": 15,
-      "shared": 9,
-      "strength": 0.6
+      "either": 16,
+      "shared": 10,
+      "strength": 0.625
     },
     {
       "a": "package.json",
       "b": "packages/schema/package.json",
+      "either": 16,
+      "shared": 10,
+      "strength": 0.625
+    },
+    {
+      "a": "packages/editor/package.json",
+      "b": "packages/export-ai-rpg/package.json",
+      "either": 14,
+      "shared": 9,
+      "strength": 0.642857
+    },
+    {
+      "a": "packages/editor/package.json",
+      "b": "packages/export-godot/package.json",
       "either": 15,
       "shared": 9,
       "strength": 0.6
     },
     {
       "a": "packages/editor/package.json",
-      "b": "packages/export-ai-rpg/package.json",
+      "b": "packages/export-unreal/package.json",
+      "either": 15,
+      "shared": 9,
+      "strength": 0.6
+    },
+    {
+      "a": "packages/editor/package.json",
+      "b": "packages/renderer-2d/package.json",
       "either": 13,
-      "shared": 8,
-      "strength": 0.615385
-    },
-    {
-      "a": "packages/editor/package.json",
-      "b": "packages/export-godot/package.json",
-      "either": 14,
-      "shared": 8,
-      "strength": 0.571429
-    },
-    {
-      "a": "packages/editor/package.json",
-      "b": "packages/export-unreal/package.json",
-      "either": 14,
-      "shared": 8,
-      "strength": 0.571429
-    },
-    {
-      "a": "packages/editor/package.json",
-      "b": "packages/renderer-2d/package.json",
-      "either": 12,
-      "shared": 8,
-      "strength": 0.666667
+      "shared": 9,
+      "strength": 0.692308
     },
     {
       "a": "packages/editor/package.json",
       "b": "packages/schema/package.json",
-      "either": 12,
-      "shared": 8,
-      "strength": 0.666667
+      "either": 13,
+      "shared": 9,
+      "strength": 0.692308
     },
     {
       "a": "packages/editor/src/Canvas.tsx",
@@ -4324,30 +4177,30 @@
     {
       "a": "packages/export-ai-rpg/package.json",
       "b": "packages/export-godot/package.json",
-      "either": 14,
-      "shared": 9,
-      "strength": 0.642857
+      "either": 15,
+      "shared": 10,
+      "strength": 0.666667
     },
     {
       "a": "packages/export-ai-rpg/package.json",
       "b": "packages/export-unreal/package.json",
-      "either": 14,
-      "shared": 9,
-      "strength": 0.642857
+      "either": 15,
+      "shared": 10,
+      "strength": 0.666667
     },
     {
       "a": "packages/export-ai-rpg/package.json",
       "b": "packages/renderer-2d/package.json",
-      "either": 12,
-      "shared": 9,
-      "strength": 0.75
+      "either": 13,
+      "shared": 10,
+      "strength": 0.769231
     },
     {
       "a": "packages/export-ai-rpg/package.json",
       "b": "packages/schema/package.json",
-      "either": 12,
-      "shared": 9,
-      "strength": 0.75
+      "either": 13,
+      "shared": 10,
+      "strength": 0.769231
     },
     {
       "a": "packages/export-ai-rpg/src/__tests__/cli.test.ts",
@@ -4359,23 +4212,23 @@
     {
       "a": "packages/export-godot/package.json",
       "b": "packages/export-unreal/package.json",
+      "either": 15,
+      "shared": 11,
+      "strength": 0.733333
+    },
+    {
+      "a": "packages/export-godot/package.json",
+      "b": "packages/renderer-2d/package.json",
       "either": 14,
       "shared": 10,
       "strength": 0.714286
     },
     {
       "a": "packages/export-godot/package.json",
-      "b": "packages/renderer-2d/package.json",
-      "either": 13,
-      "shared": 9,
-      "strength": 0.692308
-    },
-    {
-      "a": "packages/export-godot/package.json",
       "b": "packages/schema/package.json",
-      "either": 13,
-      "shared": 9,
-      "strength": 0.692308
+      "either": 14,
+      "shared": 10,
+      "strength": 0.714286
     },
     {
       "a": "packages/export-godot/src/__tests__/cli.test.ts",
@@ -4478,16 +4331,16 @@
     {
       "a": "packages/export-unreal/package.json",
       "b": "packages/renderer-2d/package.json",
-      "either": 13,
-      "shared": 9,
-      "strength": 0.692308
+      "either": 14,
+      "shared": 10,
+      "strength": 0.714286
     },
     {
       "a": "packages/export-unreal/package.json",
       "b": "packages/schema/package.json",
-      "either": 13,
-      "shared": 9,
-      "strength": 0.692308
+      "either": 14,
+      "shared": 10,
+      "strength": 0.714286
     },
     {
       "a": "packages/export-unreal/src/__tests__/cli.test.ts",
@@ -4583,8 +4436,8 @@
     {
       "a": "packages/renderer-2d/package.json",
       "b": "packages/schema/package.json",
-      "either": 10,
-      "shared": 10,
+      "either": 11,
+      "shared": 11,
       "strength": 1
     },
     {
@@ -4675,16 +4528,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "revision-depth",
-    "headDate": "2026-12-07T12:27:06-05:00",
+    "headDate": "2026-12-07T12:38:56-05:00",
     "inScopeFiles": 721,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 198,
+    "qualifyingCommits": 199,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-06-10T17:27:06.000Z",
+    "since": "2026-06-10T17:38:56.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",
