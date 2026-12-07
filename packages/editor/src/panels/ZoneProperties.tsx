@@ -22,7 +22,11 @@ import {
 
 export function ZoneProperties() {
   const { project, updateProject, updateZone, removeZone, setZoneStratum, setZoneHazardRefs, setZoneEntryGate } = useProjectStore();
-  const { selection, setSelectedZone } = useEditorStore();
+  const { selection, setSelectedZone, clearSelection, setFocusTarget } = useEditorStore();
+  const jumpToWorldSection = (domain: 'strata' | 'hazards') => {
+    clearSelection();
+    setFocusTarget({ domain, timestamp: Date.now() });
+  };
   const selectedZoneId = getSelectedZoneId(selection);
   const zone = project.zones.find((z) => z.id === selectedZoneId);
   const suggestedTags = useMemo(() => getModeProfile(project.mode).suggestedZoneTags, [project.mode]);
@@ -41,18 +45,35 @@ export function ZoneProperties() {
         <input style={inputStyle} value={zone.name}
           onChange={(e) => updateZone(zone.id, { name: e.target.value })} />
       </label>
-      {(project.strata ?? []).length > 0 && (
-        <label style={labelStyle}>Stratum (vertical layer)
-          <select style={inputStyle} value={zone.stratumId ?? ''} data-testid="wf-zone-stratum-select"
-            onChange={(e) => setZoneStratum(zone.id, e.target.value || undefined)}>
-            <option value="">— none —</option>
-            {(project.strata ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-        </label>
+      {(project.strata ?? []).length > 0 ? (
+        <div style={{ marginBottom: 6 }}>
+          <label style={labelStyle}>Stratum (vertical layer)
+            <select style={inputStyle} value={zone.stratumId ?? ''} data-testid="wf-zone-stratum-select"
+              onChange={(e) => setZoneStratum(zone.id, e.target.value || undefined)}>
+              <option value="">— none —</option>
+              {(project.strata ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </label>
+          <button type="button" data-testid="wf-manage-strata-btn" style={inlineLinkBtnStyle} onClick={() => jumpToWorldSection('strata')}>
+            Manage strata (Esc)
+          </button>
+        </div>
+      ) : (
+        <div style={{ marginBottom: 6, fontSize: 11, color: 'var(--wf-text-muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }} data-testid="wf-zone-strata-empty">
+          <span>Stratum: none defined</span>
+          <button type="button" data-testid="wf-manage-strata-btn" style={inlineLinkBtnStyle} onClick={() => jumpToWorldSection('strata')}>
+            + Define strata
+          </button>
+        </div>
       )}
-      {(project.hazardDefinitions ?? []).length > 0 && (
+      {(project.hazardDefinitions ?? []).length > 0 ? (
         <div style={{ marginBottom: 6 }} data-testid="wf-zone-hazards">
-          <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 2 }}>Hazards</div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
+            <span style={{ fontSize: 11, color: 'var(--wf-text-muted)' }}>Hazards</span>
+            <button type="button" data-testid="wf-manage-hazards-btn" style={inlineLinkBtnStyle} onClick={() => jumpToWorldSection('hazards')}>
+              Manage hazards (Esc)
+            </button>
+          </div>
           {(project.hazardDefinitions ?? []).map((h) => {
             const refs = zone.hazardRefs ?? [];
             const on = refs.includes(h.id);
@@ -64,6 +85,13 @@ export function ZoneProperties() {
               </label>
             );
           })}
+        </div>
+      ) : (
+        <div style={{ marginBottom: 6, fontSize: 11, color: 'var(--wf-text-muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }} data-testid="wf-zone-hazards-empty">
+          <span>Hazards: none defined</span>
+          <button type="button" data-testid="wf-manage-hazards-btn" style={inlineLinkBtnStyle} onClick={() => jumpToWorldSection('hazards')}>
+            + Define hazards
+          </button>
         </div>
       )}
       <div style={{ marginBottom: 6 }} data-testid="wf-zone-entry-gate">
@@ -626,4 +654,8 @@ const inputStyle: React.CSSProperties = inputCompact;
 const chipStyle: React.CSSProperties = {
   background: 'var(--wf-bg-control)', color: 'var(--wf-text-muted)', border: '1px solid var(--wf-border-default)',
   borderRadius: 12, padding: '1px 8px', fontSize: 11, cursor: 'pointer',
+};
+const inlineLinkBtnStyle: React.CSSProperties = {
+  background: 'none', border: 'none', padding: 0, color: 'var(--wf-accent)',
+  fontSize: 11, cursor: 'pointer', textDecoration: 'underline',
 };

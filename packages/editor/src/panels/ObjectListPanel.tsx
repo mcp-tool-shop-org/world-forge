@@ -31,7 +31,7 @@ export function ObjectListPanel() {
   const { project, updateProject } = useProjectStore();
   const {
     selection, selectedConnection, selectZone, selectEntity, selectLandmark, selectSpawn, selectEncounter, selectConnection,
-    setSelection, setViewport, setRightTab, setFocusTarget, hiddenIds,
+    setSelection, setViewport, setRightTab, setLeftCollapsed, setTool, setFocusTarget, hiddenIds,
   } = useEditorStore();
 
   // ED-B-002: orphaned encounters surface as a dedicated group so the user
@@ -560,7 +560,13 @@ export function ObjectListPanel() {
           <EmptyState
             title="No objects yet"
             description={`Use the Zone tool to add your first ${getModeProfile(project.mode).zoneNamePattern.toLowerCase()}.`}
-            actions={[]}
+            actions={[{
+              label: 'Paint a Zone (Z)',
+              onClick: () => {
+                setTool('zone-paint');
+                setLeftCollapsed(false);
+              },
+            }]}
           />
         )}
       </div>

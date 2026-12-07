@@ -7,7 +7,8 @@ import { validateProject, advisoryValidation, type ValidationError } from '@worl
 import { classifyError, navigationForError, isRefError, type Domain } from './validation-helpers.js';
 import { scanDependencies } from '@world-forge/schema';
 import { PanelHeader, onEnter } from './shared.js';
-import { activeTabBg as ACTIVE_TAB_BG } from '../ui/styles.js';
+import { activeTabBg as ACTIVE_TAB_BG, buttonBase } from '../ui/styles.js';
+import { useModalStore } from '../store/modal-store.js';
 
 const domainLabels: Record<Domain, string> = {
   world: 'World',
@@ -75,8 +76,18 @@ export function ValidationPanel() {
     return (
       <div>
         <PanelHeader title="Validation" />
-        <div style={{ color: 'var(--wf-success-text)', fontSize: 13, padding: '12px 0', textAlign: 'center' }}>
+        <div style={{ color: 'var(--wf-success-text)', fontSize: 13, padding: '12px 0 8px', textAlign: 'center' }}>
           No issues found — ready to export.
+        </div>
+        <div style={{ textAlign: 'center', marginBottom: 8 }}>
+          <button
+            type="button"
+            data-testid="wf-validation-open-export"
+            onClick={() => useModalStore.getState().openModal('export')}
+            style={{ ...buttonBase, fontSize: 11, padding: '4px 10px' }}
+          >
+            Open Export
+          </button>
         </div>
         {advisory.items.length > 0 && (
           <AdvisorySuggestions items={advisory.items} collapsed={collapsed} toggle={toggle} />

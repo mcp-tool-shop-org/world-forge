@@ -31,6 +31,11 @@ export function SaveTemplateModal({ onClose }: Props) {
         icon,
         project: JSON.parse(JSON.stringify(project)),
       });
+      pushToast(
+        `Saved template "${name.trim()}" to browser storage — find it under New \u2192 My Templates.`,
+        'success',
+        4000,
+      );
       onClose();
     } catch (err) {
       const msg = err instanceof StoragePersistError

@@ -12,7 +12,7 @@ import { ModalFrame } from '../ui/ModalFrame.js';
 import { buttonBase, modalFooter } from '../ui/styles.js';
 import { pushToast } from '../ui/Toast.js';
 import { validateJsonUploadFile } from '../file-load.js';
-import { applyBundleImport, canConfirmImport, distinctBundleWarnings, jsonFileParseError, safeExtractDependencies } from './import-modal-helpers.js';
+import { applyBundleImport, canConfirmImport, detectUnsupportedImportEnvelope, distinctBundleWarnings, jsonFileParseError, safeExtractDependencies } from './import-modal-helpers.js';
 
 interface Props { onClose: () => void }
 
@@ -94,6 +94,11 @@ export function ImportModal({ onClose }: Props) {
           return;
         }
         const data = JSON.parse(reader.result);
+        const unsupportedErr = detectUnsupportedImportEnvelope(data, file.name);
+        if (unsupportedErr) {
+          setImportError(unsupportedErr);
+          return;
+        }
         const format = detectImportFormat(data);
 
         if (format === 'project-bundle') {
@@ -191,6 +196,12 @@ export function ImportModal({ onClose }: Props) {
   return (
     <ModalFrame title="Import Project" width={480} onClose={onClose}>
       <div aria-busy={reading || undefined}>
+
+        {/* Intro guidance — F-2af64456 */}
+        <div data-testid="wf-import-format-hint" style={{ fontSize: 12, color: 'var(--wf-text-muted)', marginBottom: 12, lineHeight: 1.4 }}>
+          Accepts World Forge bundles (<code>.wfproject.json</code>), project saves (<code>.json</code>), and AI RPG Engine content packs.
+          {' '}For starter kits (<code>.wfkit.json</code>), use <strong>New &rarr; Starter Kits &rarr; Import Kit</strong>.
+        </div>
 
         {/* File picker */}
         <div style={{ marginBottom: 16 }}>

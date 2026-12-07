@@ -68,3 +68,112 @@ export function checkInlineAssetPath(
   }
   return { ok: true };
 }
+
+export type UploadedJsonEnvelopeKind =
+  | 'not-an-object'
+  | 'starter-kit'
+  | 'unreal-export-pack'
+  | 'godot-export-pack'
+  | 'project-bundle'
+  | 'ai-rpg-pack'
+  | 'world-project';
+
+function isPlainObj(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+/**
+ * F-2af64456: classify parsed JSON at the Load / Import file-upload boundary so
+ * Starter Kits (.wfkit.json), one-way UE5/Godot export packs, AI RPG content packs,
+ * and ProjectBundles (.wfproject.json) are never misloaded as empty 0-zone projects.
+ * Leaves bare legacy `{ id, name }` objects classified as `'world-project'` so
+ * `normalizeProjectShape` / `loadProject` backward-compat guarantees remain intact.
+ */
+export function classifyUploadedJsonEnvelope(
+  data: unknown,
+  fileName?: string,
+): UploadedJsonEnvelopeKind {
+  if (!isPlainObj(data)) return 'not-an-object';
+  const lowerName = (fileName ?? '').trim().toLowerCase();
+
+  // 1. Starter Kit (.wfkit.json): carries bundleVersion + modes/presetRefs/guideHints
+  if (
+    ('bundleVersion' in data && (
+      Array.isArray(data.modes) ||
+      'presetRefs' in data ||
+      'guideHints' in data ||
+      'speedPanelPresets' in data
+    )) ||
+    (lowerName.endsWith('.wfkit.json') && 'project' in data)
+  ) {
+    return 'starter-kit';
+  }
+
+  // 2. Unreal Engine 5 export pack (*-unreal-pack.json or raw PascalCase UE5 ContentPack)
+  const settings = isPlainObj(data.exportSettings) ? data.exportSettings : null;
+  const innerPack = isPlainObj(data.contentPack) ? data.contentPack : null;
+  if (
+    (settings && ('tileSizeCm' in settings || 'blueprintPathPrefix' in settings)) ||
+    (innerPack && isPlainObj(innerPack.Meta) && Array.isArray(innerPack.Zones)) ||
+    (isPlainObj(data.Meta) && Array.isArray(data.Zones) && !('zones' in data))
+  ) {
+    return 'unreal-export-pack';
+  }
+
+  // 3. Godot 4 export pack (*-godot-pack.json or raw Godot ContentPack)
+  if (
+    (settings && ('entityScenePrefix' in settings || 'transitionScenePrefix' in settings || 'includeWorldTscn' in settings)) ||
+    (innerPack && (
+      'worldSceneTscn' in innerPack ||
+      'assetBindingMode' in innerPack ||
+      (isPlainObj(innerPack.entities) && 'byZone' in innerPack.entities)
+    )) ||
+    'worldSceneTscn' in data ||
+    (isPlainObj(data.entities) && 'byZone' in data.entities && Array.isArray(data.zones))
+  ) {
+    return 'godot-export-pack';
+  }
+
+  // 4. ProjectBundle (.wfproject.json): bundleVersion + project (kit already ruled out)
+  if ('bundleVersion' in data && 'project' in data) {
+    return 'project-bundle';
+  }
+
+  // 5. AI RPG Engine export pack / standalone ContentPack
+  if (
+    'contentPack' in data ||
+    ('packMeta' in data && 'manifest' in data) ||
+    (Array.isArray(data.entities) && Array.isArray(data.zones) && !('entityPlacements' in data))
+  ) {
+    return 'ai-rpg-pack';
+  }
+
+  return 'world-project';
+}
+
+/** Actionable guidance message when Load receives a non-WorldProject JSON envelope. */
+export function getLoadEnvelopeGuidanceError(kind: UploadedJsonEnvelopeKind): string | null {
+  switch (kind) {
+    case 'starter-kit':
+      return 'This file is a Starter Kit (.wfkit.json). Open New \u2192 Starter Kits \u2192 Import Kit to install it.';
+    case 'unreal-export-pack':
+      return 'Unreal Engine 5 export packs (*-unreal-pack.json) are one-way engine outputs and cannot be reopened in World Forge. Open your original .json or .wfproject.json project file instead.';
+    case 'godot-export-pack':
+      return 'Godot 4 export packs (*-godot-pack.json) are one-way engine outputs and cannot be reopened in World Forge. Open your original .json or .wfproject.json project file instead.';
+    case 'ai-rpg-pack':
+      return 'This file is an exported AI RPG Engine pack, not a raw World Forge project. Click Import in the top bar to reconstruct it with a fidelity report.';
+    default:
+      return null;
+  }
+}
+
+/** Read raw `localStorage['wf-autosave']` payload for emergency rescue download after a failed crash recovery. */
+export function readRawAutoSaveForRescue(storage: Pick<Storage, 'getItem'> | undefined = typeof localStorage !== 'undefined' ? localStorage : undefined): string | null {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem('wf-autosave');
+    return raw && raw.length > 0 ? raw : null;
+  } catch {
+    return null;
+  }
+}

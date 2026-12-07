@@ -16,6 +16,16 @@ import {
 
 export { filterPresetsByMode } from '../preset-actions.js';
 
+/** F-f2433ae8: distinguish an unassigned selected zone from having no zone selected at all. */
+export function regionPresetApplyLabel(
+  selectedZoneId: string | null,
+  selectedDistrict: { name: string } | null | undefined,
+): string {
+  if (selectedDistrict) return `Apply to ${selectedDistrict.name}`;
+  if (selectedZoneId) return 'Assign zone to a district first';
+  return 'Select a district zone';
+}
+
 type SubTab = 'region' | 'encounter';
 
 export function PresetBrowser() {
@@ -63,6 +73,7 @@ export function PresetBrowser() {
     applyRegionPreset(selectedDistrict.id, preset, applyMode);
     rememberAppliedRegionPreset(preset.id);
     setConfirmTarget(null);
+    pushToast(`Applied preset "${preset.name}" to ${selectedDistrict.name} (${applyMode}).`, 'success', 3000);
   };
 
   const handleApplyEncounter = (preset: EncounterPreset) => {
@@ -71,12 +82,14 @@ export function PresetBrowser() {
     rememberAppliedEncounterPreset(preset.id);
     selectEncounter(id, false);
     setConfirmTarget(null);
+    pushToast(`Placed "${preset.name}" encounter in zone.`, 'success', 3000);
   };
 
   const handleSaveRegionFromCurrent = () => {
     if (!selectedDistrict) return;
     try {
       saveRegionPreset(buildRegionPresetFromDistrict(project, selectedDistrict));
+      pushToast(`Saved "${selectedDistrict.name}" to browser presets (Presets \u2192 Region).`, 'success', 3500);
     } catch (err) {
       const msg = err instanceof StoragePersistError
         ? 'Could not save region preset — browser storage is full or blocked.'
@@ -89,6 +102,7 @@ export function PresetBrowser() {
     if (!selectedEnc) return;
     try {
       saveEncounterPreset(buildEncounterPresetFromAnchor(selectedEnc));
+      pushToast(`Saved "${selectedEnc.encounterType}" to browser presets (Presets \u2192 Encounter).`, 'success', 3500);
     } catch (err) {
       const msg = err instanceof StoragePersistError
         ? 'Could not save encounter preset — browser storage is full or blocked.'
@@ -164,7 +178,7 @@ export function PresetBrowser() {
           tags={p.tags}
           builtIn={p.builtIn}
           canApply={!!selectedDistrict}
-          applyLabel={selectedDistrict ? `Apply to ${selectedDistrict.name}` : 'Select a district zone'}
+          applyLabel={regionPresetApplyLabel(selectedZoneId, selectedDistrict)}
           onApply={() => {
             if (confirmTarget?.preset.id === p.id) {
               handleApplyRegion(p);
@@ -280,7 +294,7 @@ function PresetCard({ name, description, tags, builtIn, canApply, applyLabel, on
         >
           {isConfirming ? 'Confirm' : applyLabel}
         </button>
-        <button onClick={onDuplicate} style={smallBtn}>Dup</button>
+        <button onClick={onDuplicate} style={smallBtn}>Duplicate</button>
         {/* F-92ae872e: preset-store.ts has no undo/redo at all, so an
             unconfirmed delete here is genuinely, permanently irreversible —
             unlike most deletes in the app, which sit on the project undo
@@ -290,7 +304,7 @@ function PresetCard({ name, description, tags, builtIn, canApply, applyLabel, on
             single-click onClick={onDelete}. */}
         {onDelete && (
           <ConfirmButton
-            label="Del"
+            label="Delete"
             onConfirm={onDelete}
             style={{ fontSize: 10, padding: '2px 8px', width: 'auto', marginTop: 0 }}
           />

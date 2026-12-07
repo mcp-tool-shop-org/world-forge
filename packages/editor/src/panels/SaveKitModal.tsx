@@ -61,6 +61,11 @@ export function SaveKitModal({ onClose }: Props) {
             }
           : {}),
       });
+      pushToast(
+        `Saved starter kit "${name.trim()}" to browser storage — find it under New \u2192 Starter Kits.`,
+        'success',
+        4000,
+      );
       onClose();
     } catch (err) {
       // F-9d2f6dae: quota/security persist failure used to close the modal
@@ -129,6 +134,11 @@ export function SaveKitModal({ onClose }: Props) {
               );
             })}
           </div>
+          {modes.length === 0 && (
+            <div data-testid="wf-save-kit-modes-hint" style={{ fontSize: 11, color: 'var(--wf-warning)', marginBottom: 4 }}>
+              Select at least one authoring mode to enable Save Kit.
+            </div>
+          )}
         </fieldset>
 
         {/* Tags */}

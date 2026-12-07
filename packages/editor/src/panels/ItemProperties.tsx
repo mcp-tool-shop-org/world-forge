@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useProjectStore } from '../store/project-store.js';
-import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
+import { useEditorStore, getSelectedZoneId, getSelectionCount } from '../store/editor-store.js';
 import { nextId } from '../ids.js';
 import type { ItemRarity, ItemSlot } from '@world-forge/schema';
 import { DraftRecordInput, PanelHeader, EmptyState, useFocusHighlight } from './shared.js';
@@ -28,24 +28,58 @@ const grid2: CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr', 
  */
 export function ItemProperties() {
   const { project, updateProject } = useProjectStore();
-  const { selection } = useEditorStore();
+  const { selection, selectZone, clearSelection, setFocusTarget, activeTool, setTool } = useEditorStore();
   const zoneId = getSelectedZoneId(selection);
+  const singleSelectedItemId = !zoneId && getSelectionCount(selection) === 1 && (selection.items?.length ?? 0) === 1
+    ? selection.items![0]
+    : null;
   const focusRef = useFocusHighlight('items');
-  if (!zoneId) return null;
+  if (!zoneId && !singleSelectedItemId) return null;
 
-  const items = project.itemPlacements.filter((i) => i.zoneId === zoneId);
+  const items = zoneId
+    ? project.itemPlacements.filter((i) => i.zoneId === zoneId)
+    : project.itemPlacements.filter((i) => i.itemId === singleSelectedItemId);
+  const effectiveZoneId = zoneId ?? items[0]?.zoneId ?? null;
   const lootTables = project.lootTables ?? [];
-  const zone = project.zones.find((z) => z.id === zoneId);
+  const zone = effectiveZoneId ? project.zones.find((z) => z.id === effectiveZoneId) : undefined;
 
-  const add = () => updateProject((p) => withAddedItem(p, defaultItemPlacement(nextId('item'), zoneId)), 'Add item');
+  const add = () => {
+    if (!effectiveZoneId) return;
+    updateProject((p) => withAddedItem(p, defaultItemPlacement(nextId('item'), effectiveZoneId)), 'Add item');
+  };
   const patch = (itemId: string, updates: Parameters<typeof withUpdatedItem>[2]) =>
     updateProject((p) => withUpdatedItem(p, itemId, updates), 'Update item');
-  const remove = (itemId: string) => updateProject((p) => withRemovedItem(p, itemId), 'Delete item');
+  const remove = (itemId: string) => {
+    updateProject((p) => withRemovedItem(p, itemId), 'Delete item');
+    if (singleSelectedItemId === itemId) clearSelection();
+  };
+  const jumpToLootTables = () => {
+    clearSelection();
+    if (activeTool === 'entity-place') setTool('select');
+    setFocusTarget({ domain: 'loot', timestamp: Date.now() });
+  };
 
   return (
-    <div ref={focusRef} style={{ marginTop: 12 }} data-testid="wf-item-properties">
-      <PanelHeader title="Items" badge={items.length} />
-      {items.length === 0 && (
+    <div ref={focusRef} style={{ marginTop: zoneId ? 12 : 0 }} data-testid="wf-item-properties">
+      <PanelHeader
+        title={singleSelectedItemId ? 'Item Properties' : 'Items'}
+        badge={zoneId ? items.length : undefined}
+        actions={singleSelectedItemId && zone ? (
+          <button
+            type="button"
+            style={{ ...addBtn, fontSize: 10, padding: '2px 6px' }}
+            onClick={() => selectZone(zone.id, false)}
+          >
+            Zone: {zone.name}
+          </button>
+        ) : undefined}
+      />
+      {singleSelectedItemId && items.length === 0 && (
+        <div style={{ fontSize: 12, color: 'var(--wf-warning)', padding: '8px 0' }}>
+          This item placement was deleted.
+        </div>
+      )}
+      {zoneId && items.length === 0 && (
         <EmptyState
           title="No items"
           description="Add an item placement to this zone (slot, rarity, loot table, modifiers)."
@@ -84,13 +118,26 @@ export function ItemProperties() {
           <label style={lbl}>Container
             <input style={inp} value={it.container ?? ''} onChange={(e) => patch(it.itemId, { container: emptyToUndef(e.target.value) })} />
           </label>
-          <label style={lbl}>Loot table
-            <select style={inp} value={it.lootTableId ?? ''} data-testid="wf-item-loot-table"
-              onChange={(e) => patch(it.itemId, { lootTableId: e.target.value || undefined })}>
-              <option value="">None</option>
-              {lootTables.map((t) => <option key={t.id} value={t.id}>{t.id}</option>)}
-            </select>
-          </label>
+          <div style={{ marginBottom: 4 }}>
+            <label style={{ ...lbl, marginBottom: 2 }}>Loot table
+              <select style={inp} value={it.lootTableId ?? ''} data-testid="wf-item-loot-table"
+                onChange={(e) => patch(it.itemId, { lootTableId: e.target.value || undefined })}>
+                <option value="">None</option>
+                {lootTables.map((t) => <option key={t.id} value={t.id}>{t.id}</option>)}
+              </select>
+            </label>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, color: 'var(--wf-text-muted)' }}>
+              {lootTables.length === 0 && <span>No loot tables defined yet.</span>}
+              <button
+                type="button"
+                data-testid="wf-manage-loot-tables-btn"
+                style={{ background: 'none', border: 'none', padding: 0, color: 'var(--wf-accent)', fontSize: 10, cursor: 'pointer', textDecoration: 'underline' }}
+                onClick={jumpToLootTables}
+              >
+                {lootTables.length === 0 ? '+ Define loot tables' : 'Manage loot tables (Esc)'}
+              </button>
+            </div>
+          </div>
           <label style={lbl}>Stat modifiers (name:value)
             <DraftRecordInput
               style={inp}
@@ -130,7 +177,7 @@ export function ItemProperties() {
           </label>
         </div>
       ))}
-      <button style={addBtn} data-testid="wf-add-item" onClick={add}>+ Add item</button>
+      {zoneId && <button style={addBtn} data-testid="wf-add-item" onClick={add}>+ Add item</button>}
     </div>
   );
 }

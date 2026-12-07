@@ -24,6 +24,23 @@ function formatSize(bytes: number): string {
   return kb < 1024 ? `${kb.toFixed(1)} KB` : `${(kb / 1024).toFixed(1)} MB`;
 }
 
+/** F-f2433ae8: expand Export History receipt counts into human-readable labels matching Export Contents. */
+export function formatExportReceiptCounts(
+  r: Pick<ExportReceipt, 'zones' | 'entities' | 'items' | 'dialogues' | 'trees' | 'assets'>,
+): string[] {
+  const parts = [
+    `${r.zones} zone${r.zones === 1 ? '' : 's'}`,
+    `${r.entities} ${r.entities === 1 ? 'entity' : 'entities'}`,
+    `${r.items} item${r.items === 1 ? '' : 's'}`,
+    `${r.dialogues} dialogue${r.dialogues === 1 ? '' : 's'}`,
+    `${r.trees} tree${r.trees === 1 ? '' : 's'}`,
+  ];
+  if (r.assets > 0) {
+    parts.push(`${r.assets} asset${r.assets === 1 ? '' : 's'}`);
+  }
+  return parts;
+}
+
 export type TargetReadinessInfo = {
   ready: boolean;
   advisories: string[];
@@ -100,7 +117,15 @@ export function computeTargetReadiness(project: WorldProject, precheckValid: boo
 }
 
 /** Per-target readiness banner shared by ExportModal and logic-level tests. */
-export function TargetReadinessSummary({ targetReadiness }: { targetReadiness: TargetReadiness }) {
+export function TargetReadinessSummary({
+  targetReadiness,
+  onOpenDialogueBlocker,
+  onOpenEncounterBlocker,
+}: {
+  targetReadiness: TargetReadiness;
+  onOpenDialogueBlocker?: () => void;
+  onOpenEncounterBlocker?: () => void;
+}) {
   const targets = [
     { label: 'AI RPG', info: targetReadiness.aiRpg },
     { label: 'UE5', info: targetReadiness.unreal },
@@ -137,11 +162,37 @@ export function TargetReadinessSummary({ targetReadiness }: { targetReadiness: T
                 {info.blockers.map((b, i) => (
                   <div key={i}>{b}</div>
                 ))}
+                {label === 'AI RPG' && (onOpenDialogueBlocker || onOpenEncounterBlocker) && (
+                  <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
+                    {onOpenDialogueBlocker && (
+                      <button
+                        type="button"
+                        data-testid="wf-export-open-dialogue"
+                        onClick={onOpenDialogueBlocker}
+                        style={{ background: 'none', border: 'none', padding: 0, color: 'var(--wf-accent)', fontSize: 11, cursor: 'pointer', textDecoration: 'underline' }}
+                      >
+                        Open Dialogue tab
+                      </button>
+                    )}
+                    {onOpenEncounterBlocker && (
+                      <button
+                        type="button"
+                        data-testid="wf-export-open-encounter"
+                        onClick={onOpenEncounterBlocker}
+                        style={{ background: 'none', border: 'none', padding: 0, color: 'var(--wf-accent)', fontSize: 11, cursor: 'pointer', textDecoration: 'underline' }}
+                      >
+                        Inspect blocked encounter
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             )}
             {info.advisories.length > 0 && (
               <div style={{ paddingLeft: 18, marginTop: 2, fontSize: 11, color: 'var(--wf-warning-text)' }}>
-                {!info.ready && (
+                {info.ready ? (
+                  <div style={{ fontWeight: 500 }}>Advisories</div>
+                ) : (
                   <div style={{ fontWeight: 500 }}>Advisories once blockers are fixed:</div>
                 )}
                 {info.advisories.map((a, i) => (
@@ -213,6 +264,7 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
   }, [bundleFallback]);
 
   const precheck = useMemo(() => validateProject(project), [project]);
+  const aiRpgCheck = useMemo(() => checkAiRpgExportReadiness(project), [project]);
   // Per-target readiness with target-specific advisory counts and AI RPG blockers.
   const targetReadiness = useMemo(
     () => computeTargetReadiness(project, precheck.valid),
@@ -368,7 +420,41 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
 
       {/* 10C: Per-target readiness */}
       {precheck.valid ? (
-        <TargetReadinessSummary targetReadiness={targetReadiness} />
+        <TargetReadinessSummary
+          targetReadiness={targetReadiness}
+          onOpenDialogueBlocker={
+            !targetReadiness.aiRpg.ready && aiRpgCheck.speakerBlockers.length > 0
+              ? () => {
+                  setRightTab('dialogue');
+                  setFocusTarget({
+                    domain: 'dialogue',
+                    subPath: aiRpgCheck.speakerBlockers[0]?.dialogueId,
+                    timestamp: Date.now(),
+                  });
+                  onClose();
+                }
+              : undefined
+          }
+          onOpenEncounterBlocker={
+            !targetReadiness.aiRpg.ready && aiRpgCheck.encounterBlockers.length > 0
+              ? () => {
+                  const anchorId = aiRpgCheck.encounterBlockers[0]?.anchorId;
+                  if (anchorId) {
+                    useEditorStore.getState().selectEncounter(anchorId, false);
+                    setRightTab('map');
+                  } else {
+                    setRightTab('objects');
+                  }
+                  onClose();
+                }
+              : !targetReadiness.aiRpg.ready && aiRpgCheck.speakerBlockers.length === 0
+                ? () => {
+                    setRightTab('objects');
+                    onClose();
+                  }
+                : undefined
+          }
+        />
       ) : (
         <div style={{ padding: '8px 12px', borderRadius: 4, marginBottom: 12, background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', border: '1px solid var(--wf-warning)', fontSize: 12, color: 'var(--wf-warning)' }}>
           Not ready — {precheck.errors.length} issue{precheck.errors.length !== 1 ? 's' : ''} must be fixed first.
@@ -550,8 +636,8 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
         )}
       </div>
 
-      {/* Pre-export advisories */}
-      {advisories.length > 0 && (
+      {/* Pre-export advisories (fallback only when TargetReadinessSummary is hidden by validation errors) */}
+      {!precheck.valid && advisories.length > 0 && (
         <div style={{ padding: '8px 12px', borderRadius: 4, marginBottom: 12, background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', border: '1px solid var(--wf-warning)', fontSize: 11, color: 'var(--wf-warning)' }}>
           <div style={{ fontWeight: 600, marginBottom: 4, fontSize: 12 }}>Advisories</div>
           {advisories.map((a, i) => (
@@ -641,16 +727,11 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
                 <span style={{ fontSize: 10 }}>{formatSize(r.sizeEstimate)}</span>
               </div>
               <div style={{ fontFamily: 'monospace', fontSize: 10, color: 'var(--wf-accent)', marginBottom: 2 }}>{r.filename}</div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <span>{r.zones}z</span>
-                <span>{r.entities}e</span>
-                <span>{r.items}i</span>
-                <span>{r.dialogues}d</span>
-                <span>{r.trees}t</span>
-                {r.assets > 0 && <span>{r.assets}a</span>}
-                {r.warnings > 0 && <span style={{ color: 'var(--wf-warning)' }}>{r.warnings} warning{r.warnings !== 1 ? 's' : ''}</span>}
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                <span>{formatExportReceiptCounts(r).join(' \u00B7 ')}</span>
+                {r.warnings > 0 && <span style={{ color: 'var(--wf-warning)' }}>{'\u00B7'} {r.warnings} warning{r.warnings !== 1 ? 's' : ''}</span>}
                 <span style={{ color: r.fidelity === 'preserved' ? 'var(--wf-success-text)' : r.fidelity === 'approximated' ? 'var(--wf-warning)' : 'var(--wf-danger-text)' }}>
-                  {r.fidelity}
+                  {'\u00B7'} {r.fidelity}
                 </span>
               </div>
             </div>
