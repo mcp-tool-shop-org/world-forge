@@ -94,22 +94,22 @@
     "fileCounts": {
       "added": 0,
       "assigned": 0,
-      "changed": 5,
+      "changed": 2,
       "moved": 0,
-      "parts": 3,
+      "parts": 2,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-12-07; 5 files changed content.",
+        "sentence": "Nothing structural changed since 2026-12-07; 2 files changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "d153792bf4ff187e25c1c8a2e5cf47f33ae13549",
-      "generatedAt": "2026-12-07T17:37:50.146Z"
+      "commit": "fffdd215951241dcf33a27f5c98ddeba719c7dc7",
+      "generatedAt": "2026-12-07T17:46:22.003Z"
     },
     "unchanged": true
   },
@@ -193,10 +193,10 @@
   "changesTogetherNote": [
     "6 files changed together with their own tests, as expected.",
     "Confidence is low: fewer than 25 source files reach 10 revisions in the window.",
-    "Window: 180 days; a pair counts from 3 shared commits, since 18 source files reach 10 revisions; the floor rises to 10 when 25 do."
+    "Window: 180 days; a pair counts from 3 shared commits, since 19 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 6,
-  "commit": "fffdd215951241dcf33a27f5c98ddeba719c7dc7",
+  "commit": "b34dfe7b1e1afe2c8c65fdd936a457e31da48fe9",
   "defaultBranch": "main",
   "derived": "15 parts, mostly TypeScript (579 files), JavaScript (6), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 13 doors; the busiest is CI, which reaches 11 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot and world-forge-export-unreal. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
@@ -1140,7 +1140,7 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-07T17:46:22.003Z",
+  "generatedAt": "2026-12-07T17:57:17.472Z",
   "limits": [
     "12 imports could not be resolved: `dogfood/__tests__/dogfood-runner-exit-codes.test.ts` loads `@ai-rpg-engine/content-schema` when it is installed, which is not declared; `dogfood/export-stage-fixture.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/godot-smoke/smoke_load_world.gd` imports `res://world.tscn`; and 9 more.",
     "20 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 17 more), so what they import is not known.",

@@ -133,96 +133,110 @@ export async function runWatchLoop(options: WatchLoopOptions): Promise<number> {
     return inFlight;
   };
 
-  // Run immediate initial build before arming the watcher so initial writes
-  // don't race with user edits.
-  await executeBuild(true);
+  let signalAborted = Boolean(signal?.aborted);
+  let triggerShutdown: (() => void) | undefined;
+  const onSigInt = () => {
+    signalAborted = true;
+    triggerShutdown?.();
+  };
+  const onSigTerm = () => {
+    signalAborted = true;
+    triggerShutdown?.();
+  };
+  const onAbort = () => {
+    signalAborted = true;
+    triggerShutdown?.();
+  };
 
-  if (signal?.aborted) {
-    io.log(`${formatWatchTimestamp()} Watch stopped.`);
-    return 0;
+  process.on('SIGINT', onSigInt);
+  process.on('SIGTERM', onSigTerm);
+  if (signal && !signal.aborted) {
+    signal.addEventListener('abort', onAbort, { once: true });
   }
-
-  const parentDir = dirname(projectAbs);
-  const targetName = basename(projectAbs);
-  let watcher: FSWatcher | undefined;
 
   try {
-    watcher = fsWatch(parentDir, { persistent: true }, (_eventType, filename) => {
-      if (closed) return;
-      if (!isMatchingWatchedBasename(filename, targetName)) return;
-      if (debounceTimer !== undefined) {
-        clearTimeout(debounceTimer);
-      }
-      debounceTimer = setTimeout(() => {
-        debounceTimer = undefined;
-        void enqueueRebuild();
-      }, debounceMs);
-    });
+    // Run immediate initial build before arming the watcher so initial writes
+    // don't race with user edits.
+    await executeBuild(true);
 
-    watcher.on('error', (err) => {
-      if (closed) return;
-      const msg = err instanceof Error ? err.message : String(err);
-      io.error(`${formatWatchTimestamp()} Watch error on "${parentDir}": ${msg}`);
-    });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    io.error(`Error: cannot watch "${projectPath}": ${msg}`);
-    io.error('Hint: verify the parent directory exists and is readable.');
-    return 1;
-  }
-
-  io.log(`${formatWatchTimestamp()} Watching ${projectPath} -> ${outDir}/ (Ctrl+C to stop)`);
-
-  await new Promise<void>((resolveShutdown) => {
-    let settled = false;
-    const shutdown = async () => {
-      if (settled) return;
-      settled = true;
-      closed = true;
-      pending = false;
-      if (debounceTimer !== undefined) {
-        clearTimeout(debounceTimer);
-        debounceTimer = undefined;
-      }
-      process.removeListener('SIGINT', onSigInt);
-      process.removeListener('SIGTERM', onSigTerm);
-      signal?.removeEventListener('abort', onAbort);
-      try {
-        watcher?.close();
-      } catch {
-        // Ignore close errors during teardown.
-      }
-      if (inFlight !== null) {
-        try {
-          await inFlight;
-        } catch {
-          // Already logged inside executeBuild.
-        }
-      }
+    if (signalAborted || signal?.aborted) {
       io.log(`${formatWatchTimestamp()} Watch stopped.`);
-      resolveShutdown();
-    };
-
-    const onSigInt = () => {
-      void shutdown();
-    };
-    const onSigTerm = () => {
-      void shutdown();
-    };
-    const onAbort = () => {
-      void shutdown();
-    };
-
-    process.on('SIGINT', onSigInt);
-    process.on('SIGTERM', onSigTerm);
-    if (signal) {
-      if (signal.aborted) {
-        void shutdown();
-      } else {
-        signal.addEventListener('abort', onAbort, { once: true });
-      }
+      return 0;
     }
-  });
 
-  return 0;
+    const parentDir = dirname(projectAbs);
+    const targetName = basename(projectAbs);
+    let watcher: FSWatcher | undefined;
+
+    try {
+      watcher = fsWatch(parentDir, { persistent: true }, (_eventType, filename) => {
+        if (closed || signalAborted) return;
+        if (!isMatchingWatchedBasename(filename, targetName)) return;
+        if (debounceTimer !== undefined) {
+          clearTimeout(debounceTimer);
+        }
+        debounceTimer = setTimeout(() => {
+          debounceTimer = undefined;
+          void enqueueRebuild();
+        }, debounceMs);
+      });
+
+      watcher.on('error', (err) => {
+        if (closed || signalAborted) return;
+        const msg = err instanceof Error ? err.message : String(err);
+        io.error(`${formatWatchTimestamp()} Watch error on "${parentDir}": ${msg}`);
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      io.error(`Error: cannot watch "${projectPath}": ${msg}`);
+      io.error('Hint: verify the parent directory exists and is readable.');
+      return 1;
+    }
+
+    await new Promise<void>((resolveShutdown) => {
+      let settled = false;
+      const shutdown = async () => {
+        if (settled) return;
+        settled = true;
+        closed = true;
+        pending = false;
+        if (debounceTimer !== undefined) {
+          clearTimeout(debounceTimer);
+          debounceTimer = undefined;
+        }
+        try {
+          watcher?.close();
+        } catch {
+          // Ignore close errors during teardown.
+        }
+        if (inFlight !== null) {
+          try {
+            await inFlight;
+          } catch {
+            // Already logged inside executeBuild.
+          }
+        }
+        io.log(`${formatWatchTimestamp()} Watch stopped.`);
+        resolveShutdown();
+      };
+
+      triggerShutdown = () => {
+        void shutdown();
+      };
+
+      if (signalAborted || signal?.aborted) {
+        void shutdown();
+        return;
+      }
+
+      // Emit "Watching ..." only after OS signal handlers and triggerShutdown are armed.
+      io.log(`${formatWatchTimestamp()} Watching ${projectPath} -> ${outDir}/ (Ctrl+C to stop)`);
+    });
+
+    return 0;
+  } finally {
+    process.removeListener('SIGINT', onSigInt);
+    process.removeListener('SIGTERM', onSigTerm);
+    signal?.removeEventListener('abort', onAbort);
+  }
 }

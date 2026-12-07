@@ -25484,6 +25484,11 @@
                   "branch": "watch",
                   "inner": [
                     {
+                      "line": 157,
+                      "name": "addEventListener",
+                      "target": null
+                    },
+                    {
                       "line": 42,
                       "name": "getHours",
                       "target": null,
@@ -25502,14 +25507,8 @@
                       "via": "formatWatchTimestamp"
                     },
                     {
-                      "line": 190,
+                      "line": 241,
                       "name": "removeEventListener",
-                      "target": null,
-                      "via": "shutdown"
-                    },
-                    {
-                      "line": 223,
-                      "name": "addEventListener",
                       "target": null
                     }
                   ],
@@ -27086,20 +27085,20 @@
             {
               "in": "runWatchLoop",
               "kind": "catch",
-              "line": 168
+              "line": 190
             },
             {
               "in": "shutdown",
               "kind": "catch",
-              "line": 193
+              "line": 210
             },
             {
               "in": "shutdown",
               "kind": "catch",
-              "line": 199
+              "line": 216
             }
           ],
-          "hash": "ff50cf6c3ed47be762b900e73f0ff06b222936a55d5e04d33db050ddd1358faf",
+          "hash": "cb556916f642c560b90b859c1066b22d7411d8f00765ca47fc61f464c8b01460",
           "path": "packages/export-godot/src/watch.ts",
           "sequences": [
             {
@@ -27128,6 +27127,11 @@
             {
               "calls": [
                 {
+                  "line": 157,
+                  "name": "addEventListener",
+                  "target": null
+                },
+                {
                   "line": 42,
                   "name": "getHours",
                   "target": null,
@@ -27146,14 +27150,8 @@
                   "via": "formatWatchTimestamp"
                 },
                 {
-                  "line": 190,
+                  "line": 241,
                   "name": "removeEventListener",
-                  "target": null,
-                  "via": "shutdown"
-                },
-                {
-                  "line": 223,
-                  "name": "addEventListener",
                   "target": null
                 }
               ],
@@ -28345,6 +28343,11 @@
                   "branch": "watch",
                   "inner": [
                     {
+                      "line": 154,
+                      "name": "addEventListener",
+                      "target": null
+                    },
+                    {
                       "line": 42,
                       "name": "getHours",
                       "target": null,
@@ -28363,14 +28366,8 @@
                       "via": "formatWatchTimestamp"
                     },
                     {
-                      "line": 189,
+                      "line": 240,
                       "name": "removeEventListener",
-                      "target": null,
-                      "via": "shutdown"
-                    },
-                    {
-                      "line": 222,
-                      "name": "addEventListener",
                       "target": null
                     }
                   ],
@@ -30131,20 +30128,20 @@
             {
               "in": "runWatchLoop",
               "kind": "catch",
-              "line": 167
+              "line": 189
             },
             {
               "in": "shutdown",
               "kind": "catch",
-              "line": 192
+              "line": 209
             },
             {
               "in": "shutdown",
               "kind": "catch",
-              "line": 198
+              "line": 215
             }
           ],
-          "hash": "91fc7aa81dd67ca466808c74acc1a507a11229d9630be185371b9f80d31ca996",
+          "hash": "cbaf882be5621af45b71f47634594f474457383f24dfd271d0a97cd66bf5324e",
           "path": "packages/export-unreal/src/watch.ts",
           "sequences": [
             {
@@ -30173,6 +30170,11 @@
             {
               "calls": [
                 {
+                  "line": 154,
+                  "name": "addEventListener",
+                  "target": null
+                },
+                {
                   "line": 42,
                   "name": "getHours",
                   "target": null,
@@ -30191,14 +30193,8 @@
                   "via": "formatWatchTimestamp"
                 },
                 {
-                  "line": 189,
+                  "line": 240,
                   "name": "removeEventListener",
-                  "target": null,
-                  "via": "shutdown"
-                },
-                {
-                  "line": 222,
-                  "name": "addEventListener",
                   "target": null
                 }
               ],
@@ -37209,7 +37205,7 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "fffdd215951241dcf33a27f5c98ddeba719c7dc7",
+    "commit": "b34dfe7b1e1afe2c8c65fdd936a457e31da48fe9",
     "tracked": 716
   },
   "landings": [
