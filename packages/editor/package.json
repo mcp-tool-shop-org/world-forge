@@ -60,7 +60,7 @@
     "@ai-rpg-engine/content-schema": "^4.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "@vitejs/plugin-react": "^4.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "vite": "^6.0.0"
   }
 }
