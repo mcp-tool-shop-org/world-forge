@@ -8,6 +8,10 @@ boundaries:
     globs:
       - .github/**
     role: config
+  - name: .well-known
+    globs:
+      - .well-known/**
+    role: config
   - name: assets
     globs:
       - assets/**
