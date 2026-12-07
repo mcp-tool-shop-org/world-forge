@@ -67,9 +67,23 @@ npx world-forge-export-godot project.json --out ./GodotPack
 npx world-forge-export-godot project.json --validate-only
 npx world-forge-export-godot project.json --out ./GodotPack --include-world-tscn
 npx world-forge-export-godot project.json --out ./GodotPack --no-world-tscn
+
+# Watch project.json and rebuild atomically on save
+npx world-forge-export-godot project.json --out ./GodotPack --watch
 ```
 
 `--include-world-tscn` emits `world.tscn` (the default); `--no-world-tscn` skips `.tscn` generation while still writing `pack.json`, `.tres` resources, and `project.godot`.
+
+All three exporter CLIs (`world-forge-export` `AIR-FT-008`, `world-forge-export-unreal` `UE-FT-009`, and `world-forge-export-godot`) share debounced `--watch` mode: watching the parent directory of `<project.json>` (~120 ms debounce, resilient across atomic rename-on-save editors), performing an immediate initial export, staging writes atomically so engine scanners never see partial files, surviving transient `ENOENT` / JSON / validation errors without pruning last-known-good outputs, and exiting `0` cleanly on `SIGINT` / `SIGTERM`.
+
+### CLI Exit Codes & Flag Conflicts
+
+| Mode / Flag | Exit `0` | Exit `1` |
+|-------------|----------|----------|
+| `<project.json> [--out <dir>]` | Validation and export succeeded (and under `--strict`, zero dropped fidelity entries and `incomplete === false`) | Unknown flags, `--out` starting with `-`, unreadable/invalid JSON, exported `pack.json` passed instead of `WorldProject`, `GodotExportError`, write failure, or `--strict` tripped |
+| `<project.json> --validate-only` | Structural validation and conversion checks succeeded (writes nothing) | Validation/conversion error, invalid JSON, or conflicting `--watch` flag |
+| `<project.json> --out <dir> --watch` | Initial export succeeded; rebuilds on save and exits `0` cleanly on `SIGINT`/`SIGTERM` (allowed with `--include-world-tscn`, `--no-world-tscn`, `--verbose`, `--warnings-only`, `--strict`) | Combined with `--validate-only`, `--dry-run`, `--version`/`-v`/`-V`, or given a directory / exported `pack.json` instead of `<project.json>` |
+| `-v`, `-V`, `--version` / `-h`, `--help` | Prints package + format version or usage and exits `0` | Combined with `--watch` |
 
 `--out` writes a **loadable Godot 4 project root** (File → Open Project):
 
@@ -177,3 +191,7 @@ Bump rules (keep in sync with `packages/export-godot/src/migrations.ts`):
 - **Patch** — clarifications, doc-only changes.
 
 `migrateGodotPack()` walks that chain. 1.1.0 added `files` (each stamped `resourcePath` → `.tres` body) and `zoneGates` on the JSON pack so a data-driven loader does not need to parse the `.tscn`.
+
+## Multi-Mode Dogfood Proofs (`INF-FT-010`)
+
+Beyond dungeon and district fixtures, `dogfood/multi-mode-export-proof.ts` (also registered under `npm run dogfood`) verifies both **`space-port`** (`mode: 'space'`, zero-G EVA gantry, orbital/deck strata, docking/warp links, vacuum hazards) and **`wilderness-trail`** (`mode: 'wilderness'`, multi-elevation ridge/valley/cliff zones, aquatic river crossing, weather-gated hazards) across AI RPG Engine, Godot 4, and UE5 export + round-trip fidelity.

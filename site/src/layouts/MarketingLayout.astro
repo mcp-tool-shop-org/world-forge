@@ -171,6 +171,7 @@ const hasMobileMenu = nav.length > 0 || Boolean(npmUrl) || Boolean(repoUrl);
         <div class="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <p set:html={footerText} />
           <nav aria-label="Footer" class="flex flex-wrap gap-4">
+            <a class="rounded-sm hover:text-body" href={`${base}app/`}>Launch Studio</a>
             <a class="rounded-sm hover:text-body" href={`${base}handbook/`}>Handbook</a>
             {npmUrl && (
               <a class="rounded-sm hover:text-body" href={npmUrl} target="_blank" rel="noopener noreferrer">npm</a>
