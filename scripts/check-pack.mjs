@@ -203,6 +203,36 @@ export function validatePackManifest(pkg, packInfo) {
   };
 }
 
+export const USAGE = `Usage:
+  node scripts/check-pack.mjs
+    Run \`npm pack --dry-run --json\` across every publishable packages/* workspace
+    and verify required files (README.md, LICENSE), declared entrypoints
+    (main/types/typings/bin/exports), forbidden tarball files (tests, logo.png,
+    README.*.md), and tarball/unpacked byte caps.
+
+  node scripts/check-pack.mjs --help
+    Print this help and exit 0.`;
+
+export function formatPackFailures(pkgRelDir, { missing, forbidden, sizeErrors }) {
+  const lines = [];
+  if (missing.length > 0) {
+    lines.push(
+      `  FAIL missing: ${missing.join(', ')} — run 'npm run build' if dist/* entrypoints are missing, or list required files in ${pkgRelDir}/package.json "files".`,
+    );
+  }
+  if (forbidden.length > 0) {
+    lines.push(
+      `  FAIL forbidden tarball files: ${forbidden.join(', ')} — update ${pkgRelDir}/package.json "files" exclusions (e.g. '!dist/__tests__', '!README.*.md', and omit logo.png).`,
+    );
+  }
+  if (sizeErrors.length > 0) {
+    lines.push(
+      `  FAIL size guard: ${sizeErrors.join('; ')} — trim oversized assets or tighten ${pkgRelDir}/package.json "files" exclusions ('!dist/__tests__', '!README.*.md').`,
+    );
+  }
+  return lines;
+}
+
 function packListing(pkgDir) {
   const raw = runNpmPackDryRunJson(pkgDir);
   const parsed = parsePackJson(raw);
@@ -217,6 +247,23 @@ function packListing(pkgDir) {
 }
 
 function runCli() {
+  const argv = process.argv.slice(2);
+  if (argv.includes('--help') || argv.includes('-h')) {
+    console.log(USAGE);
+    process.exit(0);
+  }
+  const unknownFlags = argv.filter((a) => a.startsWith('-'));
+  if (unknownFlags.length > 0) {
+    console.error(`[check-pack] unknown flag: ${unknownFlags.join(', ')}`);
+    console.error(USAGE);
+    process.exit(2);
+  }
+  if (argv.length > 0) {
+    console.error(`[check-pack] unexpected argument (package filtering is not supported): ${argv.join(', ')}`);
+    console.error(USAGE);
+    process.exit(2);
+  }
+
   let failed = 0;
   let checked = 0;
   const dirs = readdirSync(packagesDir, { withFileTypes: true })
@@ -241,9 +288,9 @@ function runCli() {
     const { missing, forbidden, sizeErrors } = validatePackManifest(pkg, packInfo);
 
     if (missing.length > 0 || forbidden.length > 0 || sizeErrors.length > 0) {
-      if (missing.length > 0) console.error(`  FAIL missing: ${missing.join(', ')}`);
-      if (forbidden.length > 0) console.error(`  FAIL forbidden tarball files: ${forbidden.join(', ')}`);
-      if (sizeErrors.length > 0) console.error(`  FAIL size guard: ${sizeErrors.join('; ')}`);
+      for (const line of formatPackFailures(`packages/${name}`, { missing, forbidden, sizeErrors })) {
+        console.error(line);
+      }
       failed += 1;
     } else {
       console.log(`  ok ${files.length} files (${size} bytes)`);

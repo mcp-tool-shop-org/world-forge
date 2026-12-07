@@ -1,52 +1,118 @@
 #!/usr/bin/env node
-// run-proofs.mjs — F-973863f9: one command for the four proof runners.
+// run-proofs.mjs — F-973863f9 / F-e9fd8f2b: one command for the four proof runners.
 // Missing Godot is SKIPPED (exit 0); engine-fail is fail.
 
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const tsxPkgPath = fileURLToPath(import.meta.resolve('tsx/package.json'));
-const tsxPkg = JSON.parse(readFileSync(tsxPkgPath, 'utf8'));
-const tsxBinRel = typeof tsxPkg.bin === 'string' ? tsxPkg.bin : tsxPkg.bin?.tsx ?? './dist/cli.mjs';
-const tsxBin = join(dirname(tsxPkgPath), tsxBinRel);
+const thisFile = fileURLToPath(import.meta.url);
+const root = join(dirname(thisFile), '..');
 
-const runners = [
+export const runners = [
   { id: 'multi-target', file: 'dogfood/multi-target-export-proof.ts' },
   { id: 'unreal-smoke', file: 'dogfood/run-unreal-smoke.ts' },
   { id: 'ai-rpg-smoke', file: 'dogfood/run-ai-rpg-smoke.ts' },
   { id: 'godot-smoke', file: 'dogfood/run-godot-smoke.ts', godotOptional: true },
 ];
 
-function runOne(runner) {
+export const USAGE = `Usage:
+  node scripts/run-proofs.mjs
+    Run all four export/engine smoke proof runners (multi-target, unreal-smoke,
+    ai-rpg-smoke, godot-smoke). Exits 0 when all pass (missing Godot binary is
+    reported as SKIPPED; set GODOT_BIN or add godot to PATH to execute it), or
+    1 if any runner fails.
+
+  node scripts/run-proofs.mjs --help
+    Print this help and exit 0.`;
+
+function resolveTsxBin() {
+  const tsxPkgPath = fileURLToPath(import.meta.resolve('tsx/package.json'));
+  const tsxPkg = JSON.parse(readFileSync(tsxPkgPath, 'utf8'));
+  const tsxBinRel = typeof tsxPkg.bin === 'string' ? tsxPkg.bin : tsxPkg.bin?.tsx ?? './dist/cli.mjs';
+  return join(dirname(tsxPkgPath), tsxBinRel);
+}
+
+export function evaluateProofRunnerResult(runner, result) {
+  const stdout = result.stdout ?? '';
+  const stderr = result.stderr ?? '';
+  const out = `${stdout}\n${stderr}`;
+  if (runner.godotOptional && (result.status === 2 || /godot_bin_missing/i.test(out))) {
+    return {
+      id: runner.id,
+      verdict: 'SKIPPED',
+      detail: 'Godot binary missing (set GODOT_BIN or add godot to PATH to run)',
+      stdout: '',
+      stderr: '',
+      errorMessage: '',
+    };
+  }
+  if (result.status === 0) {
+    return { id: runner.id, verdict: 'PASS', detail: '', stdout: '', stderr: '', errorMessage: '' };
+  }
+  return {
+    id: runner.id,
+    verdict: 'FAIL',
+    detail: result.status === null ? `signal ${result.signal ?? 'unknown'}` : `exit ${result.status}`,
+    stdout,
+    stderr,
+    errorMessage: result.error ? result.error.message : '',
+  };
+}
+
+function runOne(tsxBin, runner) {
   const result = spawnSync(process.execPath, [tsxBin, runner.file], {
     cwd: root,
     encoding: 'utf8',
     env: process.env,
   });
-  const stdout = result.stdout ?? '';
-  const stderr = result.stderr ?? '';
-  const out = `${stdout}\n${stderr}`;
-  if (runner.godotOptional && (result.status === 2 || /godot_bin_missing/i.test(out))) {
-    return { id: runner.id, verdict: 'SKIPPED', detail: 'Godot binary missing' };
+  const evaluated = evaluateProofRunnerResult(runner, result);
+  if (evaluated.verdict === 'FAIL') {
+    if (evaluated.stdout.trim()) process.stdout.write(`[${runner.id}] stdout:\n${evaluated.stdout}\n`);
+    if (evaluated.stderr.trim()) process.stderr.write(`[${runner.id}] stderr:\n${evaluated.stderr}\n`);
+    if (evaluated.errorMessage) process.stderr.write(`[${runner.id}] error: ${evaluated.errorMessage}\n`);
   }
-  if (result.status === 0) return { id: runner.id, verdict: 'PASS', detail: '' };
-  if (stdout.trim()) process.stdout.write(`[${runner.id}] stdout:\n${stdout}\n`);
-  if (stderr.trim()) process.stderr.write(`[${runner.id}] stderr:\n${stderr}\n`);
-  if (result.error) process.stderr.write(`[${runner.id}] error: ${result.error.message}\n`);
-  return {
-    id: runner.id,
-    verdict: 'FAIL',
-    detail: result.status === null ? `signal ${result.signal ?? 'unknown'}` : `exit ${result.status}`,
-  };
+  return { id: evaluated.id, verdict: evaluated.verdict, detail: evaluated.detail };
 }
 
-const rows = runners.map(runOne);
-console.log('id'.padEnd(16), 'verdict');
-for (const r of rows) {
-  console.log(r.id.padEnd(16), r.verdict, r.detail);
+function runCli() {
+  const argv = process.argv.slice(2);
+  if (argv.includes('--help') || argv.includes('-h')) {
+    console.log(USAGE);
+    process.exit(0);
+  }
+  const unknownFlags = argv.filter((a) => a.startsWith('-'));
+  if (unknownFlags.length > 0) {
+    console.error(`[run-proofs] unknown flag: ${unknownFlags.join(', ')}`);
+    console.error(USAGE);
+    process.exit(2);
+  }
+  if (argv.length > 0) {
+    console.error(`[run-proofs] unexpected argument (runner filtering is not supported): ${argv.join(', ')}`);
+    console.error(USAGE);
+    process.exit(2);
+  }
+
+  const tsxBin = resolveTsxBin();
+  const rows = runners.map((r) => runOne(tsxBin, r));
+  console.log('id'.padEnd(16), 'verdict');
+  for (const r of rows) {
+    console.log(r.id.padEnd(16), r.verdict, r.detail);
+  }
+  if (rows.some((r) => r.verdict === 'FAIL')) process.exit(1);
+  process.exit(0);
 }
-if (rows.some((r) => r.verdict === 'FAIL')) process.exit(1);
-process.exit(0);
+
+function isExecutedDirectly() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(resolve(process.argv[1])) === realpathSync(thisFile);
+  } catch {
+    return resolve(process.argv[1]) === resolve(thisFile);
+  }
+}
+
+if (isExecutedDirectly()) {
+  runCli();
+}

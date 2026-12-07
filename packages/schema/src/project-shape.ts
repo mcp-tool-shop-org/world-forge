@@ -147,10 +147,13 @@ export function normalizeProjectShape(raw: unknown): WorldProject | null {
 
 /**
  * Backfill omitted required arrays to [] without coercing present-but-wrong types.
+ * Non-plain-object inputs are returned untouched so validateProject() still
+ * reports a top-level `path: 'project'` error instead of throwing TypeError.
  * Used by stampProjectSchemaVersion so a v4.0 JSON becomes structurally valid
  * while validateProject still reports corrupted (non-array) fields.
  */
 export function backfillOmittedRequiredArrays(project: WorldProject): WorldProject {
+  if (!isPlainObject(project)) return project;
   const patches: Partial<WorldProject> = {};
   let missing = false;
   for (const field of WORLD_PROJECT_REQUIRED_ARRAY_FIELDS) {
