@@ -6,7 +6,7 @@ import { useEditorStore, getSelectionCount, getSelectedZoneId, getSelectedConnec
 import { useModalStore } from './store/modal-store.js';
 import { getConnectionEndpoints, findConnectionAt, getKindStyle, connectionMidpoint } from './connection-lines.js';
 import { centerOnZone, MIN_ZOOM, MAX_ZOOM } from './viewport.js';
-import { findHitAt, findAllHitsAt, findAllInRect, filterHiddenSelection, tileHitId, tileMatchesSelection, type HitResult } from './hit-testing.js';
+import { findAllHitsAt, findAllInRect, filterHiddenSelection, tileHitId, tileMatchesSelection, type HitResult } from './hit-testing.js';
 import { computeSnap, getNonSelectedEdges, computeResizeSnap, SNAP_GUIDE_COLOR, type SnapGuide } from './snap.js';
 import { getHandles, findHandleAt, applyResize, HANDLE_SCREEN_RADIUS, type HandleKind, type ResizeResult } from './resize-handles.js';
 import type { Zone, Tileset, TileDefinition } from '@world-forge/schema';
@@ -1166,8 +1166,8 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
 
   const filterHidden = useCallback((hits: import('./hit-testing.js').HitResult[]): import('./hit-testing.js').HitResult[] =>
     hits.filter((h) => !hiddenIds.has(h.id)), [hiddenIds]);
-  const filterHitSingle = useCallback((hit: import('./hit-testing.js').HitResult | null): import('./hit-testing.js').HitResult | null =>
-    hit && !hiddenIds.has(hit.id) ? hit : null, [hiddenIds]);
+  const resolveTopVisibleHitAt = (sx: number, sy: number): HitResult | null =>
+    filterHidden(findAllHitsAt(sx, sy, viewport, project, tileSize, visibility))[0] ?? null;
 
   const {
     openObjectContextMenu,
@@ -1195,7 +1195,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     setViewport,
     getOptions: () => useSpeedPanelOptions.getState().options,
     getScreenXY,
-    findFilteredHitAt: (sx, sy) => filterHitSingle(findHitAt(sx, sy, viewport, project, tileSize, visibility)),
+    findFilteredHitAt: (sx, sy) => resolveTopVisibleHitAt(sx, sy),
     findFilteredHitsAt: (sx, sy) => filterHidden(findAllHitsAt(sx, sy, viewport, project, tileSize, visibility)),
     getMenuActionsForHit: (hit) =>
       getContextMenuActions(hit, project).map((a) => ({ id: a.id, label: a.label, icon: a.icon, description: a.description })),
@@ -1810,7 +1810,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     }
 
     // Hover tracking via hit-testing
-    const hit = filterHitSingle(findHitAt(sx, sy, viewport, project, tileSize, visibility));
+    const hit = resolveTopVisibleHitAt(sx, sy);
     setHoveredZone(hit?.type === 'zone' ? hit.id : null);
   };
 
@@ -1872,7 +1872,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
   // --- Double-click to open details for clicked object ---
   const handleDoubleClick = (e: React.MouseEvent) => {
     const { sx, sy } = getScreenXY(e);
-    const hit = filterHitSingle(findHitAt(sx, sy, viewport, project, tileSize, visibility));
+    const hit = resolveTopVisibleHitAt(sx, sy);
     const canvas = canvasRef.current;
 
     if (!hit) {

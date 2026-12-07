@@ -52,16 +52,7 @@ export function ConnectionProperties() {
   const endpointMissing = !fromZone || !toZone;
 
   const handleSwapDirection = () => {
-    // Atomic: remove old + add reversed in single updateProject
-    const store = useProjectStore.getState();
-    store.updateProject((p) => ({
-      ...p,
-      connections: p.connections.map((c) =>
-        c.fromZoneId === conn.fromZoneId && c.toZoneId === conn.toZoneId
-          ? { ...c, fromZoneId: conn.toZoneId, toZoneId: conn.fromZoneId }
-          : c,
-      ),
-    }), 'Swap connection direction');
+    useProjectStore.getState().swapConnection(conn.fromZoneId, conn.toZoneId);
     // Update selection to match new direction
     useEditorStore.getState().selectConnection(conn.toZoneId, conn.fromZoneId);
   };

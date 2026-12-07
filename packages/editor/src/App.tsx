@@ -181,7 +181,7 @@ export function App() {
     { id: 'deps', label: 'Deps', badge: depsCount > 0 ? `${depsCount}` : undefined, badgeColor: 'var(--wf-warning)', badgeFg: 'var(--wf-on-warning)' },
     { id: 'review', label: 'Review' },
     ...(!checklistDismissed ? [{ id: 'guide' as RightTab, label: 'Guide' }] : []),
-    ...(importFidelity ? [{ id: 'import-summary' as RightTab, label: 'Import', badge: `${losslessPct}%`, badgeColor: losslessPct === 100 ? 'var(--wf-success)' : 'var(--wf-warning)', badgeFg: losslessPct === 100 ? 'var(--wf-on-success)' : 'var(--wf-on-warning)' }] : []),
+    ...(importFidelity ? [{ id: 'import-summary' as RightTab, label: 'Import', badge: losslessPct != null ? `${losslessPct}%` : undefined, badgeColor: losslessPct === 100 ? 'var(--wf-success)' : 'var(--wf-warning)', badgeFg: losslessPct === 100 ? 'var(--wf-on-success)' : 'var(--wf-on-warning)' }] : []),
     ...(importSnapshot ? [{ id: 'diff' as RightTab, label: 'Diff' }] : []),
   ];
 

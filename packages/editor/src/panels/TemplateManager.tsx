@@ -176,13 +176,28 @@ export function TemplateManager({ onClose, initialTab }: Props) {
   }, [dirty, loadProject, resetChecklist, onClose]);
 
   const handleDuplicate = useCallback((id: string) => {
-    duplicateTemplate(id);
+    try {
+      duplicateTemplate(id);
+    } catch (err) {
+      const msg = err instanceof StoragePersistError
+        ? 'Could not duplicate template — browser storage is full or blocked.'
+        : (err instanceof Error ? err.message : 'Could not duplicate template.');
+      pushToast(msg, 'error', 4000);
+    }
   }, [duplicateTemplate]);
 
   const handleDelete = useCallback((id: string) => {
     if (confirmDelete === id) {
-      deleteTemplate(id);
-      setConfirmDelete(null);
+      try {
+        deleteTemplate(id);
+      } catch (err) {
+        const msg = err instanceof StoragePersistError
+          ? 'Could not delete template — browser storage is full or blocked.'
+          : (err instanceof Error ? err.message : 'Could not delete template.');
+        pushToast(msg, 'error', 4000);
+      } finally {
+        setConfirmDelete(null);
+      }
     } else {
       setConfirmDelete(id);
     }

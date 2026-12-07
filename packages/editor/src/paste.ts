@@ -133,6 +133,12 @@ export function pasteFromClipboard(
   });
 
   const remappedAttached = remapZoneAttached(clipboard, idMap, dx, dy);
+  const copiedZoneIds = new Set(clipboard.zones.map((z) => z.id));
+  const origItems = clipboard.itemPlacements ?? [];
+  const standaloneItemIds = remappedAttached.itemPlacements
+    .filter((_, idx) => !copiedZoneIds.has(origItems[idx]?.zoneId ?? ''))
+    .map((item) => item.itemId);
+  newIds.push(...standaloneItemIds);
 
   const newProject: WorldProject = applyAttachedToProject({
     ...project,
@@ -154,6 +160,7 @@ export function pasteFromClipboard(
       landmarks: newLandmarks.map((l) => l.id),
       spawns: newSpawns.map((s) => s.id),
       encounters: newEncounters.map((enc) => enc.id),
+      items: standaloneItemIds,
     },
   };
 }

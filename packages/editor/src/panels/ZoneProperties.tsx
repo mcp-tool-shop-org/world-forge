@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { useProjectStore } from '../store/project-store.js';
+import { assignZonesToDistrictInProject } from '../zone-attached.js';
 import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
 import { ScenePreview } from './ScenePreview.js';
 import { getModeProfile } from '../mode-profiles.js';
@@ -20,7 +21,7 @@ import {
 } from './zone-2d5-helpers.js';
 
 export function ZoneProperties() {
-  const { project, updateZone, removeZone, setZoneStratum, setZoneHazardRefs, setZoneEntryGate } = useProjectStore();
+  const { project, updateProject, updateZone, removeZone, setZoneStratum, setZoneHazardRefs, setZoneEntryGate } = useProjectStore();
   const { selection, setSelectedZone } = useEditorStore();
   const selectedZoneId = getSelectedZoneId(selection);
   const zone = project.zones.find((z) => z.id === selectedZoneId);
@@ -172,7 +173,13 @@ export function ZoneProperties() {
       </div>
       <label style={labelStyle}>District
         <select style={inputStyle} value={zone.parentDistrictId ?? ''}
-          onChange={(e) => updateZone(zone.id, { parentDistrictId: e.target.value || undefined })}>
+          onChange={(e) => {
+            const nextDistrictId = e.target.value || undefined;
+            updateProject(
+              (p) => assignZonesToDistrictInProject(p, [zone.id], nextDistrictId),
+              nextDistrictId ? 'Assign zone to district' : 'Unassign zone from district',
+            );
+          }}>
           <option value="">None</option>
           {project.districts.map((d) => (
             <option key={d.id} value={d.id}>{d.name}</option>

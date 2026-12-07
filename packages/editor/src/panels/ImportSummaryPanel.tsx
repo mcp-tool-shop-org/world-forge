@@ -81,7 +81,9 @@ export function ImportSummaryPanel() {
 
   const toggleDomain = (d: string) => setCollapsed((s) => ({ ...s, [d]: !s[d] }));
 
+  const isLosslessFormat = format === 'world-project' || format === 'project-bundle';
   const formatLabel = format === 'world-project' ? 'WorldProject (lossless)'
+    : format === 'project-bundle' ? 'ProjectBundle (lossless)'
     : format === 'export-result' ? 'ExportResult (lossy)'
     : 'ContentPack (lossy)';
 
@@ -93,9 +95,9 @@ export function ImportSummaryPanel() {
       <div style={{ marginBottom: 12 }}>
         <span style={{
           display: 'inline-block', fontSize: 11, borderRadius: 12, padding: '2px 10px', fontWeight: 600,
-          background: format === 'world-project' ? 'color-mix(in srgb, var(--wf-success) 18%, var(--wf-bg-panel))' : 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))',
-          color: format === 'world-project' ? 'var(--wf-success-text)' : 'var(--wf-warning)',
-          border: `1px solid ${format === 'world-project' ? 'var(--wf-success)' : 'var(--wf-warning)'}`,
+          background: isLosslessFormat ? 'color-mix(in srgb, var(--wf-success) 18%, var(--wf-bg-panel))' : 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))',
+          color: isLosslessFormat ? 'var(--wf-success-text)' : 'var(--wf-warning)',
+          border: `1px solid ${isLosslessFormat ? 'var(--wf-success)' : 'var(--wf-warning)'}`,
         }}>
           {formatLabel}
         </span>
