@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { execFile } from 'node:child_process';
-import { writeFile, readFile, rm, mkdtemp, access } from 'node:fs/promises';
+import { execFile, spawn } from 'node:child_process';
+import { writeFile, readFile, rename, rm, mkdtemp, access } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { splitExportFailureErrors, type ExportError } from '../export.js';
 import { minimalProject } from '../../../schema/src/__tests__/fixtures/minimal.js';
 import { invalidOrphanProject } from '../../../schema/src/__tests__/fixtures/invalid-orphan.js';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -698,6 +698,200 @@ describe('CLI: world-forge-export', () => {
     expect(warningBlock[firstBulletIdx]).toContain('(Keeper');
     expect(warningBlock[firstBulletIdx + 1]).toBe('    - entity detail line');
     expect(warningBlock[firstBulletIdx + 2]).toMatch(/^    Follow-up guidance\)/);
+  });
+
+  // AIR-FT-008: --watch flag validation and subprocess lifecycle
+  it('--help documents --watch option', async () => {
+    const { code, stdout } = await runCli(['--help']);
+    expect(code).toBe(0);
+    expect(stdout).toContain('--watch');
+  });
+
+  it('rejects --watch with missing --out, missing input, incompatible flags, or non-file inputs', async () => {
+    const outDir = join(tmpDir, 'watch-reject-out');
+
+    const missingOut = await runCli([aiRpgValidJsonPath, '--watch']);
+    expect(missingOut.code).toBe(1);
+    expect(missingOut.stderr).toContain('--out');
+
+    const missingInput = await runCli(['--watch', '--out', outDir]);
+    expect(missingInput.code).toBe(1);
+    expect(missingInput.stderr).toContain('missing input path');
+
+    const withValidateOnly = await runCli([aiRpgValidJsonPath, '--out', outDir, '--watch', '--validate-only']);
+    expect(withValidateOnly.code).toBe(1);
+    expect(withValidateOnly.stderr).toContain('mutually exclusive');
+
+    const withDryRun = await runCli([aiRpgValidJsonPath, '--out', outDir, '--watch', '--dry-run']);
+    expect(withDryRun.code).toBe(1);
+    expect(withDryRun.stderr).toContain('mutually exclusive');
+
+    const withImport = await runCli(['--import', aiRpgValidJsonPath, '--out', outDir, '--watch']);
+    expect(withImport.code).toBe(1);
+    expect(withImport.stderr).toContain('--watch cannot be used with --import');
+
+    const withFromPack = await runCli(['--from-pack', tmpDir, '--out', outDir, '--watch']);
+    expect(withFromPack.code).toBe(1);
+    expect(withFromPack.stderr).toContain('--watch cannot be used with --from-pack');
+
+    const withStdin = await runCli([aiRpgValidJsonPath, '--out', outDir, '--watch', '--stdin']);
+    expect(withStdin.code).toBe(1);
+    expect(withStdin.stderr).toContain('--stdin');
+
+    const fileAsOut = join(tmpDir, 'watch-file-as-out.txt');
+    await writeFile(fileAsOut, 'occupied');
+    const badOut = await runCli([aiRpgValidJsonPath, '--out', fileAsOut, '--watch']);
+    expect(badOut.code).toBe(1);
+    expect(badOut.stderr).toContain('already exists and is a file');
+
+    const dirAsInput = await runCli([tmpDir, '--out', outDir, '--watch']);
+    expect(dirAsInput.code).toBe(1);
+    expect(dirAsInput.stderr).toContain('is a directory');
+  });
+
+  it('runs --watch subprocess: initial compile, atomic rename rebuild, --strict/--profile debug, and clean exit 0 on SIGINT/SIGTERM', async () => {
+    const watchProjPath = join(tmpDir, 'watch-live.json');
+    const watchOutDir = join(tmpDir, 'watch-live-out');
+    const baseProj = JSON.parse(await readFile(aiRpgValidJsonPath, 'utf-8')) as typeof minimalProject;
+    await writeFile(watchProjPath, JSON.stringify(baseProj, null, 2));
+
+    // Helper script in tmpDir exercises dist/cli.js signal handlers cleanly across both POSIX and Windows
+    // (on Windows child.kill('SIGINT'|'SIGTERM') calls TerminateProcess without delivering signals to JS).
+    const signalRunnerPath = join(tmpDir, 'watch-signal-runner.mjs');
+    await writeFile(
+      signalRunnerPath,
+      [
+        `const cliUrl = ${JSON.stringify(pathToFileURL(CLI_PATH).href)};`,
+        `const sig = process.env.TEST_WATCH_SIGNAL || 'SIGINT';`,
+        `const triggerOn = process.env.TEST_WATCH_TRIGGER || 'initial';`,
+        `process.argv = ['node', 'world-forge-export', ...process.argv.slice(2)];`,
+        `const origWrite = process.stdout.write.bind(process.stdout);`,
+        `let buf = '';`,
+        `let sent = false;`,
+        `process.stdout.write = (chunk, ...rest) => {`,
+        `  buf += typeof chunk === 'string' ? chunk : chunk.toString('utf8');`,
+        `  const marker = triggerOn === 'rebuild' ? '[watch:rebuild] Exported to' : '[watch:initial] Exported to';`,
+        `  if (!sent && buf.includes(marker)) {`,
+        `    sent = true;`,
+        `    setTimeout(() => process.emit(sig, sig), 30);`,
+        `  }`,
+        `  return origWrite(chunk, ...rest);`,
+        `};`,
+        `await import(cliUrl);`,
+      ].join('\n'),
+    );
+
+    // 1. Live subprocess edit + rebuild + SIGINT clean exit 0
+    const child = spawn(
+      'node',
+      [
+        process.platform === 'win32' ? signalRunnerPath : CLI_PATH,
+        watchProjPath,
+        '--out',
+        watchOutDir,
+        '--watch',
+        '--strict',
+        '--profile',
+        'debug',
+      ],
+      {
+        env: {
+          ...process.env,
+          TEST_WATCH_SIGNAL: 'SIGINT',
+          TEST_WATCH_TRIGGER: 'rebuild',
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
+
+    let stdout = '';
+    let stderr = '';
+    let edited = false;
+
+    const exitResult = await new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolveExit, rejectExit) => {
+      const timer = setTimeout(() => {
+        child.kill('SIGKILL');
+        rejectExit(new Error(`watch subprocess timed out. stdout:\n${stdout}\nstderr:\n${stderr}`));
+      }, 10_000);
+
+      child.stdout.on('data', (chunk) => {
+        stdout += chunk.toString('utf8');
+        if (!edited && stdout.includes('[watch:initial] Exported to')) {
+          edited = true;
+          const updated = {
+            ...baseProj,
+            zones: baseProj.zones.map((z, idx) => (idx === 0 ? { ...z, name: 'Watch Updated Hall' } : z)),
+          };
+          const tmpSave = join(tmpDir, '.watch-live.json.tmp');
+          void writeFile(tmpSave, JSON.stringify(updated, null, 2)).then(() => rename(tmpSave, watchProjPath));
+        }
+        if (process.platform !== 'win32' && stdout.includes('[watch:rebuild] Exported to')) {
+          child.kill('SIGINT');
+        }
+      });
+
+      child.stderr.on('data', (chunk) => {
+        stderr += chunk.toString('utf8');
+      });
+
+      child.on('exit', (code, signal) => {
+        clearTimeout(timer);
+        resolveExit({ code, signal });
+      });
+    });
+
+    expect(exitResult.code).toBe(0);
+    expect(stdout).toContain('[watch:initial] Exported to');
+    expect(stdout).toContain('[watch:rebuild] Exported to');
+    expect(stdout).toContain('Watch stopped.');
+    expect(stderr).toContain('[watch:--strict]');
+
+    const rebuiltPack = JSON.parse(await readFile(join(watchOutDir, 'content-pack.json'), 'utf-8'));
+    expect(rebuiltPack._debug).toBeDefined();
+    expect(rebuiltPack.zones[0].name).toBe('Watch Updated Hall');
+
+    // 2. SIGTERM clean exit 0
+    const sigtermOutDir = join(tmpDir, 'watch-sigterm-out');
+    const sigtermChild = spawn(
+      'node',
+      [
+        process.platform === 'win32' ? signalRunnerPath : CLI_PATH,
+        watchProjPath,
+        '--out',
+        sigtermOutDir,
+        '--watch',
+      ],
+      {
+        env: {
+          ...process.env,
+          TEST_WATCH_SIGNAL: 'SIGTERM',
+          TEST_WATCH_TRIGGER: 'initial',
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
+
+    let termStdout = '';
+    const termExit = await new Promise<{ code: number | null }>((resolveExit, rejectExit) => {
+      const timer = setTimeout(() => {
+        sigtermChild.kill('SIGKILL');
+        rejectExit(new Error(`SIGTERM watch subprocess timed out. stdout:\n${termStdout}`));
+      }, 10_000);
+
+      sigtermChild.stdout.on('data', (chunk) => {
+        termStdout += chunk.toString('utf8');
+        if (process.platform !== 'win32' && termStdout.includes('[watch:initial] Exported to')) {
+          sigtermChild.kill('SIGTERM');
+        }
+      });
+      sigtermChild.on('exit', (code) => {
+        clearTimeout(timer);
+        resolveExit({ code });
+      });
+    });
+
+    expect(termExit.code).toBe(0);
+    expect(termStdout).toContain('Watch stopped.');
   });
 });
 

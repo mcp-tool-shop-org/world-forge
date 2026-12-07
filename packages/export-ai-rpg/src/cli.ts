@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // cli.ts — world-forge export CLI
 
-import { readFile, writeFile, mkdir, stat, rename, rm } from 'node:fs/promises';
+import { readFile, stat, rm } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { exportToEngine, splitExportFailureErrors, type ExportProfile, type ExportResult } from './export.js';
 import {
@@ -11,11 +11,26 @@ import {
   type ImportError,
 } from './import.js';
 import type { WorldProject } from '@world-forge/schema';
-import { buildFidelityReport, type FidelityEntry, type FidelityReport } from './fidelity.js';
-import type { AiRpgEncounterBlocker } from './encounter-types.js';
-import type { AiRpgDialogueSpeakerBlocker } from './convert-dialogues.js';
+import { buildFidelityReport } from './fidelity.js';
+import {
+  MAX_JSON_INPUT_BYTES,
+  OPTIONAL_EXPORT_SIDECARS,
+  stripUtf8Bom,
+  readBoundedJsonText,
+  ensureOutputDirectory,
+  writeFilesAtomically,
+  collectExportFiles,
+  isConverterFailure,
+  printWarningsAndFidelityList,
+  printFidelityLine,
+  printVerboseSuccess,
+  printAiRpgBlockers,
+  strictFailureExitCode,
+  watchProjectExport,
+} from './watch.js';
 
 const USAGE = `Usage: world-forge-export <project.json> [options]
+       world-forge-export <project.json> --out <dir> --watch [options]
        world-forge-export --import <file-or-pack-dir> [options]
        world-forge-export --from-pack <pack-dir> [options]
 
@@ -23,6 +38,12 @@ Options:
   --out <dir>               Output directory (default: ./export) (created if missing).
                             <dir> must be a directory path and must not start with '-'.
                             Mutually exclusive with --validate-only and --dry-run.
+                            Required when --watch is enabled.
+  --watch                   Watch <project.json> for changes and recompile into --out <dir>.
+                            Requires a <project.json> file and explicit --out <dir>.
+                            Mutually exclusive with --import, --from-pack, --validate-only,
+                            and --dry-run. Survives transient/JSON/validation errors;
+                            logs --strict status per rebuild; exits 0 on SIGINT/SIGTERM.
   --import <file-or-dir>    Import a WorldProject, ContentPack, ExportResult, ProjectBundle
                             JSON file, or a pack directory. Writes WorldProject JSON to
                             --out (world-project.json) or stdout if --out is omitted.
@@ -32,23 +53,24 @@ Options:
                             Reads sidecar assets.json /
                             asset-bindings.json / asset-packs.json when present.
   --validate-only           Validate without writing files
-                            (mutually exclusive with --out and --dry-run)
+                            (mutually exclusive with --out, --dry-run, and --watch)
   --profile <name>          Export profile: 'release' (default) or 'debug' (export-only).
                             debug adds a _debug block (timestamp, schemaVersion,
                             sourceProjectId, fidelityVerbose) and keeps every
                             fidelity entry. release is the stable, minimal output.
   --dry-run                 Validate + report sizes without writing files
-                            (mutually exclusive with --out and --validate-only)
+                            (mutually exclusive with --out, --validate-only, and --watch)
   --no-emit-schema-version  Strip the ContentPack.schemaVersion field (export-only)
   --emit-schema-version     Force-on (export-only). Wins over --no-emit-schema-version
                             and over WORLD_FORGE_EMIT_SCHEMA_VERSION=0/false/off.
                             (default: schemaVersion IS emitted; the env var
                             WORLD_FORGE_EMIT_SCHEMA_VERSION=0 disables it)
   --verbose                 Show detailed diagnostics on every path
-                            (success, --validate-only, --dry-run, and failure;
+                            (success, --validate-only, --dry-run, --watch, and failure;
                             includes err.stack on failure)
   --strict                  Exit 1 when warnings.length > 0 or fidelity has
-                            dropped/approximated entries (CI-friendly)
+                            dropped/approximated entries (CI-friendly; in --watch mode
+                            logs strict status per rebuild without exiting)
   --version, -V, -v         Print package version and exit
   --help, -h                Show this help
 
@@ -69,7 +91,7 @@ are errors: the CLI prints "Error: unknown option '<flag>'. See --help."
 and exits 1. This tool has no --pretty flag.
 
 Exit codes:
-  0  success (or --validate-only / --dry-run / --help / --version passed)
+  0  success (or --validate-only / --dry-run / --watch stopped cleanly / --help / --version passed)
   1  any error (bad args, unreadable input, invalid JSON, schema validation failure,
      AI RPG readiness blocker, import failure, --strict warning/fidelity failure,
      or write failure)
@@ -87,14 +109,12 @@ const FLAGS_NO_VALUE = new Set([
   '--verbose',
   '--dry-run',
   '--strict',
+  '--watch',
   '--no-emit-schema-version',
   '--emit-schema-version',
 ]);
 const FLAGS_WITH_VALUE = new Set(['--out', '--profile', '--import', '--from-pack']);
 
-/** F-cdc8dd23: Guard against accidentally buffering multi-hundred-MB binary inputs as JSON. */
-const MAX_JSON_INPUT_BYTES = 50 * 1024 * 1024;
-const OPTIONAL_EXPORT_SIDECARS = ['assets.json', 'asset-bindings.json', 'asset-packs.json'] as const;
 /** Column width for filenames and the Total label in `--dry-run` size tables. */
 const DRY_RUN_NAME_COL = 22;
 
@@ -105,10 +125,6 @@ process.stdout.on('error', (err: NodeJS.ErrnoException) => {
   }
   throw err;
 });
-
-function stripUtf8Bom(raw: string): string {
-  return raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw;
-}
 
 async function readPackageVersion(): Promise<string> {
   const raw = await readFile(new URL('../package.json', import.meta.url), 'utf-8');
@@ -122,95 +138,6 @@ function describeJsonType(value: unknown): string {
   return typeof value;
 }
 
-async function readBoundedJsonText(
-  filePath: string,
-  displayLabel: string,
-  opts?: { hintImportOnDir?: boolean },
-): Promise<string> {
-  let st;
-  try {
-    st = await stat(filePath);
-  } catch (err) {
-    throw new Error(`cannot read "${displayLabel}": ${(err as Error).message}`);
-  }
-  if (st.isDirectory()) {
-    if (opts?.hintImportOnDir) {
-      throw new Error(
-        `"${displayLabel}" is a directory, not a WorldProject JSON file. To import an exported pack directory, use '--import "${displayLabel}"' or '--from-pack "${displayLabel}"'.`,
-      );
-    }
-    throw new Error(`cannot read "${displayLabel}": path is a directory, expected a JSON file`);
-  }
-  if (st.size > MAX_JSON_INPUT_BYTES) {
-    throw new Error(
-      `cannot read "${displayLabel}": file size (${st.size} bytes) exceeds the ${MAX_JSON_INPUT_BYTES}-byte JSON limit`,
-    );
-  }
-  try {
-    const raw = await readFile(filePath, 'utf-8');
-    return stripUtf8Bom(raw);
-  } catch (err) {
-    throw new Error(`cannot read "${displayLabel}": ${(err as Error).message}`);
-  }
-}
-
-async function ensureOutputDirectory(resolvedOut: string, displayOut: string): Promise<boolean> {
-  try {
-    const st = await stat(resolvedOut);
-    if (!st.isDirectory()) {
-      console.error(
-        `Error: --out path "${displayOut}" already exists and is a file, not a directory. Pass a directory path to --out (e.g., --out ./my-export).`,
-      );
-      process.exitCode = 1;
-      return false;
-    }
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code;
-    if (code !== 'ENOENT') {
-      console.error(`Error: cannot access --out path "${displayOut}": ${(err as Error).message}`);
-      process.exitCode = 1;
-      return false;
-    }
-  }
-  try {
-    await mkdir(resolvedOut, { recursive: true });
-  } catch (err) {
-    console.error(`Error: cannot create --out directory "${displayOut}": ${(err as Error).message}`);
-    process.exitCode = 1;
-    return false;
-  }
-  return true;
-}
-
-async function writeFilesAtomically(
-  dir: string,
-  files: Array<{ name: string; json: string }>,
-): Promise<void> {
-  const nonce = `.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
-  // Commit manifest.json last so manifest + contentHash never precede updated content-pack.json.
-  const ordered = [
-    ...files.filter((f) => f.name !== 'manifest.json'),
-    ...files.filter((f) => f.name === 'manifest.json'),
-  ];
-  const staged: Array<{ tmpPath: string; finalPath: string }> = [];
-  try {
-    for (const f of ordered) {
-      const tmpPath = join(dir, `.${f.name}${nonce}`);
-      const finalPath = join(dir, f.name);
-      await writeFile(tmpPath, f.json);
-      staged.push({ tmpPath, finalPath });
-    }
-    for (const s of staged) {
-      await rename(s.tmpPath, s.finalPath);
-    }
-  } catch (err) {
-    for (const s of staged) {
-      await rm(s.tmpPath, { force: true }).catch(() => {});
-    }
-    throw err;
-  }
-}
-
 /** F-4ac43db0: --emit-schema-version wins over --no-emit-schema-version and over env. */
 function resolveEmitSchemaVersion(present: ReadonlySet<string>): boolean {
   if (present.has('--emit-schema-version')) return true;
@@ -222,32 +149,6 @@ function resolveEmitSchemaVersion(present: ReadonlySet<string>): boolean {
     if (v === '1' || v === 'true' || v === 'yes' || v === 'on' || v === '') return true;
   }
   return true;
-}
-
-function printWarningsAndFidelityList(
-  warnings: string[],
-  fidelity: FidelityReport,
-  log: (...args: unknown[]) => void = (...args) => console.log(...args),
-): void {
-  if (warnings.length > 0) {
-    log('Warnings:');
-    for (const w of warnings) {
-      const lines = w.split(/\r?\n/);
-      log(`  - ${lines[0]}`);
-      for (let i = 1; i < lines.length; i++) {
-        const trimmed = lines[i].trimStart();
-        if (trimmed.length > 0) {
-          log(`    ${trimmed}`);
-        }
-      }
-    }
-  }
-  if (fidelity.entries.length > 0) {
-    log('Fidelity:');
-    for (const e of fidelity.entries) {
-      log(`  [${e.level}/${e.domain}] ${e.reason}: ${e.message}`);
-    }
-  }
 }
 
 function printWarningsAndFidelity(exportResult: ExportResult): void {
@@ -390,45 +291,7 @@ async function loadPackDirectory(dir: string): Promise<ExportResult> {
   };
 }
 
-function printFidelityLine(e: FidelityEntry, indent = '  '): void {
-  console.log(`${indent}[${e.level}/${e.domain}] ${e.reason}: ${e.message}`);
-}
 
-function printVerboseSuccess(
-  exportResult: ExportResult,
-  profile: ExportProfile,
-  emitSchemaVersion: boolean,
-): void {
-  console.log('\n--- Verbose Diagnostics ---');
-  console.log(`  Profile: ${profile}`);
-  console.log(`  schemaVersion emitted: ${emitSchemaVersion ? 'yes' : 'no'}`);
-  console.log(`  Zones: ${exportResult.contentPack.zones.length}`);
-  console.log(`  Entities: ${exportResult.contentPack.entities.length}`);
-  console.log(`  Districts: ${exportResult.contentPack.districts.length}`);
-  console.log(`  Dialogues: ${exportResult.contentPack.dialogues.length}`);
-  console.log(`  Items: ${exportResult.contentPack.items.length}`);
-  console.log(`  Progression Trees: ${exportResult.contentPack.progressionTrees.length}`);
-  console.log(`  Encounter Anchors: ${exportResult.contentPack.encounterAnchors.length}`);
-  console.log(`  Faction Presences: ${exportResult.contentPack.factionPresences.length}`);
-  console.log(`  Pressure Hotspots: ${exportResult.contentPack.pressureHotspots.length}`);
-  console.log(`  Landmarks: ${exportResult.contentPack.landmarks.length}`);
-  console.log(`  Loot Tables: ${exportResult.contentPack.lootTables.length}`);
-  console.log(`  Crafting Stations: ${exportResult.contentPack.craftingStations.length}`);
-  console.log(`  Market Nodes: ${exportResult.contentPack.marketNodes.length}`);
-  console.log(`  Buildings: ${exportResult.contentPack.buildings.length}`);
-  console.log(`  Hubs: ${exportResult.contentPack.hubs.length}`);
-  console.log(`  Strongholds: ${exportResult.contentPack.strongholds.length}`);
-  console.log(`  Strata: ${exportResult.contentPack.strata.length}`);
-  console.log(`  Stratum Links: ${exportResult.contentPack.stratumLinks.length}`);
-  console.log(`  Transitions: ${exportResult.contentPack.transitions.length}`);
-  console.log(`  Spawn Points: ${exportResult.contentPack.spawnPoints.length}`);
-  console.log(`  Player Template: ${exportResult.contentPack.playerTemplate ? 'yes' : 'no'}`);
-  console.log(`  Build Catalog: ${exportResult.contentPack.buildCatalog ? 'yes' : 'no'}`);
-  console.log(`  Fidelity entries: ${exportResult.fidelity.entries.length}`);
-  for (const e of exportResult.fidelity.entries) {
-    printFidelityLine(e, '    ');
-  }
-}
 
 function writeStdout(text: string): Promise<void> {
   return new Promise((resolvePromise, rejectPromise) => {
@@ -592,6 +455,7 @@ async function runImport(opts: {
 
   const resolvedOut = resolve(outDir);
   if (!(await ensureOutputDirectory(resolvedOut, outDir))) {
+    process.exitCode = 1;
     return;
   }
   await writeFilesAtomically(resolvedOut, [{ name: 'world-project.json', json: projectJson }]);
@@ -604,33 +468,6 @@ async function runImport(opts: {
     console.log(`  Fidelity entries: ${imported.fidelityReport.entries.length}`);
   }
   process.exitCode = strictFailureExitCode(imported.warnings, imported.fidelityReport, strict);
-}
-
-function collectExportFiles(exportResult: ExportResult): Array<{ name: string; json: string }> {
-  const files: Array<{ name: string; json: string }> = [
-    { name: 'content-pack.json', json: JSON.stringify(exportResult.contentPack, null, 2) },
-    { name: 'manifest.json', json: JSON.stringify(exportResult.manifest, null, 2) },
-    { name: 'pack-meta.json', json: JSON.stringify(exportResult.packMeta, null, 2) },
-    { name: 'fidelity.json', json: JSON.stringify(exportResult.fidelity, null, 2) },
-  ];
-  if (exportResult.assets && exportResult.assets.length > 0) {
-    files.push({ name: 'assets.json', json: JSON.stringify(exportResult.assets, null, 2) });
-  }
-  if (exportResult.assetBindings) {
-    files.push({ name: 'asset-bindings.json', json: JSON.stringify(exportResult.assetBindings, null, 2) });
-  }
-  if (exportResult.assetPacks && exportResult.assetPacks.length > 0) {
-    files.push({ name: 'asset-packs.json', json: JSON.stringify(exportResult.assetPacks, null, 2) });
-  }
-  return files;
-}
-
-function isConverterFailure(errors: Array<{ path: string; message: string }>): boolean {
-  return (
-    errors.length > 0 &&
-    (errors.every((e) => e.path === 'converter') ||
-      errors.some((e) => e.message.startsWith('Converter failed')))
-  );
 }
 
 async function main(): Promise<void> {
@@ -720,6 +557,7 @@ async function main(): Promise<void> {
   const verbose = present.has('--verbose');
   const dryRun = present.has('--dry-run');
   const strict = present.has('--strict');
+  const watchMode = present.has('--watch');
   const hasOut = present.has('--out');
   const hasImport = present.has('--import');
   const hasFromPack = present.has('--from-pack');
@@ -736,6 +574,34 @@ async function main(): Promise<void> {
     );
     process.exitCode = 1;
     return;
+  }
+
+  if (watchMode) {
+    if (hasImport || hasFromPack) {
+      const modeFlag = hasFromPack ? '--from-pack' : '--import';
+      console.error(
+        `Error: --watch cannot be used with ${modeFlag} (watch mode only exports a <project.json> file).`,
+      );
+      process.exitCode = 1;
+      return;
+    }
+    if (validateOnly) {
+      console.error('Error: --watch and --validate-only are mutually exclusive (--watch writes exported files to --out).');
+      process.exitCode = 1;
+      return;
+    }
+    if (dryRun) {
+      console.error('Error: --watch and --dry-run are mutually exclusive (--watch writes exported files to --out).');
+      process.exitCode = 1;
+      return;
+    }
+    if (!hasOut) {
+      console.error(
+        'Error: --watch requires an explicit --out <dir> output directory (e.g., world-forge-export project.json --out ./my-pack --watch).',
+      );
+      process.exitCode = 1;
+      return;
+    }
   }
 
   if (projectPath && (hasImport || hasFromPack)) {
@@ -818,6 +684,35 @@ async function main(): Promise<void> {
     );
     process.exitCode = 1;
     return;
+  }
+
+  if (watchMode) {
+    const controller = new AbortController();
+    const onSignal = () => {
+      controller.abort();
+    };
+    process.on('SIGINT', onSignal);
+    process.on('SIGTERM', onSignal);
+    try {
+      const watchResult = await watchProjectExport({
+        projectPath,
+        outDir: values.get('--out')!,
+        signal: controller.signal,
+        profile,
+        emitSchemaVersion,
+        verbose,
+        strict,
+      });
+      if (!watchResult.started) {
+        process.exitCode = 1;
+        return;
+      }
+      process.exitCode = 0;
+      return;
+    } finally {
+      process.off('SIGINT', onSignal);
+      process.off('SIGTERM', onSignal);
+    }
   }
   let raw: string;
   try {
@@ -938,6 +833,7 @@ async function main(): Promise<void> {
   // Write output files (F-7b6d5f1f: preflight directory check, atomic stage+rename, purge stale sidecars)
   const resolvedOut = resolve(outDir);
   if (!(await ensureOutputDirectory(resolvedOut, outDir))) {
+    process.exitCode = 1;
     return;
   }
 
@@ -967,33 +863,6 @@ async function main(): Promise<void> {
     printVerboseSuccess(exportResult, profile, emitSchemaVersion);
   }
   exitAfterExport(exportResult, strict);
-}
-
-function printAiRpgBlockers(
-  validateOnly: boolean,
-  encounterBlockers: AiRpgEncounterBlocker[],
-  speakerBlockers: AiRpgDialogueSpeakerBlocker[],
-): void {
-  console.error(validateOnly ? 'AI RPG validation blocked:' : 'AI RPG export blocked:');
-  for (const b of encounterBlockers) {
-    console.error(`  [encounterAnchors.${b.anchorId}.encounterType] ${b.message}`);
-  }
-  for (const b of speakerBlockers) {
-    const path = b.nodeId ? `dialogues.${b.dialogueId}.nodes.${b.nodeId}.speaker` : `dialogues.${b.dialogueId}.speakers`;
-    console.error(`  [${path}] ${b.message}`);
-  }
-}
-
-function strictFailureExitCode(warnings: string[], fidelity: FidelityReport, strict: boolean): number {
-  if (!strict) return 0;
-  const dropped = fidelity.entries.filter((e) => e.level === 'dropped' || e.level === 'approximated');
-  if (warnings.length > 0 || dropped.length > 0) {
-    console.error(
-      `--strict: ${warnings.length} warning(s), ${dropped.length} dropped/approximated fidelity entr${dropped.length === 1 ? 'y' : 'ies'}.`,
-    );
-    return 1;
-  }
-  return 0;
 }
 
 function exitAfterExport(exportResult: ExportResult, strict: boolean): void {

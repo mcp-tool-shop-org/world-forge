@@ -1,0 +1,344 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { mkdtemp, writeFile, readFile, rename, rm, access } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { watchProjectExport, type WatchRebuildEvent } from '../watch.js';
+import { minimalProject } from '../../../schema/src/__tests__/fixtures/minimal.js';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+function makeAiRpgValidProject(zoneName = 'Entrance Hall') {
+  return {
+    ...minimalProject,
+    zones: minimalProject.zones.map((z, idx) => (idx === 0 ? { ...z, name: zoneName } : z)),
+    encounterAnchors: minimalProject.encounterAnchors.map((ea) => ({
+      ...ea,
+      encounterType: 'patrol',
+    })),
+    dialogues: minimalProject.dialogues.map((d) => ({
+      ...d,
+      speakers: ['npc-keeper'],
+    })),
+  };
+}
+
+function waitForRebuild(
+  events: WatchRebuildEvent[],
+  predicate: (ev: WatchRebuildEvent) => boolean,
+  timeoutMs = 5_000,
+): { promise: Promise<WatchRebuildEvent>; notify: (ev: WatchRebuildEvent) => void } {
+  let resolveFn!: (ev: WatchRebuildEvent) => void;
+  let rejectFn!: (err: Error) => void;
+  let done = false;
+  const timer = setTimeout(() => {
+    if (!done) {
+      done = true;
+      rejectFn(new Error(`Timed out after ${timeoutMs}ms waiting for watch rebuild (saw ${events.length} events)`));
+    }
+  }, timeoutMs);
+
+  const promise = new Promise<WatchRebuildEvent>((res, rej) => {
+    resolveFn = res;
+    rejectFn = rej;
+  });
+
+  const checkExisting = events.find(predicate);
+  if (checkExisting) {
+    done = true;
+    clearTimeout(timer);
+    resolveFn(checkExisting);
+  }
+
+  const notify = (ev: WatchRebuildEvent) => {
+    if (!done && predicate(ev)) {
+      done = true;
+      clearTimeout(timer);
+      resolveFn(ev);
+    }
+  };
+
+  return { promise, notify };
+}
+
+describe('watchProjectExport (AIR-FT-008)', () => {
+  let workDir: string;
+
+  beforeEach(async () => {
+    workDir = await mkdtemp(join(tmpdir(), 'wf-watch-'));
+  });
+
+  afterEach(async () => {
+    await rm(workDir, { recursive: true, force: true });
+  });
+
+  it('browser-safe barrel guardrail: src/index.ts does not import or re-export watch.ts or node:* builtins', () => {
+    const indexSrc = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
+    expect(indexSrc).not.toMatch(/watch/);
+    expect(indexSrc).not.toMatch(/['"]node:/);
+  });
+
+  it('fails fast when --out is an existing file or projectPath is missing/directory', async () => {
+    const projectPath = join(workDir, 'project.json');
+    await writeFile(projectPath, JSON.stringify(makeAiRpgValidProject(), null, 2));
+
+    const fileOutPath = join(workDir, 'not-a-dir.txt');
+    await writeFile(fileOutPath, 'file');
+    const errors1: string[] = [];
+    const res1 = await watchProjectExport({
+      projectPath,
+      outDir: fileOutPath,
+      error: (...args) => errors1.push(args.join(' ')),
+    });
+    expect(res1.started).toBe(false);
+    expect(errors1.join('\n')).toContain('already exists and is a file');
+
+    const errors2: string[] = [];
+    const res2 = await watchProjectExport({
+      projectPath: join(workDir, 'missing.json'),
+      outDir: join(workDir, 'out-missing'),
+      error: (...args) => errors2.push(args.join(' ')),
+    });
+    expect(res2.started).toBe(false);
+    expect(errors2.join('\n')).toContain('cannot read');
+
+    const errors3: string[] = [];
+    const res3 = await watchProjectExport({
+      projectPath: workDir,
+      outDir: join(workDir, 'out-dir-input'),
+      error: (...args) => errors3.push(args.join(' ')),
+    });
+    expect(res3.started).toBe(false);
+    expect(errors3.join('\n')).toContain('is a directory');
+  });
+
+  it('performs immediate initial compile, honors profile/emitSchemaVersion, and aborts cleanly', async () => {
+    const projectPath = join(workDir, 'project.json');
+    const outDir = join(workDir, 'out');
+    await writeFile(projectPath, JSON.stringify(makeAiRpgValidProject('Initial Hall'), null, 2));
+
+    const controller = new AbortController();
+    const logs: string[] = [];
+    const events: WatchRebuildEvent[] = [];
+
+    const watchPromise = watchProjectExport({
+      projectPath,
+      outDir,
+      signal: controller.signal,
+      debounceMs: 80,
+      profile: 'debug',
+      emitSchemaVersion: false,
+      verbose: true,
+      log: (...args) => logs.push(args.join(' ')),
+      error: (...args) => logs.push(args.join(' ')),
+      onRebuild: (ev) => {
+        events.push(ev);
+        if (ev.attempt === 1) controller.abort();
+      },
+    });
+
+    const summary = await watchPromise;
+    expect(summary.started).toBe(true);
+    expect(summary.buildsCompleted).toBe(1);
+    expect(summary.buildsSucceeded).toBe(1);
+    expect(events[0].trigger).toBe('initial');
+    expect(events[0].success).toBe(true);
+
+    const contentPack = JSON.parse(await readFile(join(outDir, 'content-pack.json'), 'utf8'));
+    expect(contentPack._debug).toBeDefined();
+    expect(contentPack.schemaVersion).toBeUndefined();
+    expect(contentPack.zones[0].name).toBe('Initial Hall');
+    expect(logs.join('\n')).toContain('Verbose Diagnostics');
+    expect(logs.join('\n')).toContain('Watch stopped.');
+  });
+
+  it('coalesces rapid burst writes with trailing debounce and updates to latest content', async () => {
+    const projectPath = join(workDir, 'project.json');
+    const outDir = join(workDir, 'out');
+    await writeFile(projectPath, JSON.stringify(makeAiRpgValidProject('Burst-0'), null, 2));
+
+    const controller = new AbortController();
+    const events: WatchRebuildEvent[] = [];
+    let waiterInitial = waitForRebuild(events, (e) => e.attempt === 1);
+    let waiterBurst: ReturnType<typeof waitForRebuild> | null = null;
+
+    const watchPromise = watchProjectExport({
+      projectPath,
+      outDir,
+      signal: controller.signal,
+      debounceMs: 120,
+      log: () => {},
+      error: () => {},
+      onRebuild: (ev) => {
+        events.push(ev);
+        waiterInitial.notify(ev);
+        waiterBurst?.notify(ev);
+      },
+    });
+
+    await waiterInitial.promise;
+
+    waiterBurst = waitForRebuild(events, (e) => e.attempt >= 2 && e.success);
+    for (let i = 1; i <= 5; i++) {
+      await writeFile(projectPath, JSON.stringify(makeAiRpgValidProject(`Burst-${i}`), null, 2));
+    }
+
+    await waiterBurst.promise;
+    // Wait briefly beyond one debounce window to confirm no stray extra rebuilds run
+    await new Promise((r) => setTimeout(r, 180));
+    controller.abort();
+    const summary = await watchPromise;
+
+    // Coalesced burst: initial + 1 (or at most 2 if OS emitted a late flush) instead of 5 rebuilds
+    expect(summary.buildsCompleted).toBeGreaterThanOrEqual(2);
+    expect(summary.buildsCompleted).toBeLessThanOrEqual(3);
+    const contentPack = JSON.parse(await readFile(join(outDir, 'content-pack.json'), 'utf8'));
+    expect(contentPack.zones[0].name).toBe('Burst-5');
+  });
+
+  it('survives atomic rename-on-save across multiple saves and prunes stale optional sidecars', async () => {
+    const projectPath = join(workDir, 'project.json');
+    const outDir = join(workDir, 'out');
+    const withAssets = {
+      ...makeAiRpgValidProject('Rename-0'),
+      assets: [{ id: 'bg-1', kind: 'background', label: 'Hall', path: 'assets/hall.png', tags: [] }],
+      zones: makeAiRpgValidProject('Rename-0').zones.map((z, idx) =>
+        idx === 0 ? { ...z, backgroundId: 'bg-1' } : z,
+      ),
+    };
+    await writeFile(projectPath, JSON.stringify(withAssets, null, 2));
+
+    const controller = new AbortController();
+    const events: WatchRebuildEvent[] = [];
+    const wait1 = waitForRebuild(events, (e) => e.attempt === 1);
+    let wait2: ReturnType<typeof waitForRebuild> | null = null;
+    let wait3: ReturnType<typeof waitForRebuild> | null = null;
+
+    const watchPromise = watchProjectExport({
+      projectPath,
+      outDir,
+      signal: controller.signal,
+      debounceMs: 60,
+      log: () => {},
+      error: () => {},
+      onRebuild: (ev) => {
+        events.push(ev);
+        wait1.notify(ev);
+        wait2?.notify(ev);
+        wait3?.notify(ev);
+      },
+    });
+
+    await wait1.promise;
+    await access(join(outDir, 'assets.json'));
+
+    // First atomic rename-on-save (removes assets -> prunes stale assets.json)
+    wait2 = waitForRebuild(events, (e) => e.attempt === 2);
+    const tmp1 = join(workDir, '.project.json.save1.tmp');
+    await writeFile(tmp1, JSON.stringify(makeAiRpgValidProject('Rename-1'), null, 2));
+    await rename(tmp1, projectPath);
+    await wait2.promise;
+
+    let assetsStillExists = true;
+    try {
+      await access(join(outDir, 'assets.json'));
+    } catch {
+      assetsStillExists = false;
+    }
+    expect(assetsStillExists).toBe(false);
+
+    // Second atomic rename-on-save proves directory watcher stays alive after inode swap
+    wait3 = waitForRebuild(events, (e) => e.attempt === 3);
+    const tmp2 = join(workDir, '.project.json.save2.tmp');
+    await writeFile(tmp2, JSON.stringify(makeAiRpgValidProject('Rename-2'), null, 2));
+    await rename(tmp2, projectPath);
+    await wait3.promise;
+
+    controller.abort();
+    await watchPromise;
+
+    const contentPack = JSON.parse(await readFile(join(outDir, 'content-pack.json'), 'utf8'));
+    expect(contentPack.zones[0].name).toBe('Rename-2');
+  });
+
+  it('survives bad JSON, schema validation errors, and AI RPG blockers without clobbering last-known-good outputs, then recovers', async () => {
+    const projectPath = join(workDir, 'project.json');
+    const outDir = join(workDir, 'out');
+    await writeFile(projectPath, JSON.stringify(makeAiRpgValidProject('Good-1'), null, 2));
+
+    const controller = new AbortController();
+    const events: WatchRebuildEvent[] = [];
+    const errors: string[] = [];
+    const wait1 = waitForRebuild(events, (e) => e.attempt === 1);
+    let currentWait: ReturnType<typeof waitForRebuild> | null = null;
+
+    const watchPromise = watchProjectExport({
+      projectPath,
+      outDir,
+      signal: controller.signal,
+      debounceMs: 60,
+      strict: true,
+      log: () => {},
+      error: (...args) => errors.push(args.join(' ')),
+      onRebuild: (ev) => {
+        events.push(ev);
+        wait1.notify(ev);
+        currentWait?.notify(ev);
+      },
+    });
+
+    await wait1.promise;
+    const goodBefore = await readFile(join(outDir, 'content-pack.json'), 'utf8');
+    expect(JSON.parse(goodBefore).zones[0].name).toBe('Good-1');
+    expect(errors.join('\n')).toContain('[watch:--strict]');
+
+    // 1. Corrupt JSON
+    currentWait = waitForRebuild(events, (e) => e.attempt === 2);
+    await writeFile(projectPath, '{ not valid json');
+    const badJsonEv = await currentWait.promise;
+    expect(badJsonEv.success).toBe(false);
+    expect(await readFile(join(outDir, 'content-pack.json'), 'utf8')).toBe(goodBefore);
+
+    // 2. Schema validation error
+    currentWait = waitForRebuild(events, (e) => e.attempt === 3);
+    await writeFile(projectPath, JSON.stringify({ ...makeAiRpgValidProject(), zones: [] }, null, 2));
+    const schemaErrEv = await currentWait.promise;
+    expect(schemaErrEv.success).toBe(false);
+    expect(await readFile(join(outDir, 'content-pack.json'), 'utf8')).toBe(goodBefore);
+
+    // 3. AI RPG encounter blocker
+    currentWait = waitForRebuild(events, (e) => e.attempt === 4);
+    await writeFile(
+      projectPath,
+      JSON.stringify(
+        {
+          ...makeAiRpgValidProject(),
+          encounterAnchors: minimalProject.encounterAnchors.map((ea) => ({ ...ea, encounterType: 'combat' })),
+        },
+        null,
+        2,
+      ),
+    );
+    const blockerEv = await currentWait.promise;
+    expect(blockerEv.success).toBe(false);
+    expect(await readFile(join(outDir, 'content-pack.json'), 'utf8')).toBe(goodBefore);
+
+    // 4. Recover with valid edit
+    currentWait = waitForRebuild(events, (e) => e.attempt === 5);
+    await writeFile(projectPath, JSON.stringify(makeAiRpgValidProject('Recovered-Hall'), null, 2));
+    const recoveredEv = await currentWait.promise;
+    expect(recoveredEv.success).toBe(true);
+
+    controller.abort();
+    const summary = await watchPromise;
+    expect(summary.buildsSucceeded).toBe(2);
+
+    const afterPack = JSON.parse(await readFile(join(outDir, 'content-pack.json'), 'utf8'));
+    expect(afterPack.zones[0].name).toBe('Recovered-Hall');
+    const combinedErrors = errors.join('\n');
+    expect(combinedErrors).toContain('not valid JSON');
+    expect(combinedErrors).toContain('Validation failed');
+    expect(combinedErrors).toContain('AI RPG export blocked');
+  });
+});

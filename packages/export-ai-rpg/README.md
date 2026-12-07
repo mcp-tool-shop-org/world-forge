@@ -103,6 +103,7 @@ const fromPack = importFromContentPack(contentPack, 'Pack Name', packMeta, manif
 ```bash
 # Export a WorldProject to a pack directory
 npx world-forge-export project.json --out ./my-pack
+npx world-forge-export project.json --out ./my-pack --watch
 npx world-forge-export project.json --validate-only
 npx world-forge-export project.json --dry-run --profile=debug
 
@@ -125,25 +126,27 @@ npx world-forge-export --help
   - On **import**, `--out` atomically writes `<dir>/world-project.json`.
   - When `--out` is **omitted** on `--import` or `--from-pack`, clean `WorldProject` JSON is streamed to `stdout` and all warnings / fidelity lines are routed to `stderr` so pipes (`jq`, redirects) receive valid JSON.
 - **`--import <file-or-dir>` vs `--from-pack <dir>`:** `--import` auto-detects a single JSON file (`WorldProject`, `ProjectBundle`, `ExportResult`, or standalone `ContentPack`) or a pack directory. `--from-pack` requires an exported pack directory containing `content-pack.json`, `manifest.json`, and `pack-meta.json` (plus optional asset sidecars) and runs `importFromExportResult`.
+- **`--watch` continuous rebuilds:** Requires a `<project.json>` file input and an explicit `--out <dir>` directory target (mutually exclusive with `--import`, `--from-pack`, `--validate-only`, and `--dry-run`). Performs an immediate initial export, watches the parent directory with a `~120ms` trailing debounce so atomic rename-on-save editors never drop events, survives transient read races / JSON syntax errors / schema or AI RPG readiness blockers without clobbering last-known-good outputs, logs `--strict` warning/fidelity status per rebuild without terminating, and exits `0` on `SIGINT` / `SIGTERM`.
 - **`--strict` in CI:** Exits `1` whenever `warnings.length > 0` or `fidelity` records any `approximated` or `dropped` entries. Importing a `ContentPack` or `--from-pack` directory reconstructs editor grid coordinates and omits engine-unsupported visual layers (`approximated`/`dropped` fidelity entries), so `--strict` exits `1` on lossy pack imports and `0` on lossless `WorldProject` / `ProjectBundle` (`bundleVersion: 1`) checks.
 
 | Option | Meaning |
 |--------|---------|
-| `--out <dir>` | Output directory (default: `./export` on export; created if missing). Mutually exclusive with `--validate-only` and `--dry-run`. `<dir>` must not start with `-`. |
+| `--out <dir>` | Output directory (default: `./export` on one-shot export; required for `--watch`; created if missing). Mutually exclusive with `--validate-only` and `--dry-run`. `<dir>` must not start with `-`. |
+| `--watch` | Watch `<project.json>` for edits and recompile atomically into `--out <dir>` (`~120ms` debounce). Requires `<project.json>` and explicit `--out <dir>`; mutually exclusive with `--import`, `--from-pack`, `--validate-only`, and `--dry-run`. Exits `0` on `SIGINT` / `SIGTERM`. |
 | `--import <file-or-dir>` | Import a `WorldProject`, `ContentPack`, `ExportResult`, `ProjectBundle` JSON file, or a pack directory. Writes `world-project.json` to `--out`, or streams JSON to `stdout` if `--out` is omitted. Mutually exclusive with `<project.json>` and `--from-pack`. |
 | `--from-pack <dir>` | Import a pack directory (`content-pack.json` + `pack-meta.json` + `manifest.json`) via `importFromExportResult`, recovering optional `assets.json` / `asset-bindings.json` / `asset-packs.json` sidecars. |
-| `--validate-only` | Validate without writing files. Mutually exclusive with `--out` and `--dry-run`. |
-| `--dry-run` | Validate and report byte sizes without writing files. Mutually exclusive with `--out` and `--validate-only`. |
+| `--validate-only` | Validate without writing files. Mutually exclusive with `--out`, `--dry-run`, and `--watch`. |
+| `--dry-run` | Validate and report byte sizes without writing files. Mutually exclusive with `--out`, `--validate-only`, and `--watch`. |
 | `--profile release\|debug` | Export-only profile. `debug` adds `_debug` (`timestamp`, `schemaVersion`, `sourceProjectId`, `fidelityVerbose`). Default: `release`. Rejected with `--import` / `--from-pack`. |
-| `--verbose` | Detailed diagnostics on every export and import path (write, stdout, `--validate-only`, `--dry-run`, and failure, including `err.stack` on errors). |
-| `--strict` | Exit `1` when warnings or `dropped` / `approximated` fidelity entries are present (CI-friendly). |
+| `--verbose` | Detailed diagnostics on every export and import path (write, stdout, `--validate-only`, `--dry-run`, `--watch`, and failure, including `err.stack` on errors). |
+| `--strict` | Exit `1` when warnings or `dropped` / `approximated` fidelity entries are present (CI-friendly; in `--watch` mode logs strict status per rebuild without exiting). |
 | `--emit-schema-version` | Export-only: force-on `ContentPack.schemaVersion`. Wins over `--no-emit-schema-version` and `WORLD_FORGE_EMIT_SCHEMA_VERSION`. |
 | `--no-emit-schema-version` | Export-only: strip `ContentPack.schemaVersion`. |
 | `WORLD_FORGE_EMIT_SCHEMA_VERSION` | Env: `0` / `false` / `off` disables `schemaVersion` on export unless `--emit-schema-version` is passed. Default is emit-on. |
 | `--version, -V, -v` | Print installed package version and exit `0`. |
 | `--help, -h` | Print usage and exit `0`. |
 
-Exit codes: `0` on success (including `--validate-only`, `--dry-run`, `--help`, `--version`); `1` on bad arguments, unreadable input, invalid JSON, schema validation errors, AI RPG encounter/speaker readiness blockers, import failures, `--strict` warning/fidelity failures, or write errors.
+Exit codes: `0` on success (including `--validate-only`, `--dry-run`, `--watch` stopped cleanly via `SIGINT`/`SIGTERM`, `--help`, `--version`); `1` on bad arguments, unreadable input, invalid JSON, schema validation errors, AI RPG encounter/speaker readiness blockers, import failures, `--strict` warning/fidelity failures, or write errors.
 
 ## Which exporter?
 
