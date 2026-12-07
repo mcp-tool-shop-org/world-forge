@@ -18,7 +18,7 @@ const lbl: CSSProperties = { display: 'block', fontSize: 11, color: 'var(--wf-te
 const inp: CSSProperties = { width: '100%', boxSizing: 'border-box', fontSize: 12, padding: '3px 5px', background: 'var(--wf-bg-app)', color: 'var(--wf-text-primary)', border: '1px solid var(--wf-border-default)', borderRadius: 3, marginTop: 2 };
 const addBtn: CSSProperties = { ...buttonBase, padding: '3px 8px', fontSize: 11, borderRadius: 3 };
 const delBtn: CSSProperties = { ...buttonBase, padding: '0 6px', fontSize: 12 };
-const grid2: CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 };
+const grid2: CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 6 };
 const entryCard: CSSProperties = { border: '1px solid var(--wf-border-default)', borderRadius: 3, padding: 5, marginBottom: 4, background: 'var(--wf-bg-app)' };
 
 /**
@@ -50,8 +50,8 @@ export function LootTablePanel() {
       {tables.map((t) => (
         <div key={t.id} style={card} data-testid={`wf-loot-card-${t.id}`}>
           <div style={rowHead}>
-            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>{t.id}</span>
-            <button title="Remove loot table" style={delBtn} onClick={() => remove(t.id)}>×</button>
+            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)', overflowWrap: 'anywhere' }}>{t.id}</span>
+            <button type="button" title="Remove loot table" aria-label={`Remove loot table ${t.id}`} style={delBtn} onClick={() => remove(t.id)}>×</button>
           </div>
           <label style={lbl}>Rolls
             <input style={inp} type="number" min={1} value={t.rolls ?? 1}
@@ -64,7 +64,7 @@ export function LootTablePanel() {
               <div key={i} style={entryCard}>
                 <div style={rowHead}>
                   <span style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>entry {i + 1}</span>
-                  <button title="Remove entry" style={delBtn} disabled={t.entries.length <= 1}
+                  <button type="button" title="Remove entry" aria-label={`Remove loot entry ${i + 1}`} style={delBtn} disabled={t.entries.length <= 1}
                     onClick={() => patch(t.id, withRemovedLootEntry(t, i))}>×</button>
                 </div>
                 <label style={lbl}>Item id
@@ -107,13 +107,13 @@ export function LootTablePanel() {
               </div>
             );
           })}
-          <button style={addBtn} onClick={() => patch(t.id, withAddedLootEntry(t))}>+ Add entry</button>
+          <button type="button" style={addBtn} onClick={() => patch(t.id, withAddedLootEntry(t))}>+ Add entry</button>
         </div>
       ))}
       <datalist id="wf-loot-item-ids">
         {itemIds.map((id) => <option key={id} value={id} />)}
       </datalist>
-      <button style={addBtn} data-testid="wf-add-loot-table" onClick={add}>+ Add loot table</button>
+      <button type="button" style={addBtn} data-testid="wf-add-loot-table" onClick={add}>+ Add loot table</button>
     </div>
   );
 }

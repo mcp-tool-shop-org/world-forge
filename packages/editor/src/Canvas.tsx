@@ -32,7 +32,7 @@ import { nextId, generateZoneId } from './ids.js';
 import { pushToast } from './ui/Toast.js';
 import { readCssVar, resolveCssColor, colorToRgba } from './ui/css-var.js';
 import { applyPlacementClick } from './canvas-placement.js';
-import { collectTownMarkers } from './town-markers.js';
+import { collectTownMarkers, TOWN_MARKER_FALLBACKS } from './town-markers.js';
 import { applyPresetFromSelection, savePresetFromSelection } from './preset-actions.js';
 import { usePresetStore } from './presets/preset-store.js';
 import { useSpeedPanelOptions, formatSpeedPanelTriggerFooter } from './store/speed-panel-options-store.js';
@@ -107,6 +107,43 @@ export function recordCanvasEncounterSessionAction(encType: string): void {
     timestamp: Date.now(),
     args: { kind: 'place-encounter', encounterType: encType },
   });
+}
+
+const ZONE_COLOR_FALLBACKS = ['#4a9eff', '#ff6b6b', '#51cf66', '#ffd43b', '#cc5de8', '#20c997'] as const;
+
+export function readZonePalette(): string[] {
+  return ZONE_COLOR_FALLBACKS.map((fb, idx) => readCssVar(`--wf-zone-color-${idx}`, fb));
+}
+
+export function readCanvasPalette() {
+  return {
+    accent: readCssVar('--wf-accent', '#58a6ff'),
+    accentText: readCssVar('--wf-accent-text', '#58a6ff'),
+    textPrimary: readCssVar('--wf-text-primary', '#c9d1d9'),
+    textMuted: readCssVar('--wf-text-muted', '#8b949e'),
+    elevated: readCssVar('--wf-bg-elevated', '#1c2128'),
+    overlay: readCssVar('--wf-bg-overlay', 'rgba(0, 0, 0, 0.7)'),
+    border: readCssVar('--wf-border-default', '#30363d'),
+    danger: readCssVar('--wf-danger', '#da3633'),
+    warning: readCssVar('--wf-warning', '#9e6a03'),
+    warningText: readCssVar('--wf-warning-text', '#d29922'),
+    watermark: readCssVar('--wf-canvas-watermark', 'rgba(201, 209, 217, 0.18)'),
+    canvasStroke: readCssVar('--wf-canvas-stroke', 'rgba(255, 255, 255, 0.45)'),
+    markerOutline: readCssVar('--wf-marker-outline', '#0d1117'),
+    landmark: readCssVar('--wf-marker-landmark', '#ffd700'),
+    landmarkText: readCssVar('--wf-marker-landmark-text', '#ffd700'),
+    item: readCssVar('--wf-marker-item', '#5eead4'),
+    spawn: readCssVar('--wf-marker-spawn', '#00ff88'),
+    zoneColors: readZonePalette(),
+    roleColors: {
+      npc: readCssVar('--wf-role-npc', '#4a9eff'),
+      enemy: readCssVar('--wf-role-enemy', '#ff4444'),
+      merchant: readCssVar('--wf-role-merchant', '#ffd700'),
+      'quest-giver': readCssVar('--wf-role-quest-giver', '#44ff44'),
+      companion: readCssVar('--wf-role-companion', '#44ffaa'),
+      boss: readCssVar('--wf-role-boss', '#ff2222'),
+    } as Record<string, string>,
+  };
 }
 
 export function Canvas({ onSave }: { onSave?: () => void } = {}) {
@@ -343,12 +380,13 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     const { panX, panY, zoom } = viewport;
-    const tokenAccent = readCssVar('--wf-accent', '#58a6ff');
-    const tokenTextPrimary = readCssVar('--wf-text-primary', '#c9d1d9');
-    const tokenTextMuted = readCssVar('--wf-text-muted', '#8b949e');
-    const tokenElevated = readCssVar('--wf-bg-elevated', '#1c2128');
-    const tokenOverlay = readCssVar('--wf-bg-overlay', 'rgba(0, 0, 0, 0.7)');
-    const tokenAccentText = readCssVar('--wf-accent-text', '#58a6ff');
+    const palette = readCanvasPalette();
+    const tokenAccent = palette.accent;
+    const tokenTextPrimary = palette.textPrimary;
+    const tokenTextMuted = palette.textMuted;
+    const tokenElevated = palette.elevated;
+    const tokenOverlay = palette.overlay;
+    const tokenAccentText = palette.accentText;
     const fillLabelPill = (text: string, tx: number, ty: number, fg: string, align: CanvasTextAlign = 'start') => {
       ctx.save();
       ctx.textAlign = align;
@@ -593,7 +631,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     }
 
     // Zones
-    const colors = ['#4a9eff', '#ff6b6b', '#51cf66', '#ffd43b', '#cc5de8', '#20c997'];
+    const colors = palette.zoneColors;
     for (const zone of project.zones) {
       totalCount++;
       // FT-009: skip hidden zones
@@ -680,7 +718,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         const fs = Math.max(16, 24 / zoom);
         ctx.font = `bold ${fs}px monospace`;
         ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgba(200,200,200,0.15)';
+        ctx.fillStyle = palette.watermark;
         ctx.fillText(d.name, cx, cy);
         ctx.textAlign = 'start';
       }
@@ -698,14 +736,15 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         const x = m.x + dx;
         const y = m.y + dy;
         const selected = isSel(selection, m.type, m.id);
+        const townColor = resolveCssColor(m.color, TOWN_MARKER_FALLBACKS[m.type]);
         if (m.w != null && m.h != null) {
           if (!inViewport(x, y, m.w, m.h)) continue;
           visibleCount++;
-          ctx.fillStyle = m.color;
+          ctx.fillStyle = townColor;
           ctx.globalAlpha = 0.55;
           ctx.fillRect(x, y, m.w, m.h);
           ctx.globalAlpha = 1;
-          ctx.strokeStyle = selected ? tokenAccent : 'rgba(255,255,255,0.45)';
+          ctx.strokeStyle = selected ? tokenAccent : palette.canvasStroke;
           ctx.lineWidth = (selected ? 2 : 1) / zoom;
           ctx.strokeRect(x, y, m.w, m.h);
           if (zoom > 0.35) {
@@ -716,7 +755,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
           if (!pointInViewport(x, y)) continue;
           visibleCount++;
           const s = 5 / zoom;
-          ctx.fillStyle = m.color;
+          ctx.fillStyle = townColor;
           ctx.beginPath();
           if (m.type === 'market') {
             ctx.arc(x, y, s, 0, Math.PI * 2);
@@ -737,11 +776,9 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
             ctx.rect(x - s, y - s, s * 2, s * 2);
           }
           ctx.fill();
-          if (selected) {
-            ctx.strokeStyle = tokenAccent;
-            ctx.lineWidth = 2 / zoom;
-            ctx.stroke();
-          }
+          ctx.strokeStyle = selected ? tokenAccent : palette.markerOutline;
+          ctx.lineWidth = (selected ? 2 : 1) / zoom;
+          ctx.stroke();
           if (zoom > 0.4) {
             ctx.font = `${8 / zoom}px monospace`;
             fillLabelPill(m.label, x + 8 / zoom, y + 3 / zoom, tokenTextMuted);
@@ -784,7 +821,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         if (!drewPropImg) {
           ctx.fillStyle = def.interactable ? 'rgba(210,153,34,0.55)' : (!def.walkable ? 'rgba(110,118,129,0.55)' : 'rgba(63,185,80,0.4)');
           ctx.fillRect(px, py, pw, ph);
-          ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+          ctx.strokeStyle = palette.canvasStroke;
           ctx.lineWidth = 1 / zoom;
           ctx.strokeRect(px, py, pw, ph);
         }
@@ -810,15 +847,14 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         const y = ((ep.gridY ?? zone.gridY + 2) + (canDrag ? dragDY : 0)) * tileSize;
         if (!pointInViewport(x, y)) continue;
         visibleCount++;
-        const roleColors: Record<string, string> = {
-          npc: '#4a9eff', enemy: '#ff4444', merchant: '#ffd700',
-          'quest-giver': '#44ff44', companion: '#44ffaa', boss: '#ff2222',
-        };
-        ctx.fillStyle = roleColors[ep.role] ?? '#888';
+        ctx.fillStyle = palette.roleColors[ep.role] ?? tokenTextMuted;
         ctx.beginPath();
         const radius = (ep.role === 'boss' ? 8 : 5) / zoom;
         ctx.arc(x, y, radius, 0, Math.PI * 2);
         ctx.fill();
+        ctx.strokeStyle = palette.markerOutline;
+        ctx.lineWidth = 1 / zoom;
+        ctx.stroke();
         // Selection ring (FT-021: simplified = outline rect instead of ring for large selections)
         if (selected) {
           if (simplifiedSelection) {
@@ -852,7 +888,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         if (!pointInViewport(x, y)) continue;
         visibleCount++;
         const s = 6 / zoom;
-        ctx.fillStyle = '#ffd700';
+        ctx.fillStyle = palette.landmark;
         ctx.beginPath();
         ctx.moveTo(x, y - s);
         ctx.lineTo(x + s * 5 / 6, y);
@@ -860,6 +896,9 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         ctx.lineTo(x - s * 5 / 6, y);
         ctx.closePath();
         ctx.fill();
+        ctx.strokeStyle = palette.markerOutline;
+        ctx.lineWidth = 1 / zoom;
+        ctx.stroke();
         // Selection ring (FT-021: simplified = outline rect for large selections)
         if (selected) {
           if (simplifiedSelection) {
@@ -875,9 +914,8 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
             ctx.stroke();
           }
         }
-        ctx.fillStyle = '#ffd700';
         ctx.font = `${9 / zoom}px monospace`;
-        ctx.fillText(lm.name, x + 8 / zoom, y + 3 / zoom);
+        fillLabelPill(lm.name, x + 8 / zoom, y + 3 / zoom, palette.landmarkText);
       }
     }
 
@@ -894,7 +932,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       if (!pointInViewport(x, y)) continue;
       visibleCount++;
       const s = 4 / zoom;
-      ctx.fillStyle = '#5eead4';
+      ctx.fillStyle = palette.item;
       ctx.beginPath();
       ctx.moveTo(x, y - s);
       ctx.lineTo(x + s, y);
@@ -902,11 +940,9 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       ctx.lineTo(x - s, y);
       ctx.closePath();
       ctx.fill();
-      if (selected) {
-        ctx.strokeStyle = tokenAccent;
-        ctx.lineWidth = 2 / zoom;
-        ctx.stroke();
-      }
+      ctx.strokeStyle = selected ? tokenAccent : palette.markerOutline;
+      ctx.lineWidth = (selected ? 2 : 1) / zoom;
+      ctx.stroke();
       if (zoom > 0.4) {
         ctx.font = `${8 / zoom}px monospace`;
         fillLabelPill(ip.name ?? ip.itemId, x + 8 / zoom, y + 3 / zoom, tokenTextMuted);
@@ -924,8 +960,11 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         if (!pointInViewport(x, y)) continue;
         visibleCount++;
         const s = 4 / zoom;
-        ctx.fillStyle = '#00ff88';
+        ctx.fillStyle = palette.spawn;
         ctx.fillRect(x - s, y - s, s * 2, s * 2);
+        ctx.strokeStyle = palette.markerOutline;
+        ctx.lineWidth = 1 / zoom;
+        ctx.strokeRect(x - s, y - s, s * 2, s * 2);
         // Selection ring (FT-021: simplified = thin outline for large selections)
         if (selected) {
           ctx.strokeStyle = tokenAccent;
@@ -954,10 +993,10 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       const ox = (idx - (sameZone.length - 1) / 2) * 8 / zoom;
       const s = 6 / zoom;
       // Color by encounter type
-      const typeColor = enc.encounterType === 'boss' ? '#f85149'
-        : enc.encounterType === 'ambush' ? '#d29922'
-        : enc.encounterType === 'patrol' ? '#8b8422'
-        : '#da3633';
+      const typeColor = enc.encounterType === 'boss' ? palette.danger
+        : enc.encounterType === 'ambush' ? palette.warning
+        : enc.encounterType === 'patrol' ? palette.warningText
+        : palette.danger;
       ctx.fillStyle = typeColor;
       ctx.beginPath();
       ctx.moveTo(cx + ox, cy - s);
@@ -966,12 +1005,9 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       ctx.lineTo(cx + ox - s, cy);
       ctx.closePath();
       ctx.fill();
-      // Selection ring
-      if (selected) {
-        ctx.strokeStyle = tokenAccent;
-        ctx.lineWidth = 2 / zoom;
-        ctx.stroke();
-      }
+      ctx.strokeStyle = selected ? tokenAccent : palette.markerOutline;
+      ctx.lineWidth = (selected ? 2 : 1) / zoom;
+      ctx.stroke();
       // Type label at zoom > 0.4
       if (zoom > 0.4) {
         ctx.font = `${8 / zoom}px monospace`;
@@ -1081,8 +1117,8 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     // Box-select rectangle (screen-space)
     if (boxSelect.current) {
       const { startX, startY, curX, curY } = boxSelect.current;
-      ctx.strokeStyle = 'rgba(74, 158, 255, 0.8)';
-      ctx.fillStyle = 'rgba(74, 158, 255, 0.15)';
+      ctx.strokeStyle = tokenAccent;
+      ctx.fillStyle = colorToRgba(tokenAccent, 0.15, '#4a9eff');
       ctx.lineWidth = 1;
       const rx = Math.min(startX, curX);
       const ry = Math.min(startY, curY);
@@ -1098,8 +1134,11 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       const label = `${selCount} selected`;
       ctx.font = '11px monospace';
       const tw = ctx.measureText(label).width;
-      ctx.fillStyle = tokenOverlay;
+      ctx.fillStyle = tokenElevated;
       ctx.fillRect(8, 8, tw + 12, 20);
+      ctx.strokeStyle = palette.border;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(8, 8, tw + 12, 20);
       ctx.fillStyle = tokenAccentText;
       ctx.fillText(label, 14, 22);
     }
@@ -1116,13 +1155,17 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       const statsY = selCount > 1 ? 36 : 8;
       const lineH = 14;
       const maxW = Math.max(...lines.map((l) => ctx.measureText(l).width));
-      ctx.fillStyle = tokenOverlay;
+      ctx.fillStyle = tokenElevated;
       ctx.fillRect(8, statsY, maxW + 12, lines.length * lineH + 6);
+      ctx.strokeStyle = palette.border;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(8, statsY, maxW + 12, lines.length * lineH + 6);
       ctx.fillStyle = tokenAccentText;
       for (let i = 0; i < lines.length; i++) {
         ctx.fillText(lines[i], 14, statsY + 14 + i * lineH);
       }
     }
+    void tokenOverlay;
   // EU-007: All deps are reactive store slices or props that affect rendering.
   // project = zone/entity/connection data; show* = layer toggles; selection/hoveredZoneId = highlight state;
   // tileSize = grid scale; viewport = pan/zoom transform. All are necessary to redraw correctly.
@@ -1132,7 +1175,15 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     draw();
     const handle = () => draw();
     window.addEventListener('resize', handle);
-    return () => window.removeEventListener('resize', handle);
+    let obs: MutationObserver | null = null;
+    if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.documentElement) {
+      obs = new MutationObserver(() => draw());
+      obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    }
+    return () => {
+      window.removeEventListener('resize', handle);
+      obs?.disconnect();
+    };
   }, [draw]);
 
   // EU-014: Reset drag state refs on unmount to prevent stale state if component remounts
@@ -2011,7 +2062,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     if (bw <= 0 || bh <= 0) return null;
     const scale = Math.min(minimapWidth / bw, minimapHeight / bh);
 
-    const distColors = ['#4a9eff', '#ff6b6b', '#51cf66', '#ffd43b', '#cc5de8', '#20c997'];
+    const distColors = readZonePalette();
 
     // Viewport rectangle in grid coords
     const vpLeft = viewport.panX / tileSize;
@@ -2030,9 +2081,28 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       setViewport({ panX: newPanX, panY: newPanY });
     };
 
+    const handleMinimapKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+      const step = tileSize * 2;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); setViewport({ panX: viewport.panX - step }); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); setViewport({ panX: viewport.panX + step }); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); setViewport({ panY: viewport.panY - step }); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); setViewport({ panY: viewport.panY + step }); }
+      else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        e.stopPropagation();
+        const cx = ((minX + maxX) / 2) * tileSize;
+        const cy = ((minY + maxY) / 2) * tileSize;
+        setViewport({ panX: cx - (vpW * tileSize) / 2, panY: cy - (vpH * tileSize) / 2 });
+      }
+    };
+
     return (
       <div
+        role="button"
+        tabIndex={0}
+        aria-label="World minimap — click or use arrow keys to pan"
         onClick={handleMinimapClick}
+        onKeyDown={handleMinimapKeyDown}
         style={{
           position: 'absolute',
           bottom: 'var(--wf-space-2)',
@@ -2342,8 +2412,9 @@ export function CanvasSpatialPickOverlay({
           display: 'flex',
           flexDirection: 'column',
           gap: 6,
-          minWidth: 320,
-          maxWidth: 460,
+          minWidth: 280,
+          maxWidth: 'min(460px, calc(100% - 24px))',
+          boxSizing: 'border-box',
           fontSize: 12,
           color: 'var(--wf-text-primary)',
         }}
@@ -2379,8 +2450,8 @@ export function CanvasSpatialPickOverlay({
                 data-testid="wf-sp-pick-merge-confirm"
                 onClick={onConfirmMerge}
                 style={{
-                  background: 'var(--wf-accent, #2563eb)',
-                  color: '#fff',
+                  background: 'var(--wf-accent)',
+                  color: 'var(--wf-on-accent)',
                   border: 'none',
                   borderRadius: 4,
                   padding: '2px 8px',
@@ -2439,7 +2510,6 @@ export function CanvasSpatialPickOverlay({
               borderRadius: 4,
               padding: '4px 6px',
               fontSize: 11,
-              outline: 'none',
             }}
           />
           {zoneQuery.trim() !== '' && (

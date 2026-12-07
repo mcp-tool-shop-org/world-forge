@@ -126,7 +126,7 @@ export function SaveKitModal({ onClose }: Props) {
                     background: active ? 'color-mix(in srgb, var(--wf-accent) 18%, var(--wf-bg-panel))' : 'var(--wf-bg-app)',
                     border: active ? '2px solid var(--wf-accent)' : '1px solid var(--wf-border-default)',
                     borderRadius: 4, padding: '2px 8px', cursor: 'pointer',
-                    color: active ? 'var(--wf-accent)' : 'var(--wf-text-muted)', fontSize: 10,
+                    color: active ? 'var(--wf-accent-text)' : 'var(--wf-text-muted)', fontSize: 10,
                   }}
                 >
                   {MODE_PROFILES[m].icon} {MODE_PROFILES[m].label}
@@ -135,7 +135,7 @@ export function SaveKitModal({ onClose }: Props) {
             })}
           </div>
           {modes.length === 0 && (
-            <div data-testid="wf-save-kit-modes-hint" style={{ fontSize: 11, color: 'var(--wf-warning)', marginBottom: 4 }}>
+            <div data-testid="wf-save-kit-modes-hint" style={{ fontSize: 11, color: 'var(--wf-warning-text)', marginBottom: 4 }}>
               Select at least one authoring mode to enable Save Kit.
             </div>
           )}
@@ -169,14 +169,15 @@ export function SaveKitModal({ onClose }: Props) {
 
         {/* Actions */}
         <div style={modalFooter}>
-          <button onClick={onClose} style={buttonBase}>Cancel</button>
+          <button type="button" onClick={onClose} style={buttonBase}>Cancel</button>
           <button
+            type="button"
             onClick={handleSave}
             disabled={!name.trim() || modes.length === 0}
             style={{
               ...buttonBase,
               background: name.trim() && modes.length > 0 ? 'var(--wf-success)' : 'var(--wf-bg-control)',
-              color: name.trim() && modes.length > 0 ? '#fff' : 'var(--wf-text-hint)',
+              color: name.trim() && modes.length > 0 ? 'var(--wf-on-success)' : 'var(--wf-text-muted)',
               border: 'none',
             }}
           >

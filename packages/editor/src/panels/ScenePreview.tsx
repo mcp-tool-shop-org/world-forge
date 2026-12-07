@@ -10,7 +10,7 @@ import { colorToRgba } from '../ui/css-var.js';
 const roleColors: Record<string, string> = ROLE_TOKEN;
 
 const rarityColors: Record<string, string> = {
-  common: 'var(--wf-text-muted)', uncommon: 'var(--wf-success-text)', rare: 'var(--wf-accent)', legendary: 'var(--wf-accent)',
+  common: 'var(--wf-text-muted)', uncommon: 'var(--wf-success-text)', rare: 'var(--wf-accent-text)', legendary: 'var(--wf-accent-text)',
 };
 
 function KindBadge({ kind }: { kind: string }) {
@@ -45,7 +45,7 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
         <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 4 }}>Scene Preview</div>
         <div style={{
           padding: 12, background: 'var(--wf-bg-app)', border: '1px solid var(--wf-border-default)', borderRadius: 4,
-          fontSize: 11, color: 'var(--wf-warning)', textAlign: 'center',
+          fontSize: 11, color: 'var(--wf-warning-text)', textAlign: 'center',
         }}>
           Preview unavailable for this zone.
         </div>
@@ -59,17 +59,20 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
 
   return (
     <div style={{ marginBottom: 8 }}>
-      <div
+      <button
+        type="button"
+        aria-expanded={!collapsed}
         onClick={() => setCollapsed(!collapsed)}
         style={{
+          width: '100%', background: 'transparent', border: 'none', padding: 0,
           fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 4, cursor: 'pointer',
           display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-          userSelect: 'none',
+          userSelect: 'none', textAlign: 'left', font: 'inherit',
         }}
       >
         <span>{collapsed ? '▸' : '▾'} Scene Preview</span>
         <span style={{ fontSize: 10 }}>☀ {data.light}/10</span>
-      </div>
+      </button>
 
       {!collapsed && (
         <div style={{
@@ -170,7 +173,7 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
                     width: 8, height: 8, background: 'var(--wf-warning)',
                     transform: 'rotate(45deg)', flexShrink: 0,
                   }} />
-                  <span style={{ color: 'var(--wf-warning)' }}>{l.landmark.name}</span>
+                  <span style={{ color: 'var(--wf-warning-text)' }}>{l.landmark.name}</span>
                   {l.icon && <KindBadge kind="icon" />}
                   {l.missingIcon && <MissingLabel id={l.landmark.iconId!} />}
                 </div>
@@ -216,7 +219,7 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
                     width: 8, height: 8, background: 'var(--wf-success-text)', flexShrink: 0,
                   }} />
                   <span style={{ color: 'var(--wf-success-text)' }}>SPAWN</span>
-                  {sp.isDefault && <span style={{ fontSize: 9, color: 'var(--wf-warning)' }}>★ default</span>}
+                  {sp.isDefault && <span style={{ fontSize: 9, color: 'var(--wf-warning-text)' }}>★ default</span>}
                 </div>
               ))}
             </div>

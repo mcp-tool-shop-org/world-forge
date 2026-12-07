@@ -18,7 +18,7 @@ const DOMAIN_ORDER: FidelityDomain[] = [
 
 const LEVEL_COLORS = {
   lossless: 'var(--wf-success-text)',
-  approximated: 'var(--wf-warning)',
+  approximated: 'var(--wf-warning-text)',
   dropped: 'var(--wf-danger-text)',
 };
 
@@ -96,7 +96,7 @@ export function ImportSummaryPanel() {
         <span style={{
           display: 'inline-block', fontSize: 11, borderRadius: 12, padding: '2px 10px', fontWeight: 600,
           background: isLosslessFormat ? 'color-mix(in srgb, var(--wf-success) 18%, var(--wf-bg-panel))' : 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))',
-          color: isLosslessFormat ? 'var(--wf-success-text)' : 'var(--wf-warning)',
+          color: isLosslessFormat ? 'var(--wf-success-text)' : 'var(--wf-warning-text)',
           border: `1px solid ${isLosslessFormat ? 'var(--wf-success)' : 'var(--wf-warning)'}`,
         }}>
           {formatLabel}
@@ -142,11 +142,13 @@ export function ImportSummaryPanel() {
 
         return (
           <div key={domain} style={{ marginBottom: 8 }}>
-            <div
+            <button
+              type="button"
+              aria-expanded={!isCollapsed}
               onClick={() => toggleDomain(domain)}
               style={{
-                display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                padding: '4px 6px', cursor: 'pointer', borderRadius: 4,
+                width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                padding: '4px 6px', cursor: 'pointer', borderRadius: 4, font: 'inherit',
                 background: 'var(--wf-bg-panel)', border: '1px solid var(--wf-bg-control)',
               }}
             >
@@ -155,11 +157,11 @@ export function ImportSummaryPanel() {
               </span>
               <span style={{
                 fontSize: 11,
-                color: domainPct === 100 ? 'var(--wf-success-text)' : domainPct >= 50 ? 'var(--wf-warning)' : 'var(--wf-danger-text)',
+                color: domainPct === 100 ? 'var(--wf-success-text)' : domainPct >= 50 ? 'var(--wf-warning-text)' : 'var(--wf-danger-text)',
               }}>
                 {domainPct}%
               </span>
-            </div>
+            </button>
             {!isCollapsed && (
               <div style={{ paddingLeft: 12, marginTop: 4 }}>
                 {domainEntries.map((entry, i) => {

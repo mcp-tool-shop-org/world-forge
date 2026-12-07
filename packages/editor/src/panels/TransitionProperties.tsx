@@ -17,7 +17,7 @@ const lbl: CSSProperties = { display: 'block', fontSize: 11, color: 'var(--wf-te
 const inp: CSSProperties = { width: '100%', boxSizing: 'border-box', fontSize: 12, padding: '3px 5px', background: 'var(--wf-bg-app)', color: 'var(--wf-text-primary)', border: '1px solid var(--wf-border-default)', borderRadius: 3, marginTop: 2 };
 const addBtn: CSSProperties = { ...buttonBase, padding: '3px 8px', fontSize: 11, borderRadius: 3 };
 const delBtn: CSSProperties = { ...buttonBase, padding: '0 6px', fontSize: 12 };
-const grid2: CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 };
+const grid2: CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 6 };
 
 /**
  * TransitionProperties — zone-scoped TransitionEntity editor (elevator/warp/
@@ -60,8 +60,8 @@ export function TransitionProperties() {
       {transitions.map((t) => (
         <div key={t.id} style={card} data-testid={`wf-transition-card-${t.id}`}>
           <div style={rowHead}>
-            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>{t.id}</span>
-            <button title="Remove transition" style={delBtn} onClick={() => remove(t.id)}>×</button>
+            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)', overflowWrap: 'anywhere' }}>{t.id}</span>
+            <button type="button" title="Remove transition" aria-label={`Remove transition ${t.id}`} style={delBtn} onClick={() => remove(t.id)}>×</button>
           </div>
           <label style={lbl}>Type
             <select style={inp} value={t.type} data-testid="wf-transition-type"
@@ -104,7 +104,7 @@ export function TransitionProperties() {
           </label>
         </div>
       ))}
-      <button style={addBtn} data-testid="wf-add-transition" onClick={add}>+ Add transition</button>
+      <button type="button" style={addBtn} data-testid="wf-add-transition" onClick={add}>+ Add transition</button>
     </div>
   );
 }

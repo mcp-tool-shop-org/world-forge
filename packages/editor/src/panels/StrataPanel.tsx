@@ -10,7 +10,7 @@ const inp: CSSProperties = { width: '100%', boxSizing: 'border-box', fontSize: 1
 const addBtn: CSSProperties = { ...buttonBase, padding: '3px 8px', fontSize: 11, borderRadius: 3 };
 const delBtn: CSSProperties = { ...buttonBase, padding: '0 6px', fontSize: 12 };
 const section: CSSProperties = { fontSize: 11, color: 'var(--wf-text-muted)', margin: '10px 0 4px' };
-const grid2: CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 };
+const grid2: CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 6 };
 
 /**
  * StrataPanel — project-level editor for vertical strata + the connectors between
@@ -48,8 +48,8 @@ export function StrataPanel() {
       {strata.map((s) => (
         <div key={s.id} style={card}>
           <div style={rowHead}>
-            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>{s.id}</span>
-            <button title="Remove stratum" style={delBtn} onClick={() => removeStratum(s.id)}>×</button>
+            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)', overflowWrap: 'anywhere' }}>{s.id}</span>
+            <button type="button" title="Remove stratum" aria-label={`Remove stratum ${s.name || s.id}`} style={delBtn} onClick={() => removeStratum(s.id)}>×</button>
           </div>
           <label style={lbl}>Name
             <input style={inp} value={s.name} onChange={(e) => updateStratum(s.id, { name: e.target.value })} />
@@ -85,14 +85,14 @@ export function StrataPanel() {
           </label>
         </div>
       ))}
-      <button style={addBtn} onClick={() => addStratum({ id: `stratum-${Date.now()}`, name: 'Stratum', order: nextOrder, tags: [] })}>+ Add stratum</button>
+      <button type="button" style={addBtn} onClick={() => addStratum({ id: `stratum-${Date.now()}`, name: 'Stratum', order: nextOrder, tags: [] })}>+ Add stratum</button>
 
       <div style={section}>Stratum links ({links.length})</div>
       {links.map((l) => (
         <div key={l.id} style={card}>
           <div style={rowHead}>
-            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>{l.id}</span>
-            <button title="Remove link" style={delBtn} onClick={() => removeStratumLink(l.id)}>×</button>
+            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)', overflowWrap: 'anywhere' }}>{l.id}</span>
+            <button type="button" title="Remove link" aria-label={`Remove stratum link ${l.id}`} style={delBtn} onClick={() => removeStratumLink(l.id)}>×</button>
           </div>
           <div style={grid2}>
             <label style={lbl}>From
@@ -131,7 +131,7 @@ export function StrataPanel() {
           </div>
         </div>
       ))}
-      <button style={addBtn} disabled={strata.length < 2}
+      <button type="button" style={addBtn} disabled={strata.length < 2}
         title={strata.length < 2 ? 'Add at least two strata to link them' : undefined}
         onClick={() => addStratumLink({ id: `slink-${Date.now()}`, fromStratumId: strata[0].id, toStratumId: strata[1].id, bidirectional: true, linkType: 'stairs' })}>
         + Add link

@@ -94,14 +94,15 @@ export function SaveTemplateModal({ onClose }: Props) {
 
         {/* Actions */}
         <div style={modalFooter}>
-          <button onClick={onClose} style={buttonBase}>Cancel</button>
+          <button type="button" onClick={onClose} style={buttonBase}>Cancel</button>
           <button
+            type="button"
             onClick={handleSave}
             disabled={!name.trim()}
             style={{
               ...buttonBase,
               background: name.trim() ? 'var(--wf-success)' : 'var(--wf-bg-control)',
-              color: name.trim() ? '#fff' : 'var(--wf-text-hint)',
+              color: name.trim() ? 'var(--wf-on-success)' : 'var(--wf-text-muted)',
               border: 'none',
             }}
           >

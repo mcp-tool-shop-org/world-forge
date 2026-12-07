@@ -75,7 +75,7 @@ export function ItemProperties() {
         ) : undefined}
       />
       {singleSelectedItemId && items.length === 0 && (
-        <div style={{ fontSize: 12, color: 'var(--wf-warning)', padding: '8px 0' }}>
+        <div style={{ fontSize: 12, color: 'var(--wf-warning-text)', padding: '8px 0' }}>
           This item placement was deleted.
         </div>
       )}
@@ -89,8 +89,8 @@ export function ItemProperties() {
       {items.map((it) => (
         <div key={it.itemId} style={card} data-testid={`wf-item-card-${it.itemId}`}>
           <div style={rowHead}>
-            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>{it.itemId}</span>
-            <button title="Remove item" style={delBtn} onClick={() => remove(it.itemId)}>×</button>
+            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)', overflowWrap: 'anywhere' }}>{it.itemId}</span>
+            <button type="button" title="Remove item" aria-label={`Remove item ${it.name ?? it.itemId}`} style={delBtn} onClick={() => remove(it.itemId)}>×</button>
           </div>
           <label style={lbl}>Name
             <input style={inp} value={it.name ?? ''} onChange={(e) => patch(it.itemId, { name: emptyToUndef(e.target.value) })} />
@@ -131,7 +131,7 @@ export function ItemProperties() {
               <button
                 type="button"
                 data-testid="wf-manage-loot-tables-btn"
-                style={{ background: 'none', border: 'none', padding: 0, color: 'var(--wf-accent)', fontSize: 10, cursor: 'pointer', textDecoration: 'underline' }}
+                style={{ background: 'none', border: 'none', padding: 0, color: 'var(--wf-accent-text)', fontSize: 10, cursor: 'pointer', textDecoration: 'underline' }}
                 onClick={jumpToLootTables}
               >
                 {lootTables.length === 0 ? '+ Define loot tables' : 'Manage loot tables (Esc)'}

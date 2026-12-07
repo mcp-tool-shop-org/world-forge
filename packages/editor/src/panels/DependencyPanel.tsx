@@ -5,7 +5,7 @@ import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
 import { scanDependencies, type DependencyEdge, type DepDomain } from '@world-forge/schema';
 import { repairsForEdge, batchRepair, type RepairAction } from '../repairs.js';
-import { PanelHeader, onEnter } from './shared.js';
+import { PanelHeader } from './shared.js';
 import { buttonBase, buttonAccent } from '../ui/styles.js';
 import { edgeKey } from './dependency-panel-helpers.js';
 
@@ -29,9 +29,16 @@ const domainOrder: DepDomain[] = [
 
 const statusColors: Record<string, string> = {
   broken: 'var(--wf-danger-text)',
-  mismatched: 'var(--wf-warning)',
+  mismatched: 'var(--wf-warning-text)',
   orphaned: 'var(--wf-text-muted)',
-  informational: 'var(--wf-accent)',
+  informational: 'var(--wf-accent-text)',
+};
+
+const statusPillStyle: Record<string, { bg: string; fg: string }> = {
+  broken: { bg: 'var(--wf-danger)', fg: 'var(--wf-on-danger)' },
+  mismatched: { bg: 'var(--wf-warning)', fg: 'var(--wf-on-warning)' },
+  orphaned: { bg: 'var(--wf-bg-hover)', fg: 'var(--wf-text-primary)' },
+  informational: { bg: 'var(--wf-accent)', fg: 'var(--wf-on-accent)' },
 };
 
 export function DependencyPanel() {
@@ -132,20 +139,20 @@ export function DependencyPanel() {
       <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 8 }}>
         {brokenCount > 0 && <span style={{ color: 'var(--wf-danger-text)' }}>{brokenCount} broken</span>}
         {brokenCount > 0 && (mismatchedCount > 0 || orphanedCount > 0) && ', '}
-        {mismatchedCount > 0 && <span style={{ color: 'var(--wf-warning)' }}>{mismatchedCount} mismatched</span>}
+        {mismatchedCount > 0 && <span style={{ color: 'var(--wf-warning-text)' }}>{mismatchedCount} mismatched</span>}
         {mismatchedCount > 0 && orphanedCount > 0 && ', '}
         {orphanedCount > 0 && <span style={{ color: 'var(--wf-text-muted)' }}>{orphanedCount} orphaned</span>}
       </div>
 
       {/* Batch actions */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 8 }}>
         {brokenCount > 0 && (
-          <button onClick={handleBatchClearBroken} style={batchBtnStyle}>
+          <button type="button" onClick={handleBatchClearBroken} style={batchBtnStyle}>
             Clear all broken refs
           </button>
         )}
         {orphanedCount > 0 && (
-          <button onClick={handleBatchRemoveOrphans} style={batchBtnStyle}>
+          <button type="button" onClick={handleBatchRemoveOrphans} style={batchBtnStyle}>
             Remove all orphans
           </button>
         )}
@@ -155,23 +162,25 @@ export function DependencyPanel() {
       {domainOrder.map((domain) => {
         const edges = grouped[domain];
         if (!edges || edges.length === 0) return null;
-        const isCollapsed = collapsed[domain];
+        const isCollapsed = !!collapsed[domain];
         return (
           <div key={domain} style={{ marginBottom: 8 }}>
-            <div
-              role="button"
-              tabIndex={0}
+            <button
+              type="button"
+              aria-expanded={!isCollapsed}
               onClick={() => toggle(domain)}
-              onKeyDown={onEnter(() => toggle(domain))}
               style={{
+                width: '100%', background: 'transparent', border: 'none', textAlign: 'left',
                 fontSize: 12, fontWeight: 600,
                 color: statusColors[edges[0]?.status] || 'var(--wf-text-muted)',
                 cursor: 'pointer', padding: '4px 0', userSelect: 'none',
               }}
             >
               {isCollapsed ? '\u25b6' : '\u25bc'} {domainLabels[domain]} ({edges.length})
-            </div>
-            {!isCollapsed && edges.map((edge, i) => (
+            </button>
+            {!isCollapsed && edges.map((edge, i) => {
+              const pill = statusPillStyle[edge.status] ?? { bg: 'var(--wf-bg-hover)', fg: 'var(--wf-text-primary)' };
+              return (
               <div key={i} style={{
                 fontSize: 11, padding: '4px 0 4px 14px',
                 borderLeft: `2px solid ${statusColors[edge.status] || 'var(--wf-border-default)'}`,
@@ -179,36 +188,39 @@ export function DependencyPanel() {
                 {/* Status badge */}
                 <span style={{
                   display: 'inline-block', fontSize: 9, fontWeight: 600,
-                  background: statusColors[edge.status] || 'var(--wf-border-default)',
-                  color: '#fff', borderRadius: 4, padding: '1px 4px', marginRight: 4,
+                  background: pill.bg,
+                  color: pill.fg, borderRadius: 4, padding: '1px 4px', marginRight: 4,
                 }}>
                   {edge.status}
                 </span>
 
                 {/* Source label — clickable */}
-                <span
-                  role="button"
-                  tabIndex={0}
+                <button
+                  type="button"
                   onClick={() => handleNavigate(edge)}
-                  onKeyDown={onEnter(() => handleNavigate(edge))}
-                  style={{ color: 'var(--wf-accent)', cursor: 'pointer', textDecoration: 'underline' }}
+                  style={{
+                    background: 'transparent', border: 'none', padding: 0, font: 'inherit',
+                    color: 'var(--wf-accent-text)', cursor: 'pointer', textDecoration: 'underline',
+                    overflowWrap: 'anywhere', textAlign: 'left',
+                  }}
                   title={`Navigate to ${edge.sourceType} "${edge.sourceId}"`}
                 >
                   {edge.sourceLabel || edge.sourceId}
-                </span>
+                </button>
 
                 {/* Message */}
-                <div style={{ color: 'var(--wf-text-muted)', fontSize: 10, marginTop: 2 }}>
+                <div style={{ color: 'var(--wf-text-muted)', fontSize: 10, marginTop: 2, overflowWrap: 'anywhere' }}>
                   {edge.message}
                 </div>
 
                 {/* Repair buttons */}
-                <div style={{ display: 'flex', gap: 4, marginTop: 3 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 3 }}>
                   {repairsForEdge(edge, project)
                     .filter((r) => r.kind !== 'relink-asset')
                     .map((repair, j) => (
                       <button
                         key={j}
+                        type="button"
                         onClick={() => handleRepair(repair)}
                         style={repairBtnStyle}
                       >
@@ -218,6 +230,7 @@ export function DependencyPanel() {
                   {/* Relink button — opens picker */}
                   {repairsForEdge(edge, project).some((r) => r.kind === 'relink-asset') && (
                     <button
+                      type="button"
                       onClick={() => setRelinkEdge(relinkKey === edgeKey(edge) ? null : edge)}
                       style={repairBtnStyle}
                     >
@@ -235,26 +248,26 @@ export function DependencyPanel() {
                     {repairsForEdge(edge, project)
                       .filter((r) => r.kind === 'relink-asset')
                       .map((repair, j) => (
-                        <div
+                        <button
                           key={j}
-                          role="button"
-                          tabIndex={0}
+                          type="button"
                           onClick={() => handleRepair(repair)}
-                          onKeyDown={onEnter(() => handleRepair(repair))}
                           style={{
-                            fontSize: 11, color: 'var(--wf-accent)', cursor: 'pointer', padding: '2px 4px',
+                            display: 'block', width: '100%', background: 'transparent', border: 'none', textAlign: 'left',
+                            fontSize: 11, color: 'var(--wf-accent-text)', cursor: 'pointer', padding: '2px 4px',
                             borderRadius: 3,
                           }}
                           onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--wf-bg-elevated)'; }}
                           onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
                         >
                           {repair.label}
-                        </div>
+                        </button>
                       ))}
                   </div>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         );
       })}

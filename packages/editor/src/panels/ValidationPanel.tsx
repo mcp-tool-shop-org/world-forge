@@ -6,7 +6,7 @@ import { useEditorStore } from '../store/editor-store.js';
 import { validateProject, advisoryValidation, type ValidationError } from '@world-forge/schema';
 import { classifyError, navigationForError, isRefError, type Domain } from './validation-helpers.js';
 import { scanDependencies } from '@world-forge/schema';
-import { PanelHeader, onEnter } from './shared.js';
+import { PanelHeader } from './shared.js';
 import { activeTabBg as ACTIVE_TAB_BG, buttonBase } from '../ui/styles.js';
 import { useModalStore } from '../store/modal-store.js';
 
@@ -105,45 +105,47 @@ export function ValidationPanel() {
         const isCollapsed = collapsed[domain];
         return (
           <div key={domain} style={{ marginBottom: 8 }}>
-            <div
-              role="button"
-              tabIndex={0}
+            <button
+              type="button"
+              aria-expanded={!isCollapsed}
               onClick={() => toggle(domain)}
-              onKeyDown={onEnter(() => toggle(domain))}
               style={{
+                width: '100%', background: 'transparent', border: 'none', textAlign: 'left',
                 fontSize: 12, fontWeight: 600, color: 'var(--wf-danger-text)',
                 cursor: 'pointer', padding: '4px 0', userSelect: 'none',
               }}
             >
               {isCollapsed ? '\u25b6' : '\u25bc'} {domainLabels[domain]} ({errors.length})
-            </div>
+            </button>
             {!isCollapsed && errors.map((err, i) => (
               <div
                 key={i}
-                role="button"
-                tabIndex={0}
-                onClick={() => handleClick(err)}
-                onKeyDown={onEnter(() => handleClick(err))}
-                title={`Jump to: ${err.path}`}
                 style={{
-                  fontSize: 11, color: 'var(--wf-warning)', padding: '3px 0 3px 14px',
-                  cursor: 'pointer', borderLeft: '2px solid var(--wf-border-default)',
+                  padding: '3px 0 3px 14px',
+                  borderLeft: '2px solid var(--wf-border-default)',
                   transition: 'background 0.15s',
-                  display: 'flex', alignItems: 'baseline', gap: 6,
+                  display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 0,
                 }}
                 onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--wf-bg-elevated)'; }}
                 onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
               >
-                <span style={{ flex: 1 }}>
+                <button
+                  type="button"
+                  onClick={() => handleClick(err)}
+                  title={`Jump to: ${err.path}`}
+                  style={{
+                    flex: 1, minWidth: 0, background: 'transparent', border: 'none', padding: 0, textAlign: 'left',
+                    fontSize: 11, color: 'var(--wf-warning-text)', cursor: 'pointer', overflowWrap: 'anywhere',
+                  }}
+                >
                   {err.message}
-                </span>
+                </button>
                 {isRefError(err) && depIssueCount > 0 && (
                   <button
                     type="button"
-                    onClick={(e) => { e.stopPropagation(); setRightTab('deps'); }}
-                    onKeyDown={(e) => e.stopPropagation()}
+                    onClick={() => setRightTab('deps')}
                     title="Open Dependency Manager to repair"
-                    style={{ fontSize: 10, color: 'var(--wf-warning)', whiteSpace: 'nowrap', textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                    style={{ fontSize: 10, color: 'var(--wf-warning-text)', whiteSpace: 'nowrap', textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer', padding: 0, flexShrink: 0 }}
                   >
                     Open Deps
                   </button>
@@ -169,10 +171,12 @@ function AdvisorySuggestions({ items, collapsed, toggle }: {
   return (
     <div style={{ marginTop: 8 }}>
       <button
+        type="button"
         data-testid="wf-suggestions-toggle"
+        aria-expanded={!isCollapsed}
         onClick={() => toggle('advisory')}
         style={{
-          fontSize: 12, fontWeight: 600, color: 'var(--wf-accent)',
+          fontSize: 12, fontWeight: 600, color: 'var(--wf-accent-text)',
           cursor: 'pointer', padding: '4px 8px', userSelect: 'none',
           background: 'none', border: 'none', width: '100%', textAlign: 'left',
         }}
@@ -183,8 +187,8 @@ function AdvisorySuggestions({ items, collapsed, toggle }: {
         <div
           key={i}
           style={{
-            fontSize: 11, color: 'var(--wf-accent)', padding: '3px 0 3px 14px',
-            borderLeft: `2px solid ${ACTIVE_TAB_BG}`,
+            fontSize: 11, color: 'var(--wf-accent-text)', padding: '3px 0 3px 14px',
+            borderLeft: `2px solid ${ACTIVE_TAB_BG}`, overflowWrap: 'anywhere',
           }}
         >
           {item.message}

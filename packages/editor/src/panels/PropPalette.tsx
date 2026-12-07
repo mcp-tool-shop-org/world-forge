@@ -64,20 +64,32 @@ export function PropPalette() {
         const expanded = expandedId === p.id;
         return (
           <div key={p.id}>
-            <div style={row(p.id === activeId)} onClick={() => setActiveProp(p.id)}>
-              <span style={{ display: 'block', flexShrink: 0, ...propSwatch(p, 20) }} />
-              <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
-              <span style={{ color: 'var(--wf-text-muted)' }}>({count})</span>
+            <div style={{ ...row(p.id === activeId), cursor: 'default' }}>
+              <button
+                type="button"
+                aria-pressed={p.id === activeId}
+                onClick={() => setActiveProp(p.id)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0,
+                  background: 'transparent', border: 'none', padding: 0, cursor: 'pointer',
+                  font: 'inherit', color: 'inherit', textAlign: 'left',
+                }}
+              >
+                <span aria-hidden="true" style={{ display: 'block', flexShrink: 0, ...propSwatch(p, 20) }} />
+                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
+                <span style={{ color: 'var(--wf-text-muted)', flexShrink: 0 }}>({count})</span>
+              </button>
               <button
                 type="button"
                 data-testid="wf-prop-expand"
-                style={{ ...buttonBase, padding: '0 6px', fontSize: 11 }}
-                onClick={(e) => { e.stopPropagation(); setExpandedId(expanded ? null : p.id); }}
+                aria-expanded={expanded}
+                aria-label={expanded ? `Hide ${p.name} properties` : `Edit ${p.name} properties`}
+                style={{ ...buttonBase, padding: '0 6px', fontSize: 11, flexShrink: 0 }}
+                onClick={() => setExpandedId(expanded ? null : p.id)}
               >{expanded ? 'hide' : 'edit'}</button>
             </div>
             {expanded && (
-              <div style={{ padding: '4px 6px 8px', marginBottom: 4, background: 'var(--wf-bg-app)', border: '1px solid var(--wf-border-default)', borderRadius: 3 }}
-                onClick={(e) => e.stopPropagation()}>
+              <div style={{ padding: '4px 6px 8px', marginBottom: 4, background: 'var(--wf-bg-app)', border: '1px solid var(--wf-border-default)', borderRadius: 3 }}>
                 <label style={labelStyle}>Name
                   <input style={inputStyle} data-testid="wf-prop-name" value={p.name}
                     onChange={(e) => updateProp(p.id, { name: e.target.value })} />
@@ -112,7 +124,7 @@ export function PropPalette() {
                     style={{
                       fontSize: 11,
                       marginBottom: 4,
-                      color: imageAlertById[p.id].tone === 'error' ? 'var(--wf-danger-text)' : 'var(--wf-warning)',
+                      color: imageAlertById[p.id].tone === 'error' ? 'var(--wf-danger-text)' : 'var(--wf-warning-text)',
                     }}
                   >
                     {imageAlertById[p.id].text}
@@ -143,7 +155,7 @@ export function PropPalette() {
           </div>
         );
       })}
-      <button style={addBtn} onClick={createProp}>+ New prop</button>
+      <button type="button" style={addBtn} onClick={createProp}>+ New prop</button>
       <div style={{ marginTop: 6, fontSize: 10, color: 'var(--wf-text-muted)' }}>Click the canvas to place the active prop.</div>
     </div>
   );

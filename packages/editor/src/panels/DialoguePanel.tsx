@@ -130,18 +130,20 @@ export function DialoguePanel() {
       {dialogues.map((d) => {
         const nodeCount = Object.keys(d.nodes).length;
         return (
-          <div key={d.id}
+          <button key={d.id}
+            type="button"
+            aria-pressed={selectedId === d.id}
             onClick={() => { setSelectedId(d.id); setEditingNodeId(null); }}
-            style={{ ...itemStyle, borderColor: selectedId === d.id ? 'var(--wf-accent)' : 'var(--wf-border-default)', cursor: 'pointer' }}>
-            <div style={{ fontSize: 12, color: 'var(--wf-text-primary)' }}>{d.id}</div>
-            <div style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>
+            style={{ ...itemStyle, width: '100%', textAlign: 'left', borderColor: selectedId === d.id ? 'var(--wf-accent)' : 'var(--wf-border-default)', cursor: 'pointer', font: 'inherit' }}>
+            <div style={{ fontSize: 12, color: 'var(--wf-text-primary)', overflowWrap: 'anywhere' }}>{d.id}</div>
+            <div style={{ fontSize: 10, color: 'var(--wf-text-muted)', overflowWrap: 'anywhere' }}>
               {nodeCount} node(s) | entry: {d.entryNodeId}
               {d.speakers.length > 0 && ` | ${d.speakers.join(', ')}`}
             </div>
-          </div>
+          </button>
         );
       })}
-      <button onClick={handleAdd} style={addBtnStyle}>+ Add Dialogue</button>
+      <button type="button" onClick={handleAdd} style={addBtnStyle}>+ Add Dialogue</button>
 
       {selected && (
         <div style={{ marginTop: 12, borderTop: '1px solid var(--wf-bg-control)', paddingTop: 8 }}>
@@ -171,7 +173,7 @@ export function DialoguePanel() {
             </div>
           )}
 
-          <button onClick={() => { removeDialogue(selected.id); setSelectedId(null); }}
+          <button type="button" onClick={() => { removeDialogue(selected.id); setSelectedId(null); }}
             style={{ ...smallBtnStyle, color: 'var(--wf-danger-text)', marginBottom: 8 }}>Delete Dialogue</button>
 
           <div style={sectionTitle}>Nodes ({Object.keys(selected.nodes).length})</div>
@@ -186,29 +188,29 @@ export function DialoguePanel() {
                     onRemove={(nodeId) => { removeDialogueNode(selected.id, nodeId); setEditingNodeId(null); }}
                     onDone={() => setEditingNodeId(null)} />
                 ) : (
-                  <div onClick={() => setEditingNodeId(node.id)} style={{ cursor: 'pointer' }}>
-                    <div style={{ fontSize: 12, color: 'var(--wf-text-primary)' }}>
+                  <button type="button" onClick={() => setEditingNodeId(node.id)} style={{ width: '100%', background: 'transparent', border: 'none', padding: 0, textAlign: 'left', cursor: 'pointer', font: 'inherit' }}>
+                    <div style={{ fontSize: 12, color: 'var(--wf-text-primary)', overflowWrap: 'anywhere' }}>
                       {isEntry && <span style={{ color: 'var(--wf-success-text)', fontSize: 9, marginRight: 4, fontWeight: 700 }}>ENTRY</span>}
                       {node.id}
                     </div>
-                    <div style={{ fontSize: 11, color: 'var(--wf-text-muted)' }}>
-                      {node.speaker && <span style={{ color: 'var(--wf-accent)' }}>{node.speaker}:</span>}{' '}
+                    <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', overflowWrap: 'anywhere' }}>
+                      {node.speaker && <span style={{ color: 'var(--wf-accent-text)' }}>{node.speaker}:</span>}{' '}
                       {node.text.slice(0, 50)}{node.text.length > 50 ? '...' : ''}
                     </div>
                     {(node.choices?.length ?? 0) > 0 && (
-                      <div style={{ fontSize: 10, color: 'var(--wf-accent)' }}>{node.choices!.length} choice(s)</div>
+                      <div style={{ fontSize: 10, color: 'var(--wf-accent-text)' }}>{node.choices!.length} choice(s)</div>
                     )}
                     {node.nextNodeId && (
                       <div style={{ fontSize: 10, color: brokenRefs.has(node.nextNodeId) ? 'var(--wf-danger-text)' : 'var(--wf-text-muted)' }}>
                         auto: {node.nextNodeId} {brokenRefs.has(node.nextNodeId) && '(broken!)'}
                       </div>
                     )}
-                  </div>
+                  </button>
                 )}
               </div>
             );
           })}
-          <button onClick={() => {
+          <button type="button" onClick={() => {
             const id = `node-${Date.now()}`;
             addDialogueNode(selected.id, { id, speaker: '', text: '', choices: [] });
             setEditingNodeId(id);
@@ -223,12 +225,12 @@ function ChoiceEffectsEditor({ effects, onChange }: { effects: DialogueEffect[];
   return (
     <div style={{ marginTop: 4 }}>
       {effects.map((eff, i) => (
-        <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 4, marginBottom: 4 }}>
-          <input style={inputStyle} value={eff.type} placeholder="effect type"
+        <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) auto', gap: 4, marginBottom: 4, minWidth: 0 }}>
+          <input aria-label={`Choice effect ${i + 1} type`} style={{ ...inputStyle, minWidth: 0 }} value={eff.type} placeholder="effect type"
             onChange={(e) => onChange(effects.map((x, xi) => xi === i ? { ...x, type: e.target.value } : x))} />
-          <input style={inputStyle} value={String(eff.params?.id ?? '')} placeholder="param id"
+          <input aria-label={`Choice effect ${i + 1} param id`} style={{ ...inputStyle, minWidth: 0 }} value={String(eff.params?.id ?? '')} placeholder="param id"
             onChange={(e) => onChange(effects.map((x, xi) => xi === i ? { ...x, params: { ...x.params, id: e.target.value } } : x))} />
-          <button type="button" onClick={() => onChange(effects.filter((_, xi) => xi !== i))}>×</button>
+          <button type="button" aria-label={`Remove choice effect ${i + 1}`} title="Remove effect" onClick={() => onChange(effects.filter((_, xi) => xi !== i))}>×</button>
         </div>
       ))}
       <button type="button" data-testid="wf-add-dialogue-effect" style={{ ...addBtnStyle, fontSize: 10 }}
@@ -274,12 +276,12 @@ function DialogueNodeEditor({ node, dialogueId, allNodeIds, brokenRefs, onUpdate
         // reorder-corruption risk fixed in ZoneProperties.tsx's parallax
         // layer list, for a much more commonly multi-item list.
         <div key={choice.id} style={{ padding: 6, background: 'var(--wf-bg-app)', borderRadius: 3, marginBottom: 4, border: '1px solid var(--wf-bg-control)' }}>
-          <input style={{ ...inputStyle, marginTop: 0 }} value={choice.text} placeholder="Choice text"
+          <input aria-label={`Choice ${i + 1} text`} style={{ ...inputStyle, marginTop: 0 }} value={choice.text} placeholder="Choice text"
             onChange={(e) => {
               const choices = (node.choices ?? []).map((c, idx) => idx === i ? { ...c, text: e.target.value } : c);
               update({ choices });
             }} />
-          <select style={{ ...inputStyle, marginTop: 3 }} value={choice.nextNodeId}
+          <select aria-label={`Choice ${i + 1} target node`} style={{ ...inputStyle, marginTop: 3 }} value={choice.nextNodeId}
             onChange={(e) => {
               const choices = (node.choices ?? []).map((c, idx) => idx === i ? { ...c, nextNodeId: e.target.value } : c);
               update({ choices });
@@ -311,11 +313,11 @@ function DialogueNodeEditor({ node, dialogueId, allNodeIds, brokenRefs, onUpdate
               update({ choices });
             }}
           />
-          <button onClick={() => update({ choices: (node.choices ?? []).filter((_, idx) => idx !== i) })}
+          <button type="button" onClick={() => update({ choices: (node.choices ?? []).filter((_, idx) => idx !== i) })}
             style={{ ...xBtnStyle, fontSize: 10, marginTop: 2 }}>remove</button>
         </div>
       ))}
-      <button onClick={() => {
+      <button type="button" onClick={() => {
         const choices = [...(node.choices ?? []), { id: `choice-${Date.now()}`, text: '', nextNodeId: '' }];
         update({ choices });
       }} style={{ ...addBtnStyle, fontSize: 10 }}>+ choice</button>
@@ -327,8 +329,8 @@ function DialogueNodeEditor({ node, dialogueId, allNodeIds, brokenRefs, onUpdate
       />
 
       <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
-        <button onClick={onDone} style={smallBtnStyle}>Done</button>
-        <button onClick={() => onRemove(node.id)} style={{ ...smallBtnStyle, color: 'var(--wf-danger-text)' }}>Delete Node</button>
+        <button type="button" onClick={onDone} style={smallBtnStyle}>Done</button>
+        <button type="button" onClick={() => onRemove(node.id)} style={{ ...smallBtnStyle, color: 'var(--wf-danger-text)' }}>Delete Node</button>
       </div>
     </>
   );

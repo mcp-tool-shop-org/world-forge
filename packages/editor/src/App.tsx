@@ -126,6 +126,9 @@ export function App() {
   const [saving, setSaving] = useState(false);
   const [saveMenuOpen, setSaveMenuOpen] = useState(false);
   const savingRef = useRef(false);
+  const saveMenuToggleRef = useRef<HTMLButtonElement>(null);
+  const saveMenuRef = useRef<HTMLDivElement>(null);
+  const saveMenuFocusEdgeRef = useRef<'first' | 'last'>('first');
   const fileInput = useRef<HTMLInputElement>(null);
   const activeReaderRef = useRef<FileReader | null>(null);
   const issueCount = useIssueCount();
@@ -385,19 +388,44 @@ export function App() {
 
   useEffect(() => {
     if (!saveMenuOpen) return;
+    const menuEl = saveMenuRef.current;
+    if (menuEl && typeof menuEl.querySelectorAll === 'function') {
+      const items = Array.from(menuEl.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+      const target = saveMenuFocusEdgeRef.current === 'last' ? items[items.length - 1] : items[0];
+      target?.focus?.();
+    }
+    saveMenuFocusEdgeRef.current = 'first';
     const close = () => setSaveMenuOpen(false);
+    const onWinKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSaveMenuOpen(false);
+        saveMenuToggleRef.current?.focus?.();
+      }
+    };
     window.addEventListener('click', close);
-    return () => window.removeEventListener('click', close);
+    window.addEventListener('keydown', onWinKeyDown);
+    return () => {
+      window.removeEventListener('click', close);
+      window.removeEventListener('keydown', onWinKeyDown);
+    };
   }, [saveMenuOpen]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
       {/* Top bar — F-4ba7e396: toolbarRow + layout tokens; Save menu; wrap; pin Export. */}
       <div style={toolbarRow}>
-        <img src="/mark.svg" alt="World Forge" width={24} height={24} style={{ height: 24, width: 24 }} />
-        <strong style={{ color: 'var(--wf-accent)' }}>World Forge</strong>
-        <span style={{ color: 'var(--wf-text-muted)', fontSize: 12 }}>
-          {project.name}
+        <img src="/mark.svg" alt="World Forge" width={24} height={24} style={{ height: 24, width: 24, flexShrink: 0 }} />
+        <strong style={{ color: 'var(--wf-accent-text)', whiteSpace: 'nowrap', flexShrink: 0 }}>World Forge</strong>
+        <span
+          title={project.name}
+          style={{
+            display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--wf-text-muted)',
+            fontSize: 12, minWidth: 0, maxWidth: 200,
+          }}
+        >
+          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {project.name}
+          </span>
           {dirty && (
             <span
               title="Unsaved changes"
@@ -405,12 +433,12 @@ export function App() {
               role="status"
               style={{
                 display: 'inline-block', width: 8, height: 8, borderRadius: '50%',
-                background: 'var(--wf-warning-text)', marginLeft: 6, verticalAlign: 'middle',
+                background: 'var(--wf-warning-text)', flexShrink: 0,
               }}
             />
           )}
         </span>
-        <span style={{ fontSize: 11, color: 'var(--wf-text-muted)', background: 'var(--wf-bg-control)', borderRadius: 8, padding: '1px 6px' }}>
+        <span style={{ fontSize: 11, color: 'var(--wf-text-muted)', background: 'var(--wf-bg-control)', borderRadius: 8, padding: '1px 6px', whiteSpace: 'nowrap', flexShrink: 0 }}>
           {getModeProfile(project.mode).icon} {getModeProfile(project.mode).label}
         </span>
         <div style={{ flex: 1, minWidth: 8 }} />
@@ -456,20 +484,70 @@ export function App() {
             {saving ? 'Saving\u2026' : 'Save'}
           </button>
           <button
+            ref={saveMenuToggleRef}
+            id="wf-save-menu-toggle"
             type="button"
             aria-label="More save options"
             aria-haspopup="menu"
             aria-expanded={saveMenuOpen}
+            aria-controls="wf-save-menu"
             data-testid="wf-save-menu-toggle"
-            onClick={() => setSaveMenuOpen((o) => !o)}
+            onClick={() => {
+              saveMenuFocusEdgeRef.current = 'first';
+              setSaveMenuOpen((o) => !o);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                e.stopPropagation();
+                saveMenuFocusEdgeRef.current = 'first';
+                setSaveMenuOpen(true);
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                e.stopPropagation();
+                saveMenuFocusEdgeRef.current = 'last';
+                setSaveMenuOpen(true);
+              } else if (e.key === 'Escape' && saveMenuOpen) {
+                e.preventDefault();
+                e.stopPropagation();
+                setSaveMenuOpen(false);
+              }
+            }}
             style={{ ...buttonBase, borderTopLeftRadius: 0, borderBottomLeftRadius: 0, borderLeft: 'none', padding: '4px 6px' }}
           >
             {'\u25BE'}
           </button>
           {saveMenuOpen && (
             <div
+              ref={saveMenuRef}
+              id="wf-save-menu"
               role="menu"
+              aria-labelledby="wf-save-menu-toggle"
               data-testid="wf-save-menu"
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+                const idx = items.indexOf(document.activeElement as HTMLElement);
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  items[(idx + 1 + items.length) % items.length]?.focus();
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  items[(idx - 1 + items.length) % items.length]?.focus();
+                } else if (e.key === 'Home') {
+                  e.preventDefault();
+                  items[0]?.focus();
+                } else if (e.key === 'End') {
+                  e.preventDefault();
+                  items[items.length - 1]?.focus();
+                } else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  setSaveMenuOpen(false);
+                  saveMenuToggleRef.current?.focus?.();
+                } else if (e.key === 'Tab') {
+                  setSaveMenuOpen(false);
+                }
+              }}
               style={{
                 position: 'absolute', top: '100%', right: 0, zIndex: 20, marginTop: 4,
                 background: 'var(--wf-bg-elevated)', border: '1px solid var(--wf-border-default)',
@@ -477,7 +555,9 @@ export function App() {
               }}
             >
               <button
+                type="button"
                 role="menuitem"
+                tabIndex={-1}
                 onClick={() => {
                   setSaveMenuOpen(false);
                   if (savingRef.current) return;
@@ -493,14 +573,18 @@ export function App() {
                 Save As…
               </button>
               <button
+                type="button"
                 role="menuitem"
+                tabIndex={-1}
                 onClick={() => { setSaveMenuOpen(false); openModal('save-template'); }}
                 style={{ ...buttonBase, display: 'block', width: '100%', border: 'none', borderRadius: 0, textAlign: 'left' }}
               >
                 Save as Template
               </button>
               <button
+                type="button"
                 role="menuitem"
+                tabIndex={-1}
                 onClick={() => { setSaveMenuOpen(false); openModal('save-kit'); }}
                 style={{ ...buttonBase, display: 'block', width: '100%', border: 'none', borderRadius: 0, textAlign: 'left' }}
               >
@@ -537,8 +621,8 @@ export function App() {
           aria-live="assertive"
           style={{
             display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px',
-            background: 'var(--wf-danger-bg, #3d1214)', borderBottom: '1px solid var(--wf-danger, #f85149)',
-            color: 'var(--wf-danger, #f85149)', fontSize: 12,
+            background: 'var(--wf-danger-bg, #3d1214)', borderBottom: '1px solid var(--wf-danger)',
+            color: 'var(--wf-danger-text)', fontSize: 12,
           }}
         >
           <span style={{ flex: 1 }}>
@@ -564,7 +648,7 @@ export function App() {
             type="button"
             onClick={() => setRecoveryRescueAvailable(false)}
             aria-label="Dismiss crash recovery warning"
-            style={{ background: 'none', border: 'none', color: 'var(--wf-danger, #f85149)', cursor: 'pointer', fontSize: 14 }}
+            style={{ background: 'none', border: 'none', color: 'var(--wf-danger-text)', cursor: 'pointer', fontSize: 14 }}
           >
             {'\u2715'}
           </button>
@@ -580,14 +664,14 @@ export function App() {
           aria-live="assertive"
           style={{
             display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px',
-            background: 'var(--wf-danger-bg, #3d1214)', borderBottom: '1px solid var(--wf-warning, #d29922)',
-            color: 'var(--wf-warning, #d29922)', fontSize: 12,
+            background: 'var(--wf-danger-bg, #3d1214)', borderBottom: '1px solid var(--wf-warning)',
+            color: 'var(--wf-warning-text)', fontSize: 12,
           }}
         >
           <span style={{ flex: 1 }}>
             Project too large for auto-save — {AUTOSAVE_SAVE_HINT}. Auto-save will resume if the project shrinks.
             {autoSaveHealth.lastBytes > 0 && (
-              <span style={{ color: 'var(--wf-text-hint)', marginLeft: 6 }}>
+              <span style={{ color: 'var(--wf-text-muted)', marginLeft: 6 }}>
                 ({Math.round(autoSaveHealth.lastBytes / 1024 / 1024 * 10) / 10} MB /
                 {' '}{Math.round(autoSaveHealth.limitBytes / 1024 / 1024 * 10) / 10} MB)
               </span>
@@ -606,15 +690,16 @@ export function App() {
           aria-live="assertive"
           style={{
             display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px',
-            background: 'var(--wf-danger-bg, #3d1214)', borderBottom: '1px solid var(--wf-danger, #f85149)',
-            color: 'var(--wf-danger, #f85149)', fontSize: 12,
+            background: 'var(--wf-danger-bg, #3d1214)', borderBottom: '1px solid var(--wf-danger)',
+            color: 'var(--wf-danger-text)', fontSize: 12,
           }}
         >
           <span style={{ flex: 1 }}>{autoSaveErr}</span>
           <button
+            type="button"
             onClick={() => { clearLastAutoSaveError(); setAutoSaveErr(null); }}
             aria-label="Dismiss auto-save error"
-            style={{ background: 'none', border: 'none', color: 'var(--wf-danger, #f85149)', cursor: 'pointer', fontSize: 14 }}
+            style={{ background: 'none', border: 'none', color: 'var(--wf-danger-text)', cursor: 'pointer', fontSize: 14 }}
           >
             {'\u2715'}
           </button>
@@ -644,14 +729,15 @@ export function App() {
           data-testid="wf-file-error-banner"
           style={{
           display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px',
-          background: 'var(--wf-danger-bg, #3d1214)', borderBottom: '1px solid var(--wf-danger, #f85149)',
-          color: 'var(--wf-danger, #f85149)', fontSize: 12,
+          background: 'var(--wf-danger-bg, #3d1214)', borderBottom: '1px solid var(--wf-danger)',
+          color: 'var(--wf-danger-text)', fontSize: 12,
         }}>
           <span style={{ flex: 1 }}>{fileError}</span>
           <button
+            type="button"
             onClick={() => setFileError(null)}
             aria-label="Dismiss file error"
-            style={{ background: 'none', border: 'none', color: 'var(--wf-danger, #f85149)', cursor: 'pointer', fontSize: 14 }}
+            style={{ background: 'none', border: 'none', color: 'var(--wf-danger-text)', cursor: 'pointer', fontSize: 14 }}
           >
             {'\u2715'}
           </button>
@@ -796,7 +882,7 @@ export function App() {
                     style={{
                       flexShrink: 0, padding: '6px 8px', fontSize: 11, cursor: 'pointer', whiteSpace: 'nowrap',
                       background: rightTab === t.id ? 'var(--wf-bg-app)' : 'transparent',
-                      color: rightTab === t.id ? 'var(--wf-accent)' : 'var(--wf-text-muted)',
+                      color: rightTab === t.id ? 'var(--wf-accent-text)' : 'var(--wf-text-muted)',
                       border: 'none',
                       borderBottom: rightTab === t.id ? '2px solid var(--wf-accent)' : '2px solid transparent',
                     }}
@@ -918,16 +1004,17 @@ export function App() {
         style={{
         display: 'flex', alignItems: 'center', gap: 12, padding: '4px 12px',
         height: 'var(--wf-bottombar-height)', boxSizing: 'border-box',
+        overflow: 'hidden', whiteSpace: 'nowrap',
         background: 'var(--wf-bg-panel)', borderTop: '1px solid var(--wf-border-default)', fontSize: 11, color: 'var(--wf-text-muted)',
       }}>
-        <span>Mode: {getModeProfile(project.mode).icon} {getModeProfile(project.mode).label}</span>
-        <span>Tool: {formatActiveToolLabel(activeTool)}</span>
-        <span>Zones: {project.zones.length}</span>
-        <span>Entities: {project.entityPlacements.length}</span>
-        <span>Assets: {project.assets.length}</span>
-        <span>Zoom: {Math.round(viewport.zoom * 100)}%</span>
-        {selectionCount > 0 && <span>Selected: {selectionCount}</span>}
-        <div style={{ flex: 1 }} />
+        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>Mode: {getModeProfile(project.mode).icon} {getModeProfile(project.mode).label}</span>
+        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>Tool: {formatActiveToolLabel(activeTool)}</span>
+        <span style={{ flexShrink: 0 }}>Zones: {project.zones.length}</span>
+        <span style={{ flexShrink: 0 }}>Entities: {project.entityPlacements.length}</span>
+        <span style={{ flexShrink: 0 }}>Assets: {project.assets.length}</span>
+        <span style={{ flexShrink: 0 }}>Zoom: {Math.round(viewport.zoom * 100)}%</span>
+        {selectionCount > 0 && <span style={{ flexShrink: 0 }}>Selected: {selectionCount}</span>}
+        <div style={{ flex: 1, minWidth: 4 }} />
         {issueCount > 0 ? (
           <button
             type="button"
@@ -935,13 +1022,13 @@ export function App() {
             aria-label={`${issueCount} issue${issueCount !== 1 ? 's' : ''} — open Issues tab`}
             style={{
               background: 'none', border: 'none', padding: 0, font: 'inherit',
-              color: 'var(--wf-danger-text)', cursor: 'pointer',
+              color: 'var(--wf-danger-text)', cursor: 'pointer', flexShrink: 0,
             }}
           >
             {issueCount} issue{issueCount !== 1 ? 's' : ''}
           </button>
         ) : (
-          <span style={{ color: 'var(--wf-success-text)' }}>Valid</span>
+          <span style={{ color: 'var(--wf-success-text)', flexShrink: 0 }}>Valid</span>
         )}
       </div>
 

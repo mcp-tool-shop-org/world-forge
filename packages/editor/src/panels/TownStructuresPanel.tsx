@@ -11,7 +11,7 @@ const inp: CSSProperties = { width: '100%', boxSizing: 'border-box', fontSize: 1
 const addBtn: CSSProperties = { ...buttonBase, padding: '3px 8px', fontSize: 11, borderRadius: 3 };
 const delBtn: CSSProperties = { ...buttonBase, padding: '0 6px', fontSize: 12 };
 const section: CSSProperties = { fontSize: 11, color: 'var(--wf-text-muted)', margin: '10px 0 4px' };
-const grid2: CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 };
+const grid2: CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 6 };
 const csv = (s: string): string[] => s.split(',').map((x) => x.trim()).filter(Boolean);
 const numInp = (v: number, on: (n: number) => void) => (
   <input style={inp} type="number" value={v} onChange={(e) => on(Number(e.target.value) || 0)} />
@@ -58,8 +58,8 @@ export function TownStructuresPanel() {
       {buildings.map((b) => (
         <div key={b.id} style={card}>
           <div style={rowHead}>
-            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>{b.id}</span>
-            <button title="Remove building" style={delBtn} onClick={() => removeBuilding(b.id)}>×</button>
+            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)', overflowWrap: 'anywhere' }}>{b.id}</span>
+            <button type="button" title="Remove building" aria-label={`Remove building ${b.name || b.id}`} style={delBtn} onClick={() => removeBuilding(b.id)}>×</button>
           </div>
           <label style={lbl}>Name
             <input style={inp} value={b.name} onChange={(e) => updateBuilding(b.id, { name: e.target.value })} />
@@ -83,14 +83,14 @@ export function TownStructuresPanel() {
           </label>
         </div>
       ))}
-      <button style={addBtn} onClick={() => addBuilding({ id: `building-${Date.now()}`, name: 'Building', buildingType: 'house', gridX: ox, gridY: oy, width: 2, height: 2, zoneId, tags: [] })}>+ Add building</button>
+      <button type="button" style={addBtn} onClick={() => addBuilding({ id: `building-${Date.now()}`, name: 'Building', buildingType: 'house', gridX: ox, gridY: oy, width: 2, height: 2, zoneId, tags: [] })}>+ Add building</button>
 
       <div style={section}>Hubs ({hubs.length})</div>
       {hubs.map((h) => (
         <div key={h.id} style={card}>
           <div style={rowHead}>
-            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>{h.id}</span>
-            <button title="Remove hub" style={delBtn} onClick={() => removeHub(h.id)}>×</button>
+            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)', overflowWrap: 'anywhere' }}>{h.id}</span>
+            <button type="button" title="Remove hub" aria-label={`Remove hub ${h.name || h.id}`} style={delBtn} onClick={() => removeHub(h.id)}>×</button>
           </div>
           <label style={lbl}>Name
             <input style={inp} value={h.name} onChange={(e) => updateHub(h.id, { name: e.target.value })} />
@@ -112,14 +112,14 @@ export function TownStructuresPanel() {
           </label>
         </div>
       ))}
-      <button style={addBtn} onClick={() => addHub({ id: `hub-${Date.now()}`, name: 'Hub', zoneId, hubType: 'town-center', serviceTypes: [], connectedZoneIds: [], tags: [] })}>+ Add hub</button>
+      <button type="button" style={addBtn} onClick={() => addHub({ id: `hub-${Date.now()}`, name: 'Hub', zoneId, hubType: 'town-center', serviceTypes: [], connectedZoneIds: [], tags: [] })}>+ Add hub</button>
 
       <div style={section}>Strongholds ({strongholds.length})</div>
       {strongholds.map((s) => (
         <div key={s.id} style={card}>
           <div style={rowHead}>
-            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>{s.id}</span>
-            <button title="Remove stronghold" style={delBtn} onClick={() => removeStronghold(s.id)}>×</button>
+            <span style={{ fontSize: 10, color: 'var(--wf-text-muted)', overflowWrap: 'anywhere' }}>{s.id}</span>
+            <button type="button" title="Remove stronghold" aria-label={`Remove stronghold ${s.name || s.id}`} style={delBtn} onClick={() => removeStronghold(s.id)}>×</button>
           </div>
           <label style={lbl}>Name
             <input style={inp} value={s.name} onChange={(e) => updateStronghold(s.id, { name: e.target.value })} />
@@ -142,7 +142,7 @@ export function TownStructuresPanel() {
           </label>
         </div>
       ))}
-      <button style={addBtn} onClick={() => addStronghold({ id: `stronghold-${Date.now()}`, name: 'Stronghold', zoneId, defenseLevel: 1, garrisonEntityIds: [], tags: [] })}>+ Add stronghold</button>
+      <button type="button" style={addBtn} onClick={() => addStronghold({ id: `stronghold-${Date.now()}`, name: 'Stronghold', zoneId, defenseLevel: 1, garrisonEntityIds: [], tags: [] })}>+ Add stronghold</button>
     </div>
   );
 }
