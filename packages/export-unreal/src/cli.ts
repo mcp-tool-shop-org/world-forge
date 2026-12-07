@@ -52,6 +52,7 @@ Produces (under --out):
   actors/tiles.json              — per-layer tile cells, walkable collision, HISM hints
   actors/props.json              — placed props with walkable collision
   actors/hazards.json            — typed hazard definitions + zone volume actors
+  actors/spawns.json             — PlayerStart spawn locations (cm, Z-up)
   connections.json               — ZoneConnection → LevelStreamingHint
   world-partition.json           — grid cell hints (gridWidth/gridHeight → UE cells)
   fidelity.json                  — what was lossless / approximated / dropped`;
@@ -236,6 +237,10 @@ async function main(): Promise<void> {
   await writeFile(
     join(resolvedOut, 'actors', 'hazards.json'),
     JSON.stringify(result.contentPack.Hazards, null, 2),
+  );
+  await writeFile(
+    join(resolvedOut, 'actors', 'spawns.json'),
+    JSON.stringify(result.contentPack.Spawns ?? [], null, 2),
   );
 
   // UE-B-001: zone + district writes are concurrent but must not silently drop

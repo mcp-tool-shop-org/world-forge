@@ -178,7 +178,7 @@ export function exportToGodot(
         lootResult = convertLootTables(project);
         spawnResult = convertSpawnPoints(project);
         transitionsResult = convertTransitions(project);
-        tileLayersResult = convertTileLayers(project);
+        tileLayersResult = convertTileLayers(project, assetsResult.assets);
         propsResult = convertProps(project);
         economyResult = convertEconomy(project);
         structuresResult = convertStructures(project);

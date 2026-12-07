@@ -32,6 +32,7 @@ export interface PackSummary {
     actors: number;
     parallaxActors: number;
     transitions: number;
+    spawns: number;
     landmarks: number;
     connections: number;
     /** Unique `AssetRef`/`*AssetId` values referenced across zones + parallax. */
@@ -108,6 +109,7 @@ export async function summarizePack(packDir: string): Promise<PackSummary | Summ
   let actors = 0;
   let parallaxActors = 0;
   let transitions = 0;
+  let spawns = 0;
   let connections = 0;
   const assetRefs = new Set<string>();
 
@@ -128,6 +130,12 @@ export async function summarizePack(packDir: string): Promise<PackSummary | Summ
     transitions = Array.isArray(trans) ? trans.length : 0;
   } catch {
     // optional
+  }
+  try {
+    const spawnList = await readJson<unknown[]>(join(packDir, 'actors', 'spawns.json'));
+    spawns = Array.isArray(spawnList) ? spawnList.length : 0;
+  } catch {
+    // optional (absent on pre-1.3 packs)
   }
   try {
     const cons = await readJson<unknown[]>(join(packDir, 'connections.json'));
@@ -188,6 +196,7 @@ export async function summarizePack(packDir: string): Promise<PackSummary | Summ
       actors,
       parallaxActors,
       transitions,
+      spawns,
       landmarks: 0, // landmarks are a WorldProject field not exported to UE packs
       connections,
       assetRefs: assetRefs.size,
@@ -210,6 +219,7 @@ export function formatSummary(summary: PackSummary): string {
     `  Actors:        ${summary.counts.actors}`,
     `  Parallax:      ${summary.counts.parallaxActors}`,
     `  Transitions:   ${summary.counts.transitions}`,
+    `  Spawns:        ${summary.counts.spawns}`,
     `  Connections:   ${summary.counts.connections}`,
     `  Asset refs:    ${summary.counts.assetRefs}`,
   ];

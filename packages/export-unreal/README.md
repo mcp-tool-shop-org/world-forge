@@ -61,7 +61,7 @@ The signature is an integrity check, not a MAC — anyone with the pack can re-h
 
 ### `--summary <pack-dir>` / `--verify <pack-dir>` / `--diff <prev> <new>` (UE-FT-005)
 
-Human-readable change review over exported packs. `--summary` prints counts + FormatVersion + signed-or-not (and valid/INVALID when a Signature is present). `--verify` re-hashes Meta and exits non-zero on mismatch or an unsigned pack. `--diff` compares two pack directories and reports added / removed / changed zones, districts, actors, parallax layers, and transitions, plus FormatVersion and Signature changes. Add `--detailed` to list the ids.
+Human-readable change review over exported packs. `--summary` prints counts + FormatVersion + signed-or-not (and valid/INVALID when a Signature is present). `--verify` re-hashes Meta and exits non-zero on mismatch or an unsigned pack. `--diff` compares two pack directories and reports added / removed / changed zones, districts, actors, parallax layers, transitions, and spawns, plus FormatVersion and Signature changes. Add `--detailed` to list the ids.
 
 ## Pack format versioning (UE-FT-008)
 
@@ -71,7 +71,7 @@ Human-readable change review over exported packs. `--summary` prints counts + Fo
 - **Minor bump** — optional field added (additive, back-compatible). Old loaders ignore new fields.
 - **Patch bump** — doc-only.
 
-The current format is `1.2.0` (v1.0.0 → v1.1.0 added the optional `Signature` field; v1.1.0 → v1.2.0 added strata / tile cells / props / typed hazards). A migration framework (`migratePack` + `MIGRATIONS` chain) walks older packs forward on import; unknown majors are rejected with a clear error naming the version, and newer minors load with a forward-compat warning.
+The current format is `1.3.0` (v1.0.0 → v1.1.0 added the optional `Signature` field; v1.1.0 → v1.2.0 added strata / tile cells / props / typed hazards; v1.2.0 → v1.3.0 added PlayerStart spawn locations in `actors/spawns.json`). A migration framework (`migratePack` + `MIGRATIONS` chain) walks older packs forward on import; unknown majors are rejected with a clear error naming the version, and newer minors load with a forward-compat warning.
 
 ## Output layout
 
@@ -89,6 +89,7 @@ UnrealPack/
   actors/tiles.json               — per-layer cells (GridX/Y, TileId, AtlasCol/Row, Walkable) + CollisionBoxes + HISM hints
   actors/props.json               — placed props with walkable collision
   actors/hazards.json             — typed hazard definitions + zone-covering volume actors
+  actors/spawns.json              — PlayerStart spawn locations (cm, Z-up)
   connections.json                — ZoneConnection → LevelStreamingHint
   world-partition.json            — grid cell hints (gridWidth/gridHeight → UE cells)
   fidelity.json                   — what was lossless / approximated / dropped
@@ -132,7 +133,8 @@ Expected loader contract:
 9. Read `actors/tiles.json` — per-layer cells (atlas coords or Color/Opacity), CollisionBoxes from `!walkable` tiles, HISM instance transforms when a zone exceeds 50 tiles.
 10. Read `actors/props.json` — placed props with footprint + CollisionBoxes from `!walkable` definitions.
 11. Read `actors/hazards.json` — typed definitions + zone-covering volume actors (trigger, effects, passability, vision, weather).
-12. Surface `fidelity.json` to content authors — the `dropped` / `approximated` entries tell them what didn't round-trip and why.
+12. Read `actors/spawns.json` — PlayerStart spawn locations (`LocationCm` in UE space + `IsDefault` flag; optional on pre-1.3 packs).
+13. Surface `fidelity.json` to content authors — the `dropped` / `approximated` entries tell them what didn't round-trip and why.
 
 A reference UE5 loader will be published alongside the Star Freight UE5 project when it lands.
 
