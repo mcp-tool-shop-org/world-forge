@@ -97,82 +97,52 @@
       "changed": 2,
       "moved": 0,
       "parts": 2,
-      "removed": 0,
+      "removed": 1,
       "unassigned": 0
     },
     "items": [
       {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-12-07; 2 files changed content.",
+        "sentence": "Nothing structural changed since 2026-12-07; 1 file removed and 2 changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "fffdd215951241dcf33a27f5c98ddeba719c7dc7",
-      "generatedAt": "2026-12-07T17:46:22.003Z"
+      "commit": "b34dfe7b1e1afe2c8c65fdd936a457e31da48fe9",
+      "generatedAt": "2026-12-07T17:57:17.472Z"
     },
     "unchanged": true
   },
   "changesTogether": [
     {
-      "a": "packages/editor/src/panels/PresetBrowser.tsx",
-      "b": "packages/editor/src/panels/ValidationPanel.tsx",
-      "either": 5,
+      "a": "dogfood/godot-smoke/smoke_load_world.gd",
+      "b": "dogfood/worlds/multi-target-proof.ts",
+      "either": 9,
       "partLabels": [
-        "editor",
-        "editor"
+        "dogfood",
+        "dogfood"
       ],
       "parts": [
-        "editor",
-        "editor"
+        "dogfood",
+        "dogfood"
       ],
       "relation": "inside",
-      "shared": 5
+      "shared": 7
     },
     {
-      "a": "packages/export-unreal/src/diff.ts",
-      "b": "packages/export-unreal/src/summary.ts",
-      "either": 5,
+      "a": "packages/export-godot/src/export.ts",
+      "b": "packages/export-godot/src/index.ts",
+      "either": 13,
       "partLabels": [
-        "export-unreal",
-        "export-unreal"
+        "export-godot",
+        "export-godot"
       ],
       "parts": [
-        "export-unreal",
-        "export-unreal"
+        "export-godot",
+        "export-godot"
       ],
       "relation": "inside",
-      "shared": 5
-    },
-    {
-      "a": "packages/editor/src/panels/PresetBrowser.tsx",
-      "b": "packages/editor/src/panels/SaveKitModal.tsx",
-      "either": 6,
-      "partLabels": [
-        "editor",
-        "editor"
-      ],
-      "parts": [
-        "editor",
-        "editor"
-      ],
-      "relation": "inside",
-      "shared": 5
-    },
-    {
-      "a": "packages/editor/src/panels/SaveKitModal.tsx",
-      "b": "packages/editor/src/panels/ValidationPanel.tsx",
-      "either": 6,
-      "partLabels": [
-        "editor",
-        "editor"
-      ],
-      "parts": [
-        "editor",
-        "editor"
-      ],
-      "relation": "inside",
-      "shared": 5
+      "shared": 10
     },
     {
       "a": "packages/schema/src/index.ts",
@@ -188,15 +158,45 @@
       ],
       "relation": "inside",
       "shared": 6
+    },
+    {
+      "a": "e2e/speed-panel-multi-step.spec.ts",
+      "b": "packages/editor/src/speed-panel-ui.ts",
+      "either": 6,
+      "partLabels": [
+        "e2e",
+        "editor"
+      ],
+      "parts": [
+        "e2e",
+        "editor"
+      ],
+      "relation": "none",
+      "shared": 4
+    },
+    {
+      "a": "packages/editor/src/speed-panel-ui.ts",
+      "b": "packages/editor/src/store/speed-panel-store.ts",
+      "either": 6,
+      "partLabels": [
+        "editor",
+        "editor"
+      ],
+      "parts": [
+        "editor",
+        "editor"
+      ],
+      "relation": "inside",
+      "shared": 4
     }
   ],
   "changesTogetherNote": [
-    "6 files changed together with their own tests, as expected.",
+    "3 files changed together with their own tests, as expected.",
     "Confidence is low: fewer than 25 source files reach 10 revisions in the window.",
-    "Window: 180 days; a pair counts from 3 shared commits, since 19 source files reach 10 revisions; the floor rises to 10 when 25 do."
+    "Window: 180 days; a pair counts from 3 shared commits, since 10 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
-  "changesTogetherWithTests": 6,
-  "commit": "b34dfe7b1e1afe2c8c65fdd936a457e31da48fe9",
+  "changesTogetherWithTests": 3,
+  "commit": "51966f7b0f3e7552cb4b43b5e887a8ed50c87b51",
   "defaultBranch": "main",
   "derived": "15 parts, mostly TypeScript (579 files), JavaScript (6), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 13 doors; the busiest is CI, which reaches 11 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot and world-forge-export-unreal. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
@@ -1140,7 +1140,7 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-07T17:57:17.472Z",
+  "generatedAt": "2026-12-07T18:17:01.939Z",
   "limits": [
     "12 imports could not be resolved: `dogfood/__tests__/dogfood-runner-exit-codes.test.ts` loads `@ai-rpg-engine/content-schema` when it is installed, which is not declared; `dogfood/export-stage-fixture.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/godot-smoke/smoke_load_world.gd` imports `res://world.tscn`; and 9 more.",
     "20 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 17 more), so what they import is not known.",
