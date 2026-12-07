@@ -68,11 +68,11 @@ func _init() -> void:
 	_assert(root_node is Node2D, "root_is_node2d")
 	print("root_name=" + root_node.name)
 
-	# 3. Identify zones by metadata (robust against Camera2D / NavigationLinks,
-	#    which are also Node2D children of the root).
+	# 3. Identify zones by metadata on direct Node2D children (excludes Player
+	#    CharacterBody2D and sibling ParallaxBackground nodes that also carry zone_id).
 	var zones: Array[Node] = []
 	for child in root_node.get_children():
-		if child.has_meta("zone_id"):
+		if child.get_class() == "Node2D" and child.has_meta("zone_id"):
 			zones.append(child)
 	print("zone_count=" + str(zones.size()))
 	_assert(zones.size() == EXPECTED_ZONES, "zone_count_matches",
