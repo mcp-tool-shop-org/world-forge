@@ -100,7 +100,7 @@ jobs:
       # v7.0.0 dropped that dummy. Official trusted-publishing examples keep
       # registry-url and set package-manager-cache: false (a poisoned cache
       # can expose OIDC tokens); do not restore cache: npm on this job.
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
