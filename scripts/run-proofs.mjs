@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// run-proofs.mjs — F-973863f9 / F-e9fd8f2b: one command for the four proof runners.
+// run-proofs.mjs — F-973863f9 / F-e9fd8f2b / F-6d4ede4b: one command for the five proof runners.
 // Missing Godot is SKIPPED (exit 0); engine-fail is fail.
 
 import { spawnSync } from 'node:child_process';
@@ -12,6 +12,7 @@ const root = join(dirname(thisFile), '..');
 
 export const runners = [
   { id: 'multi-target', file: 'dogfood/multi-target-export-proof.ts' },
+  { id: 'multi-mode', file: 'dogfood/multi-mode-export-proof.ts' },
   { id: 'unreal-smoke', file: 'dogfood/run-unreal-smoke.ts' },
   { id: 'ai-rpg-smoke', file: 'dogfood/run-ai-rpg-smoke.ts' },
   { id: 'godot-smoke', file: 'dogfood/run-godot-smoke.ts', godotOptional: true },
@@ -19,10 +20,10 @@ export const runners = [
 
 export const USAGE = `Usage:
   node scripts/run-proofs.mjs
-    Run all four export/engine smoke proof runners (multi-target, unreal-smoke,
-    ai-rpg-smoke, godot-smoke). Exits 0 when all pass (missing Godot binary is
-    reported as SKIPPED; set GODOT_BIN or add godot to PATH to execute it), or
-    1 if any runner fails.
+    Run all five export/engine smoke proof runners (multi-target, multi-mode,
+    unreal-smoke, ai-rpg-smoke, godot-smoke). Exits 0 when all pass (missing
+    Godot binary is reported as SKIPPED; set GODOT_BIN or add godot to PATH
+    to execute it), or 1 if any runner fails.
 
   node scripts/run-proofs.mjs --help
     Print this help and exit 0.`;

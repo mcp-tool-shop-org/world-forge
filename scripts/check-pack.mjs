@@ -156,6 +156,7 @@ export function isForbiddenPackFile(p) {
   return (
     p === 'logo.png'
     || p === 'public/logo.png'
+    || p === 'dist/logo.png'
     || /^README\..+\.md$/.test(p)
     || /^dist\/__tests__\//.test(p)
     || /(?:^|\/)__tests__\//.test(p)
@@ -189,7 +190,22 @@ export function validatePackManifest(pkg, packInfo) {
     }
   }
 
-  const forbidden = files.filter(isForbiddenPackFile);
+  if (pkg.name === '@world-forge/editor' && claimsDist) {
+    if (!fileSet.has('dist/index.html')) {
+      missingSet.add('dist/index.html');
+    }
+    if (!files.some((p) => /^dist\/assets\/.+\.js$/.test(p))) {
+      missingSet.add('dist/assets/*.js');
+    }
+  }
+
+  const forbiddenSet = new Set(files.filter(isForbiddenPackFile));
+  if (pkg.name === '@world-forge/editor') {
+    for (const p of files) {
+      if (/\.map$/i.test(p)) forbiddenSet.add(p);
+    }
+  }
+  const forbidden = [...forbiddenSet];
   const sizeErrors = [];
   if (size > MAX_TARBALL_BYTES) {
     sizeErrors.push(`tarball size ${size} exceeds ${MAX_TARBALL_BYTES} bytes`);

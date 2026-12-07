@@ -10,6 +10,10 @@
 
 PixiJS-based 2D renderer for [World Forge](https://github.com/mcp-tool-shop-org/world-forge) world maps.
 
+## Scope & Design Philosophy
+
+`@world-forge/renderer-2d` is intentionally maintained as a lightweight, minimal 2D embeddable PixiJS v8 viewer for runtime and preview integrations. Rich 2.5D authoring workflows—including parallax/skyline layer editing, interactive minimap click-to-select, and multi-target engine scene generation—live in `@world-forge/editor` and the engine exporters (`@world-forge/export-unreal`, `@world-forge/export-godot`, `@world-forge/export-ai-rpg`).
+
 ## Install
 
 ```bash
