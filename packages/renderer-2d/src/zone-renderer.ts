@@ -157,7 +157,23 @@ export class ZoneOverlayRenderer {
     for (const child of removed) child.destroy({ children: true });
     const { tileSize, selectedZoneId, hoveredZoneId } = this.opts;
 
+    // F-96ea65a1: Render normal zones first, then hovered, then selected so
+    // active focus borders and label chips are never occluded by neighbor drop shadows.
+    const normalZones: Zone[] = [];
+    const hoveredZones: Zone[] = [];
+    const selectedZones: Zone[] = [];
     for (const zone of this.zones) {
+      if (zone.id === selectedZoneId) {
+        selectedZones.push(zone);
+      } else if (zone.id === hoveredZoneId) {
+        hoveredZones.push(zone);
+      } else {
+        normalZones.push(zone);
+      }
+    }
+    const orderedZones = [...normalZones, ...hoveredZones, ...selectedZones];
+
+    for (const zone of orderedZones) {
       const x = zone.gridX * tileSize;
       const y = zone.gridY * tileSize;
       const w = zone.gridWidth * tileSize;
@@ -165,6 +181,7 @@ export class ZoneOverlayRenderer {
       const color = this.getDistrictColor(zone);
       const isSelected = zone.id === selectedZoneId;
       const isHovered = zone.id === hoveredZoneId;
+      const isUnassigned = !zone.parentDistrictId;
 
       // INF-FT-002: 2.5D elevation cues. Drawn BEFORE the zone's own fill so the
       // shadow sits behind and the sunken tint overlays cleanly. Skipped entirely
@@ -194,26 +211,47 @@ export class ZoneOverlayRenderer {
       const g = new Graphics();
 
       // Fill — hover ≥0.22 so it reads against idle 0.06 even on gray (F-8a7e82c7).
+      // F-96ea65a1: unassigned gray zones get a distinct bright highlight tint + outer halo.
       if (isSelected) {
         g.rect(x, y, w, h).fill({ color, alpha: 0.25 });
+        if (isUnassigned) {
+          g.rect(x, y, w, h).fill({ color: 0xf0f6fc, alpha: 0.14 });
+        }
       } else if (isHovered) {
         g.rect(x, y, w, h).fill({ color, alpha: 0.22 });
+        if (isUnassigned) {
+          g.rect(x, y, w, h).fill({ color: 0x79c0ff, alpha: 0.1 });
+        }
       } else {
         g.rect(x, y, w, h).fill({ color, alpha: 0.06 });
+      }
+
+      // Outer focus halo drawn before the primary border stroke so active state reads clearly.
+      if ((isSelected || isHovered) && isUnassigned) {
+        g.rect(x - 2, y - 2, w + 4, h + 4).stroke({
+          width: isSelected ? 4 : 3,
+          color: isSelected ? 0xf0f6fc : 0x79c0ff,
+          alpha: isSelected ? 0.55 : 0.35,
+        });
       }
 
       // Border — dashed when zone spans multiple levels (INF-FT-002).
       // Hover gets its own 2px high-alpha stroke; selected stays 3px opaque.
       const borderWidth = isSelected ? 3 : isHovered ? 2 : 1;
       const borderAlpha = isSelected ? 1 : isHovered ? 0.9 : 0.5;
+      const borderColor = isUnassigned && isSelected
+        ? 0xf0f6fc
+        : isUnassigned && isHovered
+          ? 0x79c0ff
+          : color;
       if (this.showElevation && isMultiLevel) {
         // Manual dashed outline: PixiJS v8 Graphics doesn't have setLineDash, so
         // we draw dash segments around the perimeter. Dash length scales with tileSize.
         const dashLen = Math.max(4, Math.floor(tileSize / 4));
         const gapLen = Math.max(3, Math.floor(dashLen * 0.6));
-        this.drawDashedRect(g, x, y, w, h, dashLen, gapLen, { width: borderWidth, color, alpha: borderAlpha });
+        this.drawDashedRect(g, x, y, w, h, dashLen, gapLen, { width: borderWidth, color: borderColor, alpha: borderAlpha });
       } else {
-        g.rect(x, y, w, h).stroke({ width: borderWidth, color, alpha: borderAlpha });
+        g.rect(x, y, w, h).stroke({ width: borderWidth, color: borderColor, alpha: borderAlpha });
       }
 
       // F-7cc1a9b2: decorative skyline along the zone's top edge.
@@ -229,36 +267,58 @@ export class ZoneOverlayRenderer {
         this.container.addChild(sky);
       }
 
-      // Label chip — hide when the zone is shorter than the text, ellipsize to width.
+      // F-aa244e3b: Single-line label chip sized from real measured text width so
+      // labels never wrap below chipH, with >=4.5:1 text contrast on dark backdrop.
       const chipH = LABEL_FONT_SIZE + CHIP_PAD_Y * 2 + 2;
       const maxTextW = w - 8;
       const showLabel = h >= chipH + 2 && maxTextW > LABEL_FONT_SIZE * LABEL_CHAR_ADVANCE;
       if (showLabel) {
-        const display = ellipsizeLabel(zone.name, maxTextW, LABEL_FONT_SIZE);
+        let display = ellipsizeLabel(zone.name, maxTextW, LABEL_FONT_SIZE);
         if (display) {
-          const textW = Math.min(display.length * LABEL_FONT_SIZE * LABEL_CHAR_ADVANCE, maxTextW);
-          const chipW = Math.min(textW + CHIP_PAD_X * 2, w - 4);
-          g.rect(x + 2, y + 2, chipW, chipH).fill({ color: 0x000000, alpha: 0.55 });
-          this.container.addChild(g);
           const label = new Text({
             text: display,
             style: {
               fontSize: LABEL_FONT_SIZE,
-              fill: 0xcccccc,
+              fill: 0xf0f6fc,
               fontFamily: 'monospace',
-              wordWrap: true,
-              wordWrapWidth: maxTextW,
+              wordWrap: false,
             },
           });
-          label.position.set(x + 2 + CHIP_PAD_X, y + 2 + CHIP_PAD_Y);
-          this.container.addChild(label);
-          continue;
+          let trimmedChars = display === zone.name ? zone.name.length : Math.max(0, display.length - 1);
+          while (display.length > 0 && measureLabelWidth(label) > maxTextW) {
+            if (trimmedChars <= 1) {
+              display = '';
+              label.text = '';
+              break;
+            }
+            trimmedChars -= 1;
+            display = `${zone.name.slice(0, trimmedChars)}…`;
+            label.text = display;
+          }
+          if (display) {
+            const actualTextW = Math.min(measureLabelWidth(label), maxTextW);
+            const chipW = Math.min(actualTextW + CHIP_PAD_X * 2, w - 4);
+            g.rect(x + 2, y + 2, chipW, chipH).fill({ color: 0x000000, alpha: 0.8 });
+            this.container.addChild(g);
+            label.position.set(x + 2 + CHIP_PAD_X, y + 2 + CHIP_PAD_Y);
+            this.container.addChild(label);
+            continue;
+          }
+          label.destroy({ children: true });
         }
       }
 
       this.container.addChild(g);
     }
   }
+}
+
+function measureLabelWidth(label: Text): number {
+  const w = (label as { width?: number }).width;
+  if (typeof w === 'number' && Number.isFinite(w) && w > 0) {
+    return w;
+  }
+  return label.text.length * LABEL_FONT_SIZE * LABEL_CHAR_ADVANCE;
 }
 
 function ellipsizeLabel(name: string, maxPx: number, fontSize: number): string {

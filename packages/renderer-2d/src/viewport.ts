@@ -22,6 +22,10 @@ export interface ViewportOptions {
   gridColor?: number;
   /** Grid overlay stroke alpha. Default 0.9. Major lines use min(1, alpha + 0.1). */
   gridAlpha?: number;
+  /** Device pixel ratio / render resolution. Defaults to window.devicePixelRatio (or 1). */
+  resolution?: number;
+  /** Accessible label applied to the canvas element when unset. */
+  ariaLabel?: string;
 }
 
 export class WorldViewport {
@@ -79,12 +83,22 @@ export class WorldViewport {
     }
     this._initializing = true;
     try {
+      const rawResolution = this.opts.resolution;
+      const defaultResolution =
+        typeof window !== 'undefined' && Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0
+          ? window.devicePixelRatio
+          : 1;
+      const resolution = typeof rawResolution === 'number' && Number.isFinite(rawResolution) && rawResolution > 0
+        ? rawResolution
+        : defaultResolution;
       try {
         await this.app.init({
           width: this.opts.width,
           height: this.opts.height,
           backgroundColor: this.opts.backgroundColor ?? 0x1a1a2e,
           antialias: true,
+          resolution,
+          autoDensity: true,
           resizeTo: container,
         });
       } catch (err) {
@@ -102,6 +116,29 @@ export class WorldViewport {
         throw new Error(
           'WorldViewport has been destroyed — construct a new WorldViewport to continue.',
         );
+      }
+      const canvasEl = this.app.canvas as HTMLCanvasElement | undefined;
+      if (canvasEl) {
+        if (canvasEl.style) {
+          canvasEl.style.display = 'block';
+        }
+        const ariaLabel = this.opts.ariaLabel ?? 'World Forge 2D map viewport';
+        if (typeof canvasEl.getAttribute === 'function' && typeof canvasEl.setAttribute === 'function') {
+          if (!canvasEl.getAttribute('role')) {
+            canvasEl.setAttribute('role', 'img');
+          }
+          if (!canvasEl.getAttribute('aria-label')) {
+            canvasEl.setAttribute('aria-label', ariaLabel);
+          }
+        } else {
+          const fallbackCanvas = canvasEl as unknown as { role?: string; ariaLabel?: string };
+          if (!fallbackCanvas.role) {
+            fallbackCanvas.role = 'img';
+          }
+          if (!fallbackCanvas.ariaLabel) {
+            fallbackCanvas.ariaLabel = ariaLabel;
+          }
+        }
       }
       try {
         container.appendChild(this.app.canvas as HTMLCanvasElement);

@@ -25,6 +25,7 @@ vi.mock('pixi.js', () => {
     lineTo() { this.calls.push('lineTo'); return this; }
     closePath() { this.calls.push('closePath'); return this; }
     fill() { this.calls.push('fill'); return this; }
+    stroke() { this.calls.push('stroke'); return this; }
     destroy(opts?: unknown) { destroyCalls.push({ kind: 'Graphics', opts }); }
   }
   class MockText {
@@ -180,7 +181,7 @@ describe('EntityRenderer', () => {
     expect(destroyCalls.filter((c) => c.kind === 'Container').length).toBe(1);
   });
 
-  it('F-9347649b: hover/selected adds a Text chip; rest stays mark-only', () => {
+  it('F-9347649b / F-33d7fd17: hover/selected adds chip bg + Text in top pass; rest stays mark-only', () => {
     const entities: EntityPlacement[] = [
       { entityId: 'npc-1', zoneId: 'zone-1', role: 'npc' },
       { entityId: 'enemy-1', zoneId: 'zone-1', role: 'enemy' },
@@ -190,11 +191,14 @@ describe('EntityRenderer', () => {
     expect(renderer.container.children.every((c) => !('text' in (c as object)))).toBe(true);
 
     renderer.update(entities, zonePositions, { hoveredEntityId: 'npc-1' });
-    expect(renderer.container.children.length).toBe(3);
-    const hoverLabel = renderer.container.children.find(
+    // 2 entity markers + 1 label backdrop Graphics + 1 label Text = 4
+    expect(renderer.container.children.length).toBe(4);
+    const hoverLabelIdx = renderer.container.children.findIndex(
       (c) => typeof (c as { text?: unknown }).text === 'string',
-    ) as unknown as { text: string } | undefined;
-    expect(hoverLabel?.text).toBe('npc-1');
+    );
+    expect(hoverLabelIdx).toBe(3);
+    const hoverLabel = renderer.container.children[hoverLabelIdx] as unknown as { text: string };
+    expect(hoverLabel.text).toBe('npc-1');
 
     renderer.update(entities, zonePositions, { hoveredEntityId: undefined, selectedEntityId: 'enemy-1' });
     const selectedLabel = renderer.container.children.find(
@@ -203,7 +207,7 @@ describe('EntityRenderer', () => {
     expect(selectedLabel?.text).toBe('enemy-1');
   });
 
-  it('F-9347649b: quest-giver is a triangle, companion is a circle', () => {
+  it('F-9347649b / F-a44c3ee3: quest-giver is a triangle, companion is a distinct hexagon (not a circle)', () => {
     renderer.update(
       [{ entityId: 'qg-1', zoneId: 'zone-1', role: 'quest-giver' }],
       zonePositions,
@@ -218,7 +222,7 @@ describe('EntityRenderer', () => {
       zonePositions,
     );
     const companion = renderer.container.children[0] as unknown as { calls: string[] };
-    expect(companion.calls).toContain('circle');
-    expect(companion.calls).not.toContain('moveTo');
+    expect(companion.calls).not.toContain('circle');
+    expect(companion.calls.filter((c) => c === 'lineTo').length).toBe(5);
   });
 });

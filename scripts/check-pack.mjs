@@ -9,7 +9,9 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const thisFile = fileURLToPath(import.meta.url);
-const root = join(dirname(thisFile), '..');
+const root = process.env.WORLD_FORGE_CHECK_PACK_ROOT
+  ? resolve(process.env.WORLD_FORGE_CHECK_PACK_ROOT)
+  : join(dirname(thisFile), '..');
 const packagesDir = join(root, 'packages');
 const required = ['README.md', 'LICENSE'];
 const MAX_TARBALL_BYTES = 1_150_000;
@@ -275,12 +277,14 @@ function runCli() {
     const pkg = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
     if (pkg.private) continue;
     checked += 1;
-    console.log(`pack ${pkg.name}`);
     let packInfo;
     try {
       packInfo = packListing(pkgDir);
     } catch (err) {
-      console.error(`  FAIL npm pack --dry-run: ${err instanceof Error ? err.message : err}`);
+      // F-6599865e: keep failed package header + diagnostic grouped on stderr.
+      console.error(
+        `pack ${pkg.name}\n  FAIL npm pack --dry-run: ${err instanceof Error ? err.message : err}`,
+      );
       failed += 1;
       continue;
     }
@@ -288,12 +292,11 @@ function runCli() {
     const { missing, forbidden, sizeErrors } = validatePackManifest(pkg, packInfo);
 
     if (missing.length > 0 || forbidden.length > 0 || sizeErrors.length > 0) {
-      for (const line of formatPackFailures(`packages/${name}`, { missing, forbidden, sizeErrors })) {
-        console.error(line);
-      }
+      const failureLines = formatPackFailures(`packages/${name}`, { missing, forbidden, sizeErrors });
+      console.error([`pack ${pkg.name}`, ...failureLines].join('\n'));
       failed += 1;
     } else {
-      console.log(`  ok ${files.length} files (${size} bytes)`);
+      console.log(`pack ${pkg.name}\n  ok ${files.length} files (${size} bytes)`);
     }
   }
 

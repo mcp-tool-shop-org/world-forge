@@ -111,6 +111,29 @@ export function evaluateVitestReport(report, exitStatus = 0) {
   return { ok: true, count: report.numTotalTests };
 }
 
+/**
+ * F-6599865e: Build actionable remediation hints for `sync-version --check`
+ * failures, including when only sub-package manifests drifted from root.
+ */
+export function formatDriftRemediation({
+  version,
+  versionDrifted,
+  testCountDrifted,
+  subPackageMismatches,
+}) {
+  const hints = [];
+  if (versionDrifted || testCountDrifted) {
+    hints.push(`Run: node scripts/sync-version.mjs${testCountDrifted ? ' --sync-tests' : ''}`);
+  }
+  if (Array.isArray(subPackageMismatches) && subPackageMismatches.length > 0) {
+    hints.push(
+      `Align the mismatched packages/*/package.json "version" field(s) to match root v${version} ` +
+        `(sync-version.mjs only updates README.md).`
+    );
+  }
+  return hints;
+}
+
 function isExecutedDirectly() {
   if (!process.argv[1]) return false;
   try {
@@ -267,11 +290,15 @@ if (CHECK) {
 
   console.error('[sync-version] drift detected:');
   for (const p of problems) console.error(`  - ${p}`);
-  console.error(
-    versionDrifted || testCountDrifted
-      ? '\nRun: node scripts/sync-version.mjs' + (testCountDrifted ? ' --sync-tests' : '')
-      : ''
-  );
+  const hints = formatDriftRemediation({
+    version,
+    versionDrifted,
+    testCountDrifted,
+    subPackageMismatches,
+  });
+  if (hints.length > 0) {
+    console.error(`\n${hints.join('\n')}`);
+  }
   process.exit(1);
 }
 

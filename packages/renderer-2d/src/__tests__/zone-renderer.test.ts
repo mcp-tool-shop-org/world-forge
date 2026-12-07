@@ -138,17 +138,18 @@ describe('ZoneOverlayRenderer', () => {
     expect((hoverStroke?.alpha as number)).toBeGreaterThanOrEqual(0.9);
   });
 
-  it('F-8a7e82c7: long zone name does not exceed zone pixel width', () => {
+  it('F-8a7e82c7 / F-aa244e3b: long zone name stays single-line and does not exceed zone pixel width', () => {
     const z = zone('z1');
     z.name = 'A Very Long Zone Name That Would Overflow Into The Neighbor Cell';
     z.gridWidth = 3;
     renderer.update([z], districts);
     const label = renderer.container.children.find(
       (c) => typeof (c as { text?: unknown }).text === 'string',
-    ) as unknown as { text: string; style: { wordWrapWidth?: number } } | undefined;
+    ) as unknown as { text: string; style: { wordWrap?: boolean; fill?: number } } | undefined;
     expect(label).toBeTruthy();
     const zonePx = 3 * 32;
-    expect(label!.style.wordWrapWidth).toBeLessThanOrEqual(zonePx - 8);
+    expect(label!.style.wordWrap).toBe(false);
+    expect(label!.style.fill).toBe(0xf0f6fc);
     const est = label!.text.length * 11 * 0.6;
     expect(est).toBeLessThanOrEqual(zonePx);
   });

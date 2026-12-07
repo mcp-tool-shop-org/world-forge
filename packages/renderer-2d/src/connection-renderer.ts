@@ -73,12 +73,17 @@ export class ConnectionRenderer {
 
       const g = new Graphics();
       const isDashed = !!conn.condition;
-      // F-8a7e82c7: unconditional stroke ≥3:1 on navy 0x1a1a2e; keep orange dash.
+      // F-8a7e82c7 / F-77f54440: unconditional stroke >=3:1 on navy 0x1a1a2e;
+      // conditional amber-gold stroke at 2px / 0.9 alpha for >=3:1 visibility over walls/doors.
       const style = {
-        width: 1,
-        color: isDashed ? 0xffaa00 : 0xb0b0b0,
-        alpha: isDashed ? 0.6 : 0.9,
+        width: isDashed ? 2 : 1,
+        color: isDashed ? 0xffcc33 : 0xb0b0b0,
+        alpha: 0.9,
       };
+
+      const dx = tx - fx;
+      const dy = ty - fy;
+      const dist = Math.hypot(dx, dy);
 
       if (isDashed) {
         // F-7f5f8d32: PixiJS v8 Graphics has no setLineDash — draw dash
@@ -92,19 +97,25 @@ export class ConnectionRenderer {
         g.stroke(style);
       }
 
-      // Arrowhead for one-way connections
-      if (!conn.bidirectional) {
-        const angle = Math.atan2(ty - fy, tx - fx);
-        const headLen = 8;
-        g.moveTo(tx, ty);
+      // F-77f54440: Arrowhead for one-way connections, pulled back from target
+      // center so converging arrows remain legible, and skipped on self-connections.
+      if (!conn.bidirectional && Number.isFinite(dist) && dist > 0) {
+        const ux = dx / dist;
+        const uy = dy / dist;
+        const tipBack = Math.min(Math.max(this.tileSize * 0.45, 10), dist * 0.35);
+        const ax = tx - ux * tipBack;
+        const ay = ty - uy * tipBack;
+        const angle = Math.atan2(dy, dx);
+        const headLen = Math.min(8, dist * 0.35);
+        g.moveTo(ax, ay);
         g.lineTo(
-          tx - headLen * Math.cos(angle - Math.PI / 6),
-          ty - headLen * Math.sin(angle - Math.PI / 6),
+          ax - headLen * Math.cos(angle - Math.PI / 6),
+          ay - headLen * Math.sin(angle - Math.PI / 6),
         );
-        g.moveTo(tx, ty);
+        g.moveTo(ax, ay);
         g.lineTo(
-          tx - headLen * Math.cos(angle + Math.PI / 6),
-          ty - headLen * Math.sin(angle + Math.PI / 6),
+          ax - headLen * Math.cos(angle + Math.PI / 6),
+          ay - headLen * Math.sin(angle + Math.PI / 6),
         );
         g.stroke(style);
       }
