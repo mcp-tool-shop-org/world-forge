@@ -172,6 +172,118 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
+function describeValueType(v: unknown): string {
+  if (v === null) return 'null';
+  if (Array.isArray(v)) return 'array';
+  return typeof v;
+}
+
+const ASSET_BINDING_TOP_KEYS = new Set(['entities', 'items', 'landmarks', 'zones']);
+const ASSET_BINDING_LEAF_KEYS = ['backgroundId', 'tilesetId', 'portraitId', 'spriteId', 'iconId'] as const;
+
+function looksLikeAssetBindingsSidecar(obj: Record<string, unknown>, keys: string[]): boolean {
+  if (keys.length === 0 || !keys.every((k) => ASSET_BINDING_TOP_KEYS.has(k))) return false;
+  for (const k of keys) {
+    const sub = obj[k];
+    if (!isPlainObject(sub)) return false;
+    if (!Object.values(sub).every(isPlainObject)) return false;
+  }
+  return (
+    keys.includes('items') ||
+    keys.includes('landmarks') ||
+    keys.some((k) =>
+      Object.values(obj[k] as Record<string, unknown>).some(
+        (entry) => isPlainObject(entry) && ASSET_BINDING_LEAF_KEYS.some((leaf) => leaf in entry),
+      ),
+    )
+  );
+}
+
+function describeUnrecognizedImportInput(data: unknown): string {
+  const expectedSuffix =
+    'Expected a WorldProject (.map + .zones + .entityPlacements), ContentPack (.entities + .zones), ExportResult (.contentPack + .manifest), or ProjectBundle (.bundleVersion + .project).';
+
+  if (!isPlainObject(data)) {
+    if (Array.isArray(data)) {
+      const first = data.find(isPlainObject);
+      if (first && typeof first.kind === 'string' && typeof first.path === 'string') {
+        return `Unrecognized file format (observed top-level JSON array; looks like an assets.json sidecar). Companion sidecar files cannot be imported standalone — import content-pack.json instead, or pass the pack directory to --from-pack <dir>. ${expectedSuffix}`;
+      }
+      if (first && typeof first.version === 'string' && typeof first.label === 'string') {
+        return `Unrecognized file format (observed top-level JSON array; looks like an asset-packs.json sidecar). Companion sidecar files cannot be imported standalone — import content-pack.json instead, or pass the pack directory to --from-pack <dir>. ${expectedSuffix}`;
+      }
+      return `Unrecognized file format (observed top-level JSON array of length ${data.length}, expected a JSON object). ${expectedSuffix}`;
+    }
+    return `Unrecognized file format (observed top-level ${describeValueType(data)}, expected a JSON object). ${expectedSuffix}`;
+  }
+
+  const keys = Object.keys(data);
+  const keySummary =
+    keys.length === 0
+      ? 'empty object {}'
+      : `object with keys: ${keys.slice(0, 8).join(', ')}${keys.length > 8 ? `, … (+${keys.length - 8} more)` : ''}`;
+
+  let hint = '';
+  const hasZonesOrEntities = 'zones' in data || 'entities' in data;
+
+  if (
+    !hasZonesOrEntities &&
+    ('modules' in data || 'ruleset' in data || 'contentPacks' in data) &&
+    (Array.isArray(data.modules) || typeof data.ruleset === 'string' || Array.isArray(data.contentPacks))
+  ) {
+    hint =
+      'This looks like a GameManifest (manifest.json) companion file — import content-pack.json instead, or pass the pack directory to --from-pack <dir>.';
+  } else if (
+    !hasZonesOrEntities &&
+    (('genres' in data && 'tones' in data) || ('tagline' in data && 'narratorTone' in data))
+  ) {
+    hint =
+      'This looks like a PackMetadata (pack-meta.json) companion file — import content-pack.json instead, or pass the pack directory to --from-pack <dir>.';
+  } else if (
+    !hasZonesOrEntities &&
+    'entries' in data &&
+    'summary' in data &&
+    Array.isArray(data.entries) &&
+    isPlainObject(data.summary)
+  ) {
+    hint =
+      'This looks like a FidelityReport (fidelity.json) diagnostic report rather than importable world data — import content-pack.json instead, or pass the pack directory to --from-pack <dir>.';
+  } else if (looksLikeAssetBindingsSidecar(data, keys)) {
+    hint =
+      'This looks like an AssetBindingMap (asset-bindings.json) sidecar — pass the pack directory to --from-pack <dir> so bindings load alongside content-pack.json.';
+  } else if ('bundleVersion' in data) {
+    hint = 'Near-miss ProjectBundle: found .bundleVersion, but required .project (WorldProject object) is missing.';
+  } else if ('contentPack' in data) {
+    hint = 'Near-miss ExportResult: found .contentPack, but required .manifest (object) is missing.';
+  } else if ('manifest' in data && 'packMeta' in data) {
+    hint = 'Near-miss ExportResult: found .manifest and .packMeta, but required .contentPack (object) is missing.';
+  } else if ('map' in data || 'entityPlacements' in data || 'itemPlacements' in data || 'spawnPoints' in data) {
+    const issues: string[] = [];
+    if (!('map' in data)) issues.push('missing .map (object)');
+    else if (!isPlainObject(data.map)) issues.push(`.map must be an object (got ${describeValueType(data.map)})`);
+    if (!('zones' in data)) issues.push('missing .zones (array)');
+    else if (!Array.isArray(data.zones)) issues.push(`.zones must be an array (got ${describeValueType(data.zones)})`);
+    if (!('entityPlacements' in data)) issues.push('missing .entityPlacements (array)');
+    else if (!Array.isArray(data.entityPlacements)) {
+      issues.push(`.entityPlacements must be an array (got ${describeValueType(data.entityPlacements)})`);
+    }
+    if (issues.length > 0) {
+      hint = `Near-miss WorldProject: ${issues.join('; ')}.`;
+    }
+  } else if ('entities' in data || 'zones' in data || 'placements' in data || 'dialogues' in data || 'progressionTrees' in data) {
+    const issues: string[] = [];
+    if (!('entities' in data)) issues.push('missing .entities (array)');
+    else if (!Array.isArray(data.entities)) issues.push(`.entities must be an array (got ${describeValueType(data.entities)})`);
+    if (!('zones' in data)) issues.push('missing .zones (array)');
+    else if (!Array.isArray(data.zones)) issues.push(`.zones must be an array (got ${describeValueType(data.zones)})`);
+    if (issues.length > 0) {
+      hint = `Near-miss ContentPack: ${issues.join('; ')}.`;
+    }
+  }
+
+  return `Unrecognized file format (observed ${keySummary}).${hint ? ` ${hint}` : ''} ${expectedSuffix}`;
+}
+
 function filterPlainObjectEntries<T>(
   raw: unknown,
   field: string,
@@ -262,7 +374,7 @@ export function importProject(data: unknown): ImportResult | ImportError {
         errors: [{ path: 'contentPack', message }],
       };
     }
-    const message = 'Unrecognized file format. Expected a WorldProject (.map + .zones + .entityPlacements), ContentPack (.entities + .zones), ExportResult (.contentPack + .manifest), or ProjectBundle (.bundleVersion + .project). Check that your JSON structure matches one of these shapes.';
+    const message = describeUnrecognizedImportInput(data);
     return {
       success: false,
       message,
@@ -389,6 +501,24 @@ export function importFromExportResult(result: ExportResult, projectName?: strin
       success: false,
       message,
       errors: [{ path: 'import', message }],
+    };
+  }
+  const rawManifest = (result as { manifest?: unknown }).manifest;
+  if (rawManifest !== undefined && !isPlainObject(rawManifest)) {
+    const message = `Invalid ExportResult: .manifest must be a JSON object, got ${describeValueType(rawManifest)}.`;
+    return {
+      success: false,
+      message,
+      errors: [{ path: 'manifest', message }],
+    };
+  }
+  const rawPackMeta = (result as { packMeta?: unknown }).packMeta;
+  if (rawPackMeta !== undefined && !isPlainObject(rawPackMeta)) {
+    const message = `Invalid ExportResult: .packMeta must be a JSON object, got ${describeValueType(rawPackMeta)}.`;
+    return {
+      success: false,
+      message,
+      errors: [{ path: 'packMeta', message }],
     };
   }
   try {
