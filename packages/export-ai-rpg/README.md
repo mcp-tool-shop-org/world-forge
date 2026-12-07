@@ -1,9 +1,9 @@
 <p align="center">
-  <a href="README.ja.md">日本語</a> | <a href="README.zh.md">中文</a> | <a href="README.es.md">Español</a> | <a href="README.fr.md">Français</a> | <a href="README.hi.md">हिन्दी</a> | <a href="README.it.md">Italiano</a> | <a href="README.pt-BR.md">Português (BR)</a>
+  <a href="https://github.com/mcp-tool-shop-org/world-forge/blob/main/packages/export-ai-rpg/README.ja.md">日本語</a> | <a href="https://github.com/mcp-tool-shop-org/world-forge/blob/main/packages/export-ai-rpg/README.zh.md">中文</a> | <a href="https://github.com/mcp-tool-shop-org/world-forge/blob/main/packages/export-ai-rpg/README.es.md">Español</a> | <a href="https://github.com/mcp-tool-shop-org/world-forge/blob/main/packages/export-ai-rpg/README.fr.md">Français</a> | <a href="https://github.com/mcp-tool-shop-org/world-forge/blob/main/packages/export-ai-rpg/README.hi.md">हिन्दी</a> | <a href="https://github.com/mcp-tool-shop-org/world-forge/blob/main/packages/export-ai-rpg/README.it.md">Italiano</a> | <a href="https://github.com/mcp-tool-shop-org/world-forge/blob/main/packages/export-ai-rpg/README.pt-BR.md">Português (BR)</a>
 </p>
 
 <p align="center">
-  <img src="./logo.png" alt="World Forge" width="400">
+  <img src="https://raw.githubusercontent.com/mcp-tool-shop-org/world-forge/main/packages/export-ai-rpg/logo.png" alt="World Forge" width="400">
 </p>
 
 # @world-forge/export-ai-rpg
@@ -45,18 +45,19 @@ Put `<project.json>` first, or as the first non-option token (`world-forge-expor
 | Option | Meaning |
 |--------|---------|
 | `--out <dir>` | Output directory (default: `./export`; created if missing). Mutually exclusive with `--validate-only` and `--dry-run`. `<dir>` must not start with `-`. |
-| `--import <file>` | Import a WorldProject, ContentPack, ExportResult JSON, or a pack directory. Writes `world-project.json` to `--out`, or stdout if `--out` is omitted. |
+| `--import <file>` | Import a WorldProject, ContentPack, ExportResult, ProjectBundle JSON, or a pack directory. Writes `world-project.json` to `--out`, or stdout if `--out` is omitted. |
 | `--from-pack <dir>` | Import a pack directory (`content-pack.json` + `pack-meta.json` + `manifest.json`) via `importFromExportResult`. Reads sidecar `fidelity.json` / `assets.json` / `asset-bindings.json` / `asset-packs.json` when present. |
 | `--validate-only` | Validate without writing files. Mutually exclusive with `--out`. |
 | `--profile release\|debug` | Export profile. `debug` adds a `_debug` block (timestamp, schemaVersion, sourceProjectId, fidelityVerbose). Default: `release`. |
 | `--dry-run` | Validate and report sizes without writing files. Mutually exclusive with `--out`. |
 | `--verbose` | Detailed diagnostics on every path (success, `--validate-only`, `--dry-run`, and failure). Includes `err.stack` on failure. |
+| `--strict` | Exit 1 when warnings or dropped/approximated fidelity entries are present (CI-friendly). |
 | `--emit-schema-version` | Force-on `ContentPack.schemaVersion`. Wins over `--no-emit-schema-version` and over `WORLD_FORGE_EMIT_SCHEMA_VERSION`. |
 | `--no-emit-schema-version` | Strip `ContentPack.schemaVersion`. |
 | `WORLD_FORGE_EMIT_SCHEMA_VERSION` | Env: `0` / `false` / `off` disables schemaVersion unless `--emit-schema-version` is set. Default is emit-on. |
 | `--help` | Print usage. |
 
-Exit codes: `0` success (including `--validate-only` / `--dry-run` passed); `1` any error (bad args, unreadable input, invalid JSON, validation failure, write failure).
+Exit codes: `0` success (including `--validate-only` / `--dry-run` passed); `1` any error (bad args, unreadable input, invalid JSON, validation failure, write failure, or `--strict` failure).
 
 ## Which exporter?
 

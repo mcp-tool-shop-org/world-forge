@@ -44,7 +44,7 @@
  */
 
 import type { WorldProject, ZoneConnection, AuthoringMode, ValidationError } from '@world-forge/schema';
-import { validateProject, isValidMode, SCHEMA_VERSION, formatConditionSpec } from '@world-forge/schema';
+import { validateProject, isValidMode, SCHEMA_VERSION, formatConditionSpec, validateSpawnCondition } from '@world-forge/schema';
 import type { LootTable, Landmark } from '@world-forge/schema';
 import type { ContentPack, ExportResult, AssetBindingMap } from './export.js';
 import type { PackMetadata } from '@ai-rpg-engine/pack-registry';
@@ -120,26 +120,30 @@ export function inferMode(project: WorldProject): AuthoringMode {
   return 'dungeon';
 }
 
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
 /** Detect the format of parsed JSON data. */
 export function detectImportFormat(data: unknown): ImportFormat | null {
-  if (typeof data !== 'object' || data === null || Array.isArray(data)) return null;
-  const obj = data as Record<string, unknown>;
+  if (!isPlainObject(data)) return null;
+  const obj = data;
 
   // ProjectBundle has bundleVersion + project (must check before WorldProject)
   if ('bundleVersion' in obj && 'project' in obj
-    && typeof obj.project === 'object' && obj.project !== null
-    && 'map' in (obj.project as Record<string, unknown>)) return 'project-bundle';
+    && isPlainObject(obj.project)
+    && 'map' in obj.project) return 'project-bundle';
 
   // WorldProject has map + entityPlacements + zones (all must be correct types)
   if ('map' in obj && 'entityPlacements' in obj && 'zones' in obj
-    && typeof obj.map === 'object' && obj.map !== null
+    && isPlainObject(obj.map)
     && Array.isArray(obj.zones)
     && Array.isArray(obj.entityPlacements)) return 'world-project';
 
-  // ExportResult has contentPack + manifest (both must be objects)
+  // ExportResult has contentPack + manifest (both must be non-array objects)
   if ('contentPack' in obj && 'manifest' in obj
-    && typeof obj.contentPack === 'object' && obj.contentPack !== null
-    && typeof obj.manifest === 'object' && obj.manifest !== null) return 'export-result';
+    && isPlainObject(obj.contentPack)
+    && isPlainObject(obj.manifest)) return 'export-result';
 
   // ContentPack has entities + zones arrays but no map
   if ('entities' in obj && 'zones' in obj && !('map' in obj)
@@ -201,43 +205,69 @@ export function importProject(data: unknown): ImportResult | ImportError {
 
 /** Import from an ExportResult (has contentPack + manifest + packMeta). */
 export function importFromExportResult(result: ExportResult, projectName?: string): ImportResult | ImportError {
-  const meta = result.packMeta;
-  const imported = importFromContentPack(result.contentPack, projectName ?? meta?.name, meta, result.manifest);
+  if (!isPlainObject(result)) {
+    const message = 'Invalid ExportResult: expected a non-null object.';
+    return {
+      success: false,
+      message,
+      errors: [{ path: 'import', message }],
+    };
+  }
+  const meta = isPlainObject(result.packMeta) ? (result.packMeta as PackMetadata) : undefined;
+  const manifest = isPlainObject(result.manifest) ? (result.manifest as ManifestLike) : undefined;
+  const imported = importFromContentPack(result.contentPack, projectName ?? meta?.name, meta, manifest);
   if (!imported.success) return imported;
   imported.format = 'export-result';
 
+  let fidelityChanged = false;
+  const reasonsToRemove = new Set<string>();
+
   // Recover mode from PackMetadata tags if present (e.g. "mode:ocean")
-  if (meta?.tags) {
-    const modeTag = meta.tags.find((t: string) => t.startsWith('mode:'));
+  if (Array.isArray(meta?.tags)) {
+    const modeTag = meta.tags.find((t: string) => typeof t === 'string' && t.startsWith('mode:'));
     if (modeTag) {
       const modeValue = modeTag.slice(5); // strip "mode:"
       if (isValidMode(modeValue)) {
         imported.project.mode = modeValue;
+        reasonsToRemove.add('mode-inferred');
+        fidelityChanged = true;
       }
     }
   }
 
   // Recover assets + bindings from ExportResult (not available in raw ContentPack)
-  if (result.assets && result.assets.length > 0) {
+  if (Array.isArray(result.assets) && result.assets.length > 0) {
     imported.project.assets = result.assets;
-    if (result.assetBindings) {
-      applyAssetBindings(imported.project, result.assetBindings);
+    if (isPlainObject(result.assetBindings)) {
+      applyAssetBindings(imported.project, result.assetBindings as AssetBindingMap);
     }
+    reasonsToRemove.add('assets-dropped');
     imported.fidelityReport.entries.push({
       level: 'lossless', domain: 'assets', severity: 'info',
       message: `${result.assets.length} asset(s) recovered from export result`,
       reason: 'assets-recovered',
     });
+    fidelityChanged = true;
   }
 
   // Recover asset packs from ExportResult
-  if (result.assetPacks && result.assetPacks.length > 0) {
+  if (Array.isArray(result.assetPacks) && result.assetPacks.length > 0) {
     imported.project.assetPacks = result.assetPacks;
+    reasonsToRemove.add('asset-packs-dropped');
     imported.fidelityReport.entries.push({
       level: 'lossless', domain: 'packs', severity: 'info',
       message: `${result.assetPacks.length} asset pack(s) recovered from export result`,
       reason: 'asset-packs-recovered',
     });
+    fidelityChanged = true;
+  }
+
+  if (fidelityChanged) {
+    const entries = imported.fidelityReport.entries.filter((e) => !reasonsToRemove.has(e.reason));
+    imported.fidelityReport = buildFidelityReport(entries);
+    imported.lossless =
+      imported.fidelityReport.summary.approximated === 0 &&
+      imported.fidelityReport.summary.dropped === 0;
   }
 
   return imported;
@@ -380,7 +410,7 @@ function collectProvenanceNotes(
     }
   }
 
-  const modules = manifest?.modules ?? [];
+  const modules = Array.isArray(manifest?.modules) ? manifest.modules : [];
   for (const id of modules) {
     if (!Object.hasOwn(RETIRED_PHANTOM_MODULES, id)) continue;
     const replacement = RETIRED_PHANTOM_MODULES[id];
@@ -415,6 +445,15 @@ export function importFromContentPack(
   meta?: PackMetadata,
   manifest?: ManifestLike,
 ): ImportResult | ImportError {
+  if (!isPlainObject(pack)) {
+    const message = 'Invalid ContentPack: expected a non-null object.';
+    return {
+      success: false,
+      message,
+      errors: [{ path: 'import', message }],
+    };
+  }
+
   const allFidelity: FidelityEntry[] = [];
 
   let zones: ReturnType<typeof importZones>['zones'];
@@ -425,48 +464,65 @@ export function importFromContentPack(
   let playerTemplate: ReturnType<typeof importPlayerTemplate>['template'];
   let buildCatalog: ReturnType<typeof importBuildCatalog>['catalog'];
   let progressionTrees: ReturnType<typeof importProgressionTrees>['trees'];
+  let landmarks: Landmark[];
+  let lootTables: LootTable[];
+  let engineEntities: ContentPack['entities'] = [];
+  let engineItems: ContentPack['items'] = [];
   let entityWarnings: string[] = [];
   let itemWarnings: string[] = [];
   let entityFidelity: FidelityEntry[] = [];
   let itemFidelity: FidelityEntry[] = [];
-  const engineEntities = pack.entities ?? [];
-  const engineItems = pack.items ?? [];
 
-  // F-1d5f2ce5: wrap converters in the same try/catch exportToEngine uses so a
-  // TypeError from untrusted JSON becomes ImportError rather than escaping.
+  // F-1d5f2ce5 / F-9651beae: wrap all pack dereferences and converters in try/catch
+  // so malformed untrusted JSON becomes ImportError rather than an uncaught TypeError.
   try {
+    engineEntities = Array.isArray(pack.entities) ? pack.entities : [];
+    engineItems = Array.isArray(pack.items) ? pack.items : [];
+
     // 1. Import each domain (destructure fidelity from each converter).
     // F-1d5f2ce5: districts/items get the same `?? []` dialogues/progressionTrees
     // already had — detectImportFormat admits a pack on entities+zones alone.
-    const zoneResult = importZones(pack.zones ?? []);
+    const zoneResult = importZones(Array.isArray(pack.zones) ? pack.zones : []);
     zones = zoneResult.zones;
-    const districtResult = importDistricts(pack.districts ?? []);
+    const districtResult = importDistricts(Array.isArray(pack.districts) ? pack.districts : []);
     districts = districtResult.districts;
     // F-5a257bc8 (swarm wave-2, headline fix): pack.placements is threaded
     // through so importEntities can restore each entity's REAL authored zoneId
     // (and spawnCondition) instead of always falling back to round-robin. See
     // importEntities's own doc comment for the per-entity fallback rule.
-    const entityResult = importEntities(engineEntities, zones.map((z) => z.id), pack.placements);
+    const entityResult = importEntities(
+      engineEntities,
+      zones.map((z) => z.id),
+      Array.isArray(pack.placements) ? pack.placements : undefined,
+    );
     entityPlacements = entityResult.placements;
     entityWarnings = entityResult.warnings;
     entityFidelity = entityResult.fidelity;
-    const itemResult = importItems(engineItems, zones.map((z) => z.id), pack.itemPlacements);
+    const itemResult = importItems(
+      engineItems,
+      zones.map((z) => z.id),
+      Array.isArray(pack.itemPlacements) ? pack.itemPlacements : undefined,
+    );
     itemPlacements = itemResult.placements;
     itemWarnings = itemResult.warnings;
     itemFidelity = itemResult.fidelity;
-    const dialogueResult = importDialogues(pack.dialogues ?? []);
+    const dialogueResult = importDialogues(Array.isArray(pack.dialogues) ? pack.dialogues : []);
     dialogues = dialogueResult.dialogues;
     const playerResult = importPlayerTemplate(pack.playerTemplate);
     playerTemplate = playerResult.template;
     const buildResult = importBuildCatalog(pack.buildCatalog);
     buildCatalog = buildResult.catalog;
-    const treeResult = importProgressionTrees(pack.progressionTrees ?? []);
+    const treeResult = importProgressionTrees(Array.isArray(pack.progressionTrees) ? pack.progressionTrees : []);
     progressionTrees = treeResult.trees;
+    landmarks = landmarksFromPack(pack);
+    const lootResult = lootTablesFromPack(pack.lootTables);
+    lootTables = lootResult.lootTables;
 
     // Collect all domain fidelity entries
     allFidelity.push(
       ...zoneResult.fidelity, ...districtResult.fidelity, ...entityFidelity, ...itemResult.fidelity,
       ...dialogueResult.fidelity, ...playerResult.fidelity, ...buildResult.fidelity, ...treeResult.fidelity,
+      ...lootResult.fidelity,
     );
   } catch (err) {
     return converterFailed(err);
@@ -575,10 +631,10 @@ export function importFromContentPack(
     zones,
     connections,
     districts,
-    landmarks: landmarksFromPack(pack),
+    landmarks,
 
-    factionPresences: pack.factionPresences ?? [],
-    pressureHotspots: pack.pressureHotspots ?? [],
+    factionPresences: Array.isArray(pack.factionPresences) ? pack.factionPresences : [],
+    pressureHotspots: Array.isArray(pack.pressureHotspots) ? pack.pressureHotspots : [],
     dialogues,
 
     playerTemplate,
@@ -587,7 +643,7 @@ export function importFromContentPack(
 
     entityPlacements,
     itemPlacements,
-    encounterAnchors: pack.encounterAnchors ?? [],
+    encounterAnchors: Array.isArray(pack.encounterAnchors) ? pack.encounterAnchors : [],
     spawnPoints,
     // F-f216da1a (swarm wave-4): these used to be hardcoded to `[]` even
     // though the export side now actually carries this content on
@@ -599,8 +655,8 @@ export function importFromContentPack(
     // `pack.encounterAnchors ?? []` / `pack.progressionTrees ?? []` above —
     // `ContentPack` is a type annotation on the input, not a runtime
     // guarantee, so this boundary treats it as untrusted parsed JSON.
-    craftingStations: pack.craftingStations ?? [],
-    marketNodes: pack.marketNodes ?? [],
+    craftingStations: Array.isArray(pack.craftingStations) ? pack.craftingStations : [],
+    marketNodes: Array.isArray(pack.marketNodes) ? pack.marketNodes : [],
     // F-5442422b (swarm wave-2 health-amend-a): last two ContentPack raw
     // pass-through catalogs export already wrote and import dropped.
     // Sweep of pack → project catalogs at this constructor:
@@ -610,15 +666,15 @@ export function importFromContentPack(
     // Same untrusted-JSON `?? []` as the wave-4 station/node reads above.
     // Zones' hazardRefs (F-9f90a607) are not sufficient coverage — schema
     // rule 77 rejects a ref whose definition is missing from the project.
-    hazardDefinitions: pack.hazardDefinitions ?? [],
-    lootTables: lootTablesFromPack(pack.lootTables),
-    strata: pack.strata ?? [],
-    stratumLinks: pack.stratumLinks ?? [],
-    transitions: pack.transitions ?? [],
+    hazardDefinitions: Array.isArray(pack.hazardDefinitions) ? pack.hazardDefinitions : [],
+    lootTables,
+    strata: Array.isArray(pack.strata) ? pack.strata : [],
+    stratumLinks: Array.isArray(pack.stratumLinks) ? pack.stratumLinks : [],
+    transitions: Array.isArray(pack.transitions) ? pack.transitions : [],
     // F-5f16cf2e: town structures raw pass-through restore.
-    buildings: pack.buildings ?? [],
-    hubs: pack.hubs ?? [],
-    strongholds: pack.strongholds ?? [],
+    buildings: Array.isArray(pack.buildings) ? pack.buildings : [],
+    hubs: Array.isArray(pack.hubs) ? pack.hubs : [],
+    strongholds: Array.isArray(pack.strongholds) ? pack.strongholds : [],
 
     tilesets: [],
     tileLayers: [],
@@ -710,34 +766,80 @@ export function importFromContentPack(
 }
 
 function landmarksFromPack(pack: ContentPack): Landmark[] {
-  return (pack.landmarks ?? []).map((l) => ({
+  const raw = Array.isArray(pack.landmarks) ? pack.landmarks : [];
+  return raw.map((l) => ({
     id: l.id,
     name: l.name,
     zoneId: l.zoneId,
     gridX: l.gridX,
     gridY: l.gridY,
-    tags: [...(l.tags ?? [])],
+    tags: Array.isArray(l.tags) ? [...l.tags] : [],
     interactionType: l.interactionType,
     ...(l.description !== undefined ? { description: l.description } : {}),
   }));
 }
 
-function lootTablesFromPack(tables: ContentPack['lootTables'] | undefined): LootTable[] {
-  return (tables ?? []).map((table) => ({
-    id: table.id,
-    ...(table.rolls !== undefined ? { rolls: table.rolls } : {}),
-    entries: table.entries.map((entry) => {
-      const decompiled = entry.condition
-        ? formatConditionSpec(entry.condition)
-        : null;
-      return {
-        itemId: entry.itemId,
-        weight: entry.weight,
-        ...(entry.quantity ? { quantity: { min: entry.quantity.min, max: entry.quantity.max } } : {}),
-        ...(typeof decompiled === 'string' && decompiled.length > 0 ? { condition: decompiled } : {}),
-        ...(entry.rarity ? { rarity: entry.rarity } : {}),
-      };
-    }),
-    ...(table.tags ? { tags: [...table.tags] } : {}),
-  }));
+function lootTablesFromPack(
+  tables: ContentPack['lootTables'] | undefined,
+): { lootTables: LootTable[]; fidelity: FidelityEntry[] } {
+  const fidelity: FidelityEntry[] = [];
+  if (!Array.isArray(tables)) {
+    return { lootTables: [], fidelity };
+  }
+  const lootTables: LootTable[] = tables.map((table) => {
+    const entries = Array.isArray(table.entries) ? table.entries : [];
+    return {
+      id: table.id,
+      ...(table.rolls !== undefined ? { rolls: table.rolls } : {}),
+      entries: entries.map((entry, idx) => {
+        let condition: string | undefined;
+        const rawCond = entry.condition as unknown;
+        if (rawCond !== undefined && rawCond !== null && rawCond !== '') {
+          if (typeof rawCond === 'string') {
+            const trimmed = rawCond.trim();
+            if (trimmed.length > 0 && validateSpawnCondition(trimmed) === null) {
+              condition = trimmed;
+            } else {
+              fidelity.push({
+                level: 'approximated',
+                domain: 'world',
+                severity: 'warning',
+                entityId: table.id,
+                fieldPath: `lootTables.${table.id}.entries[${idx}].condition`,
+                message: `Loot table '${table.id}' entry ${idx} (item '${entry.itemId}') has invalid raw SpawnCondition '${rawCond}' — dropped on import.`,
+                reason: 'loot-entry-condition-not-expressible-in-grammar',
+              });
+            }
+          } else {
+            const decompiled = formatConditionSpec(rawCond as { type?: unknown; params?: unknown });
+            if (typeof decompiled === 'string' && decompiled.length > 0) {
+              condition = decompiled;
+            } else {
+              const typeLabel = typeof rawCond === 'object' && rawCond !== null && 'type' in rawCond
+                ? String((rawCond as { type?: unknown }).type)
+                : String(rawCond);
+              fidelity.push({
+                level: 'approximated',
+                domain: 'world',
+                severity: 'warning',
+                entityId: table.id,
+                fieldPath: `lootTables.${table.id}.entries[${idx}].condition`,
+                message: `Loot table '${table.id}' entry ${idx} (item '${entry.itemId}') condition (type '${typeLabel}') could not be decompiled back into SpawnCondition grammar — dropped on import.`,
+                reason: 'loot-entry-condition-not-expressible-in-grammar',
+              });
+            }
+          }
+        }
+        return {
+          itemId: entry.itemId,
+          weight: entry.weight,
+          ...(entry.quantity ? { quantity: { min: entry.quantity.min, max: entry.quantity.max } } : {}),
+          ...(condition !== undefined ? { condition } : {}),
+          ...(entry.rarity ? { rarity: entry.rarity } : {}),
+        };
+      }),
+      ...(Array.isArray(table.tags) ? { tags: [...table.tags] } : {}),
+    };
+  });
+  return { lootTables, fidelity };
 }

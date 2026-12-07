@@ -553,5 +553,57 @@ describe('CLI: world-forge-export', () => {
     expect(naivePositionalSlice).toEqual([encounterErr, schemaErr1]);
     expect(naivePositionalSlice).not.toEqual(split.schemaOrConverterErrors);
   });
+
+  it('F-9200cfbe: --import and --from-pack honor --strict (exit 1 on lossy pack, exit 0 on lossless WorldProject)', async () => {
+    const packDir = join(tmpDir, 'export-for-strict-import');
+    const { code: exportCode } = await runCli([aiRpgValidJsonPath, '--out', packDir]);
+    expect(exportCode).toBe(0);
+
+    const importStrictPack = await runCli(['--from-pack', packDir, '--validate-only', '--strict']);
+    expect(importStrictPack.code).toBe(1);
+    expect(importStrictPack.stderr).toContain('--strict:');
+
+    const importStrictFile = await runCli(['--import', join(packDir, 'content-pack.json'), '--dry-run', '--strict']);
+    expect(importStrictFile.code).toBe(1);
+    expect(importStrictFile.stderr).toContain('--strict:');
+
+    const losslessRes = await runCli(['--import', aiRpgValidJsonPath, '--validate-only', '--strict']);
+    expect(losslessRes.code).toBe(0);
+  });
+
+  it('F-95f622fc: --import without --out flushes large WorldProject JSON to stdout without truncation', async () => {
+    const largeProject = {
+      ...minimalProject,
+      zones: minimalProject.zones.map((z: (typeof minimalProject.zones)[number], i: number) =>
+        i === 0 ? { ...z, description: 'A'.repeat(200_000) } : z,
+      ),
+    };
+    const largePath = join(tmpDir, 'large-world.json');
+    await writeFile(largePath, JSON.stringify(largeProject));
+    const { code, stdout } = await runCli(['--import', largePath]);
+    expect(code).toBe(0);
+    expect(stdout.length).toBeGreaterThan(200_000);
+    const parsed = JSON.parse(stdout);
+    expect(parsed.zones[0].description).toHaveLength(200_000);
+  });
+
+  it('F-d470f4c5: --from-pack names the failing JSON file and rejects null content-pack cleanly', async () => {
+    const badPackDir = join(tmpDir, 'bad-pack-dir');
+    const { code: exportCode } = await runCli([aiRpgValidJsonPath, '--out', badPackDir]);
+    expect(exportCode).toBe(0);
+
+    await writeFile(join(badPackDir, 'manifest.json'), '{not-valid-json');
+    const badManifest = await runCli(['--from-pack', badPackDir, '--validate-only']);
+    expect(badManifest.code).toBe(1);
+    expect(badManifest.stderr).toContain('manifest.json');
+
+    // Restore valid manifest, put null in content-pack.json
+    await writeFile(join(badPackDir, 'manifest.json'), JSON.stringify({ id: 'x', modules: [] }));
+    await writeFile(join(badPackDir, 'content-pack.json'), 'null');
+    const nullPack = await runCli(['--from-pack', badPackDir, '--validate-only']);
+    expect(nullPack.code).toBe(1);
+    expect(nullPack.stderr).toContain('Import failed:');
+    expect(nullPack.stderr).not.toContain('TypeError');
+  });
 });
 

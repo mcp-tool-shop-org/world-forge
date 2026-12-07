@@ -19,11 +19,13 @@ import type { FidelityEntry } from './fidelity.js';
  * channel at all, so the fallback to 'trinket' was unreported. See
  * narrowSlot below for the reporting fix.
  */
-const VALID_ITEM_SLOTS = new Set<ItemDefinition['slot']>([
+/** @internal Exported for drift-guard tests only (F-75ebfa0a). */
+export const VALID_ITEM_SLOTS = new Set<ItemDefinition['slot']>([
   'weapon', 'armor', 'accessory', 'tool', 'trinket',
 ]);
 
-const VALID_ITEM_RARITIES = new Set<ItemDefinition['rarity']>([
+/** @internal Exported for drift-guard tests only (F-75ebfa0a). */
+export const VALID_ITEM_RARITIES = new Set<ItemDefinition['rarity']>([
   'common', 'uncommon', 'rare', 'legendary',
 ]);
 

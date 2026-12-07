@@ -21,9 +21,10 @@
   "files": [
     "dist",
     "!dist/__tests__",
+    "!dist/**/*.test.*",
     "README.md",
-    "LICENSE",
-    "logo.png"
+    "!README.*.md",
+    "LICENSE"
   ],
   "publishConfig": {
     "access": "public"
@@ -50,7 +51,7 @@
     "rpg",
     "typescript"
   ],
-  "//": "ai-rpg-engine/* deps: see src/ENGINE_CONTRACT.md for the 3.x API surface this exporter depends on and what a future 4.x bump has to re-verify.",
+  "//": "ai-rpg-engine/* deps: see src/ENGINE_CONTRACT.md for the 4.x API surface this exporter depends on and what a future 5.x bump has to re-verify.",
   "dependencies": {
     "@ai-rpg-engine/character-creation": "^4.0.0",
     "@ai-rpg-engine/content-schema": "^4.0.0",

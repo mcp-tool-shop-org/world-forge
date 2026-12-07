@@ -63,6 +63,8 @@ describe('detectImportFormat', () => {
   it('rejects export-result with wrong field types', () => {
     expect(detectImportFormat({ contentPack: 'string', manifest: {} })).toBeNull();
     expect(detectImportFormat({ contentPack: {}, manifest: null })).toBeNull();
+    expect(detectImportFormat({ contentPack: [], manifest: [] })).toBeNull();
+    expect(detectImportFormat({ contentPack: {}, manifest: [] })).toBeNull();
   });
 
   it('rejects content-pack with wrong field types', () => {
@@ -748,5 +750,120 @@ describe('backward compat: old ContentPack shapes', () => {
     expect(result.success).toBe(true);
     expect(result.project.dialogues).toEqual([]);
     expect(result.project.progressionTrees).toEqual([]);
+  });
+});
+
+describe('Wave 2 fixes: stratumId, fidelity recovery reconciliation, loot conditions, malformed pack safety', () => {
+  it('F-25193742: importZones and export→import round-trip preserve zone stratumId', () => {
+    const projectWithStrata: WorldProject = {
+      ...minimalProject,
+      strata: [{ id: 'stratum-upper', name: 'Upper', order: 0, tags: [] }],
+      zones: minimalProject.zones.map((z, i) =>
+        i === 0 ? { ...z, stratumId: 'stratum-upper' } : z,
+      ),
+    };
+    const exported = exportToEngine(projectWithStrata);
+    if (!exported.success) throw new Error('export failed');
+    expect(exported.contentPack.zones[0].stratumId).toBe('stratum-upper');
+
+    const imported = requireImport(importFromContentPack(exported.contentPack));
+    expect(imported.project.zones[0].stratumId).toBe('stratum-upper');
+    expect(imported.project.zones[1].stratumId).toBeUndefined();
+  });
+
+  it('F-313dba60: importFromExportResult removes stale dropped/inferred entries and rebuilds summary', () => {
+    const projectWithModeAssetsPacks: WorldProject = {
+      ...minimalProject,
+      mode: 'ocean',
+      assets: [
+        { id: 'bg-1', kind: 'background' as const, label: 'BG', path: 'bg.png', tags: [], packId: 'pack-1' },
+      ],
+      assetPacks: [{
+        id: 'pack-1', label: 'Pack 1', version: '1.0.0', tags: [],
+      }],
+      zones: minimalProject.zones.map((z, i) =>
+        i === 0 ? { ...z, backgroundId: 'bg-1' } : z,
+      ),
+    };
+    const exported = exportToEngine(projectWithModeAssetsPacks);
+    if (!exported.success) throw new Error('export failed');
+
+    const imported = requireImport(importFromExportResult(exported));
+    const reasons = imported.fidelityReport.entries.map((e) => e.reason);
+    expect(reasons).not.toContain('mode-inferred');
+    expect(reasons).not.toContain('assets-dropped');
+    expect(reasons).not.toContain('asset-packs-dropped');
+    expect(reasons).toContain('assets-recovered');
+    expect(reasons).toContain('asset-packs-recovered');
+
+    expect(imported.fidelityReport.summary.byDomain.assets?.dropped ?? 0).toBe(0);
+    expect(imported.fidelityReport.summary.byDomain.assets?.lossless).toBe(1);
+    expect(imported.fidelityReport.summary.byDomain.packs?.dropped ?? 0).toBe(0);
+    expect(imported.fidelityReport.summary.byDomain.packs?.lossless).toBe(1);
+
+    const actualDropped = imported.fidelityReport.entries.filter((e) => e.level === 'dropped').length;
+    const actualApprox = imported.fidelityReport.entries.filter((e) => e.level === 'approximated').length;
+    expect(imported.fidelityReport.summary.dropped).toBe(actualDropped);
+    expect(imported.fidelityReport.summary.approximated).toBe(actualApprox);
+    expect(imported.lossless).toBe(actualApprox === 0 && actualDropped === 0);
+  });
+
+  it('F-41e4faaf: lootTablesFromPack preserves valid legacy raw string conditions and emits fidelity entry for unparseable ones', () => {
+    const exported = exportToEngine(minimalProject);
+    if (!exported.success) throw new Error('export failed');
+    const pack = {
+      ...exported.contentPack,
+      lootTables: [
+        {
+          id: 'loot-legacy',
+          entries: [
+            { itemId: 'item-a', weight: 1, condition: 'item:rusty-key' as unknown as { type: string; params: Record<string, string> } },
+            { itemId: 'item-b', weight: 1, condition: { type: 'engine-only-custom', params: { x: 1 } } },
+            { itemId: 'item-c', weight: 1, condition: 'not:a:valid:grammar' as unknown as { type: string; params: Record<string, string> } },
+          ],
+        },
+      ],
+    };
+    const imported = requireImport(importFromContentPack(pack as typeof exported.contentPack));
+    const entries = imported.project.lootTables![0].entries;
+    expect(entries[0].condition).toBe('item:rusty-key');
+    expect(entries[1].condition).toBeUndefined();
+    expect(entries[2].condition).toBeUndefined();
+
+    const condFidelity = imported.fidelityReport.entries.filter(
+      (e) => e.reason === 'loot-entry-condition-not-expressible-in-grammar',
+    );
+    expect(condFidelity).toHaveLength(2);
+    expect(condFidelity.every((e) => e.level === 'approximated' && e.domain === 'world')).toBe(true);
+  });
+
+  it('F-9651beae: importFromContentPack returns ImportError instead of throwing on null, array, or malformed lootTables', () => {
+    const nullRes = importFromContentPack(null as unknown as Parameters<typeof importFromContentPack>[0]);
+    expect(nullRes.success).toBe(false);
+
+    const arrRes = importFromContentPack([] as unknown as Parameters<typeof importFromContentPack>[0]);
+    expect(arrRes.success).toBe(false);
+
+    const exported = exportToEngine(minimalProject);
+    if (!exported.success) throw new Error('export failed');
+
+    // Loot table missing entries array should not throw TypeError
+    const noEntriesPack = {
+      ...exported.contentPack,
+      lootTables: [{ id: 'loot-broken' }],
+    };
+    const noEntriesRes = importFromContentPack(noEntriesPack as unknown as typeof exported.contentPack);
+    expect(noEntriesRes.success).toBe(true);
+    if (noEntriesRes.success) {
+      expect(noEntriesRes.project.lootTables![0].entries).toEqual([]);
+    }
+
+    // Null element in lootTables gets caught cleanly as ImportError
+    const nullTablePack = {
+      ...exported.contentPack,
+      lootTables: [null],
+    };
+    const nullTableRes = importFromContentPack(nullTablePack as unknown as typeof exported.contentPack);
+    expect(nullTableRes.success).toBe(false);
   });
 });
