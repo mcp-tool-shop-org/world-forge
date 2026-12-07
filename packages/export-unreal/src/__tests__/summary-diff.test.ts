@@ -399,3 +399,40 @@ describe('diffPacks', () => {
     expect(formatDiff(crossDiff)).toContain('FormatWarning:');
   });
 });
+
+describe('in-memory diffPacks(prevPack, nextPack)', () => {
+  it('diffs two UnrealContentPack objects without touching disk', async () => {
+    const prev = await buildPack();
+    const next: UnrealContentPack = structuredClone(prev);
+    next.Zones[0].DisplayName = 'Updated Hall';
+    next.Zones.push({ ...structuredClone(next.Zones[0]), Id: 'zone-extra', DisplayName: 'Extra' });
+    next.Parallax = {
+      Actors: [{ ZoneId: 'zone-entrance', LayerId: 'bg-sky' } as UnrealContentPack['Parallax']['Actors'][number]],
+    };
+    next.Transitions = [{ Id: 'tr-1' } as UnrealContentPack['Transitions'][number]];
+
+    const res = await diffPacks(prev, next, { prevLabel: 'v1', nextLabel: 'v2' });
+    if ('error' in res) throw new Error(res.error);
+    expect(res.prevDir).toBe('v1');
+    expect(res.newDir).toBe('v2');
+    expect(res.zones.changed).toEqual(['zone-entrance']);
+    expect(res.zones.added).toEqual(['zone-extra']);
+    expect(res.parallax.added).toEqual(['zone-entrance+bg-sky']);
+    expect(res.transitions.added).toEqual(['tr-1']);
+    expect(res.formatVersion.changed).toBe(false);
+  });
+
+  it('returns structured DiffError on missing Meta or mixed argument types', async () => {
+    const valid = await buildPack();
+    const badPrev = await diffPacks({} as UnrealContentPack, valid);
+    expect('error' in badPrev).toBe(true);
+    const badNext = await diffPacks(valid, {} as UnrealContentPack);
+    expect('error' in badNext).toBe(true);
+    const badPrevType = await diffPacks(null as unknown as UnrealContentPack, valid);
+    expect('error' in badPrevType).toBe(true);
+    const badNextType = await diffPacks(valid, [] as unknown as UnrealContentPack);
+    expect('error' in badNextType).toBe(true);
+    const mixed = await (diffPacks as (a: unknown, b: unknown) => Promise<unknown>)('/tmp/a', valid);
+    expect(typeof (mixed as { error?: unknown }).error).toBe('string');
+  });
+});

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.mcp-tool-shop-org/world-forge",
+  "title": "World Forge",
+  "description": "In-memory MCP server to scaffold, validate, inspect, export, migrate, and diff World Forge worlds.",
+  "version": "5.2.0",
+  "repository": {
+    "url": "https://github.com/mcp-tool-shop-org/world-forge",
+    "source": "github",
+    "subfolder": "packages/mcp"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@world-forge/mcp",
+      "version": "5.2.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

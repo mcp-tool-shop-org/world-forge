@@ -23,7 +23,7 @@
 <p align="center">2D / 2.5D world authoring studio with peer export lanes for <a href="https://github.com/mcp-tool-shop-org/ai-rpg-engine">AI RPG Engine</a>, <a href="https://www.unrealengine.com/">Unreal Engine 5</a>, and <a href="https://godotengine.org/">Godot 4</a>.<br>One editor, many modes — paint zones, place entities, define districts, export a complete content pack for your engine of choice.</p>
 
 <!-- version:start -->
-<p align="center"><strong>v5.1.0</strong> — 4002 tests, 6 shipping packages, 7 authoring modes, tiles + interiors + town authoring + world modeling (vertical strata, typed hazards, party-gated zones), three export targets (AI RPG Engine, Unreal Engine 5, Godot 4), a measured Forge→Engine content contract, and an authored drawing contract for 2.5D clients</p>
+<p align="center"><strong>v5.2.0</strong> — 4020 tests, 7 shipping packages, 7 authoring modes, a pure in-memory MCP stdio server (<code>@world-forge/mcp</code>), tiles + interiors + town authoring + world modeling (vertical strata, typed hazards, party-gated zones), three export targets (AI RPG Engine, Unreal Engine 5, Godot 4), a measured Forge→Engine content contract, and an authored drawing contract for 2.5D clients</p>
 <!-- version:end -->
 
 ## Architecture
@@ -34,6 +34,7 @@ packages/
   export-ai-rpg/   @world-forge/export-ai-rpg  — AI RPG Engine export pipeline + CLI
   export-unreal/   @world-forge/export-unreal  — Unreal Engine 5 export pipeline + CLI (2.5D aware)
   export-godot/    @world-forge/export-godot   — Godot 4 export pipeline + .tscn scene generation
+  mcp/             @world-forge/mcp            — pure in-memory MCP stdio server (7 read-only tools)
   renderer-2d/     @world-forge/renderer-2d    — PixiJS 2D canvas renderer
   editor/          @world-forge/editor         — React web authoring app
 ```
@@ -90,6 +91,18 @@ npx world-forge-export-godot project.json --out ./GodotPack --watch
 npx world-forge-export-godot project.json --validate-only
 ```
 
+### MCP Server (`@world-forge/mcp`)
+
+Run World Forge as a pure in-memory [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) stdio server (zero disk writes, zero shell execution, zero network access):
+
+```bash
+npx @world-forge/mcp
+npx @world-forge/mcp --version
+npx @world-forge/mcp --help
+```
+
+Or run from a workspace clone with `npm run mcp`.
+
 ## Packages
 
 ### @world-forge/schema
@@ -140,6 +153,18 @@ Converts a `WorldProject` into ai-rpg-engine's `ContentPack` format.
 - **Fidelity reporting** — structured tracking of what was lossless, approximated, or dropped during conversion; `--out` writes `fidelity.json` beside the pack
 - **Format detection** — auto-detects WorldProject, ExportResult, ContentPack, and ProjectBundle formats
 - **CLI** — `world-forge-export` with `--out`, `--watch`, `--import`, `--from-pack`, `--validate-only`, `--dry-run`, `--strict`, and `--verbose`
+
+### @world-forge/mcp
+
+Pure in-memory MCP stdio server (`world-forge-mcp` / `npx @world-forge/mcp`) exposing 7 read-only, idempotent, closed-world tools (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`):
+
+- **`create_starter_world`** — scaffolds a schema-valid, three-exporter-ready `WorldProject` JSON for any authoring mode (`dungeon`, `overworld`/`world`, `space`, `wilderness`, `ocean`, `district`, `interior`)
+- **`validate_world`** — validates a `WorldProject` JSON via `@world-forge/schema` (`validateProject`) with structured errors, advisory/presentation warnings, and health summary
+- **`inspect_world`** — summarizes `schemaVersion`, authoring `mode`, counts and IDs across zones/districts/connections/entities/encounters/dialogues/regions, and per-target export readiness
+- **`list_export_targets`** — reports supported targets (`ai-rpg`, `godot`, `unreal`), package/format versions, capabilities, and artifact shapes
+- **`export_world`** — compiles a `WorldProject` JSON purely in-memory to `ai-rpg`, `godot`, or `unreal`, returning generated file maps, pack JSON, warnings, and fidelity diagnostics
+- **`migrate_unreal_pack`** — migrates an `UnrealContentPack` JSON forward in-memory to `1.4.0` via `migrateUnrealPack`
+- **`diff_unreal_packs`** — diffs two `UnrealContentPack` JSON objects in-memory via `diffPacks`
 
 ### @world-forge/renderer-2d
 

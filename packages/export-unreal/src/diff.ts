@@ -207,8 +207,133 @@ async function collectSpawns(dir: string): Promise<Record<string, string>> {
   return out;
 }
 
-/** Compute a structural diff between two pack directories. */
-export async function diffPacks(prevDir: string, newDir: string): Promise<PackDiff | DiffError> {
+function collectIdArray(items: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!Array.isArray(items)) return out;
+  for (const item of items) {
+    if (item !== null && typeof item === 'object' && typeof (item as { Id?: unknown }).Id === 'string') {
+      out[(item as { Id: string }).Id] = canonicalStringify(item);
+    }
+  }
+  return out;
+}
+
+function collectActorsFromPack(pack: UnrealContentPack): Record<string, string> {
+  const out: Record<string, string> = {};
+  const list = pack.Actors && typeof pack.Actors === 'object' ? pack.Actors.All : undefined;
+  if (!Array.isArray(list)) return out;
+  for (const actor of list) {
+    if (actor !== null && typeof actor === 'object' && typeof (actor as { ActorId?: unknown }).ActorId === 'string') {
+      out[(actor as { ActorId: string }).ActorId] = canonicalStringify(actor);
+    }
+  }
+  return out;
+}
+
+function collectParallaxFromPack(pack: UnrealContentPack): Record<string, string> {
+  const out: Record<string, string> = {};
+  const list = pack.Parallax && typeof pack.Parallax === 'object' ? pack.Parallax.Actors : undefined;
+  if (!Array.isArray(list)) return out;
+  for (const actor of list) {
+    if (
+      actor !== null &&
+      typeof actor === 'object' &&
+      typeof (actor as { ZoneId?: unknown }).ZoneId === 'string' &&
+      typeof (actor as { LayerId?: unknown }).LayerId === 'string'
+    ) {
+      const rec = actor as { ZoneId: string; LayerId: string };
+      out[`${rec.ZoneId}+${rec.LayerId}`] = canonicalStringify(actor);
+    }
+  }
+  return out;
+}
+
+/**
+ * Pure in-memory structural diff between two UnrealContentPack JSON objects.
+ * Performs zero filesystem I/O.
+ */
+export function diffPackObjects(
+  prevPack: UnrealContentPack,
+  nextPack: UnrealContentPack,
+  labels?: { prevLabel?: string; nextLabel?: string },
+): PackDiff | DiffError {
+  if (!prevPack || typeof prevPack !== 'object' || Array.isArray(prevPack)) {
+    return {
+      error: 'Previous Unreal pack must be a JSON object.',
+      hint: 'Pass an UnrealContentPack object containing Meta, Zones, Districts, and Actors.',
+    };
+  }
+  if (!nextPack || typeof nextPack !== 'object' || Array.isArray(nextPack)) {
+    return {
+      error: 'Next Unreal pack must be a JSON object.',
+      hint: 'Pass an UnrealContentPack object containing Meta, Zones, Districts, and Actors.',
+    };
+  }
+  const prevMeta = prevPack.Meta;
+  const nextMeta = nextPack.Meta;
+  if (!prevMeta || typeof prevMeta !== 'object' || Array.isArray(prevMeta)) {
+    return {
+      error: 'Previous Unreal pack is missing a valid Meta object.',
+      hint: 'Re-export the previous pack or verify Meta.FormatVersion is present.',
+    };
+  }
+  if (!nextMeta || typeof nextMeta !== 'object' || Array.isArray(nextMeta)) {
+    return {
+      error: 'Next Unreal pack is missing a valid Meta object.',
+      hint: 'Re-export the next pack or verify Meta.FormatVersion is present.',
+    };
+  }
+
+  const prevFmt = prevMeta.FormatVersion;
+  const nextFmt = nextMeta.FormatVersion;
+  const prevSigned = !!prevMeta.Signature;
+  const nextSigned = !!nextMeta.Signature;
+  const formatCompatibility = evaluateFormatCompatibility(prevMeta, nextMeta);
+
+  const prevDir =
+    labels?.prevLabel ??
+    (typeof prevMeta.Id === 'string' && prevMeta.Id.length > 0 ? `pack:${prevMeta.Id}` : '<in-memory:prev>');
+  const newDir =
+    labels?.nextLabel ??
+    (typeof nextMeta.Id === 'string' && nextMeta.Id.length > 0 ? `pack:${nextMeta.Id}` : '<in-memory:next>');
+
+  return {
+    prevDir,
+    newDir,
+    zones: categoryDiff(collectIdArray(prevPack.Zones), collectIdArray(nextPack.Zones)),
+    districts: categoryDiff(collectIdArray(prevPack.Districts), collectIdArray(nextPack.Districts)),
+    actors: categoryDiff(collectActorsFromPack(prevPack), collectActorsFromPack(nextPack)),
+    parallax: categoryDiff(collectParallaxFromPack(prevPack), collectParallaxFromPack(nextPack)),
+    transitions: categoryDiff(collectIdArray(prevPack.Transitions), collectIdArray(nextPack.Transitions)),
+    spawns: categoryDiff(collectIdArray(prevPack.Spawns), collectIdArray(nextPack.Spawns)),
+    formatVersion: { prev: prevFmt, next: nextFmt, changed: prevFmt !== nextFmt },
+    formatCompatibility,
+    signature: { prev: prevSigned, next: nextSigned, changed: prevSigned !== nextSigned },
+  };
+}
+
+/** Compute a structural diff between two pack directories or two in-memory UnrealContentPack objects. */
+export async function diffPacks(prevDir: string, newDir: string): Promise<PackDiff | DiffError>;
+export async function diffPacks(
+  prevPack: UnrealContentPack,
+  nextPack: UnrealContentPack,
+  labels?: { prevLabel?: string; nextLabel?: string },
+): Promise<PackDiff | DiffError>;
+export async function diffPacks(
+  prev: string | UnrealContentPack,
+  next: string | UnrealContentPack,
+  labels?: { prevLabel?: string; nextLabel?: string },
+): Promise<PackDiff | DiffError> {
+  if (typeof prev !== 'string' || typeof next !== 'string') {
+    if (typeof prev === 'string' || typeof next === 'string') {
+      return {
+        error: 'diffPacks requires both arguments to be directory paths or both to be UnrealContentPack objects.',
+      };
+    }
+    return diffPackObjects(prev, next, labels);
+  }
+  const prevDir = prev;
+  const newDir = next;
   let prevMeta: UnrealPackMeta;
   let nextMeta: UnrealPackMeta;
   try {

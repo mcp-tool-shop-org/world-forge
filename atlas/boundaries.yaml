@@ -40,6 +40,10 @@ boundaries:
     globs:
       - packages/export-unreal/**
     role: code
+  - name: mcp
+    globs:
+      - packages/mcp/**
+    role: code
   - name: renderer-2d
     globs:
       - packages/renderer-2d/**

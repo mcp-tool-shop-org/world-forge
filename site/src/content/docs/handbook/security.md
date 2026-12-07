@@ -13,6 +13,7 @@ World Forge is a local-only authoring tool with a minimal threat surface.
 - **Browser `localStorage` (same-origin, client-side only)** — retains crash-recovery auto-save snapshots (`wf-autosave`, `wf-autosave-history`, cleared after a confirmed **Save**), custom starter kits/templates/presets (`world-forge-kits`, `world-forge-templates`, `world-forge-presets`), Speed Panel pins/recents/groups/macros/options (`wf.speedPanel.v2`, `wf.speedPanel.options.v1`), recent `Ctrl+K` searches (`wf-recent-searches`), hidden canvas object IDs (`wf-hidden-ids`), and UI preferences (`wf-theme`, `wf-show-elevation`) until removed by the user or browser site-data reset
 - **In-session File System Access handles** — in Chromium browsers supporting `showSaveFilePicker`, the user-chosen save handle is held in tab memory only so `Ctrl+S` can overwrite the selected file during that session (never persisted or transmitted, and released on tab reload or close)
 - **Local dev server** (Vite on `localhost:5173` during development)
+- **MCP stdio server (`@world-forge/mcp`)** — strictly in-memory JSON-RPC over `stdin`/`stdout` with all 7 tools declared read-only (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`); zero filesystem writes, zero shell execution, and zero network access
 
 ## Data NOT Touched
 

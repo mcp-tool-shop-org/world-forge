@@ -27,6 +27,7 @@ export const config: SiteConfig = {
     previews: [
       { label: 'Studio (Browser)', code: `https://mcp-tool-shop-org.github.io${BASE}/app/ # zero-install live Studio` },
       { label: 'Studio (npx)', code: 'npx @world-forge/editor # local zero-install launcher (world-forge-editor)' },
+      { label: 'MCP Server (stdio)', code: 'npx @world-forge/mcp # pure in-memory MCP stdio server (7 read-only tools)' },
       { label: 'Export (Godot 4)', code: 'npx --package=@world-forge/export-godot world-forge-export-godot my-world.json --out ./GodotPack' },
     ],
   },
@@ -102,8 +103,8 @@ export const config: SiteConfig = {
           code: `# Option A — Instant in-browser Studio (Chapel Threshold + Starter Kits):\n# https://mcp-tool-shop-org.github.io/world-forge/app/\n\n# Option B — Local zero-install Studio server (world-forge-editor, Node 22+):\nnpx @world-forge/editor\nnpx @world-forge/editor --port 5173 --no-open\n\n# Press Ctrl+S (Save) for my-world.json or export .wfproject.json`,
         },
         {
-          title: '2. Standalone Export CLIs (Zero Clone)',
-          code: `# Godot 4 playable project (.tscn + project.godot)\nnpx --package=@world-forge/export-godot world-forge-export-godot my-world.json --out ./GodotPack\n\n# AI RPG Engine 4.x ContentPack\nnpx --package=@world-forge/export-ai-rpg world-forge-export my-world.json --out ./pack\n\n# Unreal Engine 5 2.5D JSON pack (FormatVersion 1.4.0)\nnpx --package=@world-forge/export-unreal world-forge-export-unreal my-world.json --out ./UnrealPack --sign\n\n# Add --watch to any of the three CLIs for live debounced rebuilds`,
+          title: '2. Standalone Export CLIs & MCP Server',
+          code: `# Pure in-memory MCP stdio server (7 read-only tools: scaffold, validate, inspect, export, migrate, diff)\nnpx @world-forge/mcp\n\n# Godot 4 playable project (.tscn + project.godot)\nnpx --package=@world-forge/export-godot world-forge-export-godot my-world.json --out ./GodotPack\n\n# AI RPG Engine 4.x ContentPack\nnpx --package=@world-forge/export-ai-rpg world-forge-export my-world.json --out ./pack\n\n# Unreal Engine 5 2.5D JSON pack (FormatVersion 1.4.0)\nnpx --package=@world-forge/export-unreal world-forge-export-unreal my-world.json --out ./UnrealPack --sign`,
         },
         {
           title: '3. Monorepo Contributor Setup',
@@ -159,6 +160,7 @@ export const config: SiteConfig = {
         ['Zero-install Studio: hosted /world-forge/app/ web app + npx @world-forge/editor (world-forge-editor) static server', 'Shipped (v5.1.0)'],
         ['Minimap click-to-select & Shift+Click multi-select, [ / ] keyboard zone cycling', 'Shipped (v5.1.0)'],
         ['Unreal pack FormatVersion 1.4.0 (migrateUnrealPack, prop + tile HISM InstancingHints) & --watch across all 3 exporter CLIs', 'Shipped (v5.1.0)'],
+        ['Pure in-memory MCP stdio server (@world-forge/mcp, 7 read-only annotated tools + MCP Registry server.json) & in-memory Unreal diffPacks', 'Shipped (v5.2.0)'],
         ['UE5 C++ / Blueprint loader plugin (external — bring your own JSON loader in UE5; see Handbook loader contract)', 'Not bundled (external)'],
         ['Quest authoring system, lore/canon validation hooks, and inter-faction relationship graphs', 'Planned'],
       ],
