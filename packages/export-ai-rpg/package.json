@@ -56,7 +56,7 @@
     "@ai-rpg-engine/character-creation": "^4.0.0",
     "@ai-rpg-engine/content-schema": "^4.0.0",
     "@ai-rpg-engine/core": "^4.0.0",
-    "@ai-rpg-engine/equipment": "^4.0.0",
+    "@ai-rpg-engine/equipment": "^4.0.1",
     "@ai-rpg-engine/modules": "^4.0.0",
     "@ai-rpg-engine/pack-registry": "^4.0.0",
     "@world-forge/schema": "*"
