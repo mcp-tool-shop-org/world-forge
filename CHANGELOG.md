@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.2.1] - 2026-12-08
+
+**Patch release shipping OpenSSF Scorecard / Best Practices security hardening, supply-chain pinning, property-based schema fuzzing, M8ven publisher verification, and CI/release alignment.**
+
+### Added
+
+- **M8ven publisher verification (`.well-known/m8ven-publisher.txt`, `README.md`, `atlas/`):** Added `.well-known/m8ven-publisher.txt`, assigned its Atlas boundary, and added the M8ven Verified Grade A badge to `README.md`.
+
+### Changed
+
+- **Lockstep schema, package, and MCP Registry bump (`5.2.0 -> 5.2.1`):** Bumped root `package.json`, all 7 `packages/*/package.json` workspaces, `SCHEMA_VERSION`, `server.json`, `README.md`, generated `docs/c0-alignment/` artifacts, and `atlas/` in lockstep, preserving SHA-pinned GitHub Actions, `fast-check` schema fuzzing, and OIDC trusted-publisher release verification.
+
 ## [5.2.0] - 2026-12-07
 
 **New pure in-memory MCP stdio server (`@world-forge/mcp`) with 7 read-only annotated tools and MCP Registry `server.json`, pure in-memory Unreal pack diffing (`diffPacks` object overload), `fast-check` property-based schema fuzzing for OpenSSF `Fuzzing: 10/10`, and immutable-release-compatible draft-first `.github/workflows/release.yml` on Node 24.**

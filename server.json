@@ -3,7 +3,7 @@
   "name": "io.github.mcp-tool-shop-org/world-forge",
   "title": "World Forge",
   "description": "In-memory MCP server to scaffold, validate, inspect, export, migrate, and diff World Forge worlds.",
-  "version": "5.2.0",
+  "version": "5.2.1",
   "repository": {
     "url": "https://github.com/mcp-tool-shop-org/world-forge",
     "source": "github",
@@ -13,7 +13,7 @@
     {
       "registryType": "npm",
       "identifier": "@world-forge/mcp",
-      "version": "5.2.0",
+      "version": "5.2.1",
       "transport": {
         "type": "stdio"
       }

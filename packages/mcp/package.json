@@ -1,6 +1,6 @@
 {
   "name": "@world-forge/mcp",
-  "version": "5.2.0",
+  "version": "5.2.1",
   "description": "In-memory MCP server for World Forge — scaffold, validate, inspect, export, migrate, and diff 2D/2.5D worlds over stdio.",
   "mcpName": "io.github.mcp-tool-shop-org/world-forge",
   "type": "module",
