@@ -33,6 +33,10 @@ Connect AI agents and MCP clients to World Forge over stdio with zero disk write
 npx @world-forge/mcp
 npx @world-forge/mcp --version
 npx @world-forge/mcp --help
+
+# Multi-server discovery with @mcptoolshop/tool-compass (v2.6+): prints JSON to stdout (zero disk writes)
+npx @world-forge/mcp compass > compass_config.json
+npx @world-forge/mcp compass --client antigravity --config-path ./compass_config.json
 ```
 
 Inside the Studio, open the Template Manager anytime to choose a genre template, a sample project, one of 7 **Starter Kits** (one per authoring mode: dungeon, district, world, ocean, space, interior, or wilderness — each with 4 zones, entities, dialogues, encounters, and a player template), or start blank. Custom kits export as `.wfkit.json`, full projects export as `.wfproject.json`, and the **Deps** tab scans all cross-entity references with inline repair buttons.

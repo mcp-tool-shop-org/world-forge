@@ -93,6 +93,8 @@ Pure in-memory [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) 
 - `migrate_unreal_pack` — migrates an `UnrealContentPack` JSON forward to `1.4.0` via `migrateUnrealPack()`
 - `diff_unreal_packs` — computes a structural in-memory diff between two `UnrealContentPack` JSON objects via `diffPacks()`
 
+For multi-server agent workspaces, `world-forge-mcp compass` (and the exported `buildWorldForgeCompassConfig` / `buildWorldForgeCompassClientConfig` helpers) emits [`@mcptoolshop/tool-compass`](https://github.com/mcp-tool-shop-org/tool-compass) (`v2.6.0+`) progressive semantic gateway manifests (`creative-worlds`, `solo`, `full-creative`, plus an Intel AI Boost NPU `127.0.0.1:11491` profile) directly to `stdout` without touching disk.
+
 ## @world-forge/renderer-2d
 
 Intentionally maintained as a **lightweight, minimal 2D embeddable PixiJS v8 viewer** for external consumers (no 2.5D parity with the editor, per Director scope ruling). 2.5D parallax/skyline authoring, interactive editing, and minimap selection live in `@world-forge/editor` (which owns its own Canvas2D viewport), while engine compilation lives in the three peer exporters:

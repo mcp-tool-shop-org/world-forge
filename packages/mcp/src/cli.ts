@@ -12,9 +12,10 @@ import {
   MCP_SERVER_VERSION,
   WORLD_FORGE_MCP_TOOLS,
 } from './server.js';
+import { runCompassCliArgs } from './compass.js';
 
 export interface ParsedCliArgs {
-  action: 'serve' | 'version' | 'help' | 'error';
+  action: 'serve' | 'compass' | 'version' | 'help' | 'error';
   message?: string;
   exitCode: number;
 }
@@ -25,9 +26,10 @@ Pure in-memory MCP stdio server for World Forge (zero filesystem writes,
 zero shell execution, zero network access).
 
 Usage:
-  world-forge-mcp            Start the MCP server over stdio (default)
-  world-forge-mcp --version  Print server version and exit 0
-  world-forge-mcp --help     Print this help text and exit 0
+  world-forge-mcp                    Start the MCP server over stdio (default)
+  world-forge-mcp compass [options]  Emit Tool Compass (v2.6+) gateway or client JSON to stdout
+  world-forge-mcp --version          Print server version and exit 0
+  world-forge-mcp --help             Print this help text and exit 0
 
 Registered read-only MCP tools (${WORLD_FORGE_MCP_TOOLS.length}):
   - validate_world       Validate a WorldProject JSON via @world-forge/schema
@@ -37,9 +39,16 @@ Registered read-only MCP tools (${WORLD_FORGE_MCP_TOOLS.length}):
   - migrate_unreal_pack  Migrate an UnrealContentPack JSON forward to 1.4.0
   - diff_unreal_packs    Diff two UnrealContentPack JSON objects in-memory
   - create_starter_world Scaffold a schema-valid starter WorldProject for any mode
+
+Tip: Pairing World Forge with sibling MCP servers (Storyboard OS, Voice Soundboard,
+Sensor Humor, AI Jam Sessions, Ollama Intern)? Run "world-forge-mcp compass --help"
+to generate a @mcptoolshop/tool-compass progressive semantic gateway manifest.
 `;
 
 export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
+  if (argv[0] === 'compass') {
+    return runCompassCliArgs(argv.slice(1));
+  }
   if (argv.includes('--version') || argv.includes('-v')) {
     return {
       action: 'version',
@@ -70,7 +79,7 @@ export async function runCli(
   options?: { transport?: Transport; registerSignals?: boolean },
 ): Promise<{ exitCode: number; close?: () => Promise<void> }> {
   const parsed = parseCliArgs(argv);
-  if (parsed.action === 'version' || parsed.action === 'help') {
+  if (parsed.action === 'version' || parsed.action === 'help' || parsed.action === 'compass') {
     process.stdout.write(parsed.message ?? '');
     return { exitCode: parsed.exitCode };
   }

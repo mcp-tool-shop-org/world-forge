@@ -23,3 +23,29 @@ export type { CreateStarterWorldOptions, StarterModeInput } from './starter-worl
 
 export { CLI_HELP_TEXT, parseCliArgs, runCli } from './cli.js';
 export type { ParsedCliArgs } from './cli.js';
+
+export {
+  buildWorldForgeCompassClientConfig,
+  buildWorldForgeCompassConfig,
+  COMPASS_CLIENTS,
+  COMPASS_EMBEDDERS,
+  COMPASS_HELP_TEXT,
+  COMPASS_MODES,
+  COMPASS_RUNNERS,
+  CompassOptionError,
+  runCompassCliArgs,
+  WORLD_FORGE_COMPASS_BACKEND,
+  WORLD_FORGE_COMPASS_KEYWORDS,
+  WORLD_STUDIO_SERVER_IDS,
+} from './compass.js';
+export type {
+  BuildWorldForgeCompassClientOptions,
+  BuildWorldForgeCompassConfigOptions,
+  CompassClient,
+  CompassEmbedder,
+  CompassGatewayConfig,
+  CompassMode,
+  CompassRunner,
+  CompassStdioBackend,
+  WorldStudioServerId,
+} from './compass.js';
