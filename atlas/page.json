@@ -97,34 +97,26 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 2,
+      "added": 0,
       "assigned": 0,
-      "changed": 21,
+      "changed": 16,
       "moved": 0,
-      "parts": 10,
+      "parts": 9,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "landing",
-        "sentence": "packages/mcp/src/compass.ts is now read by packages/mcp/src/__tests__/compass.test.ts.",
-        "subjects": [
-          "packages/mcp/src/compass.ts",
-          "packages/mcp/src/__tests__/compass.test.ts"
-        ]
-      },
-      {
         "kind": "counts",
-        "sentence": "2 files added and 21 changed content, across 10 parts.",
+        "sentence": "Nothing structural changed since 2026-12-13; 16 files changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "a7d2d226e31e29acc76958a79e28a46804cb0a74",
-      "generatedAt": "2026-12-07T22:33:12.107Z"
+      "commit": "e847c0e384a741972956d526aa8a8175d104724c",
+      "generatedAt": "2026-12-13T20:34:54.011Z"
     },
-    "unchanged": false
+    "unchanged": true
   },
   "changesTogether": [
     {
@@ -209,7 +201,7 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 10 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 3,
-  "commit": "e847c0e384a741972956d526aa8a8175d104724c",
+  "commit": "653b3068001a54b1a53bba5e1946ea05dca16ff3",
   "defaultBranch": "main",
   "derived": "17 parts, mostly TypeScript (587 files), JavaScript (6), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
@@ -1264,7 +1256,7 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-13T20:34:54.011Z",
+  "generatedAt": "2026-12-13T20:46:17.737Z",
   "limits": [
     "12 imports could not be resolved: `dogfood/__tests__/dogfood-runner-exit-codes.test.ts` loads `@ai-rpg-engine/content-schema` when it is installed, which is not declared; `dogfood/export-stage-fixture.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/godot-smoke/smoke_load_world.gd` imports `res://world.tscn`; and 9 more.",
     "20 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 17 more), so what they import is not known.",

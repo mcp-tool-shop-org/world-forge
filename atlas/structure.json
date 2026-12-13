@@ -137,11 +137,11 @@
           "path": "docs/c0-alignment/README.md"
         },
         {
-          "hash": "4665ac1c9faa711068e9ee84598188c7b53bf9975f3fde237911f96d23666fda",
+          "hash": "ee5db167323e258a89e645039ddfa27d25d1e5ccfc06b3eb426e18c7dc0c169f",
           "path": "docs/c0-alignment/export-table.json"
         },
         {
-          "hash": "b8167ce9bbeded202c5e06e6de0a9db84527c5cf52c127001b40a7d5980e18a4",
+          "hash": "e1745bf35d8f3dbd471d8d67a2d589a9247383c4140d9ae17f01b9e973f67754",
           "path": "docs/c0-alignment/export-table.md"
         },
         {
@@ -149,7 +149,7 @@
           "path": "docs/c0-alignment/fixture-manifest.json"
         },
         {
-          "hash": "fdc09e16e963beeee3c3f6eef289c8fad13213997415ece93293b525c581b189",
+          "hash": "879e892cbe73ffab48342e4e13e4d4dc3dbbc3bd5f2a48198c101048ab899779",
           "path": "docs/c0-alignment/fixture-pack.json"
         },
         {
@@ -1624,7 +1624,7 @@
           "path": "packages/editor/logo.png"
         },
         {
-          "hash": "0b8d2453e56bc89fa1c73901ca5847d8b546e27c0a5926ba1d6c57f589338d17",
+          "hash": "768e83f987616671f11c41c849fb8991549055ebf8b35a7f7ec6f5dedce7892f",
           "path": "packages/editor/package.json"
         },
         {
@@ -17230,7 +17230,7 @@
           "path": "packages/export-ai-rpg/logo.png"
         },
         {
-          "hash": "bd4421de42f63e5c9bbdd544178b1074993979ac989bf2363700a5c168fcbc38",
+          "hash": "6a81c63799c6928a8b250f39ca25568f736537e5bbd437569baf0b5ebc61b64a",
           "path": "packages/export-ai-rpg/package.json"
         },
         {
@@ -23664,7 +23664,7 @@
           "path": "packages/export-godot/logo.png"
         },
         {
-          "hash": "2dc7cf75ababe5ebe8d2f1c57778b0c6020c18c07c78dfc643784271dccfb616",
+          "hash": "1fc64b2b7a8338fa45958d387a485402ad7aeaa65ff9dbe65a6b364a39808a87",
           "path": "packages/export-godot/package.json"
         },
         {
@@ -27250,7 +27250,7 @@
           "path": "packages/export-unreal/logo.png"
         },
         {
-          "hash": "cc872d35a114cd7245e508e65914cd6453bebe73868796bffb493230976d29f9",
+          "hash": "cd795c1256d9efabf09676c90ffabe47d9452d43107a1e5c8584183966a7e764",
           "path": "packages/export-unreal/package.json"
         },
         {
@@ -30379,7 +30379,7 @@
           "path": "packages/mcp/README.md"
         },
         {
-          "hash": "52a2ab316c8bc3a385b139910c2d32533cf860acb6230bf6e9e09ed560048e45",
+          "hash": "5e9eab4ffd6cd2058cf10a63e73f8decd08f379ca2875d0823010c216531849e",
           "path": "packages/mcp/package.json"
         },
         {
@@ -31148,7 +31148,7 @@
           "path": "packages/renderer-2d/logo.png"
         },
         {
-          "hash": "b8c16657c665ea483a608c18ac19c5aa4953ddf646ab4b090733b2edcd2ab186",
+          "hash": "8330bc0cbd6ca6e4ba1ea76be89f1c2acff56eb98e060e60d0eb519f459d1ce3",
           "path": "packages/renderer-2d/package.json"
         },
         {
@@ -32369,7 +32369,7 @@
           "path": "AUDIT_PASS_2026-04-30.md"
         },
         {
-          "hash": "2c13a88f80103a42c1851a82dba328a09d4f963786f4b46247881357f7bcfd55",
+          "hash": "3b53a1e206431f4458ccb428ddca0f6483bd08dd27f78fe6b6f201149a09ef2b",
           "path": "CHANGELOG.md"
         },
         {
@@ -32401,7 +32401,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "63c24b0086df3fc026a96f17948e7037435bc49185a8eb7da4209ea23b4eb698",
+          "hash": "ebcbd37d7e6b2f45804e67d8d9de48e61c689f456da67d3690ddf8140f301079",
           "path": "README.md"
         },
         {
@@ -32437,11 +32437,11 @@
           "path": "multitask.md"
         },
         {
-          "hash": "f2fc1ba838a2ce1cd32fbde87586f266a7f50f88cb0c3598a4bc29be060bcd06",
+          "hash": "84c62d80598ef1a137cbbf3134e62954a593e9b783c208a84eb7888aa054f465",
           "path": "package-lock.json"
         },
         {
-          "hash": "4e1bfea3bc63abf9141aa73d6e95aa486ced72f107c5d2154d8d7b5398ab5f35",
+          "hash": "fd78790c29881aa25238f2a76a954311237291354db76dcc0a7024ae0294c47d",
           "path": "package.json"
         },
         {
@@ -32469,7 +32469,7 @@
           "path": "playwright.config.ts"
         },
         {
-          "hash": "a2e61ed0194f478a5550411ec5a82ba5909e46c9b5543c9d8251aebc05aca0a6",
+          "hash": "dd2439f82036493a732c3347afb375d6c819852eb1b6e2356bd7870a56b3df63",
           "path": "server.json"
         },
         {
@@ -32559,7 +32559,7 @@
           "path": "packages/schema/logo.png"
         },
         {
-          "hash": "6f49fded4fc48b6869db37ea3d8ebfc6b97f199d6e57d363aca0123311d82568",
+          "hash": "9da9fff2c9785697ad70e3872d458c983a092932792a1cd98ae792cfac528998",
           "path": "packages/schema/package.json"
         },
         {
@@ -34243,7 +34243,7 @@
             "stampProjectSchemaVersion",
             "validateProject"
           ],
-          "hash": "50e85bde2b8e7462a816e0e7d1be961cbf509e192caac5966ec61a833c8c227c",
+          "hash": "1a918981e2af21fabfa78135d8ec1b13decf2087d296dd9edbe659b3a7eca385",
           "importOrder": [
             "packages/schema/src/project.ts",
             "packages/schema/src/spatial.ts",
@@ -38466,7 +38466,7 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "e847c0e384a741972956d526aa8a8175d104724c",
+    "commit": "653b3068001a54b1a53bba5e1946ea05dca16ff3",
     "tracked": 729
   },
   "landings": [
@@ -40672,56 +40672,56 @@
       "private": true,
       "role": "root",
       "roleFrom": "the root manifest",
-      "version": "5.2.1"
+      "version": "5.3.0"
     },
     {
       "name": "@world-forge/editor",
       "path": "packages/editor/package.json",
       "role": "member",
       "roleFrom": "workspaces in package.json",
-      "version": "5.2.1"
+      "version": "5.3.0"
     },
     {
       "name": "@world-forge/export-ai-rpg",
       "path": "packages/export-ai-rpg/package.json",
       "role": "member",
       "roleFrom": "workspaces in package.json",
-      "version": "5.2.1"
+      "version": "5.3.0"
     },
     {
       "name": "@world-forge/export-godot",
       "path": "packages/export-godot/package.json",
       "role": "member",
       "roleFrom": "workspaces in package.json",
-      "version": "5.2.1"
+      "version": "5.3.0"
     },
     {
       "name": "@world-forge/export-unreal",
       "path": "packages/export-unreal/package.json",
       "role": "member",
       "roleFrom": "workspaces in package.json",
-      "version": "5.2.1"
+      "version": "5.3.0"
     },
     {
       "name": "@world-forge/mcp",
       "path": "packages/mcp/package.json",
       "role": "member",
       "roleFrom": "workspaces in package.json",
-      "version": "5.2.1"
+      "version": "5.3.0"
     },
     {
       "name": "@world-forge/renderer-2d",
       "path": "packages/renderer-2d/package.json",
       "role": "member",
       "roleFrom": "workspaces in package.json",
-      "version": "5.2.1"
+      "version": "5.3.0"
     },
     {
       "name": "@world-forge/schema",
       "path": "packages/schema/package.json",
       "role": "member",
       "roleFrom": "workspaces in package.json",
-      "version": "5.2.1"
+      "version": "5.3.0"
     },
     {
       "name": "site",
@@ -41189,7 +41189,7 @@
       "name": "@world-forge/editor",
       "purl": "pkg:npm/%40world-forge/editor",
       "repository": "https://github.com/mcp-tool-shop-org/world-forge",
-      "version": "5.2.1"
+      "version": "5.3.0"
     },
     {
       "doors": [
@@ -41200,7 +41200,7 @@
       "name": "@world-forge/export-ai-rpg",
       "purl": "pkg:npm/%40world-forge/export-ai-rpg",
       "repository": "https://github.com/mcp-tool-shop-org/world-forge",
-      "version": "5.2.1"
+      "version": "5.3.0"
     },
     {
       "doors": [
@@ -41211,7 +41211,7 @@
       "name": "@world-forge/export-godot",
       "purl": "pkg:npm/%40world-forge/export-godot",
       "repository": "https://github.com/mcp-tool-shop-org/world-forge",
-      "version": "5.2.1"
+      "version": "5.3.0"
     },
     {
       "doors": [
@@ -41222,7 +41222,7 @@
       "name": "@world-forge/export-unreal",
       "purl": "pkg:npm/%40world-forge/export-unreal",
       "repository": "https://github.com/mcp-tool-shop-org/world-forge",
-      "version": "5.2.1"
+      "version": "5.3.0"
     },
     {
       "doors": [
@@ -41233,7 +41233,7 @@
       "name": "@world-forge/mcp",
       "purl": "pkg:npm/%40world-forge/mcp",
       "repository": "https://github.com/mcp-tool-shop-org/world-forge",
-      "version": "5.2.1"
+      "version": "5.3.0"
     },
     {
       "doors": [
@@ -41244,7 +41244,7 @@
       "name": "@world-forge/renderer-2d",
       "purl": "pkg:npm/%40world-forge/renderer-2d",
       "repository": "https://github.com/mcp-tool-shop-org/world-forge",
-      "version": "5.2.1"
+      "version": "5.3.0"
     },
     {
       "doors": [
@@ -41255,7 +41255,7 @@
       "name": "@world-forge/schema",
       "purl": "pkg:npm/%40world-forge/schema",
       "repository": "https://github.com/mcp-tool-shop-org/world-forge",
-      "version": "5.2.1"
+      "version": "5.3.0"
     }
   ],
   "submodules": [],

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.3.0] - 2026-12-13
+
+**Minor release adding zero-disk-write `@mcptoolshop/tool-compass` (`v2.6.0+`) progressive semantic MCP gateway & client snippet generation to `@world-forge/mcp` (`world-forge-mcp compass`) while preserving M8ven Verified Grade A purity across all 7 workspace packages (`4,025` tests).**
+
+### Added
+
+- **Tool Compass `v2.6.0+` progressive MCP gateway & client snippet integration (`@world-forge/mcp`, `#99`):**
+  - Added pure in-memory `packages/mcp/src/compass.ts` (`WORLD_FORGE_COMPASS_BACKEND`, `WORLD_FORGE_COMPASS_KEYWORDS`, `WORLD_STUDIO_SERVER_IDS`, `buildWorldForgeCompassConfig`, `buildWorldForgeCompassClientConfig`, `runCompassCliArgs`), exported from `@world-forge/mcp` and wired to `world-forge-mcp compass`.
+  - Preserves `@world-forge/mcp`'s M8ven Grade A purity contract: zero filesystem writes, zero shell execution, zero network egress (emits JSON directly to `stdout`; statically guarded in `packages/mcp/src/__tests__/compass.test.ts` at `99.21%` V8 line coverage).
+  - Supports `creative-worlds`, `solo`, and `full-creative` studio presets (`world`, `storyboard`, `voice`, `humor`, `jam`, `intern`), explicit `--servers` subsets, Intel AI Boost NPU (`--embedder npu` -> `http://127.0.0.1:11491` `bge-base-en-v1.5`), `--local`, and `--client claude|antigravity|cursor|vscode` across `npx`, `uvx`, `python`, and `docker` runners.
+
+### Changed
+
+- **Lockstep schema, package, and MCP Registry bump (`5.2.1 -> 5.3.0`):** Bumped root `package.json`, all 7 `packages/*/package.json` workspaces, `SCHEMA_VERSION`, `server.json`, `package-lock.json`, `README.md` (`4,025` tests), `docs/c0-alignment/`, and 17-boundary `atlas/` in lockstep.
+
 ## [5.2.1] - 2026-12-08
 
 **Patch release shipping OpenSSF Scorecard / Best Practices security hardening, supply-chain pinning, property-based schema fuzzing, M8ven publisher verification, and CI/release alignment.**
