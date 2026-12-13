@@ -97,31 +97,32 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 1,
+      "added": 2,
       "assigned": 0,
-      "changed": 0,
+      "changed": 21,
       "moved": 0,
-      "parts": 1,
+      "parts": 10,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "part",
-        "sentence": ".well-known is a new part, drawn from `.well-known/**`.",
+        "kind": "landing",
+        "sentence": "packages/mcp/src/compass.ts is now read by packages/mcp/src/__tests__/compass.test.ts.",
         "subjects": [
-          ".well-known"
+          "packages/mcp/src/compass.ts",
+          "packages/mcp/src/__tests__/compass.test.ts"
         ]
       },
       {
         "kind": "counts",
-        "sentence": "1 file added, across 1 part.",
+        "sentence": "2 files added and 21 changed content, across 10 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "86065e3587f5b40a457f846b558c8b44b7692695",
-      "generatedAt": "2026-12-07T21:06:58.286Z"
+      "commit": "a7d2d226e31e29acc76958a79e28a46804cb0a74",
+      "generatedAt": "2026-12-07T22:33:12.107Z"
     },
     "unchanged": false
   },
@@ -208,9 +209,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 10 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 3,
-  "commit": "a7d2d226e31e29acc76958a79e28a46804cb0a74",
+  "commit": "e847c0e384a741972956d526aa8a8175d104724c",
   "defaultBranch": "main",
-  "derived": "17 parts, mostly TypeScript (585 files), JavaScript (6), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
+  "derived": "17 parts, mostly TypeScript (587 files), JavaScript (6), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
     {
       "checks": [
@@ -234,7 +235,7 @@
         "packages/schema/src/"
       ],
       "checksCount": 18,
-      "checksMore": 275,
+      "checksMore": 277,
       "file": ".github/workflows/ci.yml",
       "id": ".github/workflows/ci.yml",
       "landings": [
@@ -279,7 +280,7 @@
         {
           "boundary": "mcp",
           "depth": 0,
-          "files": 5
+          "files": 7
         },
         {
           "boundary": "renderer-2d",
@@ -394,7 +395,7 @@
         "site/src/"
       ],
       "runsCount": 84,
-      "runsMore": 418,
+      "runsMore": 419,
       "sends": [
         "uploads coverage to Codecov"
       ],
@@ -427,7 +428,7 @@
         "packages/schema/src/"
       ],
       "checksCount": 18,
-      "checksMore": 275,
+      "checksMore": 277,
       "file": ".github/workflows/release.yml",
       "id": ".github/workflows/release.yml",
       "landings": [
@@ -472,7 +473,7 @@
         {
           "boundary": "mcp",
           "depth": 0,
-          "files": 5
+          "files": 7
         },
         {
           "boundary": "renderer-2d",
@@ -580,7 +581,7 @@
         "packages/schema/src/__tests__/zone-exits-validation.test.ts"
       ],
       "runsCount": 82,
-      "runsMore": 415,
+      "runsMore": 416,
       "sends": [
         "publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm",
         "creates a GitHub release"
@@ -606,7 +607,7 @@
             "packages/renderer-2d/src/",
             "packages/schema/src/"
           ],
-          "checksMore": 87,
+          "checksMore": 89,
           "lead": "on main",
           "runs": [
             "packages/editor/src/",
@@ -646,7 +647,7 @@
         {
           "boundary": "mcp",
           "depth": 0,
-          "files": 5
+          "files": 7
         },
         {
           "boundary": "renderer-2d",
@@ -713,7 +714,7 @@
         {
           "boundary": "mcp",
           "depth": 0,
-          "files": 4
+          "files": 5
         },
         {
           "boundary": "export-ai-rpg",
@@ -759,7 +760,7 @@
         {
           "boundary": "mcp",
           "depth": 0,
-          "files": 3
+          "files": 4
         },
         {
           "boundary": "export-ai-rpg",
@@ -1263,7 +1264,7 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-07T22:33:12.107Z",
+  "generatedAt": "2026-12-13T20:34:54.011Z",
   "limits": [
     "12 imports could not be resolved: `dogfood/__tests__/dogfood-runner-exit-codes.test.ts` loads `@ai-rpg-engine/content-schema` when it is installed, which is not declared; `dogfood/export-stage-fixture.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/godot-smoke/smoke_load_world.gd` imports `res://world.tscn`; and 9 more.",
     "20 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 17 more), so what they import is not known.",
@@ -1315,7 +1316,7 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 284,
+  "testFiles": 285,
   "testedBy": {
     "dogfood": 4,
     "e2e": 6,
@@ -1323,7 +1324,7 @@
     "export-ai-rpg": 77,
     "export-godot": 52,
     "export-unreal": 43,
-    "mcp": 4,
+    "mcp": 5,
     "renderer-2d": 12,
     "schema": 222,
     "scripts": 4

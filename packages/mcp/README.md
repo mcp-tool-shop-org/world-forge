@@ -35,6 +35,22 @@ npx @world-forge/mcp --help
 }
 ```
 
+### Progressive Multi-Server Discovery (`tool-compass` v2.6+)
+
+When running `@world-forge/mcp` alongside sibling creative, narrative, voice, music, and local-LLM servers (`@storyboard-os/mcp`, `@mcptoolshop/voice-soundboard-mcp`, `@mcptoolshop/sensor-humor`, `@mcptoolshop/ai-jam-sessions`, `ollama-intern-mcp`), emit a [`@mcptoolshop/tool-compass`](https://github.com/mcp-tool-shop-org/tool-compass) semantic gateway manifest directly to `stdout` (zero disk writes):
+
+```bash
+# Creative Worlds bundle (world + storyboard + voice + humor + intern)
+npx @world-forge/mcp compass > compass_config.json
+
+# Intel AI Boost NPU embedder (npu-serve at 127.0.0.1:11491) or solo mode
+npx @world-forge/mcp compass --embedder npu > compass_config.json
+npx @world-forge/mcp compass --mode solo > compass_config.json
+
+# Emit ready-to-paste MCP client snippet (claude | antigravity | cursor | vscode)
+npx @world-forge/mcp compass --client antigravity --config-path ./compass_config.json
+```
+
 ## Tools (7 Read-Only In-Memory Tools)
 
 Every tool declares explicit MCP annotations:
