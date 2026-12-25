@@ -120,16 +120,26 @@ function compileExitCondition(
   zoneId: string,
   exit: { targetZoneId: string; label?: string; condition?: string },
   warnings?: string[],
+  fidelity?: FidelityEntry[],
 ): { type: string; params: Record<string, string | number | boolean> } | undefined {
   if (!exit.condition) return undefined;
   const parsed = parseSpawnCondition(exit.condition);
   if (!parsed) {
     const label = exit.label ? ` (label "${exit.label}")` : '';
-    warnings?.push(
+    const msg =
       `Zone "${zoneId}" has an exit${label} whose condition "${exit.condition}" is not valid ` +
-        `SpawnCondition grammar — the exit is exported without a condition. Valid forms include ` +
-        `"always", "never", "item:<id>", "flag:<id>", "level:>=5", "party-size:>=3", "time:day".`,
-    );
+      `SpawnCondition grammar — the exit is exported without a condition. Valid forms include ` +
+      `"always", "never", "item:<id>", "flag:<id>", "level:>=5", "party-size:>=3", "time:day".`;
+    warnings?.push(msg);
+    fidelity?.push({
+      domain: 'zones',
+      level: 'dropped',
+      severity: 'warning',
+      entityId: zoneId,
+      fieldPath: `exits.${exit.targetZoneId}.condition`,
+      message: msg,
+      reason: 'exit-condition-unparseable',
+    });
     return undefined;
   }
   return { type: parsed.type, params: sortRecord(parsed.params ?? {}) };
@@ -160,6 +170,7 @@ function compileEntryGate(
   zoneId: string,
   gate: { conditions: string[]; mode: 'hard' | 'soft'; reason?: string },
   warnings?: string[],
+  fidelity?: FidelityEntry[],
 ): ExportedEntryGate | undefined {
   const compiled: Array<{ type: string; params: Record<string, string | number | boolean> }> = [];
   const failed: string[] = [];
@@ -174,21 +185,39 @@ function compileEntryGate(
   }
 
   if (compiled.length === 0) {
-    warnings?.push(
+    const msg =
       `Zone "${zoneId}" has an entryGate whose condition${gate.conditions.length === 1 ? '' : 's'} ` +
-        `(${gate.conditions.map((c) => `"${c}"`).join(', ')}) could not be compiled — the gate is NOT exported, ` +
-        `so the zone is UNGATED. An empty condition list would read as "no requirements" and silently unlock it. ` +
-        `Valid forms include "item:<id>", "flag:<id>", "party-size:>=3", "member:<id>", "class:<id>".`,
-    );
+      `(${gate.conditions.map((c) => `"${c}"`).join(', ')}) could not be compiled — the gate is NOT exported, ` +
+      `so the zone is UNGATED. An empty condition list would read as "no requirements" and silently unlock it. ` +
+      `Valid forms include "item:<id>", "flag:<id>", "party-size:>=3", "member:<id>", "class:<id>".`;
+    warnings?.push(msg);
+    fidelity?.push({
+      domain: 'zones',
+      level: 'dropped',
+      severity: 'warning',
+      entityId: zoneId,
+      fieldPath: 'entryGate',
+      message: msg,
+      reason: 'entry-gate-dropped-unparseable',
+    });
     return undefined;
   }
 
   if (failed.length > 0) {
-    warnings?.push(
+    const msg =
       `Zone "${zoneId}" entryGate: ${failed.length} of ${gate.conditions.length} conditions ` +
-        `(${failed.map((c) => `"${c}"`).join(', ')}) are not valid SpawnCondition grammar and were dropped. ` +
-        `The gate is exported with the remaining ${compiled.length}, so it is WEAKER than authored.`,
-    );
+      `(${failed.map((c) => `"${c}"`).join(', ')}) are not valid SpawnCondition grammar and were dropped. ` +
+      `The gate is exported with the remaining ${compiled.length}, so it is WEAKER than authored.`;
+    warnings?.push(msg);
+    fidelity?.push({
+      domain: 'zones',
+      level: 'approximated',
+      severity: 'warning',
+      entityId: zoneId,
+      fieldPath: 'entryGate.conditions',
+      message: msg,
+      reason: 'entry-gate-partial-conditions-dropped',
+    });
   }
 
   return {
@@ -223,13 +252,21 @@ export function convertZones(
 ): ExportedZone[] {
   const zoneIds = new Set(project.zones.map((z) => z.id));
   return project.zones.map((z) => {
-    if (warnings && z.exits.length > 0) {
+    if (z.exits.length > 0) {
       for (const e of z.exits) {
         if (!zoneIds.has(e.targetZoneId)) {
           const label = e.label ? ` (label "${e.label}")` : '';
-          warnings.push(
-            `Zone "${z.id}" has an exit${label} whose targetZoneId "${e.targetZoneId}" does not exist — the engine will fail to traverse this exit. Remove the exit or restore the missing zone.`,
-          );
+          const msg = `Zone "${z.id}" has an exit${label} whose targetZoneId "${e.targetZoneId}" does not exist — the engine will fail to traverse this exit. Remove the exit or restore the missing zone.`;
+          warnings?.push(msg);
+          fidelity?.push({
+            domain: 'zones',
+            level: 'dropped',
+            severity: 'error',
+            entityId: z.id,
+            fieldPath: `exits.${e.targetZoneId}.targetZoneId`,
+            message: msg,
+            reason: 'exit-target-zone-unresolved',
+          });
         }
       }
     }
@@ -276,12 +313,12 @@ export function convertZones(
         ? z.exits.map((e) => ({
             targetZoneId: e.targetZoneId,
             label: e.label,
-            condition: compileExitCondition(z.id, e, warnings),
+            condition: compileExitCondition(z.id, e, warnings, fidelity),
           }))
         : undefined,
       // C3/P2 — the v4.5 party-state entry gate, compiled. C0: "The Godot lane
       // consumes it; the engine lane has no field for it."
-      entryGate: z.entryGate ? compileEntryGate(z.id, z.entryGate, warnings) : undefined,
+      entryGate: z.entryGate ? compileEntryGate(z.id, z.entryGate, warnings, fidelity) : undefined,
       // C3/P3 — the TYPED hazard refs. The legacy free-text `hazards` list above
       // is carried UNCHANGED alongside them: both cross, and only the typed ones
       // mean anything without pack code. C0 measured that difference across twelve

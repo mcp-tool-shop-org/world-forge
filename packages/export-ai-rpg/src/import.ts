@@ -904,10 +904,19 @@ export function importFromContentPack(
     // through so importEntities can restore each entity's REAL authored zoneId
     // (and spawnCondition) instead of always falling back to round-robin. See
     // importEntities's own doc comment for the per-entity fallback rule.
+    const knownFactionIds = new Set<string>();
+    if (Array.isArray(pack.factionPresences)) {
+      for (const fp of pack.factionPresences) {
+        if (isPlainObject(fp) && typeof fp.factionId === 'string' && fp.factionId.length > 0) {
+          knownFactionIds.add(fp.factionId);
+        }
+      }
+    }
     const entityResult = importEntities(
       engineEntities,
       zones.map((z) => z.id),
       filteredPlacements,
+      knownFactionIds,
     );
     const entityPlacements = entityResult.placements;
     const entityWarnings = entityResult.warnings;
