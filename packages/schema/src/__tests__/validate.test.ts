@@ -179,7 +179,7 @@ describe('validateProject', () => {
         { ...minimalProject.zones[1], id: 'z2', neighbors: ['z1'] },
         { ...minimalProject.zones[0], id: 'z1', neighbors: [] },
       ],
-      zoneConnections: [],
+      connections: [],
       spawnPoints: [],
       entityPlacements: [],
       itemPlacements: [],

@@ -177,11 +177,13 @@ function sanitizeGodotRelativePath(resPath: string, usedPaths: Set<string>): str
 }
 
 export function buildAiRpgFileMap(result: ExportResult): Record<string, string> {
+  if (!result.success) return {};
   return {
     'content-pack.json': jsonText(result.contentPack),
     'manifest.json': jsonText(result.manifest),
     'pack-meta.json': jsonText(result.packMeta),
     'fidelity.json': jsonText(result.fidelity),
+    ...(result.debug ? { 'debug.json': jsonText(result.debug) } : {}),
   };
 }
 
@@ -1114,6 +1116,7 @@ export function createWorldForgeMcpServer(): McpServer {
             pack: result.contentPack,
             manifest: result.manifest,
             packMeta: result.packMeta,
+            ...(result.debug ? { debug: result.debug } : {}),
             files,
             warnings: result.warnings,
             diagnostics: {
