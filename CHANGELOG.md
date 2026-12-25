@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Added explicit per-test ceilings for three real subprocess tests that exceeded Vitest's default five-second timeout only under coverage instrumentation; assertions and subprocess-level limits remain intact. Regenerated the Atlas map for the new CI smoke script.
+
 ### Security
 
 - Remediated the root dependency audit: Vite `6.4.5 -> 6.4.6` closes the network-exposed development-server RCE advisory (GHSA-p4f5-76q4-ffq7); transitive `semver` and `hono` updates clear the remaining moderate/low findings. The root audit now reports zero vulnerabilities.

@@ -97,73 +97,43 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 0,
+      "added": 1,
       "assigned": 0,
-      "changed": 16,
+      "changed": 6,
       "moved": 0,
-      "parts": 9,
+      "parts": 3,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
+        "kind": "door",
+        "sentence": "CI now also starts on a schedule (`0 12 * * 1`), Monday at 12:00 UTC.",
+        "subjects": [
+          ".github/workflows/ci.yml"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "CI now also runs site/scripts/smoke-svgo.mjs.",
+        "subjects": [
+          ".github/workflows/ci.yml",
+          "site/scripts/smoke-svgo.mjs"
+        ]
+      },
+      {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-12-13; 16 files changed content.",
+        "sentence": "1 file added and 6 changed content, across 3 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "e847c0e384a741972956d526aa8a8175d104724c",
-      "generatedAt": "2026-12-13T20:34:54.011Z"
+      "commit": "653b3068001a54b1a53bba5e1946ea05dca16ff3",
+      "generatedAt": "2026-12-13T20:46:17.737Z"
     },
-    "unchanged": true
+    "unchanged": false
   },
   "changesTogether": [
-    {
-      "a": "dogfood/godot-smoke/smoke_load_world.gd",
-      "b": "dogfood/worlds/multi-target-proof.ts",
-      "either": 9,
-      "partLabels": [
-        "dogfood",
-        "dogfood"
-      ],
-      "parts": [
-        "dogfood",
-        "dogfood"
-      ],
-      "relation": "inside",
-      "shared": 7
-    },
-    {
-      "a": "packages/export-godot/src/export.ts",
-      "b": "packages/export-godot/src/index.ts",
-      "either": 13,
-      "partLabels": [
-        "export-godot",
-        "export-godot"
-      ],
-      "parts": [
-        "export-godot",
-        "export-godot"
-      ],
-      "relation": "inside",
-      "shared": 10
-    },
-    {
-      "a": "packages/schema/src/index.ts",
-      "b": "packages/schema/src/project.ts",
-      "either": 8,
-      "partLabels": [
-        "schema",
-        "schema"
-      ],
-      "parts": [
-        "schema",
-        "schema"
-      ],
-      "relation": "inside",
-      "shared": 6
-    },
     {
       "a": "e2e/speed-panel-multi-step.spec.ts",
       "b": "packages/editor/src/speed-panel-ui.ts",
@@ -193,17 +163,62 @@
       ],
       "relation": "inside",
       "shared": 4
+    },
+    {
+      "a": "packages/editor/src/command-registry.ts",
+      "b": "packages/editor/src/panels/speed-panel-stores.ts",
+      "either": 8,
+      "partLabels": [
+        "editor",
+        "editor"
+      ],
+      "parts": [
+        "editor",
+        "editor"
+      ],
+      "relation": "inside",
+      "shared": 5
+    },
+    {
+      "a": "packages/editor/src/panels/ExportModal.tsx",
+      "b": "packages/editor/src/panels/TemplateManager.tsx",
+      "either": 8,
+      "partLabels": [
+        "editor",
+        "editor"
+      ],
+      "parts": [
+        "editor",
+        "editor"
+      ],
+      "relation": "inside",
+      "shared": 5
+    },
+    {
+      "a": "packages/editor/src/panels/SpeedPanel.tsx",
+      "b": "packages/editor/src/panels/speed-panel-stores.ts",
+      "either": 10,
+      "partLabels": [
+        "editor",
+        "editor"
+      ],
+      "parts": [
+        "editor",
+        "editor"
+      ],
+      "relation": "inside",
+      "shared": 6
     }
   ],
   "changesTogetherNote": [
     "3 files changed together with their own tests, as expected.",
     "Confidence is low: fewer than 25 source files reach 10 revisions in the window.",
-    "Window: 180 days; a pair counts from 3 shared commits, since 10 source files reach 10 revisions; the floor rises to 10 when 25 do."
+    "Window: 180 days; a pair counts from 3 shared commits, since 3 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 3,
-  "commit": "653b3068001a54b1a53bba5e1946ea05dca16ff3",
+  "commit": "2a193d198a08189003e8c07a1aa472816c13d990",
   "defaultBranch": "main",
-  "derived": "17 parts, mostly TypeScript (587 files), JavaScript (6), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
+  "derived": "17 parts, mostly TypeScript (587 files), JavaScript (7), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
     {
       "checks": [
@@ -292,7 +307,7 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 9
+          "files": 10
         },
         {
           "boundary": "root",
@@ -303,6 +318,7 @@
       "runs": [
         "scripts/check-pack.mjs",
         "scripts/sync-version.mjs",
+        "site/scripts/smoke-svgo.mjs",
         "dogfood/__tests__/chapel-threshold-gap-gate.test.ts",
         "dogfood/__tests__/chapel-threshold-unreal-25d-gate.test.ts",
         "dogfood/__tests__/dogfood-runner-exit-codes.test.ts",
@@ -386,8 +402,8 @@
         "site/astro.config.mjs",
         "site/src/"
       ],
-      "runsCount": 84,
-      "runsMore": 419,
+      "runsCount": 85,
+      "runsMore": 420,
       "sends": [
         "uploads coverage to Codecov"
       ],
@@ -395,6 +411,7 @@
       "triggers": [
         "on a pull request",
         "on a push except when only **/*.md, LICENSE or docs/** change",
+        "on a schedule (`0 12 * * 1`), Monday at 12:00 UTC",
         "or by hand"
       ]
     },
@@ -1256,9 +1273,9 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-13T20:46:17.737Z",
+  "generatedAt": "2026-12-25T21:45:46.212Z",
   "limits": [
-    "12 imports could not be resolved: `dogfood/__tests__/dogfood-runner-exit-codes.test.ts` loads `@ai-rpg-engine/content-schema` when it is installed, which is not declared; `dogfood/export-stage-fixture.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/godot-smoke/smoke_load_world.gd` imports `res://world.tscn`; and 9 more.",
+    "13 imports could not be resolved: `dogfood/__tests__/dogfood-runner-exit-codes.test.ts` loads `@ai-rpg-engine/content-schema` when it is installed, which is not declared; `dogfood/export-stage-fixture.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/godot-smoke/smoke_load_world.gd` imports `res://world.tscn`; and 10 more.",
     "20 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 17 more), so what they import is not known.",
     "9 writes and 16 reads use paths built at run time and are not named here.",
     "46 writes go to places this repository does not track, so they are not listed as generated.",

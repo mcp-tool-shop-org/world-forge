@@ -455,7 +455,9 @@ describe('F-36fb1605: scripts/sync-version.mjs flag mutual exclusion and failing
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
-  });
+    // This invokes the real failing suite twice; coverage instrumentation can
+    // push the nested startups beyond Vitest's default 5s test timeout.
+  }, 30_000);
 });
 
 describe('F-d557e320: scripts/check-pack.mjs entrypoint verification, forbidden test files, and prepack JSON parsing', () => {

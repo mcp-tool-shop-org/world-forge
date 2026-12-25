@@ -55,7 +55,9 @@ describe('@world-forge/mcp compiled CLI flags & registry metadata', () => {
       });
       expect(stdout.trim()).toBe(`${MCP_SERVER_NAME} ${SCHEMA_VERSION}`);
     }
-  });
+    // Two real Node subprocesses can exceed Vitest's 5s default with coverage
+    // instrumentation; each subprocess still has its own 15s ceiling above.
+  }, 35_000);
 
   it('--help and -h print usage and all 7 tool names', () => {
     for (const flag of ['--help', '-h']) {
@@ -69,7 +71,8 @@ describe('@world-forge/mcp compiled CLI flags & registry metadata', () => {
         expect(stdout).toContain(toolName);
       }
     }
-  });
+    // Keep the Vitest ceiling above both instrumented CLI subprocess budgets.
+  }, 35_000);
 
   it('unknown CLI flag exits 2 with diagnostic on stderr', () => {
     let failed = false;
