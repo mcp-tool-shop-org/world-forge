@@ -13,6 +13,8 @@
  * This file intentionally ships types only; no implementation is included in v4.2.0.
  */
 
+import { safeDisplay } from './safe-display.js';
+
 /** A starter kit loaded from a game's canon tree. Shape is deliberately open. */
 export interface CanonStarterKit {
   gameSlug: string;
@@ -75,10 +77,11 @@ export class CanonAdapterError extends Error {
     message: string,
     context: { gameSlug: string; kitId?: string; cause?: unknown },
   ) {
+    const safeSlug = safeDisplay(context.gameSlug);
     const ctx = context.kitId
-      ? `gameSlug=${context.gameSlug} kitId=${context.kitId}`
-      : `gameSlug=${context.gameSlug}`;
-    super(`[${code}] ${message} — ${ctx}`);
+      ? `gameSlug=${safeSlug} kitId=${safeDisplay(context.kitId)}`
+      : `gameSlug=${safeSlug}`;
+    super(`[${safeDisplay(code)}] ${safeDisplay(message)} — ${ctx}`);
     this.name = 'CanonAdapterError';
     this.code = code;
     this.gameSlug = context.gameSlug;

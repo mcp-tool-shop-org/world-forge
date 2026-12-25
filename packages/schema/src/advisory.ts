@@ -6,6 +6,7 @@ import type { PressureHotspot } from './districts.js';
 import { AUTHORING_MODES, DEFAULT_MODE } from './authoring-mode.js';
 import { AI_RPG_ENCOUNTER_ANCHOR_TYPES, isAiRpgEncounterAnchorType } from './ai-rpg-encounter-types.js';
 import { isValidDifficulty, isValidGenre, isValidTone, VALID_DIFFICULTIES, VALID_GENRES, VALID_TONES } from './flavor.js';
+import { safeDisplay } from './safe-display.js';
 
 export interface AdvisoryItem {
   path: string;
@@ -126,9 +127,10 @@ export function advisoryValidation(project: WorldProject): AdvisoryResult {
       ea.encounterType.trim().length > 0 &&
       !isAiRpgEncounterAnchorType(ea.encounterType)
     ) {
+      const eaId = safeDisplay(ea.id);
       items.push({
-        path: `encounterAnchors.${ea.id}.encounterType`,
-        message: `Encounter anchor "${ea.id}" has encounterType "${ea.encounterType}" — not loadable by AI RPG Engine (valid types: ${validEncounterTypeList}).`,
+        path: `encounterAnchors.${eaId}.encounterType`,
+        message: `Encounter anchor "${eaId}" has encounterType "${ea.encounterType}" — not loadable by AI RPG Engine (valid types: ${validEncounterTypeList}).`,
         severity: 'info',
       });
     }
@@ -146,9 +148,10 @@ export function advisoryValidation(project: WorldProject): AdvisoryResult {
       label.trim().length < 3;
 
     if (isGeneric) {
+      const assetId = safeDisplay(asset.id);
       items.push({
-        path: `assets[${asset.id}].label`,
-        message: `Asset '${label}' has a generic name (id "${asset.id}") — consider something descriptive like 'npc-merchant-portrait'`,
+        path: `assets[${assetId}].label`,
+        message: `Asset '${label}' has a generic name (id "${assetId}") — consider something descriptive like 'npc-merchant-portrait'`,
         severity: 'suggestion',
       });
     }
@@ -207,9 +210,10 @@ export function advisoryValidation(project: WorldProject): AdvisoryResult {
       // know whether to run station-interior (normal), EVA (zero-g), etc.
       for (const z of zones) {
         if (asArray(z.tags).includes('station') && z.physicsMode === undefined) {
+          const zoneId = safeDisplay(z.id);
           items.push({
-            path: `zones.${z.id}.physicsMode`,
-            message: `Space tip: station zone "${z.id}" has no physicsMode — set one (normal, platformer, zero-g, aquatic) so the exporter knows which physics runtime to apply.`,
+            path: `zones.${zoneId}.physicsMode`,
+            message: `Space tip: station zone "${zoneId}" has no physicsMode — set one (normal, platformer, zero-g, aquatic) so the exporter knows which physics runtime to apply.`,
             severity: 'info',
           });
         }
@@ -262,7 +266,7 @@ export function advisoryValidation(project: WorldProject): AdvisoryResult {
       const supported = AUTHORING_MODES.join(', ');
       items.push({
         path: 'mode',
-        message: `Mode '${String(mode)}' is not recognized — no mode-specific tips available. Supported modes: ${supported}.`,
+        message: `Mode '${safeDisplay(mode)}' is not recognized — no mode-specific tips available. Supported modes: ${supported}.`,
         severity: 'info',
       });
       break;
