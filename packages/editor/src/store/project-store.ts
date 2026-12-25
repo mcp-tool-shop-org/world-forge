@@ -813,6 +813,7 @@ function ensureBuildCatalog(p: WorldProject): BuildCatalogDefinition {
 const AUTOSAVE_KEY = 'wf-autosave';
 const AUTOSAVE_HISTORY_KEY = 'wf-autosave-history';
 const AUTOSAVE_TAB_PREFIX = 'wf-autosave-tab-';
+const AUTOSAVE_TAB_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const AUTOSAVE_CHANNEL_NAME = 'world-forge-autosave';
 const AUTOSAVE_MAX_HISTORY = 3;
 const AUTOSAVE_INTERVAL_MS = 30_000;
@@ -851,8 +852,120 @@ export interface CrossTabConflict {
   detectedAt: number;
 }
 
+/** F-b9f8aa6d: inspectable per-tab conflict backup entry from `wf-autosave-tab-<tabId>`. */
+export interface TabAutoSaveBackup {
+  key: string;
+  tabId: string;
+  timestamp: number;
+  projectId: string;
+  projectName: string;
+  zoneCount: number;
+  project: WorldProject;
+}
+
 function getTabAutoSaveKey(): string {
   return `${AUTOSAVE_TAB_PREFIX}${getTabSessionId()}`;
+}
+
+function removeOwnTabAutoSave(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(getTabAutoSaveKey());
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function listTabAutoSaveKeys(): string[] {
+  const keys: string[] = [];
+  try {
+    if (typeof localStorage === 'undefined') return keys;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(AUTOSAVE_TAB_PREFIX)) keys.push(k);
+    }
+  } catch {
+    // Ignore storage enumeration errors
+  }
+  return keys;
+}
+
+/** F-b9f8aa6d: list all valid `wf-autosave-tab-*` conflict backups, ordered newest-first. */
+export function getTabAutoSaveBackups(): TabAutoSaveBackup[] {
+  const backups: TabAutoSaveBackup[] = [];
+  for (const key of listTabAutoSaveKeys()) {
+    let raw: string | null = null;
+    try {
+      raw = localStorage.getItem(key);
+    } catch {
+      continue;
+    }
+    const entry = parseAutoSaveEntry(raw);
+    if (!entry) continue;
+    const normalized = normalizeProjectShape(entry.project);
+    if (!normalized) continue;
+    const tabId = typeof entry.tabId === 'string' && entry.tabId
+      ? entry.tabId
+      : key.slice(AUTOSAVE_TAB_PREFIX.length);
+    backups.push({
+      key,
+      tabId,
+      timestamp: entry.timestamp,
+      projectId: normalized.id,
+      projectName: normalized.name || normalized.id || 'Untitled World',
+      zoneCount: normalized.zones.length,
+      project: normalized,
+    });
+  }
+  backups.sort((a, b) => b.timestamp - a.timestamp);
+  return backups;
+}
+
+/** F-b9f8aa6d: recover a specific tab's conflict backup (defaults to this tab's slot). */
+export function recoverTabAutoSave(tabId?: string): WorldProject | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const key = tabId ? `${AUTOSAVE_TAB_PREFIX}${tabId}` : getTabAutoSaveKey();
+    const entry = parseAutoSaveEntry(localStorage.getItem(key));
+    return entry ? normalizeProjectShape(entry.project) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * F-b9f8aa6d: sweep corrupt or expired `wf-autosave-tab-*` conflict backup slots
+ * so abandoned conflicted tabs cannot permanently exhaust localStorage quota.
+ * Returns the number of removed entries.
+ */
+export function pruneStaleTabAutoSaves(
+  nowMs = Date.now(),
+  maxAgeMs = AUTOSAVE_TAB_MAX_AGE_MS,
+  options?: { includeCurrentTab?: boolean },
+): number {
+  const ownKey = getTabAutoSaveKey();
+  let removed = 0;
+  for (const key of listTabAutoSaveKeys()) {
+    if (!options?.includeCurrentTab && key === ownKey) continue;
+    let raw: string | null = null;
+    try {
+      raw = localStorage.getItem(key);
+    } catch {
+      continue;
+    }
+    const entry = parseAutoSaveEntry(raw);
+    const isStale = !entry || nowMs - entry.timestamp > maxAgeMs;
+    if (isStale) {
+      try {
+        localStorage.removeItem(key);
+        removed += 1;
+      } catch {
+        // Ignore removal errors
+      }
+    }
+  }
+  return removed;
 }
 
 // Store-driven writes carry a revision so recovery and repeated lifecycle
@@ -1000,6 +1113,7 @@ export function stopCrossTabAutoSaveSync(): void {
 export function takeOverAutoSaveInThisTab(): void {
   _crossTabConflict = null;
   resetAutoSaveSnapshotGuard();
+  removeOwnTabAutoSave();
   const state = useProjectStore.getState();
   writeAutoSave(state.project, state.revision, { force: true });
   emitAutoSaveState();
@@ -1129,14 +1243,27 @@ export function restoreAutoSaveHistorySlot(index: number): boolean {
   return true;
 }
 
+function readOwnTabAutoSave(): string | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    return localStorage.getItem(getTabAutoSaveKey());
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Classify the raw autosave without destroying or hiding malformed data.
  * `needs-rescue` means a non-empty raw value exists but is not a valid
  * autosave envelope; callers must preserve it and offer the raw-download UX.
+ * F-b9f8aa6d: falls back to this tab's conflict backup only when primary is absent.
  */
 export function getAutoSaveRecoveryStatus(): AutoSaveRecoveryStatus {
   const raw = readRawAutoSave();
-  if (!raw) return 'none';
+  if (!raw) {
+    const tabRaw = readOwnTabAutoSave();
+    return tabRaw && parseAutoSaveEntry(tabRaw) ? 'recoverable' : 'none';
+  }
   return parseAutoSaveEntry(raw) ? 'recoverable' : 'needs-rescue';
 }
 
@@ -1145,9 +1272,13 @@ export function hasAutoSaveRecovery(): boolean {
   return getAutoSaveRecoveryStatus() === 'recoverable';
 }
 
-/** Load the most recent valid auto-saved project (or null if none). */
+/** Load the most recent valid auto-saved project (falling back to this tab's backup if primary is absent). */
 export function recoverAutoSave(): WorldProject | null {
-  return parseAutoSaveEntry(readRawAutoSave())?.project ?? null;
+  const raw = readRawAutoSave();
+  if (raw) {
+    return parseAutoSaveEntry(raw)?.project ?? null;
+  }
+  return parseAutoSaveEntry(readOwnTabAutoSave())?.project ?? null;
 }
 
 /**
@@ -1160,7 +1291,7 @@ export function clearAutoSave(options?: { force?: boolean }): void {
   resetAutoSaveSnapshotGuard();
   try {
     if (typeof localStorage === 'undefined') return;
-    localStorage.removeItem(getTabAutoSaveKey());
+    removeOwnTabAutoSave();
     if (!options?.force) {
       const existing = parseAutoSaveEntry(localStorage.getItem(AUTOSAVE_KEY));
       if (existing?.tabId && existing.tabId !== getTabSessionId()) {
@@ -1198,6 +1329,8 @@ export type CrashRecoveryOutcome =
  * and raw download to make the failure visible.
  */
 export function attemptCrashRecovery(): CrashRecoveryOutcome {
+  // F-b9f8aa6d: sweep corrupt or expired conflict backup slots from abandoned tabs at boot.
+  pruneStaleTabAutoSaves();
   const status = getAutoSaveRecoveryStatus();
   if (status === 'none') {
     resetAutoSaveSnapshotGuard();
@@ -1287,7 +1420,24 @@ export function writeAutoSave(
         detectedAt: now,
       };
       // Keep a best-effort tab-scoped backup so this tab's edits still survive a crash.
-      try { localStorage.setItem(getTabAutoSaveKey(), serialized); } catch { /* ignore */ }
+      // F-b9f8aa6d: on quota failure, prune stale abandoned tab slots and retry once; surface failures instead of swallowing.
+      try {
+        localStorage.setItem(getTabAutoSaveKey(), serialized);
+      } catch (err) {
+        let retryErr: unknown = err;
+        let savedBackup = false;
+        if (isQuotaExceededError(err) && pruneStaleTabAutoSaves(now) > 0) {
+          try {
+            localStorage.setItem(getTabAutoSaveKey(), serialized);
+            savedBackup = true;
+          } catch (nextErr) {
+            retryErr = nextErr;
+          }
+        }
+        if (!savedBackup) {
+          surfaceAutoSaveFailure(retryErr, 'tab conflict backup');
+        }
+      }
       emitAutoSaveState();
       return;
     }
@@ -1297,10 +1447,25 @@ export function writeAutoSave(
   try {
     localStorage.setItem(AUTOSAVE_KEY, serialized);
   } catch (err) {
-    surfaceAutoSaveFailure(err, 'project snapshot');
-    emitAutoSaveState();
-    return;
+    let finalErr: unknown = err;
+    let primarySaved = false;
+    if (isQuotaExceededError(err) && pruneStaleTabAutoSaves(now) > 0) {
+      try {
+        localStorage.setItem(AUTOSAVE_KEY, serialized);
+        primarySaved = true;
+      } catch (retryErr) {
+        finalErr = retryErr;
+      }
+    }
+    if (!primarySaved) {
+      surfaceAutoSaveFailure(finalErr, 'project snapshot');
+      emitAutoSaveState();
+      return;
+    }
   }
+
+  // Primary succeeded! Remove any obsolete conflict backup owned by this tab.
+  removeOwnTabAutoSave();
 
   // Primary succeeded! Record snapshot immediately and broadcast ownership.
   _oversize = false;

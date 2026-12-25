@@ -105,14 +105,30 @@ export function buildRegionPresetFromDistrict(project: WorldProject, d: District
   const hotspots = project.pressureHotspots
     .filter((h) => d.zoneIds.includes(h.zoneId))
     .map(({ id: _id, zoneId: _z, ...rest }) => rest);
+  const rawTags = Array.isArray(d.tags) ? d.tags : [];
+  const rawMetrics = d.baseMetrics && typeof d.baseMetrics === 'object' ? d.baseMetrics : undefined;
+  const rawEcon = d.economyProfile && typeof d.economyProfile === 'object' && !Array.isArray(d.economyProfile)
+    ? d.economyProfile
+    : undefined;
   return {
     name: `${d.name} Preset`,
     description: `Saved from ${d.name}`,
-    tags: [...d.tags],
-    regionTags: [...d.tags],
+    tags: [...rawTags],
+    regionTags: [...rawTags],
     controllingFaction: d.controllingFaction,
-    baseMetrics: { ...d.baseMetrics },
-    economyProfile: { ...d.economyProfile },
+    baseMetrics: {
+      commerce: typeof rawMetrics?.commerce === 'number' && Number.isFinite(rawMetrics.commerce) ? rawMetrics.commerce : 50,
+      morale: typeof rawMetrics?.morale === 'number' && Number.isFinite(rawMetrics.morale) ? rawMetrics.morale : 50,
+      safety: typeof rawMetrics?.safety === 'number' && Number.isFinite(rawMetrics.safety) ? rawMetrics.safety : 50,
+      stability: typeof rawMetrics?.stability === 'number' && Number.isFinite(rawMetrics.stability) ? rawMetrics.stability : 50,
+    },
+    economyProfile: {
+      supplyCategories: Array.isArray(rawEcon?.supplyCategories) ? [...rawEcon.supplyCategories] : [],
+      scarcityDefaults:
+        rawEcon?.scarcityDefaults && typeof rawEcon.scarcityDefaults === 'object' && !Array.isArray(rawEcon.scarcityDefaults)
+          ? { ...rawEcon.scarcityDefaults }
+          : {},
+    },
     factionPresences: factions,
     pressureHotspots: hotspots,
   };

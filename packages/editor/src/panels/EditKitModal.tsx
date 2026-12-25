@@ -10,6 +10,28 @@ import { MODE_PROFILES } from '../mode-profiles.js';
 import { BUILTIN_REGION_PRESETS, BUILTIN_ENCOUNTER_PRESETS } from '../presets/index.js';
 import { ModalFrame } from '../ui/ModalFrame.js';
 import { buttonBase, inputBase, labelText, modalFooter } from '../ui/styles.js';
+import { isDangerousObjectKey } from '../storage-safety.js';
+
+/** Filter guide hints by dropping dangerous prototype keys and blank entries (F-adb5a84f). */
+export function cleanGuideHints(
+  guideHints: Record<string, { label: string; description: string }>,
+): Record<string, { label: string; description: string }> {
+  const cleanedHints: Record<string, { label: string; description: string }> = {};
+  for (const [key, val] of Object.entries(guideHints)) {
+    if (isDangerousObjectKey(key) || !val || typeof val !== 'object') continue;
+    const label = typeof val.label === 'string' ? val.label.trim() : '';
+    const description = typeof val.description === 'string' ? val.description.trim() : '';
+    if (label || description) {
+      Object.defineProperty(cleanedHints, key, {
+        value: { label, description },
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+    }
+  }
+  return cleanedHints;
+}
 
 interface Props {
   kit: StarterKit;
@@ -28,7 +50,16 @@ export function EditKitModal({ kit, onClose }: Props) {
   const [tagsInput, setTagsInput] = useState(kit.tags.join(', '));
   const [regionRefs, setRegionRefs] = useState<string[]>([...kit.presetRefs.region]);
   const [encounterRefs, setEncounterRefs] = useState<string[]>([...kit.presetRefs.encounter]);
-  const [guideHints, setGuideHints] = useState<Record<string, { label: string; description: string }>>({ ...kit.guideHints } as Record<string, { label: string; description: string }>);
+  const [guideHints, setGuideHints] = useState<Record<string, { label: string; description: string }>>(() => {
+    const initial: Record<string, { label: string; description: string }> = {};
+    if (kit.guideHints && typeof kit.guideHints === 'object') {
+      for (const [k, v] of Object.entries(kit.guideHints)) {
+        if (isDangerousObjectKey(k) || !v) continue;
+        Object.defineProperty(initial, k, { value: v, enumerable: true, writable: true, configurable: true });
+      }
+    }
+    return initial;
+  });
 
   const toggleMode = (m: AuthoringMode) => {
     setModes((prev) =>
@@ -41,6 +72,7 @@ export function EditKitModal({ kit, onClose }: Props) {
   };
 
   const setGuideHint = (key: string, field: 'label' | 'description', value: string) => {
+    if (isDangerousObjectKey(key)) return;
     setGuideHints((prev) => ({
       ...prev,
       [key]: { label: prev[key]?.label ?? '', description: prev[key]?.description ?? '', [field]: value },
@@ -52,12 +84,7 @@ export function EditKitModal({ kit, onClose }: Props) {
     if (modes.length === 0) return;
     const tags = tagsInput.split(',').map((t) => t.trim()).filter(Boolean);
     // Clean guide hints: remove entries where both label and description are empty
-    const cleanedHints: Record<string, { label: string; description: string }> = {};
-    for (const [key, val] of Object.entries(guideHints)) {
-      if (val.label.trim() || val.description.trim()) {
-        cleanedHints[key] = { label: val.label.trim(), description: val.description.trim() };
-      }
-    }
+    const cleanedHints = cleanGuideHints(guideHints);
     try {
       updateKit(kit.id, {
         name: name.trim(),
