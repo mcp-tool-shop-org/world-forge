@@ -7,7 +7,14 @@
 //   - Exact schema parity with tool-compass v2.6.0 (CompassConfig.from_dict,
 //     embedding_provider, default_timeout, TOOL_COMPASS_CONFIG, and `tool-compass serve`)
 
-import { resolve } from 'node:path';
+import { basename, dirname, isAbsolute, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const COMPASS_MODULE_DIR = dirname(fileURLToPath(import.meta.url));
+const DEFAULT_LOCAL_CLI_PATH =
+  basename(COMPASS_MODULE_DIR) === 'src'
+    ? resolve(COMPASS_MODULE_DIR, '..', 'dist', 'cli.js')
+    : resolve(COMPASS_MODULE_DIR, 'cli.js');
 
 export const COMPASS_MODES = ['creative-worlds', 'solo', 'full-creative'] as const;
 export type CompassMode = (typeof COMPASS_MODES)[number];
@@ -154,9 +161,22 @@ function buildBackendCatalog(opts: {
   localServerPath?: string;
 }): Record<WorldStudioServerId, CompassStdioBackend> {
   const wfCommand = opts.local ? 'node' : WORLD_FORGE_COMPASS_BACKEND.command;
-  const wfArgs = opts.local
-    ? [opts.localServerPath ?? resolve('packages', 'mcp', 'dist', 'cli.js')]
-    : [...WORLD_FORGE_COMPASS_BACKEND.args];
+  let wfArgs: readonly string[];
+  if (opts.local) {
+    if (opts.localServerPath !== undefined) {
+      const trimmed = opts.localServerPath.trim();
+      if (trimmed.length === 0) {
+        throw new CompassOptionError(
+          'Invalid --local-server-path: path must not be empty or whitespace-only.',
+        );
+      }
+      wfArgs = [trimmed];
+    } else {
+      wfArgs = [DEFAULT_LOCAL_CLI_PATH];
+    }
+  } else {
+    wfArgs = [...WORLD_FORGE_COMPASS_BACKEND.args];
+  }
 
   return {
     world: {
@@ -395,6 +415,16 @@ export function buildWorldForgeCompassClientConfig(
       env: { TOOL_COMPASS_CONFIG: configPath },
     };
   } else {
+    const dockerHostConfigPath = isAbsolute(configPath) ? configPath : resolve(configPath);
+    const colonCheckPath =
+      process.platform === 'win32'
+        ? dockerHostConfigPath.replace(/^[A-Za-z]:(?=[\\/])/, '')
+        : dockerHostConfigPath;
+    if (colonCheckPath.includes(':')) {
+      throw new CompassOptionError(
+        `Invalid --config-path "${configPath}" for --runner docker: host bind-mount paths cannot contain ":".`,
+      );
+    }
     serverEntry = {
       command: 'docker',
       args: [
@@ -402,7 +432,7 @@ export function buildWorldForgeCompassClientConfig(
         '--rm',
         '-i',
         '-v',
-        `${configPath}:/app/compass_config.json:ro`,
+        `${dockerHostConfigPath}:/app/compass_config.json:ro`,
         '-e',
         'TOOL_COMPASS_CONFIG=/app/compass_config.json',
         'ghcr.io/mcp-tool-shop-org/tool-compass:gateway',

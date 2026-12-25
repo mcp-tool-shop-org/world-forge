@@ -74,28 +74,71 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
   return { action: 'serve', exitCode: 0 };
 }
 
+const handledStreams = new WeakSet<NodeJS.WritableStream>();
+
+function handleStreamError(err: NodeJS.ErrnoException): void {
+  if (err.code === 'EPIPE' || err.code === 'ERR_STREAM_DESTROYED') {
+    return;
+  }
+  throw err;
+}
+
+function attachStdioErrorHandlers(
+  stdout: NodeJS.WritableStream = process.stdout,
+  stderr: NodeJS.WritableStream = process.stderr,
+): void {
+  if (!handledStreams.has(stdout)) {
+    stdout.on('error', handleStreamError);
+    handledStreams.add(stdout);
+  }
+  if (!handledStreams.has(stderr)) {
+    stderr.on('error', handleStreamError);
+    handledStreams.add(stderr);
+  }
+}
+
 export async function runCli(
   argv: readonly string[] = process.argv.slice(2),
   options?: { transport?: Transport; registerSignals?: boolean },
-): Promise<{ exitCode: number; close?: () => Promise<void> }> {
+): Promise<{ action: ParsedCliArgs['action']; exitCode: number; close?: () => Promise<void> }> {
+  attachStdioErrorHandlers();
   const parsed = parseCliArgs(argv);
   if (parsed.action === 'version' || parsed.action === 'help' || parsed.action === 'compass') {
     process.stdout.write(parsed.message ?? '');
-    return { exitCode: parsed.exitCode };
+    return { action: parsed.action, exitCode: parsed.exitCode };
   }
   if (parsed.action === 'error') {
     process.stderr.write(parsed.message ?? '');
-    return { exitCode: parsed.exitCode };
+    return { action: parsed.action, exitCode: parsed.exitCode };
   }
 
   const server = createWorldForgeMcpServer();
   const transport = options?.transport ?? new StdioServerTransport();
 
+  let closed = false;
+  let onSigInt: (() => void) | undefined;
+  let onSigTerm: (() => void) | undefined;
+
+  const detachSignals = () => {
+    if (onSigInt) {
+      process.off('SIGINT', onSigInt);
+      onSigInt = undefined;
+    }
+    if (onSigTerm) {
+      process.off('SIGTERM', onSigTerm);
+      onSigTerm = undefined;
+    }
+  };
+
   const closeServer = async () => {
+    if (closed) return;
+    closed = true;
+    detachSignals();
     try {
       await server.close();
-    } catch {
-      // Ignore transport close errors during shutdown.
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      process.stderr.write(`[world-forge-mcp] warning: error during shutdown: ${msg}\n`);
     }
   };
 
@@ -104,16 +147,23 @@ export async function runCli(
       await closeServer();
       process.exit(0);
     };
-    process.once('SIGINT', () => {
+    onSigInt = () => {
       void shutdown();
-    });
-    process.once('SIGTERM', () => {
+    };
+    onSigTerm = () => {
       void shutdown();
-    });
+    };
+    process.once('SIGINT', onSigInt);
+    process.once('SIGTERM', onSigTerm);
   }
 
-  await server.connect(transport);
-  return { exitCode: 0, close: closeServer };
+  try {
+    await server.connect(transport);
+  } catch (err) {
+    detachSignals();
+    throw err;
+  }
+  return { action: 'serve', exitCode: 0, close: closeServer };
 }
 
 function isExecutedDirectly(): boolean {
@@ -128,20 +178,16 @@ function isExecutedDirectly(): boolean {
 
 if (isExecutedDirectly()) {
   runCli().then(
-    ({ exitCode }) => {
-      if (exitCode !== 0) {
-        process.exit(exitCode);
-      }
-      // When serving over stdio, keep the process alive until stdin closes or signal arrives.
-      const parsed = parseCliArgs(process.argv.slice(2));
-      if (parsed.action !== 'serve') {
-        process.exit(0);
+    ({ action, exitCode }) => {
+      // Set exitCode rather than calling process.exit() so Node drains piped stdout/stderr cleanly.
+      if (action !== 'serve' || exitCode !== 0) {
+        process.exitCode = exitCode;
       }
     },
     (err) => {
       const msg = err instanceof Error ? err.stack ?? err.message : String(err);
       process.stderr.write(`[world-forge-mcp] fatal error: ${msg}\n`);
-      process.exit(1);
+      process.exitCode = 1;
     },
   );
 }
