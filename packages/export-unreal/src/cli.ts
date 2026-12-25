@@ -556,7 +556,14 @@ export async function runUnrealCli(
       }
       const prev = args[i + 1];
       const next = args[i + 2];
-      if (!prev || !next || prev.startsWith('-') || next.startsWith('-')) {
+      if (
+        !prev
+        || !next
+        || prev.trim().length === 0
+        || next.trim().length === 0
+        || prev.startsWith('-')
+        || next.startsWith('-')
+      ) {
         io.error('Error: --diff requires two pack directory paths (e.g., --diff ./prev ./new)');
         return 1;
       }
@@ -831,6 +838,24 @@ export async function runUnrealCli(
         );
         return 1;
       }
+    }
+
+    const realProjectAbs = await realpath(projectAbs).catch(() => projectAbs);
+    let realOutForCheck = resolvedOut;
+    try {
+      realOutForCheck = await realpath(resolvedOut);
+    } catch {
+      // --out does not exist yet; lexical resolvedOut check applies.
+    }
+    if (
+      isPathContained(resolvedOut, projectAbs)
+      || isPathContained(realOutForCheck, realProjectAbs)
+    ) {
+      io.error(`Error: --out path "${resolvedOut}" cannot match or contain the input project "${projectAbs}".`);
+      io.error(
+        'Hint: pass a dedicated output subdirectory to --out (e.g., --out ./UnrealPack) so source files cannot be overwritten or pruned.',
+      );
+      return 1;
     }
   }
 
@@ -1111,13 +1136,21 @@ async function pruneUnreferencedJsonFiles(
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
     throw err;
   }
+  const keepLower = new Set<string>();
+  for (const name of keepFileNames) {
+    keepLower.add(name.toLowerCase());
+  }
   for (const entry of entries) {
     const full = join(realDir, entry.name);
     const st = await lstat(full);
     if (st.isSymbolicLink()) {
       throw new Error(`refusing to traverse or delete symlink "${full}" during pruning`);
     }
-    if (st.isFile() && entry.name.endsWith('.json') && !keepFileNames.has(entry.name)) {
+    if (
+      st.isFile()
+      && entry.name.toLowerCase().endsWith('.json')
+      && !keepLower.has(entry.name.toLowerCase())
+    ) {
       if (!isPathContained(realOut, full)) {
         throw new Error(`refusing to delete "${full}" outside output root ("${realOut}")`);
       }
@@ -1140,17 +1173,17 @@ export function assignUniqueFilenames(ids: string[]): string[] {
     const base = safeFile(id);
     let candidate = base;
     let suffix = 2;
-    while (used.has(candidate)) {
+    while (used.has(candidate.toLowerCase())) {
       candidate = `${base}_${suffix++}`;
     }
-    used.add(candidate);
+    used.add(candidate.toLowerCase());
     return candidate;
   });
 }
 
-/** F-42820520: a following token that starts with '-' is another flag, not a path. */
+/** F-42820520 / F-0167c1f5: reject missing, whitespace-only, or swallowed-flag path arguments. */
 function requirePathArg(flag: string, value: string | undefined, example: string, io: CliIo): string | null {
-  if (!value || value.startsWith('-')) {
+  if (!value || value.trim().length === 0 || value.startsWith('-')) {
     const got = value ?? '(missing)';
     const extra = value?.startsWith('-')
       ? ` — '${value}' looks like a swallowed flag, not a directory`

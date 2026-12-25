@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // cli.ts — world-forge-export-godot CLI
 
-import { readFileSync, realpathSync } from 'node:fs';
-import { copyFile, lstat, readFile, readdir, realpath, rename, rm, stat, unlink, writeFile, mkdir } from 'node:fs/promises';
+import { constants as fsConstants, readFileSync, realpathSync } from 'node:fs';
+import { lstat, open, readFile, readdir, realpath, rename, rm, stat, unlink, writeFile, mkdir } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { exportToGodot, GODOT_PACK_FORMAT_VERSION, type GodotExportResult } from './export.js';
@@ -315,7 +315,13 @@ async function ensureContainedDestination(
     return join(realParent, basename(resolvedDest));
 }
 
-async function pruneUnreferencedFiles(dir: string, keep: Set<string>, realOut: string): Promise<boolean> {
+async function pruneUnreferencedFiles(
+    dir: string,
+    keep: Set<string>,
+    realOut: string,
+    normalizedKeep?: Set<string>,
+): Promise<boolean> {
+    const keepLower = normalizedKeep ?? new Set(Array.from(keep, (p) => resolve(p).toLowerCase()));
     const resolvedDir = resolve(dir);
     if (!isPathContained(realOut, resolvedDir)) {
         throw new Error(`refusing to prune directory "${dir}" outside output root ("${realOut}")`);
@@ -351,13 +357,13 @@ async function pruneUnreferencedFiles(dir: string, keep: Set<string>, realOut: s
             throw new Error(`refusing to traverse or delete symlink "${full}" during pruning`);
         }
         if (st.isDirectory()) {
-            const empty = await pruneUnreferencedFiles(full, keep, realOut);
+            const empty = await pruneUnreferencedFiles(full, keep, realOut, keepLower);
             if (empty) {
                 await rm(full, { recursive: true, force: true });
             } else {
                 remaining++;
             }
-        } else if (keep.has(resolve(full))) {
+        } else if (keepLower.has(resolve(full).toLowerCase())) {
             remaining++;
         } else {
             if (!isPathContained(realOut, full)) {
@@ -369,16 +375,50 @@ async function pruneUnreferencedFiles(dir: string, keep: Set<string>, realOut: s
     return remaining === 0;
 }
 
+async function copyContainedAsset(
+    sourceAbs: string,
+    tmpPath: string,
+    realBaseDir: string | undefined,
+    label: string,
+): Promise<void> {
+    const srcStat = await lstat(sourceAbs);
+    if (srcStat.isSymbolicLink()) {
+        throw new Error(`refusing to copy symlink asset "${label}" ("${sourceAbs}")`);
+    }
+    if (!srcStat.isFile()) {
+        throw new Error(`refusing to copy non-file asset "${label}" ("${sourceAbs}")`);
+    }
+    const realSource = await realpath(sourceAbs);
+    if (realBaseDir !== undefined && !isPathContained(realBaseDir, realSource)) {
+        throw new Error(
+            `refusing to copy asset "${label}": resolved source "${realSource}" escapes base directory "${realBaseDir}"`,
+        );
+    }
+    const openFlags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0);
+    const fh = await open(realSource, openFlags);
+    try {
+        const fdStat = await fh.stat();
+        if (!fdStat.isFile()) {
+            throw new Error(`refusing to copy non-file asset "${label}" ("${sourceAbs}")`);
+        }
+        const data = await fh.readFile();
+        await writeFile(tmpPath, data);
+    } finally {
+        await fh.close();
+    }
+}
+
 function stagePathFor(finalPath: string, nonce: string): string {
     return join(dirname(finalPath), `.${basename(finalPath)}${nonce}`);
 }
 
-async function writeGodotPackToDisk(
+export async function writeGodotPackToDisk(
     resolvedOut: string,
     result: GodotExportResult,
     includeWorldTscn: boolean,
     io: CliIo,
     emitProgress: boolean,
+    assetBaseDir?: string,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
     const packForJson = { ...result.contentPack, worldSceneTscn: '' };
     const nonce = `.wf-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.tmp`;
@@ -428,6 +468,9 @@ async function writeGodotPackToDisk(
             stagedPayload.push({ tmpPath, finalPath: dest });
             await writeFile(tmpPath, body);
         }
+        const realBaseDir = assetBaseDir !== undefined && result.assetCopies.length > 0
+            ? await realpath(assetBaseDir)
+            : undefined;
         for (const copy of result.assetCopies) {
             const rel = resourcePathToRel(copy.destRel);
             if (!rel) {
@@ -439,7 +482,7 @@ async function writeGodotPackToDisk(
             const dest = await ensureContainedDestination(realOut, join(realOut, rel), copy.destRel);
             const tmpPath = stagePathFor(dest, nonce);
             stagedPayload.push({ tmpPath, finalPath: dest });
-            await copyFile(copy.sourceAbs, tmpPath);
+            await copyContainedAsset(copy.sourceAbs, tmpPath, realBaseDir, copy.destRel);
             writtenManagedFiles.add(resolve(dest));
         }
 
@@ -492,6 +535,20 @@ async function writeGodotPackToDisk(
             ...stagedCommitLast.map((s) => rm(s.tmpPath, { force: true }).catch(() => {})),
         ]);
     }
+}
+
+function requirePathArg(flag: string, value: string | undefined, example: string, io: CliIo): string | null {
+    if (!value || value.trim().length === 0 || value.startsWith('-')) {
+        const got = value ?? '(missing)';
+        const extra = value?.startsWith('-')
+            ? ` — '${value}' looks like a swallowed flag, not a directory`
+            : ` (e.g., ${flag} ${example})`;
+        io.error(
+            `Error: ${flag} requires a path value that does not start with '-' (got '${got}')${extra}`,
+        );
+        return null;
+    }
+    return value;
 }
 
 export async function runGodotCli(
@@ -583,16 +640,9 @@ export async function runGodotCli(
             seenOut = true;
             seenNonStandaloneArg = true;
             const outVal = inlineVal !== undefined ? inlineVal : args[i + 1];
-            if (!outVal || outVal.startsWith('-')) {
-                io.error(
-                    `Error: --out requires a path value that does not start with '-' (got '${outVal ?? '(missing)'}')` +
-                        (outVal?.startsWith('-')
-                            ? ` — '${outVal}' looks like a swallowed flag, not a directory`
-                            : ' (e.g., --out ./GodotPack)'),
-                );
-                return 1;
-            }
-            outDir = outVal;
+            const parsedOut = requirePathArg('--out', outVal, './GodotPack', io);
+            if (parsedOut === null) return 1;
+            outDir = parsedOut;
             if (inlineVal === undefined) {
                 i += 1;
             }
@@ -688,6 +738,22 @@ export async function runGodotCli(
                 io.error(`Hint: check disk space, directory permissions on ${resolvedOut}, and retry with --out pointing at a writable path.`);
                 return 1;
             }
+        }
+
+        const realProjectAbs = await realpath(projectAbs).catch(() => projectAbs);
+        let realOutForCheck = resolvedOut;
+        try {
+            realOutForCheck = await realpath(resolvedOut);
+        } catch {
+            // --out does not exist yet; lexical resolvedOut check applies.
+        }
+        if (
+            isPathContained(resolvedOut, projectAbs)
+            || isPathContained(realOutForCheck, realProjectAbs)
+        ) {
+            io.error(`Error: --out path "${resolvedOut}" cannot match or contain the input project "${projectAbs}".`);
+            io.error('Hint: pass a dedicated output subdirectory to --out (e.g., --out ./GodotPack) so source files cannot be overwritten or pruned.');
+            return 1;
         }
     }
 
@@ -788,7 +854,14 @@ export async function runGodotCli(
                 };
             }
 
-            const writeRes = await writeGodotPackToDisk(resolvedOut, result, includeWorldTscn, io, false);
+            const writeRes = await writeGodotPackToDisk(
+                resolvedOut,
+                result,
+                includeWorldTscn,
+                io,
+                false,
+                dirname(projectAbs),
+            );
             if (!writeRes.ok) {
                 return {
                     ok: false,
@@ -873,7 +946,14 @@ export async function runGodotCli(
         return checkStrictExitCode(result.fidelity.summary, strict, io);
     }
 
-    const writeRes = await writeGodotPackToDisk(resolvedOut, result, includeWorldTscn, io, true);
+    const writeRes = await writeGodotPackToDisk(
+        resolvedOut,
+        result,
+        includeWorldTscn,
+        io,
+        true,
+        dirname(projectAbs),
+    );
     if (!writeRes.ok) {
         io.error(`Error: cannot write Godot pack under "${resolvedOut}": ${writeRes.message}`);
         io.error(`Hint: check disk space, directory permissions on ${resolvedOut}, and retry with --out pointing at a writable path.`);

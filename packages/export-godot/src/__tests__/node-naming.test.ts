@@ -10,7 +10,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { sanitizeNodeName } from '../node-naming.js';
+import { sanitizeNodeName, uniqueResourcePath } from '../node-naming.js';
 
 describe('sanitizeNodeName — quote handling (the headline defect)', () => {
     it('strips a literal double quote', () => {
@@ -103,5 +103,14 @@ describe('sanitizeNodeName — the two previously-diverged call sites now agree'
     // one implementation, so there is nothing left to diverge.
     it('quote handling and leading-digit handling agree in the same call', () => {
         expect(sanitizeNodeName('1 "Lucky" Strike')).toBe('_1__Lucky__Strike');
+    });
+});
+
+describe('uniqueResourcePath — case-insensitive collision tracking (F-86befc72)', () => {
+    it('disambiguates IDs differing only in case so Windows/macOS files do not collide', () => {
+        const seen = new Set<string>();
+        expect(uniqueResourcePath(seen, 'res://world_data/zones', 'Cave')).toBe('res://world_data/zones/Cave.tres');
+        expect(uniqueResourcePath(seen, 'res://world_data/zones', 'cave')).toBe('res://world_data/zones/cave_2.tres');
+        expect(uniqueResourcePath(seen, 'res://world_data/zones', 'CAVE_2')).toBe('res://world_data/zones/CAVE_2_2.tres');
     });
 });

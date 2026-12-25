@@ -231,4 +231,19 @@ describe('on-disk signing safety (F-385f9fbd, F-97058e91)', () => {
     expect((await verifyPackPayloadOnDisk(signed, linkPack)).valid).toBe(false);
     expect(verifyPackSignature(signed, { packDir: linkPack }).valid).toBe(false);
   });
+
+  it('F-3783ebbd: rejects colons (Windows drive prefixes / ADS) and control characters in Signature.files paths', () => {
+    const validHash = 'a'.repeat(64);
+    for (const badPath of [
+      'C:/Windows/win.ini',
+      'zones/foo:stream.json',
+      'zones/null\x00byte.json',
+      'zones/line\nbreak.json',
+    ]) {
+      const signed = composeSignedMeta(baseMeta(), { files: { [badPath]: validHash } });
+      const res = verifyPackSignature(signed);
+      expect(res.valid, `expected rejection for ${JSON.stringify(badPath)}`).toBe(false);
+      expect(res.reason).toMatch(/malformed/i);
+    }
+  });
 });

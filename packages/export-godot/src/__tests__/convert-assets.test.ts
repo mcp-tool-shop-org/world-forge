@@ -80,4 +80,14 @@ describe('convertAssets', () => {
         expect(assets[1].godotPath).not.toBe('res://assets/sprites/guard.png');
         expect(assets[1].godotPath).toContain('guard_boss-guard.png');
     });
+
+    it('F-86befc72: disambiguates basenames differing only in case for Windows/macOS safety', () => {
+        const { assets } = convertAssets(proj([
+            { id: 'upper-guard', kind: 'sprite', label: 'Upper', path: 'dir1/Guard.png', tags: [] },
+            { id: 'lower-guard', kind: 'sprite', label: 'Lower', path: 'dir2/guard.png', tags: [] },
+        ]));
+        expect(assets[0].godotPath).toBe('res://assets/sprites/Guard.png');
+        expect(assets[1].godotPath).toBe('res://assets/sprites/guard_lower-guard.png');
+        expect(assets[0].godotPath.toLowerCase()).not.toBe(assets[1].godotPath.toLowerCase());
+    });
 });

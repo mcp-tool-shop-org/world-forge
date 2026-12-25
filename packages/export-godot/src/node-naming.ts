@@ -100,9 +100,9 @@ export function uniqueResourcePath(
     const base = sanitizePathSegment(id, fallback);
     let candidate = `${dir}/${base}.tres`;
     let suffix = 2;
-    while (seenPaths.has(candidate)) {
+    while (seenPaths.has(candidate.toLowerCase())) {
         candidate = `${dir}/${base}_${suffix++}.tres`;
     }
-    seenPaths.add(candidate);
+    seenPaths.add(candidate.toLowerCase());
     return candidate;
 }
