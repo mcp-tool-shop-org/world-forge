@@ -5,6 +5,7 @@ import type { StarterKit } from './types.js';
 import { BUILTIN_KITS } from './built-ins.js';
 import { isValidMode, type AuthoringMode } from '@world-forge/schema';
 import { normalizeProjectShape } from '../store/project-store.js';
+import { isDangerousObjectKey } from '../storage-safety.js';
 
 const STORAGE_KEY = 'world-forge-kits';
 
@@ -101,10 +102,16 @@ export function sanitizeStoredKit(raw: unknown): StarterKit | null {
   const guideHints: StarterKit['guideHints'] = {};
   if (r.guideHints && typeof r.guideHints === 'object' && !Array.isArray(r.guideHints)) {
     for (const [k, v] of Object.entries(r.guideHints as Record<string, unknown>)) {
+      if (isDangerousObjectKey(k)) continue;
       if (v && typeof v === 'object' && !Array.isArray(v)) {
         const vh = v as Record<string, unknown>;
         if (typeof vh.label === 'string' && typeof vh.description === 'string') {
-          guideHints[k] = { label: vh.label, description: vh.description };
+          Object.defineProperty(guideHints, k, {
+            value: { label: vh.label, description: vh.description },
+            enumerable: true,
+            writable: true,
+            configurable: true,
+          });
         }
       }
     }
