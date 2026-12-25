@@ -120,7 +120,7 @@ export function App() {
   const {
     activeTool, setTool, selection, selectedConnection, clearSelection,
     leftCollapsed, setLeftCollapsed,
-    rightTab, setRightTab, rightCollapsed, setRightCollapsed,
+    rightTab: rawRightTab, setRightTab, rightCollapsed, setRightCollapsed,
     viewport, checklistDismissed, showSpeedPanel, showMinimap,
   } = useEditorStore();
   const selectedZoneId = getSelectedZoneId(selection);
@@ -284,12 +284,12 @@ export function App() {
   // F-69488484: clamp active rightTab against the currently rendered tabs array
   // and reconcile store state so conditional tabs never strand the tablist.
   const tabIds = tabs.map((t) => t.id);
-  const effectiveRightTab = reconcileRightTab(rightTab, tabIds);
+  const rightTab = reconcileRightTab(rawRightTab, tabIds);
   useEffect(() => {
-    if (effectiveRightTab !== rightTab) {
-      setRightTab(effectiveRightTab);
+    if (rightTab !== rawRightTab) {
+      setRightTab(rightTab);
     }
-  }, [effectiveRightTab, rightTab, setRightTab]);
+  }, [rightTab, rawRightTab, setRightTab]);
 
   const handleLoad = useCallback(() => {
     if (!confirmDiscardIfDirty(dirty)) return;
@@ -1035,7 +1035,7 @@ export function App() {
                   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
                   e.preventDefault();
                   const ids = tabs.map((t) => t.id);
-                  const idx = Math.max(0, ids.indexOf(effectiveRightTab));
+                  const idx = Math.max(0, ids.indexOf(rightTab));
                   let next = idx;
                   if (e.key === 'ArrowRight') next = (idx + 1) % ids.length;
                   else if (e.key === 'ArrowLeft') next = (idx - 1 + ids.length) % ids.length;
@@ -1055,16 +1055,16 @@ export function App() {
                     role="tab"
                     id={`wf-tab-${t.id}`}
                     data-tab-id={t.id}
-                    aria-selected={effectiveRightTab === t.id}
+                    aria-selected={rightTab === t.id}
                     aria-controls={`wf-tab-panel-${t.id}`}
-                    tabIndex={effectiveRightTab === t.id ? 0 : -1}
+                    tabIndex={rightTab === t.id ? 0 : -1}
                     onClick={() => setRightTab(t.id)}
                     style={{
                       flexShrink: 0, padding: '6px 8px', fontSize: 11, cursor: 'pointer', whiteSpace: 'nowrap',
-                      background: effectiveRightTab === t.id ? 'var(--wf-bg-app)' : 'transparent',
-                      color: effectiveRightTab === t.id ? 'var(--wf-accent-text)' : 'var(--wf-text-muted)',
+                      background: rightTab === t.id ? 'var(--wf-bg-app)' : 'transparent',
+                      color: rightTab === t.id ? 'var(--wf-accent-text)' : 'var(--wf-text-muted)',
                       border: 'none',
-                      borderBottom: effectiveRightTab === t.id ? '2px solid var(--wf-accent)' : '2px solid transparent',
+                      borderBottom: rightTab === t.id ? '2px solid var(--wf-accent)' : '2px solid transparent',
                     }}
                   >
                     {t.label}
@@ -1103,12 +1103,12 @@ export function App() {
               {/* Tab content */}
               <div
                 role="tabpanel"
-                id={`wf-tab-panel-${effectiveRightTab}`}
-                aria-labelledby={`wf-tab-${effectiveRightTab}`}
+                id={`wf-tab-panel-${rightTab}`}
+                aria-labelledby={`wf-tab-${rightTab}`}
                 style={{ flex: 1, overflow: 'auto', padding: 8 }}
               >
-                <ScopedErrorBoundary variant="panel" surfaceName={formatRightTabSurfaceName(effectiveRightTab)} resetKey={`${project.id}:${effectiveRightTab}`}>
-                {effectiveRightTab === 'map' && (() => {
+                <ScopedErrorBoundary variant="panel" surfaceName={formatRightTabSurfaceName(rightTab)} resetKey={`${project.id}:${rightTab}`}>
+                {rightTab === 'map' && (() => {
                   const hasMapTarget = selectionCount > 0 || Boolean(selectedConnection) || activeTool === 'entity-place';
                   return (
                     <>
@@ -1158,19 +1158,19 @@ export function App() {
                     </>
                   );
                 })()}
-                {effectiveRightTab === 'player' && <PlayerTemplatePanel />}
-                {effectiveRightTab === 'builds' && <BuildCatalogPanel />}
-                {effectiveRightTab === 'trees' && <ProgressionPanel />}
-                {effectiveRightTab === 'dialogue' && <DialoguePanel />}
-                {effectiveRightTab === 'objects' && <ObjectListPanel />}
-                {effectiveRightTab === 'presets' && <PresetBrowser />}
-                {effectiveRightTab === 'assets' && <AssetPanel />}
-                {effectiveRightTab === 'issues' && <ValidationPanel />}
-                {effectiveRightTab === 'deps' && <DependencyPanel />}
-                {effectiveRightTab === 'review' && <ReviewPanel />}
-                {effectiveRightTab === 'guide' && <ChecklistPanel />}
-                {effectiveRightTab === 'import-summary' && <ImportSummaryPanel />}
-                {effectiveRightTab === 'diff' && <DiffPanel />}
+                {rightTab === 'player' && <PlayerTemplatePanel />}
+                {rightTab === 'builds' && <BuildCatalogPanel />}
+                {rightTab === 'trees' && <ProgressionPanel />}
+                {rightTab === 'dialogue' && <DialoguePanel />}
+                {rightTab === 'objects' && <ObjectListPanel />}
+                {rightTab === 'presets' && <PresetBrowser />}
+                {rightTab === 'assets' && <AssetPanel />}
+                {rightTab === 'issues' && <ValidationPanel />}
+                {rightTab === 'deps' && <DependencyPanel />}
+                {rightTab === 'review' && <ReviewPanel />}
+                {rightTab === 'guide' && <ChecklistPanel />}
+                {rightTab === 'import-summary' && <ImportSummaryPanel />}
+                {rightTab === 'diff' && <DiffPanel />}
                 </ScopedErrorBoundary>
               </div>
             </>

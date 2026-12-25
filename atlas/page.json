@@ -97,82 +97,26 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 8,
+      "added": 0,
       "assigned": 0,
-      "changed": 60,
+      "changed": 8,
       "moved": 0,
-      "parts": 9,
+      "parts": 2,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "door",
-        "sentence": "CI's push trigger now also names `main`.",
-        "subjects": [
-          ".github/workflows/ci.yml"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "CI now also runs dogfood/__tests__/workflow-guards.test.ts, packages/export-ai-rpg/src/__tests__/wave2-stage-a-amends.test.ts and packages/schema/src/__tests__/wave2-schema-amends.test.ts.",
-        "subjects": [
-          ".github/workflows/ci.yml",
-          "dogfood/__tests__/workflow-guards.test.ts",
-          "packages/export-ai-rpg/src/__tests__/wave2-stage-a-amends.test.ts",
-          "packages/schema/src/__tests__/wave2-schema-amends.test.ts"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "Release now also runs dogfood/__tests__/workflow-guards.test.ts, packages/export-ai-rpg/src/__tests__/wave2-stage-a-amends.test.ts and packages/schema/src/__tests__/wave2-schema-amends.test.ts.",
-        "subjects": [
-          ".github/workflows/release.yml",
-          "dogfood/__tests__/workflow-guards.test.ts",
-          "packages/export-ai-rpg/src/__tests__/wave2-stage-a-amends.test.ts",
-          "packages/schema/src/__tests__/wave2-schema-amends.test.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": ".github/actions/publish-if-missing/action.yml is now read by dogfood/__tests__/workflow-guards.test.ts.",
-        "subjects": [
-          ".github/actions/publish-if-missing/action.yml",
-          "dogfood/__tests__/workflow-guards.test.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": ".github/workflows/ci.yml is now read by dogfood/__tests__/workflow-guards.test.ts.",
-        "subjects": [
-          ".github/workflows/ci.yml",
-          "dogfood/__tests__/workflow-guards.test.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": ".github/workflows/release.yml is now also read by dogfood/__tests__/workflow-guards.test.ts.",
-        "subjects": [
-          ".github/workflows/release.yml",
-          "dogfood/__tests__/workflow-guards.test.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "And 2 more new writers and readers of places.",
-        "subjects": []
-      },
-      {
         "kind": "counts",
-        "sentence": "8 files added and 60 changed content, across 9 parts.",
+        "sentence": "Nothing structural changed since 2026-12-25; 8 files changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "c2a84ffaf373808054e7d7a6a8cbd408e21f8bb1",
-      "generatedAt": "2026-12-25T22:00:43.322Z"
+      "commit": "12496f161f1a4db7d143bde6a3a9be8abd527690",
+      "generatedAt": "2026-12-25T23:22:16.396Z"
     },
-    "unchanged": false
+    "unchanged": true
   },
   "changesTogether": [
     {
@@ -257,7 +201,7 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 6 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 3,
-  "commit": "12496f161f1a4db7d143bde6a3a9be8abd527690",
+  "commit": "5db0dd62206093bc17aea24a16ce2d3723b3d7f9",
   "defaultBranch": "main",
   "derived": "17 parts, mostly TypeScript (595 files), JavaScript (7), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
@@ -1320,7 +1264,7 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-25T23:22:16.396Z",
+  "generatedAt": "2026-12-25T23:28:50.395Z",
   "limits": [
     "13 imports could not be resolved: `dogfood/__tests__/dogfood-runner-exit-codes.test.ts` loads `@ai-rpg-engine/content-schema` when it is installed, which is not declared; `dogfood/export-stage-fixture.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/godot-smoke/smoke_load_world.gd` imports `res://world.tscn`; and 10 more.",
     "20 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 17 more), so what they import is not known.",

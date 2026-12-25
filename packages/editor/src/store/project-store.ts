@@ -1483,6 +1483,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       );
       return false;
     }
+    const prevProjectId = get().project.id;
     set((s) => ({
       project: normalized,
       dirty: options?.recovery === true, undoStack: [], redoStack: [],
@@ -1494,6 +1495,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     // hidden IDs across every load path.
     useEditorStore.getState().resetWorkspaceForProjectSwitch({
       isEmptyProject: normalized.zones.length === 0,
+      sameProjectSurvivingZoneIds:
+        normalized.id === prevProjectId ? new Set(normalized.zones.map((z) => z.id)) : undefined,
     });
     // F-9e54f408: an explicit file/sample load discards the previous recovery.
     // Boot recovery is different: its original snapshot/history must survive

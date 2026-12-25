@@ -145,7 +145,7 @@
           "path": "docs/c0-alignment/README.md"
         },
         {
-          "hash": "ee5db167323e258a89e645039ddfa27d25d1e5ccfc06b3eb426e18c7dc0c169f",
+          "hash": "22f9ef0abd0242e886ac67df814b23ade9f0671bf82cd5954a7c8a62b7a1493f",
           "path": "docs/c0-alignment/export-table.json"
         },
         {
@@ -1724,7 +1724,7 @@
               "line": 391
             }
           ],
-          "hash": "2a6bbf134bfead977504d6203672f3beb5590e4171600d9db46988abc03bec7f",
+          "hash": "4982bcf7a619886fba921b63fcfb73b82a2110a1c3514074006881de228e3a31",
           "importNames": [
             {
               "form": "import",
@@ -7803,7 +7803,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "7ac829262e330cf55ac0228b8fe83739606f537ed0b47f59cf99d6904a97c0ba",
+          "hash": "ede2f0d9420d55de43e3b279a3b70a911823243c47b3ca0b34f265a221db5be4",
           "importNames": [
             {
               "form": "import",
@@ -15693,24 +15693,24 @@
             },
             {
               "kind": "catch",
-              "line": 421
+              "line": 424
             },
             {
               "kind": "catch",
-              "line": 595
+              "line": 598
             },
             {
               "in": "clearHiddenIds",
               "kind": "catch",
-              "line": 618
+              "line": 621
             },
             {
               "in": "resetWorkspaceForProjectSwitch",
               "kind": "catch",
-              "line": 651
+              "line": 654
             }
           ],
-          "hash": "56ccf39e3dbb2e3c3096e5c159f3227d927b5a309772a91da192f369972488ac",
+          "hash": "3a3c4f3f1ec6e50034b2af3c14284bd6428037463041617e1206aeb1ccaa4860",
           "importNames": [
             {
               "form": "import",
@@ -15988,7 +15988,7 @@
               "line": 1479
             }
           ],
-          "hash": "b3a4b4057bc40c22f23198fbde035d038ca5a0358a930558caa9aa7ede800d69",
+          "hash": "f9fe46bf4bb06c593dbb2af960e4fac7b89f75f41f6a87f18c52ae67ed3a7e70",
           "importNames": [
             {
               "form": "import",
@@ -16463,35 +16463,49 @@
         },
         {
           "exports": [
+            "lstat",
             "readFile",
             "readdir",
+            "realpath",
             "stat"
           ],
           "failurePaths": [
             {
-              "in": "readdir",
+              "in": "lstat",
               "kind": "throw",
               "line": 6
             },
             {
-              "in": "readFile",
+              "in": "readdir",
               "kind": "throw",
               "line": 7
             },
             {
-              "in": "stat",
+              "in": "readFile",
               "kind": "throw",
               "line": 8
+            },
+            {
+              "in": "realpath",
+              "kind": "throw",
+              "line": 9
+            },
+            {
+              "in": "stat",
+              "kind": "throw",
+              "line": 10
             }
           ],
-          "hash": "312bfe5a4ac79acd42f0bedd377c1d264efa8635def634e8189dd90f0e989e68",
+          "hash": "2c4521bdd41fdecb865c7737cba72fec2985ff5de7292e8404068d967aacea25",
           "path": "packages/editor/src/stubs/fs-promises.ts"
         },
         {
           "exports": [
             "existsSync",
+            "lstatSync",
             "readFileSync",
             "readdirSync",
+            "realpathSync",
             "statSync"
           ],
           "failurePaths": [
@@ -16501,29 +16515,41 @@
               "line": 6
             },
             {
-              "in": "readdirSync",
+              "in": "lstatSync",
               "kind": "throw",
               "line": 7
             },
             {
-              "in": "readFileSync",
+              "in": "readdirSync",
               "kind": "throw",
               "line": 8
             },
             {
-              "in": "statSync",
+              "in": "readFileSync",
               "kind": "throw",
               "line": 9
+            },
+            {
+              "in": "realpathSync",
+              "kind": "throw",
+              "line": 10
+            },
+            {
+              "in": "statSync",
+              "kind": "throw",
+              "line": 11
             }
           ],
-          "hash": "81b470288a9735d767d16dd7902944ff44f7d0fc3336d0ff79d9a5d1f0660c4c",
+          "hash": "775e8127e1fc222ad18d32d56147f71bb76585f551c93e65921a4b7f7b595522",
           "path": "packages/editor/src/stubs/fs.ts"
         },
         {
           "exports": [
-            "join"
+            "isAbsolute",
+            "join",
+            "relative"
           ],
-          "hash": "1205395dc259bae34ac7c4c8ebc318716fb5d9ec81cfb64974795bc532e385f2",
+          "hash": "74b3190c3e0e7eba361fdd07e8133e89b4b1c7ef5104175f51de7c19e881f153",
           "path": "packages/editor/src/stubs/path.ts"
         },
         {
@@ -39387,7 +39413,7 @@
   ],
   "engine": "1.29.0",
   "generatedFrom": {
-    "commit": "12496f161f1a4db7d143bde6a3a9be8abd527690",
+    "commit": "5db0dd62206093bc17aea24a16ce2d3723b3d7f9",
     "tracked": 740
   },
   "landings": [

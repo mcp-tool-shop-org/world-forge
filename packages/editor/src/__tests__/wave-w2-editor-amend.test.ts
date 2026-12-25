@@ -175,6 +175,7 @@ describe('F-e08accdc: positive format-discriminant evidence on load & envelope c
 describe('F-4573e19d: workspace-boundary reset on loadProject and newProject', () => {
   function dirtyAllWorkspaceState() {
     const ed = useEditorStore.getState();
+    ed.clearRecentPanelActions();
     ed.setTool('tile-paint');
     ed.setActiveTileset('ts-1');
     ed.setActiveTile('tile-1');
@@ -217,7 +218,8 @@ describe('F-4573e19d: workspace-boundary reset on loadProject and newProject', (
     expect(ed.selection.zones).toEqual([]);
     expect(ed.showSpeedPanel).toBe(false);
     expect(ed.lastPanelAction).toBeNull();
-    expect(ed.recentPanelActions).toEqual([]);
+    // Session macro log intentionally survives project switches so macros with missing-ID prompts work across projects.
+    expect(ed.recentPanelActions).toHaveLength(1);
     expect(ed.importSnapshot).toBeNull();
     expect(ed.projectBundleSource).toBeNull();
     expect(ed.rightTab).toBe('map');
@@ -235,7 +237,7 @@ describe('F-4573e19d: workspace-boundary reset on loadProject and newProject', (
     expect(ed.activeKitId).toBeNull();
     expect(ed.hasExported).toBe(false);
     expect(ed.showSpeedPanel).toBe(false);
-    expect(ed.recentPanelActions).toEqual([]);
+    expect(ed.recentPanelActions).toHaveLength(1);
     expect(ed.viewport).toEqual({ panX: 0, panY: 0, zoom: 1 });
   });
 });
@@ -524,7 +526,11 @@ describe('F-f8b5111f: ModalFrame focus trap wraps Shift+Tab from dialog containe
     } as unknown as HTMLElement;
 
     const markup = renderToStaticMarkup(
-      React.createElement(ModalFrame, { title: 'Test Modal', onClose: () => {} }, React.createElement('button', null, 'OK')),
+      React.createElement(ModalFrame, {
+        title: 'Test Modal',
+        onClose: () => {},
+        children: React.createElement('button', null, 'OK'),
+      }),
     );
     expect(markup).toContain('role="dialog"');
     expect(markup).toContain('aria-modal="true"');

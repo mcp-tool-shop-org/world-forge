@@ -1,21 +1,14 @@
 # world-forge: how it works
 
-Mapped at 2026-12-25 from commit 12496f1 by Atlas 1.29.0.
+Mapped at 2026-12-25 from commit 5db0dd6 by Atlas 1.29.0.
 
 ## What this is
 
 17 parts, mostly TypeScript (595 files), JavaScript (7), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.
 
-## What changed since 2026-12-25 (c2a84ff)
+## What changed since 2026-12-25 (12496f1)
 
-- CI's push trigger now also names `main`.
-- CI now also runs dogfood/__tests__/workflow-guards.test.ts, packages/export-ai-rpg/src/__tests__/wave2-stage-a-amends.test.ts and packages/schema/src/__tests__/wave2-schema-amends.test.ts.
-- Release now also runs dogfood/__tests__/workflow-guards.test.ts, packages/export-ai-rpg/src/__tests__/wave2-stage-a-amends.test.ts and packages/schema/src/__tests__/wave2-schema-amends.test.ts.
-- .github/actions/publish-if-missing/action.yml is now read by dogfood/__tests__/workflow-guards.test.ts.
-- .github/workflows/ci.yml is now read by dogfood/__tests__/workflow-guards.test.ts.
-- .github/workflows/release.yml is now also read by dogfood/__tests__/workflow-guards.test.ts.
-- And 2 more new writers and readers of places.
-- 8 files added and 60 changed content, across 9 parts.
+Nothing structural changed since 2026-12-25; 8 files changed content.
 
 ## What comes in
 

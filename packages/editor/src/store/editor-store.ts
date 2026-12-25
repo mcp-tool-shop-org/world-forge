@@ -266,7 +266,10 @@ interface EditorState {
    * newProject() so stale tool/tile/prop/kit/speed-panel/import/selection state
    * never bleeds across projects.
    */
-  resetWorkspaceForProjectSwitch: (options?: { isEmptyProject?: boolean }) => void;
+  resetWorkspaceForProjectSwitch: (options?: {
+    isEmptyProject?: boolean;
+    sameProjectSurvivingZoneIds?: ReadonlySet<string>;
+  }) => void;
 
   // Performance stats overlay (FT-010)
   showPerfStats: boolean;
@@ -649,37 +652,46 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       localStorage.removeItem(hiddenIdsStorageKey());
       localStorage.removeItem(LEGACY_HIDDEN_IDS_KEY);
     } catch { /* ignore */ }
-    set((s) => ({
-      activeTool: 'select',
-      selection: emptySelection(),
-      selectedConnection: null,
-      connectionStart: null,
-      pendingConnectionKind: null,
-      hoveredZoneId: null,
-      focusTarget: null,
-      activeTilesetId: null,
-      activeTileId: null,
-      activeTileLayerId: null,
-      tileEraseMode: false,
-      activePropId: null,
-      activeKitId: null,
-      hasExported: false,
-      importFidelity: null,
-      importSourceFormat: null,
-      importSnapshot: null,
-      projectBundleSource: null,
-      rightTab: (s.rightTab === 'import-summary' || s.rightTab === 'diff') ? 'map' : s.rightTab,
-      hiddenIds: new Set<string>(),
-      showSpeedPanel: false,
-      speedPanelPosition: null,
-      speedPanelContext: null,
-      speedPanelHits: [],
-      speedPanelEditMode: false,
-      speedPanelPick: null,
-      lastPanelAction: null,
-      recentPanelActions: [],
-      ...(options?.isEmptyProject ? { viewport: { ...DEFAULT_VIEWPORT } } : {}),
-    }));
+    set((s) => {
+      const keepSpeedPanel =
+        s.showSpeedPanel &&
+        s.speedPanelContext?.type === 'zone' &&
+        Boolean(options?.sameProjectSurvivingZoneIds?.has(s.speedPanelContext.id));
+      return {
+        activeTool: 'select',
+        selection: emptySelection(),
+        selectedConnection: null,
+        connectionStart: null,
+        pendingConnectionKind: null,
+        hoveredZoneId: null,
+        focusTarget: null,
+        activeTilesetId: null,
+        activeTileId: null,
+        activeTileLayerId: null,
+        tileEraseMode: false,
+        activePropId: null,
+        activeKitId: null,
+        hasExported: false,
+        importFidelity: null,
+        importSourceFormat: null,
+        importSnapshot: null,
+        projectBundleSource: null,
+        rightTab: (s.rightTab === 'import-summary' || s.rightTab === 'diff') ? 'map' : s.rightTab,
+        hiddenIds: new Set<string>(),
+        ...(keepSpeedPanel
+          ? {}
+          : {
+              showSpeedPanel: false,
+              speedPanelPosition: null,
+              speedPanelContext: null,
+              speedPanelHits: [],
+              speedPanelEditMode: false,
+            }),
+        speedPanelPick: null,
+        lastPanelAction: null,
+        ...(options?.isEmptyProject ? { viewport: { ...DEFAULT_VIEWPORT } } : {}),
+      };
+    });
   },
 
   // FT-010: Performance stats overlay
