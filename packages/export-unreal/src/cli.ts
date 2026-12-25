@@ -2,8 +2,8 @@
 // cli.ts — world-forge-export-unreal CLI
 
 import { readFileSync, realpathSync } from 'node:fs';
-import { readFile, readdir, rename, rm, stat, unlink, writeFile, mkdir } from 'node:fs/promises';
-import { basename, dirname, resolve, join } from 'node:path';
+import { lstat, readFile, readdir, realpath, rename, rm, stat, unlink, writeFile, mkdir } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, relative, resolve, join, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   exportToUnreal,
@@ -225,6 +225,83 @@ function stagePathFor(finalPath: string, nonce: string): string {
   return join(dirname(finalPath), `.${basename(finalPath)}${nonce}`);
 }
 
+function isPathContained(baseDir: string, targetPath: string): boolean {
+  const rel = relative(baseDir, targetPath);
+  if (
+    rel === '..'
+    || rel.startsWith('..' + sep)
+    || rel.startsWith('../')
+    || rel.startsWith('..\\')
+    || isAbsolute(rel)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+async function assertNotSymlink(targetPath: string, label: string): Promise<void> {
+  try {
+    const st = await lstat(targetPath);
+    if (st.isSymbolicLink()) {
+      throw new Error(`refusing to traverse symlink at ${label} ("${targetPath}")`);
+    }
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw err;
+  }
+}
+
+async function ensureContainedDir(realOut: string, targetDir: string, label: string): Promise<string> {
+  const resolvedTarget = resolve(targetDir);
+  if (!isPathContained(realOut, resolvedTarget)) {
+    throw new Error(`target directory "${label}" escapes output root ("${realOut}")`);
+  }
+  const rel = relative(realOut, resolvedTarget);
+  const parts = rel ? rel.split(/[\\/]+/).filter(Boolean) : [];
+  let current = realOut;
+  for (const part of parts) {
+    current = join(current, part);
+    try {
+      const st = await lstat(current);
+      if (st.isSymbolicLink()) {
+        throw new Error(`refusing to traverse symlink at "${current}" (inside ${label})`);
+      }
+      if (!st.isDirectory()) {
+        throw new Error(`path "${current}" exists and is not a directory`);
+      }
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+        await mkdir(current);
+      } else {
+        throw err;
+      }
+    }
+  }
+  const realTarget = await realpath(current);
+  if (!isPathContained(realOut, realTarget)) {
+    throw new Error(`resolved directory "${current}" escapes output root ("${realOut}")`);
+  }
+  return realTarget;
+}
+
+async function ensureContainedDestination(
+  realOut: string,
+  destPath: string,
+  label: string,
+): Promise<string> {
+  const resolvedDest = resolve(destPath);
+  if (!isPathContained(realOut, resolvedDest)) {
+    throw new Error(`destination "${label}" escapes output root ("${realOut}")`);
+  }
+  await ensureContainedDir(realOut, dirname(resolvedDest), label);
+  await assertNotSymlink(resolvedDest, label);
+  const realParent = await realpath(dirname(resolvedDest));
+  if (!isPathContained(realOut, realParent)) {
+    throw new Error(`destination parent for "${label}" escapes output root ("${realOut}")`);
+  }
+  return join(realParent, basename(resolvedDest));
+}
+
 async function writeUnrealPackToDisk(
   resolvedOut: string,
   result: UnrealExportResult,
@@ -242,12 +319,18 @@ async function writeUnrealPackToDisk(
   let writeStep = 'subdirectories';
 
   try {
+    writeStep = '--out';
+    await assertNotSymlink(resolvedOut, '--out');
+    await mkdir(resolvedOut, { recursive: true });
+    await assertNotSymlink(resolvedOut, '--out');
+    const realOut = await realpath(resolvedOut);
+
     writeStep = 'zones/';
-    await mkdir(join(resolvedOut, 'zones'), { recursive: true });
+    await ensureContainedDir(realOut, join(realOut, 'zones'), 'zones/');
     writeStep = 'districts/';
-    await mkdir(join(resolvedOut, 'districts'), { recursive: true });
+    await ensureContainedDir(realOut, join(realOut, 'districts'), 'districts/');
     writeStep = 'actors/';
-    await mkdir(join(resolvedOut, 'actors'), { recursive: true });
+    await ensureContainedDir(realOut, join(realOut, 'actors'), 'actors/');
 
     if (emitProgress) {
       // UE-B-002: progress signal for long exports. Emit a single-line status to
@@ -258,28 +341,28 @@ async function writeUnrealPackToDisk(
     }
 
     const payloadSpecs: Array<[string, string, unknown]> = [
-      ['world-partition.json', join(resolvedOut, 'world-partition.json'), result.contentPack.WorldPartition],
-      ['connections.json', join(resolvedOut, 'connections.json'), result.contentPack.Connections],
-      ['fidelity.json', join(resolvedOut, 'fidelity.json'), result.fidelity],
-      ['actors/manifest.json', join(resolvedOut, 'actors', 'manifest.json'), result.contentPack.Actors],
+      ['world-partition.json', join(realOut, 'world-partition.json'), result.contentPack.WorldPartition],
+      ['connections.json', join(realOut, 'connections.json'), result.contentPack.Connections],
+      ['fidelity.json', join(realOut, 'fidelity.json'), result.fidelity],
+      ['actors/manifest.json', join(realOut, 'actors', 'manifest.json'), result.contentPack.Actors],
       [
         'actors/parallax-manifest.json',
-        join(resolvedOut, 'actors', 'parallax-manifest.json'),
+        join(realOut, 'actors', 'parallax-manifest.json'),
         result.contentPack.Parallax,
       ],
-      ['actors/transitions.json', join(resolvedOut, 'actors', 'transitions.json'), result.contentPack.Transitions],
-      ['actors/strata.json', join(resolvedOut, 'actors', 'strata.json'), result.contentPack.Strata],
-      ['actors/tiles.json', join(resolvedOut, 'actors', 'tiles.json'), result.contentPack.Tiles],
-      ['actors/props.json', join(resolvedOut, 'actors', 'props.json'), result.contentPack.Props],
-      ['actors/hazards.json', join(resolvedOut, 'actors', 'hazards.json'), result.contentPack.Hazards],
-      ['actors/spawns.json', join(resolvedOut, 'actors', 'spawns.json'), result.contentPack.Spawns ?? []],
+      ['actors/transitions.json', join(realOut, 'actors', 'transitions.json'), result.contentPack.Transitions],
+      ['actors/strata.json', join(realOut, 'actors', 'strata.json'), result.contentPack.Strata],
+      ['actors/tiles.json', join(realOut, 'actors', 'tiles.json'), result.contentPack.Tiles],
+      ['actors/props.json', join(realOut, 'actors', 'props.json'), result.contentPack.Props],
+      ['actors/hazards.json', join(realOut, 'actors', 'hazards.json'), result.contentPack.Hazards],
+      ['actors/spawns.json', join(realOut, 'actors', 'spawns.json'), result.contentPack.Spawns ?? []],
     ];
 
     for (let i = 0; i < result.contentPack.Zones.length; i++) {
       const zone = result.contentPack.Zones[i];
       payloadSpecs.push([
         `zones/${zoneFiles[i]}.json`,
-        join(resolvedOut, 'zones', `${zoneFiles[i]}.json`),
+        join(realOut, 'zones', `${zoneFiles[i]}.json`),
         zone,
       ]);
     }
@@ -287,7 +370,7 @@ async function writeUnrealPackToDisk(
       const district = result.contentPack.Districts[i];
       payloadSpecs.push([
         `districts/${districtFiles[i]}.json`,
-        join(resolvedOut, 'districts', `${districtFiles[i]}.json`),
+        join(realOut, 'districts', `${districtFiles[i]}.json`),
         district,
       ]);
     }
@@ -296,10 +379,11 @@ async function writeUnrealPackToDisk(
     // leave half-updated files in --out.
     for (const [label, finalPath, payload] of payloadSpecs) {
       writeStep = label;
+      const safeFinalPath = await ensureContainedDestination(realOut, finalPath, label);
       const body = JSON.stringify(payload, null, 2);
-      const tmpPath = stagePathFor(finalPath, nonce);
+      const tmpPath = stagePathFor(safeFinalPath, nonce);
       await writeFile(tmpPath, body);
-      staged.push({ label, tmpPath, finalPath, body });
+      staged.push({ label, tmpPath, finalPath: safeFinalPath, body });
     }
 
     // Commit staged payload files atomically.
@@ -328,13 +412,15 @@ async function writeUnrealPackToDisk(
     // only records active files.
     writeStep = 'zones/ (stale cleanup)';
     await pruneUnreferencedJsonFiles(
-      join(resolvedOut, 'zones'),
+      join(realOut, 'zones'),
       new Set(zoneFiles.map((f) => `${f}.json`)),
+      realOut,
     );
     writeStep = 'districts/ (stale cleanup)';
     await pruneUnreferencedJsonFiles(
-      join(resolvedOut, 'districts'),
+      join(realOut, 'districts'),
       new Set(districtFiles.map((f) => `${f}.json`)),
+      realOut,
     );
 
     if (sign) {
@@ -343,12 +429,12 @@ async function writeUnrealPackToDisk(
       writeStep = 'pack.json (signing)';
       result.contentPack.Meta = await applyPackSigning(result.contentPack.Meta, {
         algorithm: 'sha256',
-        packDir: resolvedOut,
+        packDir: realOut,
       });
     }
 
     writeStep = 'pack.json';
-    const metaFinal = join(resolvedOut, 'pack.json');
+    const metaFinal = await ensureContainedDestination(realOut, join(realOut, 'pack.json'), 'pack.json');
     const metaTmp = stagePathFor(metaFinal, nonce);
     staged.push({ label: 'pack.json', tmpPath: metaTmp, finalPath: metaFinal, body: '' });
     await writeFile(metaTmp, JSON.stringify(result.contentPack.Meta, null, 2));
@@ -723,7 +809,12 @@ export async function runUnrealCli(
   const resolvedOut = resolve(finalOutDir);
   if (!validateOnly) {
     try {
-      const existing = await stat(resolvedOut);
+      const existing = await lstat(resolvedOut);
+      if (existing.isSymbolicLink()) {
+        io.error(`Error: --out path "${resolvedOut}" is a symlink; refusing to write through a symlink.`);
+        io.error('Hint: pass a real writable directory path to --out and retry.');
+        return 1;
+      }
       if (!existing.isDirectory()) {
         io.error(`Error: --out path "${resolvedOut}" already exists and is not a directory.`);
         io.error(
@@ -988,17 +1079,49 @@ export async function runUnrealCli(
   return 0;
 }
 
-async function pruneUnreferencedJsonFiles(dir: string, keepFileNames: Set<string>): Promise<void> {
+async function pruneUnreferencedJsonFiles(
+  dir: string,
+  keepFileNames: Set<string>,
+  realOut: string,
+): Promise<void> {
+  const resolvedDir = resolve(dir);
+  if (!isPathContained(realOut, resolvedDir)) {
+    throw new Error(`refusing to prune directory "${dir}" outside output root ("${realOut}")`);
+  }
+  try {
+    const dirStat = await lstat(resolvedDir);
+    if (dirStat.isSymbolicLink()) {
+      throw new Error(`refusing to traverse symlink directory "${resolvedDir}" during pruning`);
+    }
+    if (!dirStat.isDirectory()) {
+      throw new Error(`refusing to prune non-directory path "${resolvedDir}"`);
+    }
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw err;
+  }
+  const realDir = await realpath(resolvedDir);
+  if (!isPathContained(realOut, realDir)) {
+    throw new Error(`refusing to prune directory "${dir}" whose realpath escapes output root ("${realOut}")`);
+  }
   let entries;
   try {
-    entries = await readdir(dir, { withFileTypes: true });
+    entries = await readdir(realDir, { withFileTypes: true });
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
     throw err;
   }
   for (const entry of entries) {
-    if (entry.isFile() && entry.name.endsWith('.json') && !keepFileNames.has(entry.name)) {
-      await unlink(join(dir, entry.name));
+    const full = join(realDir, entry.name);
+    const st = await lstat(full);
+    if (st.isSymbolicLink()) {
+      throw new Error(`refusing to traverse or delete symlink "${full}" during pruning`);
+    }
+    if (st.isFile() && entry.name.endsWith('.json') && !keepFileNames.has(entry.name)) {
+      if (!isPathContained(realOut, full)) {
+        throw new Error(`refusing to delete "${full}" outside output root ("${realOut}")`);
+      }
+      await unlink(full);
     }
   }
 }

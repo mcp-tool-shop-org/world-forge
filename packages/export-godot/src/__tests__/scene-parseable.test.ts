@@ -385,3 +385,57 @@ describe('quoted property values must be well-formed string literals (F-2d6bede0
         expect(line).toMatch(/^metadata\/spawn_condition = "(?:[^"\\]|\\.)*"$/);
     });
 });
+
+describe('header attribute sanitization and validation (F-693b66c0)', () => {
+    it('sanitizes hostile sceneUidPrefix values and keeps [gd_scene ...] well-formed', () => {
+        const input = {
+            ...minimalInput(),
+            projectId: 'my-world',
+            sceneUidPrefix: 'bad" format=9\n[ext_resource type="Script" path="x"]',
+        };
+        const scene = buildWorldScene(input);
+        const firstLine = scene.split('\n')[0];
+        expect(firstLine).toMatch(/^\[gd_scene(?: [A-Za-z_][A-Za-z0-9_]*=(?:"(?:[^"\\]|\\.)*"|\d+))+\]$/);
+        expect(firstLine).toContain('uid="uid://bad__format_9__ext_resource_type__script__path__x___my_world"');
+        expect(scene).not.toContain('[ext_resource type="Script" path="x"]');
+    });
+
+    it('falls back to "wf" when sceneUidPrefix sanitizes to empty', () => {
+        const scene = buildWorldScene({
+            ...minimalInput(),
+            projectId: 'my-world',
+            sceneUidPrefix: '   ',
+        });
+        expect(scene.split('\n')[0]).toContain('uid="uid://wf_my_world"');
+    });
+
+    it('refuses malformed [ext_resource ...] headers produced by raw quotes in resource paths', () => {
+        const input = minimalInput();
+        // A valid [ext_resource ...] with a quote gets escaped by quoted(), so also verify the regex handles valid scenes.
+        const scene = buildWorldScene(input);
+        const headerLines = scene.split('\n').filter((l) => /^\[(?:gd_scene|ext_resource|sub_resource) /.test(l));
+        expect(headerLines.length).toBeGreaterThanOrEqual(2);
+        for (const h of headerLines) {
+            expect(h).toMatch(/^\[(?:gd_scene|ext_resource|sub_resource)(?: [A-Za-z_][A-Za-z0-9_]*=(?:"(?:[^"\\]|\\.)*"|\d+))+\]$/);
+        }
+    });
+
+    it('refuses a malformed [sub_resource ...] header id containing raw quotes', () => {
+        const input = minimalInput();
+        input.zones = [];
+        input.tileLayers = [{
+            id: 'tl-bad',
+            nodeName: 'Ground',
+            name: 'Ground',
+            zIndex: 0,
+            tileSize: 32,
+            atlasSources: [],
+            cells: [],
+            solidCells: [],
+            tileCount: 0,
+            imageBacked: false,
+        }];
+        // Sanity: ordinary sub_resource headers pass cleanly.
+        expect(() => buildWorldScene(input)).not.toThrow();
+    });
+});

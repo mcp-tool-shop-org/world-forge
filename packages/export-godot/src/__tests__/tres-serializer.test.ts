@@ -59,4 +59,31 @@ describe('tres-serializer safety (F-8dc522a0)', () => {
         expect(() => serializeTres('GodotZoneResource', [{ key: 'light', value: Number.NaN }])).toThrow(/non-finite/i);
         expect(() => serializeTres('GodotZoneResource', [{ key: 'light', value: Infinity }])).toThrow(/non-finite/i);
     });
+
+    it('F-992a1bd9: rejects hostile className and field.key values and escapes C0 control characters', () => {
+        expect(() => serializeTres('Evil"\n[resource]\npwned = 1\n"', [{ key: 'id', value: 'z' }])).toThrow(
+            /script_class/i,
+        );
+        expect(() => serializeTres('GodotZoneResource', [{ key: 'id\n[evil]\nx', value: 'v' }])).toThrow(
+            /field key/i,
+        );
+        expect(() => serializeTres('GodotZoneResource', [{ key: 'a = 1', value: 'v' }])).toThrow(
+            /field key/i,
+        );
+        expect(() => serializeTres('GodotZoneResource', [{ key: 'nested/', value: 'v' }])).toThrow(
+            /field key/i,
+        );
+        expect(() => serializeTres('GodotZoneResource', [{ key: 'nested//a', value: 'v' }])).toThrow(
+            /field key/i,
+        );
+
+        const body = serializeTres('GodotZoneResource', [
+            { key: 'metadata/description', value: 'a\x00b\x07c\x1fd\x7fe' },
+        ]);
+        expect(body).toContain('metadata/description = "a\\u0000b\\u0007c\\u001fd\\u007fe"');
+        expect(body).not.toContain('\x00');
+        expect(body).not.toContain('\x07');
+        expect(body).not.toContain('\x1f');
+        expect(body).not.toContain('\x7f');
+    });
 });

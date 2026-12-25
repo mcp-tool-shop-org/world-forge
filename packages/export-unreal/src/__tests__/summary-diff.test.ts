@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
 import { exportToUnreal, UNREAL_PACK_FORMAT_VERSION } from '../export.js';
-import { composeSignedMeta } from '../signing.js';
+import { composeSignedMeta, signPackDirectory } from '../signing.js';
 import { summarizePack, formatSummary } from '../summary.js';
 import { diffPacks, formatDiff } from '../diff.js';
 import type { UnrealContentPack } from '../export.js';
@@ -89,13 +89,25 @@ describe('summarizePack', () => {
   });
 
   it('flags signed packs with signatureAlgorithm', async () => {
-    const pack = await buildPack(true);
+    const pack = await buildPack(false);
     const dir = await writePack(root, 'signed', pack);
+    const signedMeta = await signPackDirectory(pack.Meta, dir);
+    await writeFile(join(dir, 'pack.json'), JSON.stringify(signedMeta, null, 2));
     const result = await summarizePack(dir);
     if ('error' in result) throw new Error(result.error);
     expect(result.meta.signed).toBe(true);
     expect(result.meta.signatureAlgorithm).toBe('sha256');
     expect(result.meta.signatureValid).toBe(true);
+  });
+
+  it('F-97058e91: flags Meta-only signed packs on disk as INVALID without payload manifest', async () => {
+    const pack = await buildPack(true);
+    const dir = await writePack(root, 'signed-meta-only', pack);
+    const result = await summarizePack(dir);
+    if ('error' in result) throw new Error(result.error);
+    expect(result.meta.signed).toBe(true);
+    expect(result.meta.signatureValid).toBe(false);
+    expect(result.meta.signatureReason).toMatch(/Meta-only|Signature\.files/i);
   });
 
   it('F-38fa7a71: reports INVALID when a signed pack.json is tampered', async () => {
