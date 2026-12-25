@@ -21,6 +21,10 @@ on:
       - 'docs/**'
       - 'LICENSE'
   pull_request:
+  # Re-measure dependency advisories on the released branch even when no code
+  # changes are landing. Monday 12:00 UTC; release.yml still audits every tag.
+  schedule:
+    - cron: '0 12 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -289,6 +293,9 @@ jobs:
       - name: Dependency audit
         working-directory: site
         run: npm audit --audit-level=high
+      - name: Verify SVGO security overrides
+        working-directory: site
+        run: npm run test:svgo
       - name: Build handbook
         working-directory: site
         run: npm run build
