@@ -4,13 +4,15 @@ import { useEditorStore } from '../store/editor-store.js';
 import { buttonBase, inputBase as inputStyle, labelText as labelStyle } from '../ui/styles.js';
 import { pushToast } from '../ui/Toast.js';
 import { checkInlineAssetPath } from '../file-load.js';
+import { toSafeCssImageUrl } from '../ui/safe-css-url.js';
 import type { PropDefinition } from '@world-forge/schema';
 import { EmptyState } from './shared.js';
 
 /** Swatch background for a prop — its image when set, else a color by behavior. */
-function propSwatch(def: PropDefinition, size: number): CSSProperties {
-  if (def.imagePath) {
-    return { width: size, height: size, backgroundImage: `url("${def.imagePath}")`, backgroundSize: 'cover', imageRendering: 'pixelated' };
+export function propSwatch(def: PropDefinition, size: number): CSSProperties {
+  const safeUrl = toSafeCssImageUrl(def.imagePath);
+  if (safeUrl) {
+    return { width: size, height: size, backgroundImage: safeUrl, backgroundSize: 'cover', imageRendering: 'pixelated' };
   }
   const bg = def.interactable ? 'color-mix(in srgb, var(--wf-warning) 70%, transparent)' : (!def.walkable ? 'color-mix(in srgb, var(--wf-text-muted) 70%, transparent)' : 'color-mix(in srgb, var(--wf-success-text) 55%, transparent)');
   return { width: size, height: size, background: bg };

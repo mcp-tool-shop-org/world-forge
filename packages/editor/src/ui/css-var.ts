@@ -47,6 +47,51 @@ function parseHexRgb(hex: string): [number, number, number] | null {
   return null;
 }
 
+function rgbToHex(r: number, g: number, b: number): string {
+  const clampByte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  return `#${clampByte(r).toString(16).padStart(2, '0')}${clampByte(g).toString(16).padStart(2, '0')}${clampByte(b).toString(16).padStart(2, '0')}`;
+}
+
+/**
+ * F-f238aaf3: normalize any CSS color (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`,
+ * `rgb(...)`, named color, or `var(--token)`) into a guaranteed valid 6-digit
+ * `#rrggbb` hex string (default fallback `'#888888'`). Prevents invalid 5-char
+ * hex colors like `'#88810'` when appending a 2-digit hex alpha suffix.
+ */
+export function normalizeHexColor(color: string | undefined, fallback = '#888888'): string {
+  const safeFallbackRgb = parseHexRgb(fallback.trim()) ?? [136, 136, 136];
+  const safeFallback = rgbToHex(safeFallbackRgb[0], safeFallbackRgb[1], safeFallbackRgb[2]);
+  if (!color) return safeFallback;
+  const resolved = resolveCssColor(color, safeFallback).trim();
+  const hexRgb = parseHexRgb(resolved);
+  if (hexRgb) return rgbToHex(hexRgb[0], hexRgb[1], hexRgb[2]);
+
+  const rgbMatch = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i.exec(resolved);
+  if (rgbMatch) {
+    const r = Number(rgbMatch[1]);
+    const g = Number(rgbMatch[2]);
+    const b = Number(rgbMatch[3]);
+    if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+      return rgbToHex(r, g, b);
+    }
+  }
+
+  const named = NAMED_CSS_RGB[resolved.toLowerCase()];
+  if (named) return rgbToHex(named[0], named[1], named[2]);
+
+  return safeFallback;
+}
+
+/**
+ * F-f238aaf3: append a 2-digit hex alpha suffix onto a normalized 6-digit
+ * `#rrggbb` color, guaranteeing a valid 8-digit `#rrggbbaa` CSS/Canvas2D color.
+ */
+export function withHexAlpha(color: string | undefined, alphaHex: string, fallback = '#888888'): string {
+  const base = normalizeHexColor(color, fallback);
+  const safeAlpha = /^[0-9a-fA-F]{2}$/.test(alphaHex) ? alphaHex.toLowerCase() : 'ff';
+  return `${base}${safeAlpha}`;
+}
+
 /** Convert a CSS color (#RGB, #RRGGBB, rgb/rgba, named, or var(--token)) to `rgba(r,g,b,alpha)` without NaN. */
 export function colorToRgba(color: string | undefined, alpha: number, fallbackHex = '#888888'): string {
   const safeAlpha = Number.isFinite(alpha) ? Math.max(0, Math.min(1, alpha)) : 0;

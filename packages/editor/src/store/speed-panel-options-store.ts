@@ -1,6 +1,8 @@
 // speed-panel-options-store.ts — persisted Speed Panel trigger and threshold options
 
 import { create } from 'zustand';
+import { useEditorStore } from './editor-store.js';
+import { safePersistLocalStorage } from '../storage-safety.js';
 import { HOTKEY_BINDINGS } from '../hotkeys.js';
 
 export const SPEED_PANEL_OPTIONS_KEY = 'wf.speedPanel.options.v1';
@@ -263,18 +265,12 @@ export function loadSpeedPanelOptions(): SpeedPanelOptions {
   }
 }
 
-let _warnedOptionsWrite = false;
-
 function saveSpeedPanelOptions(options: SpeedPanelOptions): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(SPEED_PANEL_OPTIONS_KEY, JSON.stringify(options));
-  } catch (e) {
-    if (!_warnedOptionsWrite) {
-      console.warn('Failed to persist speed-panel options to localStorage:', e);
-      _warnedOptionsWrite = true;
-    }
-  }
+  safePersistLocalStorage(SPEED_PANEL_OPTIONS_KEY, JSON.stringify(options), {
+    contextLabel: 'Speed Panel options',
+    warnOnceKey: SPEED_PANEL_OPTIONS_KEY,
+    onWarning: (msg) => useEditorStore.getState().setStorageWarning(msg),
+  });
 }
 
 export interface SpeedPanelOptionsState {

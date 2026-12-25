@@ -10,6 +10,18 @@ import { DEFAULT_VIEWPORT, sanitizeViewport } from '../viewport.js';
 import type { ViewportState } from '../viewport.js';
 import type { HitResult } from '../hit-testing.js';
 import { collectZoneAttached } from '../zone-attached.js';
+import { getTabSessionId, safePersistLocalStorage } from '../storage-safety.js';
+
+const LEGACY_HIDDEN_IDS_KEY = 'wf-hidden-ids';
+
+function hiddenIdsStorageKey(): string {
+  return `${LEGACY_HIDDEN_IDS_KEY}:${getTabSessionId()}`;
+}
+
+/** F-69488484: clamp rightTab against the currently rendered tab IDs. */
+export function reconcileRightTab(tab: RightTab, availableTabs: readonly RightTab[]): RightTab {
+  return availableTabs.includes(tab) ? tab : 'map';
+}
 
 /** F-ffc2131f: parse `wf-hidden-ids` strictly as an array of strings (never split a JSON string into char IDs). */
 export function parseStoredHiddenIds(raw: string | null): Set<string> {
@@ -243,6 +255,18 @@ interface EditorState {
   hideSelected: () => void;
   /** F-17014243: drop per-object hidden ids (memory + localStorage). Called on load/new. */
   clearHiddenIds: () => void;
+
+  /** F-2a538feb: non-crashing user-visible warning when localStorage persistence fails. */
+  storageWarning: string | null;
+  setStorageWarning: (warning: string | null) => void;
+  clearStorageWarning: () => void;
+
+  /**
+   * F-4573e19d: central workspace-boundary reset invoked on loadProject() and
+   * newProject() so stale tool/tile/prop/kit/speed-panel/import/selection state
+   * never bleeds across projects.
+   */
+  resetWorkspaceForProjectSwitch: (options?: { isEmptyProject?: boolean }) => void;
 
   // Performance stats overlay (FT-010)
   showPerfStats: boolean;
@@ -503,19 +527,31 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   toggleMinimap: () => set((s) => ({ showMinimap: !s.showMinimap })),
   toggleElevation: () => set((s) => {
     const next = !s.showElevation;
-    try { localStorage.setItem('wf-show-elevation', String(next)); } catch { /* ignore */ }
+    safePersistLocalStorage('wf-show-elevation', String(next), {
+      contextLabel: 'elevation overlay preference',
+      warnOnceKey: 'wf-show-elevation',
+      onWarning: (msg) => useEditorStore.getState().setStorageWarning(msg),
+    });
     return { showElevation: next };
   }),
   setViewport: (vp) => set((s) => ({ viewport: sanitizeViewport(vp, s.viewport) })),
   resetViewport: () => set({ viewport: { ...DEFAULT_VIEWPORT } }),
-  dismissChecklist: () => set({ checklistDismissed: true }),
+  dismissChecklist: () => set((s) => ({
+    checklistDismissed: true,
+    rightTab: s.rightTab === 'guide' ? 'map' : s.rightTab,
+  })),
   showGuide: () => set({ checklistDismissed: false, rightTab: 'guide', rightCollapsed: false }),
   markExported: () => set({ hasExported: true }),
   resetChecklist: () => set({ checklistDismissed: false, hasExported: false, activeKitId: null, projectBundleSource: null, rightTab: 'guide' }),
   setProjectBundleSource: (source) => set({ projectBundleSource: source }),
   setActiveKitId: (id) => set({ activeKitId: id }),
   setImportFidelity: (report, format) => set({ importFidelity: report, importSourceFormat: format }),
-  clearImportFidelity: () => set({ importFidelity: null, importSourceFormat: null, importSnapshot: null }),
+  clearImportFidelity: () => set((s) => ({
+    importFidelity: null,
+    importSourceFormat: null,
+    importSnapshot: null,
+    rightTab: (s.rightTab === 'import-summary' || s.rightTab === 'diff') ? 'map' : s.rightTab,
+  })),
   setImportSnapshot: (project) => set({ importSnapshot: project }),
   showSearch: false,
   setShowSearch: (show) => set({ showSearch: show }),
@@ -549,27 +585,25 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   }),
   getClipboard: () => get().clipboard,
 
-  // FT-009 / F-ffc2131f: Per-object visibility (persisted to localStorage as string[])
+  // FT-009 / F-ffc2131f / F-c4dc0d85: Per-object visibility (tab-scoped in localStorage to avoid cross-tab clobber)
   hiddenIds: (() => {
     try {
       if (typeof localStorage === 'undefined') return new Set<string>();
-      return parseStoredHiddenIds(localStorage.getItem('wf-hidden-ids'));
+      const scoped = localStorage.getItem(hiddenIdsStorageKey());
+      if (scoped != null) return parseStoredHiddenIds(scoped);
+      return parseStoredHiddenIds(localStorage.getItem(LEGACY_HIDDEN_IDS_KEY));
     } catch { return new Set<string>(); }
   })(),
   toggleHidden: (id) => set((s) => {
     const next = new Set(s.hiddenIds);
     if (next.has(id)) next.delete(id); else next.add(id);
-    // ED-A-005: Mirror the auto-save pattern — if persistence fails, surface a
-    // one-time console.warn but never block the in-memory update. The user can
-    // still hide/show this session; they just won't persist across reloads.
-    try {
-      localStorage.setItem('wf-hidden-ids', JSON.stringify([...next]));
-    } catch (err) {
-      if (!_warnedHiddenWrite) {
-        const msg = err instanceof Error ? err.message : String(err);
-        console.warn(`[editor] could not persist hidden-ids to localStorage: ${msg}`);
-        _warnedHiddenWrite = true;
-      }
+    const res = safePersistLocalStorage(hiddenIdsStorageKey(), JSON.stringify([...next]), {
+      contextLabel: 'hidden object list',
+      warnOnceKey: LEGACY_HIDDEN_IDS_KEY,
+    });
+    if (!res.ok) {
+      if (!_warnedHiddenWrite) _warnedHiddenWrite = true;
+      return { hiddenIds: next, storageWarning: res.message };
     }
     return { hiddenIds: next };
   }),
@@ -578,7 +612,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     get().clearHiddenIds();
   },
   clearHiddenIds: () => {
-    try { localStorage.removeItem('wf-hidden-ids'); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem(hiddenIdsStorageKey());
+      localStorage.removeItem(LEGACY_HIDDEN_IDS_KEY);
+    } catch { /* ignore */ }
     set({ hiddenIds: new Set<string>() });
   },
   hideSelected: () => set((s) => {
@@ -592,18 +629,58 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     if (ids.length === 0) return {};
     const next = new Set(s.hiddenIds);
     for (const id of ids) next.add(id);
-    // F-17014243: same one-time write-failure warning as toggleHidden (ED-A-005).
-    try {
-      localStorage.setItem('wf-hidden-ids', JSON.stringify([...next]));
-    } catch (err) {
-      if (!_warnedHiddenWrite) {
-        const msg = err instanceof Error ? err.message : String(err);
-        console.warn(`[editor] could not persist hidden-ids to localStorage: ${msg}`);
-        _warnedHiddenWrite = true;
-      }
+    const res = safePersistLocalStorage(hiddenIdsStorageKey(), JSON.stringify([...next]), {
+      contextLabel: 'hidden object list',
+      warnOnceKey: LEGACY_HIDDEN_IDS_KEY,
+    });
+    if (!res.ok) {
+      if (!_warnedHiddenWrite) _warnedHiddenWrite = true;
+      return { hiddenIds: next, storageWarning: res.message };
     }
     return { hiddenIds: next };
   }),
+
+  storageWarning: null,
+  setStorageWarning: (warning) => set({ storageWarning: warning }),
+  clearStorageWarning: () => set({ storageWarning: null }),
+
+  resetWorkspaceForProjectSwitch: (options) => {
+    try {
+      localStorage.removeItem(hiddenIdsStorageKey());
+      localStorage.removeItem(LEGACY_HIDDEN_IDS_KEY);
+    } catch { /* ignore */ }
+    set((s) => ({
+      activeTool: 'select',
+      selection: emptySelection(),
+      selectedConnection: null,
+      connectionStart: null,
+      pendingConnectionKind: null,
+      hoveredZoneId: null,
+      focusTarget: null,
+      activeTilesetId: null,
+      activeTileId: null,
+      activeTileLayerId: null,
+      tileEraseMode: false,
+      activePropId: null,
+      activeKitId: null,
+      hasExported: false,
+      importFidelity: null,
+      importSourceFormat: null,
+      importSnapshot: null,
+      projectBundleSource: null,
+      rightTab: (s.rightTab === 'import-summary' || s.rightTab === 'diff') ? 'map' : s.rightTab,
+      hiddenIds: new Set<string>(),
+      showSpeedPanel: false,
+      speedPanelPosition: null,
+      speedPanelContext: null,
+      speedPanelHits: [],
+      speedPanelEditMode: false,
+      speedPanelPick: null,
+      lastPanelAction: null,
+      recentPanelActions: [],
+      ...(options?.isEmptyProject ? { viewport: { ...DEFAULT_VIEWPORT } } : {}),
+    }));
+  },
 
   // FT-010: Performance stats overlay
   showPerfStats: false,

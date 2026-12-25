@@ -31,7 +31,7 @@ import {
 } from './tile-render.js';
 import { nextId, generateZoneId } from './ids.js';
 import { pushToast } from './ui/Toast.js';
-import { readCssVar, resolveCssColor, colorToRgba } from './ui/css-var.js';
+import { readCssVar, resolveCssColor, colorToRgba, normalizeHexColor, withHexAlpha } from './ui/css-var.js';
 import { applyPlacementClick } from './canvas-placement.js';
 import { collectTownMarkers, TOWN_MARKER_FALLBACKS } from './town-markers.js';
 import { applyPresetFromSelection, savePresetFromSelection } from './preset-actions.js';
@@ -66,6 +66,46 @@ import type { SpeedPanelPickSession } from './store/editor-store.js';
 import type { WorldProject } from '@world-forge/schema';
 
 export { generateZoneId };
+
+/**
+ * F-f238aaf3: resolve a zone's base 6-digit `#rrggbb` color and paint its rect
+ * onto a Canvas2D context with valid 8-digit `#rrggbbaa` fill/stroke values.
+ * Exported so unit tests exercise the exact Canvas rendering path directly.
+ */
+export function resolveZoneBaseHex(
+  parentDistrictId: string | undefined,
+  districts: readonly { id: string }[],
+  paletteColors: readonly string[],
+): string {
+  const distIdx = districts.findIndex((d) => d.id === parentDistrictId);
+  return normalizeHexColor(
+    distIdx >= 0 && paletteColors.length > 0 ? paletteColors[distIdx % paletteColors.length] : undefined,
+    '#888888',
+  );
+}
+
+export function paintZoneBox(
+  ctx: Pick<CanvasRenderingContext2D, 'fillStyle' | 'strokeStyle' | 'lineWidth' | 'fillRect' | 'strokeRect'>,
+  color: string,
+  rect: { x: number; y: number; w: number; h: number },
+  opts: { selected: boolean; hovered: boolean; simplifiedSelection: boolean; tokenAccent: string; zoom: number },
+): void {
+  const { x, y, w, h } = rect;
+  const { selected, hovered, simplifiedSelection, tokenAccent, zoom } = opts;
+  if (selected && simplifiedSelection) {
+    ctx.fillStyle = withHexAlpha(color, '10');
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = tokenAccent;
+    ctx.lineWidth = 2 / zoom;
+    ctx.strokeRect(x, y, w, h);
+  } else {
+    ctx.fillStyle = withHexAlpha(color, selected ? '50' : hovered ? '30' : '10');
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = withHexAlpha(color, selected ? 'ff' : hovered ? 'cc' : '80');
+    ctx.lineWidth = (selected ? 3 : hovered ? 2 : 1) / zoom;
+    ctx.strokeRect(x, y, w, h);
+  }
+}
 
 /** F-fa0b8bf5: one-line fix-its for placement tools that fail closed. */
 export const CANVAS_PLACEMENT_HINTS = {
@@ -654,25 +694,12 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       if (!inViewport(x, y, w, h)) continue;
       visibleCount++;
 
-      const distIdx = project.districts.findIndex((d) => d.id === zone.parentDistrictId);
-      const color = colors[distIdx % colors.length] ?? '#888';
+      const color = resolveZoneBaseHex(zone.parentDistrictId, project.districts, colors);
 
       const hovered = zone.id === hoveredZoneId || zone.id === speedPanelPick?.hoveredZoneId;
 
-      // FT-021: simplified selection rendering for large selections
-      if (selected && simplifiedSelection) {
-        ctx.fillStyle = color + '10';
-        ctx.fillRect(x, y, w, h);
-        ctx.strokeStyle = tokenAccent;
-        ctx.lineWidth = 2 / zoom;
-        ctx.strokeRect(x, y, w, h);
-      } else {
-        ctx.fillStyle = selected ? color + '50' : hovered ? color + '30' : color + '10';
-        ctx.fillRect(x, y, w, h);
-        ctx.strokeStyle = color + (selected ? 'ff' : hovered ? 'cc' : '80');
-        ctx.lineWidth = (selected ? 3 : hovered ? 2 : 1) / zoom;
-        ctx.strokeRect(x, y, w, h);
-      }
+      // FT-021 / F-f238aaf3: paint zone fill & stroke with normalized 8-digit hex alpha
+      paintZoneBox(ctx, color, { x, y, w, h }, { selected, hovered, simplifiedSelection, tokenAccent, zoom });
 
       // Zone label on elevated pill (F-407b7c74: leftover of F-ce49d7e0)
       const fontSize = Math.max(9, Math.min(14, 11 / zoom));
@@ -2120,8 +2147,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       >
         {project.zones.map((z) => {
           if (hiddenIds.has(z.id)) return null;
-          const distIdx = project.districts.findIndex((d) => d.id === z.parentDistrictId);
-          const color = distColors[distIdx % distColors.length] ?? '#888';
+          const color = resolveZoneBaseHex(z.parentDistrictId, project.districts, distColors);
           const isSelected = selection.zones.includes(z.id);
           return (
             <div
@@ -2135,8 +2161,8 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
                 width: z.gridWidth * scale,
                 height: z.gridHeight * scale,
                 boxSizing: 'border-box',
-                background: isSelected ? 'color-mix(in srgb, var(--wf-accent) 28%, transparent)' : color + '40',
-                border: isSelected ? '2px solid var(--wf-accent)' : `1px solid ${color}80`,
+                background: isSelected ? 'color-mix(in srgb, var(--wf-accent) 28%, transparent)' : withHexAlpha(color, '40'),
+                border: isSelected ? '2px solid var(--wf-accent)' : `1px solid ${withHexAlpha(color, '80')}`,
               }}
             />
           );

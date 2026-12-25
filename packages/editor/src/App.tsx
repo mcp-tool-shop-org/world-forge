@@ -4,6 +4,9 @@ import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import {
   useProjectStore,
   getLastAutoSaveError, clearLastAutoSaveError, getAutoSaveHealth,
+  getAutoSaveHistory, restoreAutoSaveHistorySlot,
+  getCrossTabConflict, clearCrossTabConflict, takeOverAutoSaveInThisTab,
+  subscribeAutoSaveState,
   attemptCrashRecovery,
   startAutoSave, stopAutoSave,
   flushAutoSaveIfDirty,
@@ -21,7 +24,7 @@ import { ScopedErrorBoundary } from './ErrorBoundary.js';
 import { validateProject } from '@world-forge/schema';
 import { buildFidelityReport } from '@world-forge/export-ai-rpg';
 import { prepareProjectImport } from './projects/index.js';
-import { useEditorStore, getSelectedZoneId, getSelectionCount, type EditorTool, type RightTab } from './store/editor-store.js';
+import { useEditorStore, getSelectedZoneId, getSelectionCount, reconcileRightTab, type EditorTool, type RightTab } from './store/editor-store.js';
 import { notifySpeedPanelLoadWarnings } from './store/speed-panel-store.js';
 import { ToastHost, pushToast } from './ui/Toast.js';
 import { useModalStore } from './store/modal-store.js';
@@ -60,7 +63,8 @@ import { ModalLayer } from './panels/ModalLayer.js';
 import { requestTemplateManagerTab } from './panels/TemplateManager.js';
 import { Canvas } from './Canvas.js';
 import { getModeProfile } from './mode-profiles.js';
-import { confirmDiscard } from './modal-guards.js';
+import { confirmDiscardIfDirty } from './modal-guards.js';
+import { safePersistLocalStorage } from './storage-safety.js';
 import { buttonBase, buttonPrimary, toolbarRow } from './ui/styles.js';
 import { SAMPLE_WORLDS } from './templates/samples.js';
 import { hasNonEmptyStorageSlot, resolveZeroInstallBootAction } from './boot-sample.js';
@@ -124,6 +128,8 @@ export function App() {
   const importFidelity = useEditorStore((s) => s.importFidelity);
   const importSnapshot = useEditorStore((s) => s.importSnapshot);
   const showSearch = useEditorStore((s) => s.showSearch);
+  const storageWarning = useEditorStore((s) => s.storageWarning);
+  const clearStorageWarning = useEditorStore((s) => s.clearStorageWarning);
   const openModal = useModalStore((s) => s.openModal);
   const activeModal = useModalStore((s) => s.activeModal);
   const closeModal = useModalStore((s) => s.closeModal);
@@ -148,7 +154,11 @@ export function App() {
     document.body.classList.toggle('dark', theme === 'dark');
     document.documentElement.classList.toggle('light', theme === 'light');
     document.documentElement.classList.toggle('dark', theme === 'dark');
-    try { localStorage.setItem('wf-theme', theme); } catch { /* ignore */ }
+    safePersistLocalStorage('wf-theme', theme, {
+      contextLabel: 'theme preference',
+      warnOnceKey: 'wf-theme',
+      onWarning: (msg) => useEditorStore.getState().setStorageWarning(msg),
+    });
   }, [theme]);
 
   // FT-022: Validation toast when issues are resolved — F-2fc5e0ad: one live region.
@@ -235,18 +245,21 @@ export function App() {
     };
   }, []);
 
-  // ED-B-001 + ED-B-008: poll the auto-save health + error getters each tick so the
-  // non-intrusive banner below can surface silent quota failures and oversize
-  // auto-save suspensions. A 3-second poll keeps the banner responsive without
-  // adding a zustand subscription for what is a rarely-changing diagnostic.
-  const [autoSaveErr, setAutoSaveErr] = useState<string | null>(getLastAutoSaveError());
+  // F-2a538feb / F-c4dc0d85 / F-9bab7410: subscribe reactively to auto-save
+  // error, health, cross-tab conflict, and history updates (no 3s polling).
+  const [autoSaveErr, setAutoSaveErr] = useState<string | null>(() => getLastAutoSaveError());
   const [autoSaveHealth, setAutoSaveHealth] = useState(() => getAutoSaveHealth());
+  const [crossTabConflict, setCrossTabConflict] = useState(() => getCrossTabConflict());
+  const [autoSaveHistory, setAutoSaveHistory] = useState(() => getAutoSaveHistory());
   useEffect(() => {
-    const id = setInterval(() => {
+    const sync = () => {
       setAutoSaveErr(getLastAutoSaveError());
       setAutoSaveHealth(getAutoSaveHealth());
-    }, 3000);
-    return () => clearInterval(id);
+      setCrossTabConflict(getCrossTabConflict());
+      setAutoSaveHistory(getAutoSaveHistory());
+    };
+    sync();
+    return subscribeAutoSaveState(sync);
   }, []);
 
   const losslessPct = importFidelity?.summary.losslessPercent;
@@ -268,8 +281,18 @@ export function App() {
     ...(importSnapshot ? [{ id: 'diff' as RightTab, label: 'Diff' }] : []),
   ];
 
+  // F-69488484: clamp active rightTab against the currently rendered tabs array
+  // and reconcile store state so conditional tabs never strand the tablist.
+  const tabIds = tabs.map((t) => t.id);
+  const effectiveRightTab = reconcileRightTab(rightTab, tabIds);
+  useEffect(() => {
+    if (effectiveRightTab !== rightTab) {
+      setRightTab(effectiveRightTab);
+    }
+  }, [effectiveRightTab, rightTab, setRightTab]);
+
   const handleLoad = useCallback(() => {
-    if (dirty && !confirmDiscard()) return;
+    if (!confirmDiscardIfDirty(dirty)) return;
     fileInput.current?.click();
   }, [dirty]);
 
@@ -407,18 +430,30 @@ export function App() {
   }, [project, revision, markClean]);
 
   const handleOpenSample = useCallback(() => {
-    if (dirty && !confirmDiscard()) return;
-    loadProject(SAMPLE_WORLDS[0].project);
+    if (!confirmDiscardIfDirty(dirty)) return;
+    if (loadProject(structuredClone(SAMPLE_WORLDS[0].project))) {
+      useEditorStore.getState().resetChecklist();
+    }
   }, [dirty, loadProject]);
 
   const handleOpenChapelThreshold = useCallback(() => {
-    if (dirty && !confirmDiscard()) return;
+    if (!confirmDiscardIfDirty(dirty)) return;
     const chapel = SAMPLE_WORLDS.find((s) => s.id === 'chapel-threshold')?.project;
     if (chapel) {
       loadProject(structuredClone(chapel));
       useEditorStore.getState().resetChecklist();
     }
   }, [dirty, loadProject]);
+
+  const handleRestoreHistorySlot = useCallback((index: number, skipConfirm = false) => {
+    if (!skipConfirm && !confirmDiscardIfDirty(dirty)) return;
+    if (restoreAutoSaveHistorySlot(index)) {
+      setRecoveryRescueAvailable(false);
+      pushToast('Restored snapshot from auto-save history (unsaved)', 'success', 4000);
+    } else {
+      pushToast('Could not restore the selected auto-save history snapshot.', 'error', 4000);
+    }
+  }, [dirty]);
 
   useEffect(() => {
     if (!saveMenuOpen) return;
@@ -624,6 +659,32 @@ export function App() {
               >
                 Save as Kit
               </button>
+              {autoSaveHistory.length > 0 && (
+                <div
+                  data-testid="wf-autosave-history-menu"
+                  style={{ borderTop: '1px solid var(--wf-border-default)', paddingTop: 4, marginTop: 4 }}
+                >
+                  <div style={{ padding: '2px 8px', fontSize: 10, color: 'var(--wf-text-muted)' }}>
+                    Restore Auto-Save History ({autoSaveHistory.length})
+                  </div>
+                  {autoSaveHistory.map((slot) => (
+                    <button
+                      key={`${slot.index}-${slot.timestamp}`}
+                      type="button"
+                      role="menuitem"
+                      tabIndex={-1}
+                      data-testid={`wf-restore-history-slot-${slot.index}`}
+                      onClick={() => {
+                        setSaveMenuOpen(false);
+                        handleRestoreHistorySlot(slot.index);
+                      }}
+                      style={{ ...buttonBase, display: 'block', width: '100%', border: 'none', borderRadius: 0, textAlign: 'left', fontSize: 11 }}
+                    >
+                      {slot.projectName} ({slot.zoneCount}z) · {new Date(slot.timestamp).toLocaleTimeString()}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -647,14 +708,75 @@ export function App() {
         <input ref={fileInput} type="file" accept=".json,.wfproject.json" style={{ display: 'none' }} onChange={handleFileChange} />
       </div>
 
-      {/* F-2af64456: actionable rescue banner when boot crash recovery fails so the user can save raw wf-autosave JSON before New/Load/Save clears it */}
+      {/* F-c4dc0d85: cross-tab localStorage autosave collision banner */}
+      {crossTabConflict && (
+        <div
+          data-testid="wf-crosstab-conflict-banner"
+          role="alert"
+          aria-live="assertive"
+          style={{
+            display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px',
+            background: 'var(--wf-danger-bg, #3d1214)', borderBottom: '1px solid var(--wf-warning)',
+            color: 'var(--wf-warning-text)', fontSize: 12,
+          }}
+        >
+          <span style={{ flex: 1 }}>
+            Another World Forge tab saved a newer auto-save (&ldquo;{crossTabConflict.projectName}&rdquo; at {new Date(crossTabConflict.timestamp).toLocaleTimeString()}). Auto-save in this tab is paused so it will not overwrite the other tab.
+          </span>
+          <button
+            type="button"
+            data-testid="wf-crosstab-takeover"
+            onClick={() => {
+              takeOverAutoSaveInThisTab();
+              pushToast('Auto-save ownership switched to this tab.', 'info', 3000);
+            }}
+            style={{ ...buttonBase, fontSize: 11, padding: '2px 8px' }}
+          >
+            Save / Take Over in This Tab
+          </button>
+          <button
+            type="button"
+            onClick={() => clearCrossTabConflict()}
+            aria-label="Dismiss cross-tab warning"
+            style={{ background: 'none', border: 'none', color: 'var(--wf-warning-text)', cursor: 'pointer', fontSize: 14 }}
+          >
+            {'\u2715'}
+          </button>
+        </div>
+      )}
+
+      {/* F-2a538feb: non-crashing storage quota / blocked storage warning banner */}
+      {storageWarning && (
+        <div
+          data-testid="wf-storage-warning-banner"
+          role="status"
+          aria-live="polite"
+          style={{
+            display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px',
+            background: 'var(--wf-bg-panel)', borderBottom: '1px solid var(--wf-warning)',
+            color: 'var(--wf-warning-text)', fontSize: 12,
+          }}
+        >
+          <span style={{ flex: 1 }}>{storageWarning}</span>
+          <button
+            type="button"
+            onClick={() => clearStorageWarning()}
+            aria-label="Dismiss storage warning"
+            style={{ background: 'none', border: 'none', color: 'var(--wf-warning-text)', cursor: 'pointer', fontSize: 14 }}
+          >
+            {'\u2715'}
+          </button>
+        </div>
+      )}
+
+      {/* F-2af64456 / F-9bab7410: actionable rescue banner when boot crash recovery fails so the user can save raw wf-autosave JSON or restore an earlier history slot */}
       {recoveryRescueAvailable && (
         <div
           data-testid="wf-recovery-failed-banner"
           role="alert"
           aria-live="assertive"
           style={{
-            display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px',
+            display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: '6px 12px',
             background: 'var(--wf-danger-bg, #3d1214)', borderBottom: '1px solid var(--wf-danger)',
             color: 'var(--wf-danger-text)', fontSize: 12,
           }}
@@ -662,6 +784,16 @@ export function App() {
           <span style={{ flex: 1 }}>
             Crash recovery failed — raw snapshot kept in <code>localStorage[&apos;wf-autosave&apos;]</code>. Download a copy now (using New, Load, or Save will overwrite it).
           </span>
+          {autoSaveHistory.length > 0 && (
+            <button
+              type="button"
+              data-testid="wf-rescue-restore-history"
+              onClick={() => handleRestoreHistorySlot(0, true)}
+              style={{ ...buttonBase, fontSize: 11, padding: '2px 8px' }}
+            >
+              Restore history ({autoSaveHistory[0].projectName})
+            </button>
+          )}
           <button
             type="button"
             data-testid="wf-download-raw-autosave"
@@ -802,10 +934,12 @@ export function App() {
           </button>
           {!leftCollapsed && (
             <div style={{ overflow: 'auto', padding: 8, flex: 1 }}>
-              <ToolPalette />
-              <TilePalette />
-              <PropPalette />
-              <DistrictPanel />
+              <ScopedErrorBoundary variant="panel" surfaceName="Left sidebar" resetKey={project.id}>
+                <ToolPalette />
+                <TilePalette />
+                <PropPalette />
+                <DistrictPanel />
+              </ScopedErrorBoundary>
             </div>
           )}
         </div>
@@ -901,7 +1035,7 @@ export function App() {
                   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
                   e.preventDefault();
                   const ids = tabs.map((t) => t.id);
-                  const idx = Math.max(0, ids.indexOf(rightTab));
+                  const idx = Math.max(0, ids.indexOf(effectiveRightTab));
                   let next = idx;
                   if (e.key === 'ArrowRight') next = (idx + 1) % ids.length;
                   else if (e.key === 'ArrowLeft') next = (idx - 1 + ids.length) % ids.length;
@@ -921,16 +1055,16 @@ export function App() {
                     role="tab"
                     id={`wf-tab-${t.id}`}
                     data-tab-id={t.id}
-                    aria-selected={rightTab === t.id}
+                    aria-selected={effectiveRightTab === t.id}
                     aria-controls={`wf-tab-panel-${t.id}`}
-                    tabIndex={rightTab === t.id ? 0 : -1}
+                    tabIndex={effectiveRightTab === t.id ? 0 : -1}
                     onClick={() => setRightTab(t.id)}
                     style={{
                       flexShrink: 0, padding: '6px 8px', fontSize: 11, cursor: 'pointer', whiteSpace: 'nowrap',
-                      background: rightTab === t.id ? 'var(--wf-bg-app)' : 'transparent',
-                      color: rightTab === t.id ? 'var(--wf-accent-text)' : 'var(--wf-text-muted)',
+                      background: effectiveRightTab === t.id ? 'var(--wf-bg-app)' : 'transparent',
+                      color: effectiveRightTab === t.id ? 'var(--wf-accent-text)' : 'var(--wf-text-muted)',
                       border: 'none',
-                      borderBottom: rightTab === t.id ? '2px solid var(--wf-accent)' : '2px solid transparent',
+                      borderBottom: effectiveRightTab === t.id ? '2px solid var(--wf-accent)' : '2px solid transparent',
                     }}
                   >
                     {t.label}
@@ -969,12 +1103,12 @@ export function App() {
               {/* Tab content */}
               <div
                 role="tabpanel"
-                id={`wf-tab-panel-${rightTab}`}
-                aria-labelledby={`wf-tab-${rightTab}`}
+                id={`wf-tab-panel-${effectiveRightTab}`}
+                aria-labelledby={`wf-tab-${effectiveRightTab}`}
                 style={{ flex: 1, overflow: 'auto', padding: 8 }}
               >
-                <ScopedErrorBoundary variant="panel" surfaceName={formatRightTabSurfaceName(rightTab)} resetKey={`${project.id}:${rightTab}`}>
-                {rightTab === 'map' && (() => {
+                <ScopedErrorBoundary variant="panel" surfaceName={formatRightTabSurfaceName(effectiveRightTab)} resetKey={`${project.id}:${effectiveRightTab}`}>
+                {effectiveRightTab === 'map' && (() => {
                   const hasMapTarget = selectionCount > 0 || Boolean(selectedConnection) || activeTool === 'entity-place';
                   return (
                     <>
@@ -1024,19 +1158,19 @@ export function App() {
                     </>
                   );
                 })()}
-                {rightTab === 'player' && <PlayerTemplatePanel />}
-                {rightTab === 'builds' && <BuildCatalogPanel />}
-                {rightTab === 'trees' && <ProgressionPanel />}
-                {rightTab === 'dialogue' && <DialoguePanel />}
-                {rightTab === 'objects' && <ObjectListPanel />}
-                {rightTab === 'presets' && <PresetBrowser />}
-                {rightTab === 'assets' && <AssetPanel />}
-                {rightTab === 'issues' && <ValidationPanel />}
-                {rightTab === 'deps' && <DependencyPanel />}
-                {rightTab === 'review' && <ReviewPanel />}
-                {rightTab === 'guide' && <ChecklistPanel />}
-                {rightTab === 'import-summary' && <ImportSummaryPanel />}
-                {rightTab === 'diff' && <DiffPanel />}
+                {effectiveRightTab === 'player' && <PlayerTemplatePanel />}
+                {effectiveRightTab === 'builds' && <BuildCatalogPanel />}
+                {effectiveRightTab === 'trees' && <ProgressionPanel />}
+                {effectiveRightTab === 'dialogue' && <DialoguePanel />}
+                {effectiveRightTab === 'objects' && <ObjectListPanel />}
+                {effectiveRightTab === 'presets' && <PresetBrowser />}
+                {effectiveRightTab === 'assets' && <AssetPanel />}
+                {effectiveRightTab === 'issues' && <ValidationPanel />}
+                {effectiveRightTab === 'deps' && <DependencyPanel />}
+                {effectiveRightTab === 'review' && <ReviewPanel />}
+                {effectiveRightTab === 'guide' && <ChecklistPanel />}
+                {effectiveRightTab === 'import-summary' && <ImportSummaryPanel />}
+                {effectiveRightTab === 'diff' && <DiffPanel />}
                 </ScopedErrorBoundary>
               </div>
             </>

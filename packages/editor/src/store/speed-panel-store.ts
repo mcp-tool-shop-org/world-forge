@@ -10,6 +10,8 @@ import {
   type SpeedPanelMacro,
 } from '../speed-panel-actions.js';
 import type { LastPanelActionParams } from './editor-store.js';
+import { useEditorStore } from './editor-store.js';
+import { safePersistLocalStorage } from '../storage-safety.js';
 import {
   bumpAdaptiveHistory,
   bumpFrecency,
@@ -67,17 +69,24 @@ const isPlainObject = (v: unknown): v is Record<string, unknown> =>
 let _warnedSpeedPanelWrite = false;
 
 function saveJson(key: string, value: unknown) {
-  // F-a4323dfa: quota/SecurityError must not throw out of the zustand setter
-  // (that aborted the in-memory update). Warn once, keep memory state.
+  // F-a4323dfa / F-2a538feb: quota/SecurityError must not throw out of the zustand setter
+  // (that aborted the in-memory update). Surface a one-time user-visible warning and keep memory state.
+  let serialized: string;
   try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(key, JSON.stringify(value));
+    serialized = JSON.stringify(value);
   } catch (e) {
     if (!_warnedSpeedPanelWrite) {
-      console.warn('Failed to persist speed-panel state to localStorage:', e);
+      console.warn('Failed to serialize speed-panel state for localStorage:', e);
       _warnedSpeedPanelWrite = true;
     }
+    return;
   }
+  const res = safePersistLocalStorage(key, serialized, {
+    contextLabel: 'Speed Panel pins & macros',
+    warnOnceKey: 'wf.speedPanel',
+    onWarning: (msg) => useEditorStore.getState().setStorageWarning(msg),
+  });
+  if (!res.ok) _warnedSpeedPanelWrite = true;
 }
 
 function sanitizeGroups(raw: unknown): SpeedPanelGroup[] {
