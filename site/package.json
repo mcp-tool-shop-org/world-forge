@@ -14,7 +14,7 @@
     "test:svgo": "node scripts/smoke-svgo.mjs"
   },
   "dependencies": {
-    "@astrojs/starlight": "^0.41.9",
+    "@astrojs/starlight": "^0.43.4",
     "@mcptoolshop/site-theme": "^1.1.0",
     "@tailwindcss/vite": "^4.2.0",
     "astro": "^7.4.7",
