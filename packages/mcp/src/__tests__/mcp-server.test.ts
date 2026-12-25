@@ -12,6 +12,16 @@ import { SCHEMA_VERSION } from '@world-forge/schema';
 import { GODOT_PACK_FORMAT_VERSION } from '@world-forge/export-godot';
 import { UNREAL_PACK_FORMAT_VERSION } from '@world-forge/export-unreal';
 import {
+  checkJsonPayloadBounds,
+  MAX_COLLECTION_ITEMS,
+  MAX_INPUT_BYTES,
+  MAX_OBJECT_DEPTH,
+  MAX_STRING_ARG_LENGTH,
+  MAX_TOTAL_NODES,
+  runToolSafely,
+  unwrapProjectInput,
+} from '../server.js';
+import {
   createStarterWorld,
   createWorldForgeMcpServer,
   MCP_SERVER_NAME,
@@ -647,6 +657,383 @@ describe('@world-forge/mcp in-process coverage & edge cases', () => {
         arguments: { mode: 'space', genre: 'bad-genre' },
       });
       expect(badGenre.isError).toBe(true);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+});
+
+describe('@world-forge/mcp F-07e9f94c payload bounds guards', () => {
+  function buildNested(depth: number): Record<string, unknown> {
+    let curr: Record<string, unknown> = { leaf: true };
+    for (let i = 0; i < depth; i += 1) {
+      curr = { nested: curr };
+    }
+    return curr;
+  }
+
+  it('rejects depth > MAX_OBJECT_DEPTH iteratively without stack overflow (including depth 20000)', () => {
+    const deep = buildNested(20_000);
+    const res = checkJsonPayloadBounds(deep, 'project');
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.code).toBe('INPUT_LIMIT_EXCEEDED');
+      expect(res.limit).toBe('maxDepth');
+      expect(res.max).toBe(MAX_OBJECT_DEPTH);
+    }
+  });
+
+  it('rejects oversized byte payloads, arrays, wide objects, total nodes, and circular refs', () => {
+    const bigStr = { data: 'x'.repeat(MAX_INPUT_BYTES + 10) };
+    const byteRes = checkJsonPayloadBounds(bigStr, 'project');
+    expect(byteRes.ok).toBe(false);
+    if (!byteRes.ok) {
+      expect(byteRes.limit).toBe('maxBytes');
+    }
+
+    const hugeArr = { zones: new Array(MAX_COLLECTION_ITEMS + 1).fill(1) };
+    const arrRes = checkJsonPayloadBounds(hugeArr, 'project');
+    expect(arrRes.ok).toBe(false);
+    if (!arrRes.ok) {
+      expect(arrRes.limit).toBe('maxCollectionItems');
+    }
+
+    const wideObj: Record<string, number> = {};
+    for (let i = 0; i <= MAX_COLLECTION_ITEMS; i += 1) {
+      wideObj[`k${i}`] = 1;
+    }
+    const wideRes = checkJsonPayloadBounds(wideObj, 'project');
+    expect(wideRes.ok).toBe(false);
+    if (!wideRes.ok) {
+      expect(wideRes.limit).toBe('maxCollectionItems');
+    }
+
+    // 2000 arrays of 60 items => > 100k total nodes while each individual collection is tiny
+    const manyNodes = {
+      groups: Array.from({ length: 2000 }, () => new Array(60).fill(0)),
+    };
+    const nodeRes = checkJsonPayloadBounds(manyNodes, 'project');
+    expect(nodeRes.ok).toBe(false);
+    if (!nodeRes.ok) {
+      expect(nodeRes.limit).toBe('maxNodes');
+      expect(nodeRes.max).toBe(MAX_TOTAL_NODES);
+    }
+
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+    const cycleRes = checkJsonPayloadBounds(cyclic, 'project');
+    expect(cycleRes.ok).toBe(false);
+    if (!cycleRes.ok) {
+      expect(cycleRes.limit).toBe('circular');
+    }
+  });
+
+  it('refuses over-limit payloads with structured INPUT_LIMIT_EXCEEDED across all 5 payload tools', async () => {
+    const server = createWorldForgeMcpServer();
+    const client = new Client(
+      { name: 'bounds-test-client', version: MCP_SERVER_VERSION },
+      { capabilities: {} },
+    );
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    try {
+      const deep = buildNested(MAX_OBJECT_DEPTH + 10);
+      const halfLimitStr = 'a'.repeat(Math.floor(MAX_INPUT_BYTES / 2) + 1024);
+
+      const cases: Array<{ name: string; args: Record<string, unknown> }> = [
+        { name: 'validate_world', args: { project: deep } },
+        { name: 'inspect_world', args: { project: deep } },
+        { name: 'export_world', args: { project: deep, target: 'ai-rpg' } },
+        { name: 'migrate_unreal_pack', args: { pack: deep } },
+        { name: 'diff_unreal_packs', args: { prevPack: deep, nextPack: {} } },
+        { name: 'diff_unreal_packs', args: { prevPack: {}, nextPack: deep } },
+        // Each pack individually fits under MAX_INPUT_BYTES, combined exceeds MAX_INPUT_BYTES
+        {
+          name: 'diff_unreal_packs',
+          args: { prevPack: { pad: halfLimitStr }, nextPack: { pad: halfLimitStr } },
+        },
+      ];
+
+      for (const tc of cases) {
+        const res = await client.callTool({ name: tc.name, arguments: tc.args });
+        expect(res.isError, `${tc.name} should refuse over-limit payload`).toBe(true);
+        const body = parseToolJson<{ ok: boolean; code: string; message: string; hint: string }>(res);
+        expect(body.ok).toBe(false);
+        expect(body.code).toBe('INPUT_LIMIT_EXCEEDED');
+        expect(body.message.length).toBeGreaterThan(0);
+        expect(body.hint.length).toBeGreaterThan(0);
+      }
+
+      // Zod .max() caps on string arguments
+      const longId = await client.callTool({
+        name: 'create_starter_world',
+        arguments: { mode: 'dungeon', id: 'i'.repeat(MAX_STRING_ARG_LENGTH + 1) },
+      });
+      expect(longId.isError).toBe(true);
+
+      const longName = await client.callTool({
+        name: 'create_starter_world',
+        arguments: { mode: 'dungeon', name: 'n'.repeat(MAX_STRING_ARG_LENGTH + 1) },
+      });
+      expect(longName.isError).toBe(true);
+
+      const longGenre = await client.callTool({
+        name: 'create_starter_world',
+        arguments: { mode: 'dungeon', genre: 'g'.repeat(65) },
+      });
+      expect(longGenre.isError).toBe(true);
+
+      const longTargetVer = await client.callTool({
+        name: 'migrate_unreal_pack',
+        arguments: { pack: {}, targetVersion: '1.'.repeat(40) },
+      });
+      expect(longTargetVer.isError).toBe(true);
+
+      const longPrefix = await client.callTool({
+        name: 'export_world',
+        arguments: {
+          project: { id: 'p', zones: [] },
+          target: 'godot',
+          options: { sceneUidPrefix: 'p'.repeat(65) },
+        },
+      });
+      expect(longPrefix.isError).toBe(true);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+});
+
+describe('@world-forge/mcp F-ed227e20 ProjectBundle & KitBundle envelope handling', () => {
+  it('unwraps v1 .wfproject.json ProjectBundle and rejects kits/bad versions/export packs', () => {
+    const project = createStarterWorld({ mode: 'dungeon', id: 'bundle-crypt', name: 'Inner Crypt Name' }) as unknown as Record<string, unknown>;
+    const validBundle = {
+      bundleVersion: 1,
+      exportedAt: '2026-12-25T00:00:00.000Z',
+      name: 'Outer Bundle Name',
+      description: '',
+      version: '1.0.0',
+      genre: 'fantasy',
+      project,
+    };
+
+    const unwrapped = unwrapProjectInput(validBundle);
+    expect(unwrapped.ok).toBe(true);
+    if (unwrapped.ok) {
+      expect(unwrapped.envelope).toBe('project-bundle');
+      expect(unwrapped.bundleVersion).toBe(1);
+      expect(unwrapped.project.id).toBe('bundle-crypt');
+    }
+
+    const rejectedEnvelopes: Array<Record<string, unknown>> = [
+      // Real .wfkit.json KitBundle (carries modes/presetRefs alongside project)
+      { bundleVersion: 1, name: 'Kit', modes: ['dungeon'], presetRefs: { region: [], encounter: [] }, project },
+      // Alternate { bundleVersion, kit } envelope without project
+      { bundleVersion: 1, kit: { name: 'Kit' } },
+      // Unsupported bundleVersion
+      { bundleVersion: 2, name: 'Future', project },
+      { bundleVersion: 0, name: 'Zero', project },
+      { bundleVersion: '1', name: 'StringVer', project },
+      // Non-object project field
+      { bundleVersion: 1, name: 'NullProj', project: null },
+      { bundleVersion: 1, name: 'ArrProj', project: [] },
+      // Unrecognized bundleVersion envelope
+      { bundleVersion: 1, somethingElse: true },
+      // One-way export packs
+      { Meta: { FormatVersion: '1.4.0' }, Zones: [] },
+      { worldSceneTscn: '[gd_scene]' },
+      { contentPack: { zones: [] } },
+      { packMeta: {}, manifest: {} },
+    ];
+
+    for (const env of rejectedEnvelopes) {
+      const res = unwrapProjectInput(env);
+      expect(res.ok, `Expected rejection for ${JSON.stringify(Object.keys(env))}`).toBe(false);
+      if (!res.ok) {
+        expect(res.code).toBe('UNSUPPORTED_ENVELOPE');
+        expect(res.message.length).toBeGreaterThan(0);
+        expect(res.hint.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('validate_world, inspect_world, and export_world transparently unwrap ProjectBundle and reject KitBundle', async () => {
+    const server = createWorldForgeMcpServer();
+    const client = new Client(
+      { name: 'envelope-test-client', version: MCP_SERVER_VERSION },
+      { capabilities: {} },
+    );
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    try {
+      const rawProject = createStarterWorld({ mode: 'dungeon', id: 'bundled-world', name: 'Bundled World' });
+      const bundle = {
+        bundleVersion: 1,
+        exportedAt: '2026-12-25T00:00:00.000Z',
+        name: 'Outer Label',
+        description: 'Portable bundle',
+        version: '1.0.0',
+        genre: 'fantasy',
+        project: rawProject,
+      };
+
+      const val = parseToolJson<{ valid: boolean; envelope: string; bundleVersion: number; summary: { projectId: string } }>(
+        await client.callTool({ name: 'validate_world', arguments: { project: bundle, normalize: true } }),
+      );
+      expect(val.valid).toBe(true);
+      expect(val.envelope).toBe('project-bundle');
+      expect(val.bundleVersion).toBe(1);
+      expect(val.summary.projectId).toBe('bundled-world');
+
+      const insp = parseToolJson<{ envelope: string; bundleVersion: number; projectId: string; counts: { zones: number } }>(
+        await client.callTool({ name: 'inspect_world', arguments: { project: bundle } }),
+      );
+      expect(insp.envelope).toBe('project-bundle');
+      expect(insp.bundleVersion).toBe(1);
+      expect(insp.projectId).toBe('bundled-world');
+      expect(insp.counts.zones).toBe(2);
+
+      const expGodot = parseToolJson<{ success: boolean; envelope: string; bundleVersion: number; files: Record<string, string> }>(
+        await client.callTool({ name: 'export_world', arguments: { project: bundle, target: 'godot' } }),
+      );
+      expect(expGodot.success).toBe(true);
+      expect(expGodot.envelope).toBe('project-bundle');
+      expect(expGodot.bundleVersion).toBe(1);
+      expect(expGodot.files['project.godot']).toContain('Bundled World');
+
+      const kitBundle = {
+        bundleVersion: 1,
+        name: 'Dungeon Starter Kit',
+        modes: ['dungeon'],
+        presetRefs: { region: [], encounter: [] },
+        project: rawProject,
+      };
+      const altKitBundle = { bundleVersion: 1, kit: { name: 'Alt Kit' } };
+
+      for (const toolName of ['validate_world', 'inspect_world', 'export_world'] as const) {
+        for (const bad of [kitBundle, altKitBundle]) {
+          const res = await client.callTool({
+            name: toolName,
+            arguments: toolName === 'export_world' ? { project: bad, target: 'ai-rpg' } : { project: bad },
+          });
+          expect(res.isError, `${toolName} must reject kit bundle`).toBe(true);
+          const body = parseToolJson<{ ok: boolean; code: string; message: string; hint: string }>(res);
+          expect(body.ok).toBe(false);
+          expect(body.code).toBe('UNSUPPORTED_ENVELOPE');
+          expect(body.hint.length).toBeGreaterThan(0);
+        }
+      }
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+});
+
+describe('@world-forge/mcp F-dc3fa518 runToolSafely exception boundary', () => {
+  it('normalizes thrown Errors, RangeErrors, stack-bearing messages, and non-Errors safely', async () => {
+    const normal = await runToolSafely('validate_world', () => {
+      throw new Error('boom\n    at secretInternalFunction (C:\\internal\\file.ts:42:9)');
+    });
+    expect(normal.isError).toBe(true);
+    const normalBody = parseToolJson<{ ok: boolean; tool: string; code: string; message: string; hint: string }>(normal);
+    expect(normalBody.ok).toBe(false);
+    expect(normalBody.tool).toBe('validate_world');
+    expect(normalBody.code).toBe('INTERNAL_ERROR');
+    expect(normalBody.message).toBe('boom');
+    expect(normalBody.message).not.toContain('secretInternalFunction');
+
+    const longErr = await runToolSafely('export_world', () => {
+      throw new Error('Z'.repeat(500));
+    });
+    const longBody = parseToolJson<{ message: string }>(longErr);
+    expect(longBody.message.length).toBeLessThanOrEqual(240);
+
+    const rangeErr = await runToolSafely('inspect_world', () => {
+      throw new RangeError('Maximum call stack size exceeded');
+    });
+    const rangeBody = parseToolJson<{ code: string; message: string }>(rangeErr);
+    expect(rangeBody.code).toBe('INPUT_LIMIT_EXCEEDED');
+    expect(rangeBody.message).not.toContain('stack');
+
+    const nonErr = await runToolSafely('create_starter_world', () => {
+      throw { weird: true };
+    });
+    const nonErrBody = parseToolJson<{ code: string; message: string }>(nonErr);
+    expect(nonErrBody.code).toBe('INTERNAL_ERROR');
+    expect(nonErrBody.message.length).toBeGreaterThan(0);
+
+    const stackLine = await runToolSafely('diff_unreal_packs', () => {
+      throw new Error('    at sneakyFrame (/src/secret.ts:1:1)');
+    });
+    const stackLineBody = parseToolJson<{ message: string }>(stackLine);
+    expect(stackLineBody.message).not.toContain('sneakyFrame');
+  });
+
+  it('catches malformed nested payloads and runtime exceptions across MCP tool handlers', async () => {
+    const server = createWorldForgeMcpServer();
+    const client = new Client(
+      { name: 'safety-test-client', version: MCP_SERVER_VERSION },
+      { capabilities: {} },
+    );
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    try {
+      const malformedProject: Record<string, unknown> = {
+        id: 'malformed',
+        name: 'Malformed',
+        zones: [null, 42, 'bad'],
+        districts: 'not-an-array',
+        connections: { broken: true },
+        entityPlacements: [null],
+        itemPlacements: null,
+        dialogues: [null],
+        encounterAnchors: 'bad',
+        spawnPoints: [undefined],
+        presentation: 'invalid',
+      };
+
+      // Must return structured result or isError: true JSON, never throw an unhandled RPC error
+      const val = await client.callTool({ name: 'validate_world', arguments: { project: malformedProject } });
+      const valBody = parseToolJson<Record<string, unknown>>(val);
+      expect(typeof valBody).toBe('object');
+
+      const insp = await client.callTool({ name: 'inspect_world', arguments: { project: malformedProject } });
+      const inspBody = parseToolJson<Record<string, unknown>>(insp);
+      expect(typeof inspBody).toBe('object');
+
+      for (const target of ['ai-rpg', 'godot', 'unreal'] as const) {
+        const exp = await client.callTool({
+          name: 'export_world',
+          arguments: { project: malformedProject, target },
+        });
+        expect(exp.isError).toBe(true);
+        const expBody = parseToolJson<Record<string, unknown>>(exp);
+        expect(typeof expBody).toBe('object');
+      }
+
+      // Throwing getter on a nested object survives Zod's top-level z.record clone
+      // and fires inside the tool handler itself, verifying runToolSafely catches it.
+      const meta = {};
+      Object.defineProperty(meta, 'FormatVersion', {
+        enumerable: true,
+        get() {
+          throw new Error('simulated runtime crash\n    at internal (secret.ts:1:1)');
+        },
+      });
+      const boomRes = await client.callTool({ name: 'migrate_unreal_pack', arguments: { pack: { Meta: meta } } });
+      expect(boomRes.isError).toBe(true);
+      const boomBody = parseToolJson<{ ok: boolean; code: string; message: string; hint: string }>(boomRes);
+      expect(boomBody.ok).toBe(false);
+      expect(boomBody.code).toBe('INTERNAL_ERROR');
+      expect(boomBody.message).toBe('simulated runtime crash');
+      expect(boomBody.message).not.toContain('secret.ts');
+      expect(boomBody.hint.length).toBeGreaterThan(0);
     } finally {
       await client.close();
       await server.close();
