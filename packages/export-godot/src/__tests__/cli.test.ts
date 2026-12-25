@@ -366,4 +366,42 @@ describe('CLI: world-forge-export-godot', () => {
         }
         expect(strictCode).toBe(0);
     });
+
+    it('F-e577582e: world_runtime.gd defers initial binding and watches node_added / scene changes', async () => {
+        const outDir = join(tmpDir, 'runtime-autoload-out');
+        const cap = capture();
+        const code = await runGodotCli([validJsonPath, '--out', outDir], cap.io);
+        expect(code).toBe(0);
+        const runtime = await readFile(join(outDir, 'scripts', 'world_runtime.gd'), 'utf-8');
+        expect(runtime).toContain('call_deferred("_bind_scene_nodes")');
+        expect(runtime).toContain('node_added.connect(_on_node_added)');
+        expect(runtime).toContain('func _process(_delta: float) -> void:');
+        expect(runtime).toContain('if current != _bound_scene:');
+        expect(runtime).toContain('func _wire_hazard(node: Node) -> void:');
+    });
+
+    it('F-5e27c90a: refuses symlinked world_data/ or assets/ directories without deleting or writing outside --out', async () => {
+        const outDir = join(tmpDir, 'godot-symlink-out');
+        const outsideDir = join(tmpDir, 'godot-outside-target');
+        const sentinelFile = join(outsideDir, 'keep-me.tres');
+        await mkdir(outDir, { recursive: true });
+        await mkdir(outsideDir, { recursive: true });
+        await writeFile(sentinelFile, 'do not delete');
+
+        const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+        try {
+            await symlink(outsideDir, join(outDir, 'world_data'), linkType);
+        } catch {
+            return;
+        }
+
+        const cap = capture();
+        const code = await runGodotCli([validJsonPath, '--out', outDir], cap.io);
+        expect(code).toBe(1);
+        expect(cap.stderr.join('\n')).toMatch(/symlink/i);
+        // Sentinel outside --out must still exist untouched.
+        expect(await readFile(sentinelFile, 'utf-8')).toBe('do not delete');
+        // No zone files should have been created in the outside directory.
+        await expect(access(join(outsideDir, 'zones'))).rejects.toThrow();
+    });
 });

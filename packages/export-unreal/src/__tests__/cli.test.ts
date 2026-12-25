@@ -793,4 +793,43 @@ describe('CLI: world-forge-export-unreal', () => {
     expect(badVerify.stderr).toContain('malformed');
     expect(badVerify.stderr).toContain('Hint:');
   });
+
+  it('F-97058e91: --verify exits 1 on a Meta-only signed pack without Signature.files', async () => {
+    const outDir = join(tmpDir, 'verify-meta-only-out');
+    const exp = await runCli([validJsonPath, '--out', outDir]);
+    expect(exp.code).toBe(0);
+
+    const { composeSignedMeta } = await import('../signing.js');
+    const packPath = join(outDir, 'pack.json');
+    const meta = JSON.parse(await readFile(packPath, 'utf-8'));
+    await writeFile(packPath, JSON.stringify(composeSignedMeta(meta), null, 2));
+
+    const verifyRes = await runCli(['--verify', outDir]);
+    expect(verifyRes.code).toBe(1);
+    expect(verifyRes.stderr).toMatch(/Meta-only|Signature\.files/i);
+  });
+
+  it('F-28eba4bf: refuses symlinked zones/ or districts/ directories without deleting or writing outside --out', async () => {
+    const { mkdir, readdir, symlink } = await import('node:fs/promises');
+    const outDir = join(tmpDir, 'ue-symlink-out');
+    const outsideDir = join(tmpDir, 'ue-outside-zones');
+    const sentinelFile = join(outsideDir, 'keep-me.json');
+    await mkdir(outDir, { recursive: true });
+    await mkdir(outsideDir, { recursive: true });
+    await writeFile(sentinelFile, '{"safe":true}');
+
+    const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+    try {
+      await symlink(outsideDir, join(outDir, 'zones'), linkType);
+    } catch {
+      return;
+    }
+
+    const res = await runCli([validJsonPath, '--out', outDir]);
+    expect(res.code).toBe(1);
+    expect(res.stderr).toMatch(/symlink/i);
+    expect(await readFile(sentinelFile, 'utf-8')).toBe('{"safe":true}');
+    // Must not have written any exported zone json files into outsideDir.
+    expect(await readdir(outsideDir)).toEqual(['keep-me.json']);
+  });
 });

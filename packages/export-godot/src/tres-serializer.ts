@@ -20,18 +20,27 @@ export interface TresField {
 export type TresPrimitive = string | number | boolean | null;
 export type TresValue = TresPrimitive | TresPrimitive[] | TresValue[] | { [key: string]: TresValue };
 
+const TRES_CLASS_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const TRES_FIELD_KEY_RE = /^[A-Za-z_][A-Za-z0-9_/]*$/;
+
 /**
  * Serialize a set of fields into a .tres resource file body.
  * @param className The GDScript class_name for this resource type.
  * @param fields Key-value pairs to serialize.
  */
 export function serializeTres(className: string, fields: TresField[]): string {
+    if (!TRES_CLASS_NAME_RE.test(className)) {
+        throw new Error(`Invalid .tres script_class identifier: ${JSON.stringify(className)}`);
+    }
     const lines: string[] = [];
     lines.push(`[gd_resource type="Resource" script_class="${className}" format=3]`);
     lines.push('');
     lines.push('[resource]');
 
     for (const field of fields) {
+        if (!TRES_FIELD_KEY_RE.test(field.key) || field.key.endsWith('/') || field.key.includes('//')) {
+            throw new Error(`Invalid .tres field key: ${JSON.stringify(field.key)}`);
+        }
         lines.push(`${field.key} = ${formatValue(field.value)}`);
     }
 
@@ -69,7 +78,11 @@ function escapeString(s: string): string {
         .replace(/"/g, '\\"')
         .replace(/\r/g, '\\r')
         .replace(/\n/g, '\\n')
-        .replace(/\t/g, '\\t');
+        .replace(/\t/g, '\\t')
+        // eslint-disable-next-line no-control-regex
+        .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, (ch) =>
+            `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`,
+        );
 }
 
 /**

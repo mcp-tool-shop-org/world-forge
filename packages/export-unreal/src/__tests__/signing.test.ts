@@ -1,8 +1,17 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { exportToUnreal } from '../export.js';
 import {
-  signMeta, composeSignedMeta, verifyPackSignature,
+  signMeta,
+  composeSignedMeta,
+  signPackDirectory,
+  collectPackPayloadDigests,
+  collectPackPayloadDigestsSync,
+  verifyPackSignature,
+  verifyPackPayloadOnDisk,
 } from '../signing.js';
 import type { UnrealPackMeta } from '../export.js';
 import { minimalProject } from '../../../schema/src/__tests__/fixtures/minimal.js';
@@ -139,5 +148,87 @@ describe('exportToUnreal signing integration', () => {
     if (!result.success) throw new Error('export failed');
     expect(result.contentPack.Meta.Signature).toBeUndefined();
     expect(result.warnings.some((w) => w.includes('signing'))).toBe(true);
+  });
+});
+
+describe('on-disk signing safety (F-385f9fbd, F-97058e91)', () => {
+  let tmpDir: string;
+
+  beforeAll(async () => {
+    tmpDir = await mkdtemp(join(tmpdir(), 'wf-ue-signing-'));
+  });
+
+  afterAll(async () => {
+    await rm(tmpDir, { recursive: true, force: true });
+  });
+
+  it('F-97058e91: rejects Meta-only signatures when verifying against a pack directory', async () => {
+    const packDir = join(tmpDir, 'meta-only-pack');
+    await mkdir(join(packDir, 'zones'), { recursive: true });
+    await writeFile(join(packDir, 'zones', 'z.json'), '{"tampered":true}');
+    const metaOnly = composeSignedMeta(baseMeta());
+
+    // Pure in-memory Meta-only check still passes.
+    expect(verifyPackSignature(metaOnly).valid).toBe(true);
+
+    // On-disk checks fail closed by default.
+    const syncRes = verifyPackSignature(metaOnly, { packDir });
+    expect(syncRes.valid).toBe(false);
+    expect(syncRes.reason).toMatch(/Meta-only|Signature\.files/i);
+
+    const asyncRes = await verifyPackPayloadOnDisk(metaOnly, packDir);
+    expect(asyncRes.valid).toBe(false);
+    expect(asyncRes.reason).toMatch(/Meta-only|Signature\.files/i);
+
+    // Explicit opt-in preserves legacy acceptance for callers that ask for it.
+    expect(verifyPackSignature(metaOnly, { packDir, allowMetaOnly: true }).valid).toBe(true);
+    expect((await verifyPackPayloadOnDisk(metaOnly, packDir, { allowMetaOnly: true })).valid).toBe(true);
+  });
+
+  it('F-385f9fbd: fails closed on symlinked directories or payload files inside packDir', async () => {
+    const packDir = join(tmpDir, 'symlink-pack');
+    const outsideDir = join(tmpDir, 'outside-zones');
+    await mkdir(packDir, { recursive: true });
+    await mkdir(outsideDir, { recursive: true });
+    await writeFile(join(outsideDir, 'evil.json'), '{"injected":true}');
+    await writeFile(join(packDir, 'connections.json'), '[]');
+
+    const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+    try {
+      await symlink(outsideDir, join(packDir, 'zones'), linkType);
+    } catch {
+      return;
+    }
+
+    await expect(collectPackPayloadDigests(packDir)).rejects.toThrow(/symlink/i);
+    expect(() => collectPackPayloadDigestsSync(packDir)).toThrow(/symlink/i);
+
+    const signed = await signPackDirectory(baseMeta(), tmpDir).catch(() => composeSignedMeta(baseMeta(), { files: {} }));
+    const verifySync = verifyPackSignature(signed, { packDir });
+    expect(verifySync.valid).toBe(false);
+    expect(verifySync.reason).toMatch(/symlink/i);
+
+    const verifyAsync = await verifyPackPayloadOnDisk(signed, packDir);
+    expect(verifyAsync.valid).toBe(false);
+    expect(verifyAsync.reason).toMatch(/symlink/i);
+  });
+
+  it('F-385f9fbd: fails closed on symlinked packDir root itself', async () => {
+    const realPack = join(tmpDir, 'real-pack-root');
+    const linkPack = join(tmpDir, 'link-pack-root');
+    await mkdir(join(realPack, 'zones'), { recursive: true });
+    await writeFile(join(realPack, 'connections.json'), '[]');
+
+    const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+    try {
+      await symlink(realPack, linkPack, linkType);
+    } catch {
+      return;
+    }
+
+    const signed = await signPackDirectory(baseMeta(), realPack);
+    expect((await verifyPackPayloadOnDisk(signed, realPack)).valid).toBe(true);
+    expect((await verifyPackPayloadOnDisk(signed, linkPack)).valid).toBe(false);
+    expect(verifyPackSignature(signed, { packDir: linkPack }).valid).toBe(false);
   });
 });
