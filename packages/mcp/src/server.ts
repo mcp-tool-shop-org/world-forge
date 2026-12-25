@@ -202,6 +202,401 @@ function collectConnectionIds(arr: unknown): string[] {
   return out;
 }
 
+export const MAX_INPUT_BYTES = 10 * 1024 * 1024;
+export const MAX_OBJECT_DEPTH = 64;
+export const MAX_TOTAL_NODES = 100_000;
+export const MAX_COLLECTION_ITEMS = 100_000;
+export const MAX_STRING_ARG_LENGTH = 256;
+export const SUPPORTED_PROJECT_BUNDLE_VERSION = 1;
+
+export interface JsonPayloadLimits {
+  maxBytes: number;
+  maxDepth: number;
+  maxNodes: number;
+  maxCollectionItems: number;
+}
+
+export const DEFAULT_JSON_PAYLOAD_LIMITS: Readonly<JsonPayloadLimits> = Object.freeze({
+  maxBytes: MAX_INPUT_BYTES,
+  maxDepth: MAX_OBJECT_DEPTH,
+  maxNodes: MAX_TOTAL_NODES,
+  maxCollectionItems: MAX_COLLECTION_ITEMS,
+});
+
+export type JsonPayloadBoundsResult =
+  | {
+      ok: true;
+      bytes: number;
+      nodes: number;
+      maxDepth: number;
+    }
+  | {
+      ok: false;
+      code: 'INPUT_LIMIT_EXCEEDED';
+      limit: keyof JsonPayloadLimits | 'circular';
+      max: number;
+      actual?: number;
+      message: string;
+      hint: string;
+    };
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function estimateScalarJsonBytes(value: unknown, remainingBudget: number): number {
+  if (typeof value === 'string') {
+    if (value.length + 2 > remainingBudget) return remainingBudget + 1;
+    return Buffer.byteLength(value, 'utf8') + 2;
+  }
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? String(value).length : 4;
+  }
+  if (typeof value === 'boolean') {
+    return value ? 4 : 5;
+  }
+  if (value === null || value === undefined) {
+    return 4;
+  }
+  return 8;
+}
+
+/**
+ * Deterministic, iterative (non-recursive, stack-safe) payload bounds checker.
+ * Guards against deep nesting (RangeError), wide collections, oversized payloads,
+ * excessive total node counts, and circular references before schema/exporter traversal.
+ */
+export function checkJsonPayloadBounds(
+  value: unknown,
+  label: string = 'payload',
+  overrides?: Partial<JsonPayloadLimits>,
+): JsonPayloadBoundsResult {
+  const limits: JsonPayloadLimits = {
+    maxBytes: overrides?.maxBytes ?? DEFAULT_JSON_PAYLOAD_LIMITS.maxBytes,
+    maxDepth: overrides?.maxDepth ?? DEFAULT_JSON_PAYLOAD_LIMITS.maxDepth,
+    maxNodes: overrides?.maxNodes ?? DEFAULT_JSON_PAYLOAD_LIMITS.maxNodes,
+    maxCollectionItems: overrides?.maxCollectionItems ?? DEFAULT_JSON_PAYLOAD_LIMITS.maxCollectionItems,
+  };
+
+  type StackEntry =
+    | { kind: 'visit'; value: unknown; depth: number }
+    | { kind: 'exit'; obj: object };
+
+  const stack: StackEntry[] = [{ kind: 'visit', value, depth: 0 }];
+  const ancestors = new Set<object>();
+  let nodes = 0;
+  let bytes = 0;
+  let maxDepth = 0;
+
+  while (stack.length > 0) {
+    const entry = stack.pop()!;
+    if (entry.kind === 'exit') {
+      ancestors.delete(entry.obj);
+      continue;
+    }
+
+    const { value: current, depth } = entry;
+    nodes += 1;
+    if (nodes > limits.maxNodes) {
+      return {
+        ok: false,
+        code: 'INPUT_LIMIT_EXCEEDED',
+        limit: 'maxNodes',
+        max: limits.maxNodes,
+        actual: nodes,
+        message: `Input "${label}" exceeds maximum total node count (${limits.maxNodes}).`,
+        hint: `Reduce the number of objects, array entries, or fields in "${label}" and retry.`,
+      };
+    }
+
+    if (depth > maxDepth) maxDepth = depth;
+    if (depth > limits.maxDepth) {
+      return {
+        ok: false,
+        code: 'INPUT_LIMIT_EXCEEDED',
+        limit: 'maxDepth',
+        max: limits.maxDepth,
+        actual: depth,
+        message: `Input "${label}" exceeds maximum nesting depth (${limits.maxDepth}).`,
+        hint: `Flatten nested structures in "${label}" to depth <= ${limits.maxDepth} and retry.`,
+      };
+    }
+
+    if (current !== null && typeof current === 'object') {
+      if (ancestors.has(current)) {
+        return {
+          ok: false,
+          code: 'INPUT_LIMIT_EXCEEDED',
+          limit: 'circular',
+          max: 0,
+          message: `Input "${label}" contains a circular object reference.`,
+          hint: `Provide strictly acyclic JSON data for "${label}".`,
+        };
+      }
+
+      if (Array.isArray(current)) {
+        if (current.length > limits.maxCollectionItems) {
+          return {
+            ok: false,
+            code: 'INPUT_LIMIT_EXCEEDED',
+            limit: 'maxCollectionItems',
+            max: limits.maxCollectionItems,
+            actual: current.length,
+            message: `Input "${label}" contains an array with ${current.length} items, exceeding limit (${limits.maxCollectionItems}).`,
+            hint: `Reduce array lengths in "${label}" to <= ${limits.maxCollectionItems} items and retry.`,
+          };
+        }
+        bytes += 2 + (current.length > 1 ? current.length - 1 : 0);
+        if (bytes > limits.maxBytes) {
+          return {
+            ok: false,
+            code: 'INPUT_LIMIT_EXCEEDED',
+            limit: 'maxBytes',
+            max: limits.maxBytes,
+            actual: bytes,
+            message: `Input "${label}" exceeds maximum serialized size (${limits.maxBytes} bytes).`,
+            hint: `Reduce the payload size of "${label}" to <= ${limits.maxBytes} bytes and retry.`,
+          };
+        }
+        ancestors.add(current);
+        stack.push({ kind: 'exit', obj: current });
+        for (let i = current.length - 1; i >= 0; i -= 1) {
+          stack.push({ kind: 'visit', value: current[i], depth: depth + 1 });
+        }
+      } else {
+        const record = current as Record<string, unknown>;
+        const keys = Object.keys(record);
+        if (keys.length > limits.maxCollectionItems) {
+          return {
+            ok: false,
+            code: 'INPUT_LIMIT_EXCEEDED',
+            limit: 'maxCollectionItems',
+            max: limits.maxCollectionItems,
+            actual: keys.length,
+            message: `Input "${label}" contains an object with ${keys.length} keys, exceeding limit (${limits.maxCollectionItems}).`,
+            hint: `Reduce object key counts in "${label}" to <= ${limits.maxCollectionItems} keys and retry.`,
+          };
+        }
+        bytes += 2 + (keys.length > 1 ? keys.length - 1 : 0);
+        if (bytes > limits.maxBytes) {
+          return {
+            ok: false,
+            code: 'INPUT_LIMIT_EXCEEDED',
+            limit: 'maxBytes',
+            max: limits.maxBytes,
+            actual: bytes,
+            message: `Input "${label}" exceeds maximum serialized size (${limits.maxBytes} bytes).`,
+            hint: `Reduce the payload size of "${label}" to <= ${limits.maxBytes} bytes and retry.`,
+          };
+        }
+        ancestors.add(current);
+        stack.push({ kind: 'exit', obj: current });
+        for (let i = keys.length - 1; i >= 0; i -= 1) {
+          const key = keys[i];
+          const remaining = limits.maxBytes - bytes;
+          if (key.length + 3 > remaining) {
+            bytes = limits.maxBytes + 1;
+            return {
+              ok: false,
+              code: 'INPUT_LIMIT_EXCEEDED',
+              limit: 'maxBytes',
+              max: limits.maxBytes,
+              actual: bytes,
+              message: `Input "${label}" exceeds maximum serialized size (${limits.maxBytes} bytes).`,
+              hint: `Reduce the payload size of "${label}" to <= ${limits.maxBytes} bytes and retry.`,
+            };
+          }
+          bytes += Buffer.byteLength(key, 'utf8') + 3;
+          if (bytes > limits.maxBytes) {
+            return {
+              ok: false,
+              code: 'INPUT_LIMIT_EXCEEDED',
+              limit: 'maxBytes',
+              max: limits.maxBytes,
+              actual: bytes,
+              message: `Input "${label}" exceeds maximum serialized size (${limits.maxBytes} bytes).`,
+              hint: `Reduce the payload size of "${label}" to <= ${limits.maxBytes} bytes and retry.`,
+            };
+          }
+          stack.push({ kind: 'visit', value: record[key], depth: depth + 1 });
+        }
+      }
+    } else {
+      bytes += estimateScalarJsonBytes(current, limits.maxBytes - bytes);
+      if (bytes > limits.maxBytes) {
+        return {
+          ok: false,
+          code: 'INPUT_LIMIT_EXCEEDED',
+          limit: 'maxBytes',
+          max: limits.maxBytes,
+          actual: bytes,
+          message: `Input "${label}" exceeds maximum serialized size (${limits.maxBytes} bytes).`,
+          hint: `Reduce the payload size of "${label}" to <= ${limits.maxBytes} bytes and retry.`,
+        };
+      }
+    }
+  }
+
+  return { ok: true, bytes, nodes, maxDepth };
+}
+
+export type ProjectEnvelopeKind = 'world-project' | 'project-bundle';
+
+export type UnwrapProjectResult =
+  | {
+      ok: true;
+      envelope: ProjectEnvelopeKind;
+      project: Record<string, unknown>;
+      bundleVersion?: number;
+    }
+  | {
+      ok: false;
+      code: 'UNSUPPORTED_ENVELOPE';
+      message: string;
+      hint: string;
+    };
+
+/**
+ * Detect and unwrap `.wfproject.json` ProjectBundle envelopes (`{ bundleVersion, project }`),
+ * and explicitly reject `.wfkit.json` KitBundle envelopes, unsupported bundle versions,
+ * or one-way export packs before WorldProject validation/inspection/export.
+ */
+export function unwrapProjectInput(raw: Record<string, unknown>): UnwrapProjectResult {
+  // 1. Starter Kit (.wfkit.json) / KitBundle envelope
+  if (
+    'bundleVersion' in raw &&
+    (Array.isArray(raw.modes) ||
+      'presetRefs' in raw ||
+      'guideHints' in raw ||
+      'speedPanelPresets' in raw ||
+      ('kit' in raw && !('project' in raw)))
+  ) {
+    return {
+      ok: false,
+      code: 'UNSUPPORTED_ENVELOPE',
+      message: 'Received a Starter Kit (.wfkit.json) bundle envelope instead of a WorldProject.',
+      hint: 'Pass the inner ".project" object from the kit, or provide a WorldProject / v1 .wfproject.json ProjectBundle.',
+    };
+  }
+
+  // 2. ProjectBundle (.wfproject.json) envelope
+  if ('bundleVersion' in raw && 'project' in raw) {
+    const version = raw.bundleVersion;
+    if (
+      typeof version !== 'number' ||
+      !Number.isInteger(version) ||
+      version < 1 ||
+      version > SUPPORTED_PROJECT_BUNDLE_VERSION
+    ) {
+      return {
+        ok: false,
+        code: 'UNSUPPORTED_ENVELOPE',
+        message: `Unsupported ProjectBundle version: ${String(version)} (supported: 1..${SUPPORTED_PROJECT_BUNDLE_VERSION}).`,
+        hint: 'Pass a v1 .wfproject.json ProjectBundle or extract and pass its inner ".project" WorldProject object directly.',
+      };
+    }
+    if (!isPlainObject(raw.project)) {
+      return {
+        ok: false,
+        code: 'UNSUPPORTED_ENVELOPE',
+        message: 'ProjectBundle envelope is missing a plain-object "project" field.',
+        hint: 'Pass a valid .wfproject.json ProjectBundle with an object "project" field, or pass the WorldProject object directly.',
+      };
+    }
+    return {
+      ok: true,
+      envelope: 'project-bundle',
+      bundleVersion: version,
+      project: raw.project,
+    };
+  }
+
+  // 3. Unrecognized bundleVersion envelope
+  if ('bundleVersion' in raw) {
+    return {
+      ok: false,
+      code: 'UNSUPPORTED_ENVELOPE',
+      message: 'Unrecognized World Forge bundle envelope (contains "bundleVersion" without a "project" object).',
+      hint: 'Pass a WorldProject JSON object directly or a valid v1 .wfproject.json ProjectBundle ({ bundleVersion: 1, project: { ... } }).',
+    };
+  }
+
+  // 4. One-way export pack envelopes mistakenly passed as WorldProject
+  if (isPlainObject(raw.Meta) && Array.isArray(raw.Zones) && !('zones' in raw)) {
+    return {
+      ok: false,
+      code: 'UNSUPPORTED_ENVELOPE',
+      message: 'Received an Unreal Engine 5 export pack instead of a WorldProject.',
+      hint: 'Use migrate_unreal_pack or diff_unreal_packs for Unreal packs, or pass your original WorldProject / .wfproject.json file.',
+    };
+  }
+  if (
+    'worldSceneTscn' in raw ||
+    (isPlainObject(raw.entities) && 'byZone' in raw.entities && Array.isArray(raw.zones))
+  ) {
+    return {
+      ok: false,
+      code: 'UNSUPPORTED_ENVELOPE',
+      message: 'Received a Godot 4 export pack instead of a WorldProject.',
+      hint: 'Godot export packs are one-way outputs; pass your original WorldProject / .wfproject.json file.',
+    };
+  }
+  if (
+    ('contentPack' in raw && !('zones' in raw)) ||
+    ('packMeta' in raw && 'manifest' in raw && !('zones' in raw))
+  ) {
+    return {
+      ok: false,
+      code: 'UNSUPPORTED_ENVELOPE',
+      message: 'Received an AI RPG Engine export pack instead of a WorldProject.',
+      hint: 'Pass your original WorldProject / .wfproject.json file instead of an exported content pack.',
+    };
+  }
+
+  return {
+    ok: true,
+    envelope: 'world-project',
+    project: raw,
+  };
+}
+
+const INTERNAL_ERROR_MESSAGE = 'Unexpected internal error while executing tool.';
+
+function sanitizeErrorMessage(err: unknown): string {
+  const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  const firstLine = raw.split(/\r?\n/, 1)[0]?.trim() ?? '';
+  if (!firstLine || /^at\s+/.test(firstLine)) {
+    return INTERNAL_ERROR_MESSAGE;
+  }
+  return firstLine.length > 240 ? `${firstLine.slice(0, 237)}...` : firstLine;
+}
+
+/**
+ * Wrap an MCP tool handler so unexpected runtime exceptions (including RangeError)
+ * return a structured `isError: true` payload without leaking stack traces or large inputs.
+ */
+export async function runToolSafely<T>(
+  toolName: WorldForgeMcpToolName,
+  fn: () => Promise<T> | T,
+) {
+  try {
+    return await fn();
+  } catch (err) {
+    const isRange = err instanceof RangeError;
+    return errorResult({
+      ok: false,
+      tool: toolName,
+      code: isRange ? 'INPUT_LIMIT_EXCEEDED' : 'INTERNAL_ERROR',
+      message: isRange
+        ? 'Input exceeded runtime recursion or memory bounds during processing.'
+        : sanitizeErrorMessage(err),
+      hint: isRange
+        ? 'Reduce nesting depth, array size, or payload size and retry.'
+        : `Verify the arguments passed to ${toolName} match the expected schema and retry.`,
+    });
+  }
+}
+
 export function listExportTargets(): {
   schemaVersion: string;
   authoringModes: readonly string[];
@@ -385,7 +780,7 @@ export function createWorldForgeMcpServer(): McpServer {
       description:
         'Validate a WorldProject JSON object in-memory using @world-forge/schema and return structured errors, advisory/presentation warnings, and a health summary.',
       inputSchema: {
-        project: z.record(z.string(), z.unknown()).describe('WorldProject JSON object to validate.'),
+        project: z.record(z.string(), z.unknown()).describe('WorldProject or v1 .wfproject.json ProjectBundle JSON object to validate.'),
         normalize: z
           .boolean()
           .optional()
@@ -401,45 +796,68 @@ export function createWorldForgeMcpServer(): McpServer {
       },
       annotations: PURE_READ_ONLY_ANNOTATIONS,
     },
-    async ({ project, normalize, includeAdvisories, verbose }) => {
-      const target = normalize
-        ? stampProjectSchemaVersion(project as unknown as WorldProject)
-        : (project as unknown as WorldProject);
-
-      const validation = validateProject(target, { verbose: verbose ?? false });
-      const snapshot = buildReviewSnapshot(target, { suppressUnknownPrefixWarnings: true });
-
-      const warnings: Array<{ path: string; message: string; source: 'advisory' | 'presentation' }> = [];
-      if (includeAdvisories !== false) {
-        const advisory = advisoryValidation(target);
-        for (const item of advisory.items) {
-          warnings.push({ path: item.path, message: item.message, source: 'advisory' });
+    async ({ project, normalize, includeAdvisories, verbose }) =>
+      runToolSafely('validate_world', () => {
+        const bounds = checkJsonPayloadBounds(project, 'project');
+        if (!bounds.ok) {
+          return errorResult({
+            ok: false,
+            tool: 'validate_world',
+            code: bounds.code,
+            message: bounds.message,
+            hint: bounds.hint,
+          });
         }
-        if (target.presentation !== undefined) {
-          for (const msg of presentationAdvisories(target)) {
-            warnings.push({ path: 'presentation', message: msg, source: 'presentation' });
+        const unwrapped = unwrapProjectInput(project);
+        if (!unwrapped.ok) {
+          return errorResult({
+            ok: false,
+            tool: 'validate_world',
+            code: unwrapped.code,
+            message: unwrapped.message,
+            hint: unwrapped.hint,
+          });
+        }
+        const target = normalize
+          ? stampProjectSchemaVersion(unwrapped.project as unknown as WorldProject)
+          : (unwrapped.project as unknown as WorldProject);
+
+        const validation = validateProject(target, { verbose: verbose ?? false });
+        const snapshot = buildReviewSnapshot(target, { suppressUnknownPrefixWarnings: true });
+
+        const warnings: Array<{ path: string; message: string; source: 'advisory' | 'presentation' }> = [];
+        if (includeAdvisories !== false) {
+          const advisory = advisoryValidation(target);
+          for (const item of advisory.items) {
+            warnings.push({ path: item.path, message: item.message, source: 'advisory' });
+          }
+          if (target.presentation !== undefined) {
+            for (const msg of presentationAdvisories(target)) {
+              warnings.push({ path: 'presentation', message: msg, source: 'presentation' });
+            }
           }
         }
-      }
 
-      return okResult({
-        valid: validation.valid,
-        schemaVersion: validation.schemaVersion,
-        errorCount: validation.errorCount,
-        warningCount: warnings.length,
-        errors: validation.errors,
-        warnings,
-        ...(validation.diagnostics ? { diagnostics: validation.diagnostics } : {}),
-        summary: {
-          projectId: snapshot.projectId,
-          projectName: snapshot.projectName,
-          mode: snapshot.mode,
-          health: snapshot.health,
-          healthLabel: snapshot.healthLabel,
-          dependencyIssues: snapshot.dependencies.totalIssues,
-        },
-      });
-    },
+        return okResult({
+          valid: validation.valid,
+          envelope: unwrapped.envelope,
+          ...(unwrapped.bundleVersion !== undefined ? { bundleVersion: unwrapped.bundleVersion } : {}),
+          schemaVersion: validation.schemaVersion,
+          errorCount: validation.errorCount,
+          warningCount: warnings.length,
+          errors: validation.errors,
+          warnings,
+          ...(validation.diagnostics ? { diagnostics: validation.diagnostics } : {}),
+          summary: {
+            projectId: snapshot.projectId,
+            projectName: snapshot.projectName,
+            mode: snapshot.mode,
+            health: snapshot.health,
+            healthLabel: snapshot.healthLabel,
+            dependencyIssues: snapshot.dependencies.totalIssues,
+          },
+        });
+      }),
   );
 
   // 2. inspect_world
@@ -450,13 +868,38 @@ export function createWorldForgeMcpServer(): McpServer {
       description:
         'Inspect a WorldProject JSON object in-memory and return schemaVersion, authoring mode, counts and IDs across zones/districts/connections/entities/encounters/dialogues/regions, and per-target export readiness.',
       inputSchema: {
-        project: z.record(z.string(), z.unknown()).describe('WorldProject JSON object to inspect.'),
+        project: z.record(z.string(), z.unknown()).describe('WorldProject or v1 .wfproject.json ProjectBundle JSON object to inspect.'),
       },
       annotations: PURE_READ_ONLY_ANNOTATIONS,
     },
-    async ({ project }) => {
-      return okResult(inspectWorldProject(project));
-    },
+    async ({ project }) =>
+      runToolSafely('inspect_world', () => {
+        const bounds = checkJsonPayloadBounds(project, 'project');
+        if (!bounds.ok) {
+          return errorResult({
+            ok: false,
+            tool: 'inspect_world',
+            code: bounds.code,
+            message: bounds.message,
+            hint: bounds.hint,
+          });
+        }
+        const unwrapped = unwrapProjectInput(project);
+        if (!unwrapped.ok) {
+          return errorResult({
+            ok: false,
+            tool: 'inspect_world',
+            code: unwrapped.code,
+            message: unwrapped.message,
+            hint: unwrapped.hint,
+          });
+        }
+        return okResult({
+          envelope: unwrapped.envelope,
+          ...(unwrapped.bundleVersion !== undefined ? { bundleVersion: unwrapped.bundleVersion } : {}),
+          ...inspectWorldProject(unwrapped.project),
+        });
+      }),
   );
 
   // 3. list_export_targets
@@ -482,14 +925,14 @@ export function createWorldForgeMcpServer(): McpServer {
       description:
         'Compile a WorldProject JSON object purely in-memory to ai-rpg, godot, or unreal and return the generated file map, pack JSON, warnings, and fidelity diagnostics without touching disk.',
       inputSchema: {
-        project: z.record(z.string(), z.unknown()).describe('WorldProject JSON object to export.'),
+        project: z.record(z.string(), z.unknown()).describe('WorldProject or v1 .wfproject.json ProjectBundle JSON object to export.'),
         target: z.enum(['ai-rpg', 'godot', 'unreal']).describe('Target engine exporter lane.'),
         options: z
           .object({
             profile: z.enum(['release', 'debug']).optional().describe('AI RPG export profile (default: release).'),
             emitSchemaVersion: z.boolean().optional().describe('AI RPG: include schemaVersion on ContentPack (default: true).'),
             includeWorldTscn: z.boolean().optional().describe('Godot: emit playable world.tscn text (default: true).'),
-            sceneUidPrefix: z.string().optional().describe('Godot: uid prefix for generated scenes (default: wf).'),
+            sceneUidPrefix: z.string().max(64).optional().describe('Godot: uid prefix for generated scenes (default: wf).'),
             joinGraph: z.boolean().optional().describe('Godot: emit stage join graph instead of pawn scene (default: false).'),
             tileSizeCm: z.number().positive().optional().describe('Unreal: tile size in centimeters (default: 100).'),
             hism: z
@@ -506,97 +949,128 @@ export function createWorldForgeMcpServer(): McpServer {
       },
       annotations: PURE_READ_ONLY_ANNOTATIONS,
     },
-    async ({ project, target, options }) => {
-      const worldProject = project as unknown as WorldProject;
+    async ({ project, target, options }) =>
+      runToolSafely('export_world', () => {
+        const bounds = checkJsonPayloadBounds(project, 'project');
+        if (!bounds.ok) {
+          return errorResult({
+            ok: false,
+            tool: 'export_world',
+            code: bounds.code,
+            message: bounds.message,
+            hint: bounds.hint,
+          });
+        }
+        const unwrapped = unwrapProjectInput(project);
+        if (!unwrapped.ok) {
+          return errorResult({
+            ok: false,
+            tool: 'export_world',
+            code: unwrapped.code,
+            message: unwrapped.message,
+            hint: unwrapped.hint,
+          });
+        }
+        const worldProject = unwrapped.project as unknown as WorldProject;
+        const envelopeMeta = {
+          envelope: unwrapped.envelope,
+          ...(unwrapped.bundleVersion !== undefined ? { bundleVersion: unwrapped.bundleVersion } : {}),
+        };
 
-      if (target === 'ai-rpg') {
-        const result = exportToEngine(worldProject, {
-          profile: options?.profile,
-          emitSchemaVersion: options?.emitSchemaVersion,
+        if (target === 'ai-rpg') {
+          const result = exportToEngine(worldProject, {
+            profile: options?.profile,
+            emitSchemaVersion: options?.emitSchemaVersion,
+          });
+          if (!result.success) {
+            return errorResult({
+              success: false,
+              target,
+              ...envelopeMeta,
+              errors: result.errors,
+              ...(result.encounterBlockers ? { encounterBlockers: result.encounterBlockers } : {}),
+              ...(result.speakerBlockers ? { speakerBlockers: result.speakerBlockers } : {}),
+            });
+          }
+          const files = buildAiRpgFileMap(result);
+          return okResult({
+            success: true,
+            target,
+            ...envelopeMeta,
+            formatVersion: result.manifest.engineVersion,
+            pack: result.contentPack,
+            manifest: result.manifest,
+            packMeta: result.packMeta,
+            files,
+            warnings: result.warnings,
+            diagnostics: {
+              contentHash: result.manifest.contentHash,
+              fileCount: Object.keys(files).length,
+              fidelity: result.fidelity,
+            },
+          });
+        }
+
+        if (target === 'godot') {
+          const result = exportToGodot(worldProject, {
+            includeWorldTscn: options?.includeWorldTscn,
+            sceneUidPrefix: options?.sceneUidPrefix,
+            joinGraph: options?.joinGraph,
+          });
+          if (!result.success) {
+            return errorResult({
+              success: false,
+              target,
+              ...envelopeMeta,
+              errors: result.errors,
+            });
+          }
+          const projectName = typeof unwrapped.project.name === 'string' ? unwrapped.project.name : '';
+          const files = buildGodotFileMap(projectName, result);
+          return okResult({
+            success: true,
+            target,
+            ...envelopeMeta,
+            formatVersion: GODOT_PACK_FORMAT_VERSION,
+            pack: result.contentPack,
+            files,
+            warnings: result.warnings,
+            diagnostics: {
+              fileCount: Object.keys(files).length,
+              hasWorldTscn: result.contentPack.worldSceneTscn.length > 0,
+              fidelity: result.fidelity,
+            },
+          });
+        }
+
+        const result = exportToUnreal(worldProject, {
+          tileSizeCm: options?.tileSizeCm,
+          hism: options?.hism,
         });
         if (!result.success) {
           return errorResult({
             success: false,
             target,
-            errors: result.errors,
-            ...(result.encounterBlockers ? { encounterBlockers: result.encounterBlockers } : {}),
-            ...(result.speakerBlockers ? { speakerBlockers: result.speakerBlockers } : {}),
-          });
-        }
-        const files = buildAiRpgFileMap(result);
-        return okResult({
-          success: true,
-          target,
-          formatVersion: result.manifest.engineVersion,
-          pack: result.contentPack,
-          manifest: result.manifest,
-          packMeta: result.packMeta,
-          files,
-          warnings: result.warnings,
-          diagnostics: {
-            contentHash: result.manifest.contentHash,
-            fileCount: Object.keys(files).length,
-            fidelity: result.fidelity,
-          },
-        });
-      }
-
-      if (target === 'godot') {
-        const result = exportToGodot(worldProject, {
-          includeWorldTscn: options?.includeWorldTscn,
-          sceneUidPrefix: options?.sceneUidPrefix,
-          joinGraph: options?.joinGraph,
-        });
-        if (!result.success) {
-          return errorResult({
-            success: false,
-            target,
+            ...envelopeMeta,
             errors: result.errors,
           });
         }
-        const projectName = typeof project.name === 'string' ? project.name : '';
-        const files = buildGodotFileMap(projectName, result);
+        const files = buildUnrealFileMap(result);
         return okResult({
           success: true,
           target,
-          formatVersion: GODOT_PACK_FORMAT_VERSION,
+          ...envelopeMeta,
+          formatVersion: UNREAL_PACK_FORMAT_VERSION,
           pack: result.contentPack,
           files,
           warnings: result.warnings,
           diagnostics: {
             fileCount: Object.keys(files).length,
-            hasWorldTscn: result.contentPack.worldSceneTscn.length > 0,
+            tileSizeCm: result.contentPack.Meta.TileSizeCm,
             fidelity: result.fidelity,
           },
         });
-      }
-
-      const result = exportToUnreal(worldProject, {
-        tileSizeCm: options?.tileSizeCm,
-        hism: options?.hism,
-      });
-      if (!result.success) {
-        return errorResult({
-          success: false,
-          target,
-          errors: result.errors,
-        });
-      }
-      const files = buildUnrealFileMap(result);
-      return okResult({
-        success: true,
-        target,
-        formatVersion: UNREAL_PACK_FORMAT_VERSION,
-        pack: result.contentPack,
-        files,
-        warnings: result.warnings,
-        diagnostics: {
-          fileCount: Object.keys(files).length,
-          tileSizeCm: result.contentPack.Meta.TileSizeCm,
-          fidelity: result.fidelity,
-        },
-      });
-    },
+      }),
   );
 
   // 5. migrate_unreal_pack
@@ -610,42 +1084,54 @@ export function createWorldForgeMcpServer(): McpServer {
         pack: z.record(z.string(), z.unknown()).describe('UnrealContentPack JSON object to migrate forward.'),
         targetVersion: z
           .string()
+          .max(64)
           .optional()
           .describe(`Target Unreal pack FormatVersion semver (default: ${UNREAL_PACK_FORMAT_VERSION}).`),
       },
       annotations: PURE_READ_ONLY_ANNOTATIONS,
     },
-    async ({ pack, targetVersion }) => {
-      if (!pack.Meta || typeof pack.Meta !== 'object' || Array.isArray(pack.Meta)) {
-        return errorResult({
-          ok: false,
-          error: {
-            code: 'invalid-pack',
-            message: 'Unreal pack must contain a Meta object with a valid FormatVersion string.',
-          },
+    async ({ pack, targetVersion }) =>
+      runToolSafely('migrate_unreal_pack', () => {
+        const bounds = checkJsonPayloadBounds(pack, 'pack');
+        if (!bounds.ok) {
+          return errorResult({
+            ok: false,
+            tool: 'migrate_unreal_pack',
+            code: bounds.code,
+            message: bounds.message,
+            hint: bounds.hint,
+          });
+        }
+        if (!pack.Meta || typeof pack.Meta !== 'object' || Array.isArray(pack.Meta)) {
+          return errorResult({
+            ok: false,
+            error: {
+              code: 'invalid-pack',
+              message: 'Unreal pack must contain a Meta object with a valid FormatVersion string.',
+            },
+          });
+        }
+        const rawMeta = pack.Meta as Record<string, unknown>;
+        const fromVersion = typeof rawMeta.FormatVersion === 'string' ? rawMeta.FormatVersion : '';
+        const result = migrateUnrealPack(
+          pack as unknown as UnrealContentPack,
+          targetVersion ?? UNREAL_PACK_FORMAT_VERSION,
+        );
+        if (isMigrationError(result)) {
+          return errorResult({
+            ok: false,
+            error: result,
+          });
+        }
+        return okResult({
+          ok: true,
+          fromVersion,
+          toVersion: result.pack.Meta.FormatVersion,
+          appliedSteps: result.appliedSteps,
+          warnings: result.warnings,
+          pack: result.pack,
         });
-      }
-      const rawMeta = pack.Meta as Record<string, unknown>;
-      const fromVersion = typeof rawMeta.FormatVersion === 'string' ? rawMeta.FormatVersion : '';
-      const result = migrateUnrealPack(
-        pack as unknown as UnrealContentPack,
-        targetVersion ?? UNREAL_PACK_FORMAT_VERSION,
-      );
-      if (isMigrationError(result)) {
-        return errorResult({
-          ok: false,
-          error: result,
-        });
-      }
-      return okResult({
-        ok: true,
-        fromVersion,
-        toVersion: result.pack.Meta.FormatVersion,
-        appliedSteps: result.appliedSteps,
-        warnings: result.warnings,
-        pack: result.pack,
-      });
-    },
+      }),
   );
 
   // 6. diff_unreal_packs
@@ -665,24 +1151,63 @@ export function createWorldForgeMcpServer(): McpServer {
       },
       annotations: PURE_READ_ONLY_ANNOTATIONS,
     },
-    async ({ prevPack, nextPack, detailed }) => {
-      const diff = await diffPacks(
-        prevPack as unknown as UnrealContentPack,
-        nextPack as unknown as UnrealContentPack,
-      );
-      if ('error' in diff) {
-        return errorResult({
-          ok: false,
-          error: diff.error,
-          ...(diff.hint ? { hint: diff.hint } : {}),
+    async ({ prevPack, nextPack, detailed }) =>
+      runToolSafely('diff_unreal_packs', async () => {
+        const prevBounds = checkJsonPayloadBounds(prevPack, 'prevPack');
+        if (!prevBounds.ok) {
+          return errorResult({
+            ok: false,
+            tool: 'diff_unreal_packs',
+            code: prevBounds.code,
+            message: prevBounds.message,
+            hint: prevBounds.hint,
+          });
+        }
+        const nextBounds = checkJsonPayloadBounds(nextPack, 'nextPack');
+        if (!nextBounds.ok) {
+          return errorResult({
+            ok: false,
+            tool: 'diff_unreal_packs',
+            code: nextBounds.code,
+            message: nextBounds.message,
+            hint: nextBounds.hint,
+          });
+        }
+        if (prevBounds.bytes + nextBounds.bytes > MAX_INPUT_BYTES) {
+          return errorResult({
+            ok: false,
+            tool: 'diff_unreal_packs',
+            code: 'INPUT_LIMIT_EXCEEDED',
+            message: `Combined input size for "prevPack" and "nextPack" exceeds maximum serialized size (${MAX_INPUT_BYTES} bytes).`,
+            hint: `Reduce the combined size of "prevPack" and "nextPack" to <= ${MAX_INPUT_BYTES} bytes and retry.`,
+          });
+        }
+        if (prevBounds.nodes + nextBounds.nodes > MAX_TOTAL_NODES) {
+          return errorResult({
+            ok: false,
+            tool: 'diff_unreal_packs',
+            code: 'INPUT_LIMIT_EXCEEDED',
+            message: `Combined node count for "prevPack" and "nextPack" exceeds maximum (${MAX_TOTAL_NODES}).`,
+            hint: `Reduce the combined node count of "prevPack" and "nextPack" to <= ${MAX_TOTAL_NODES} and retry.`,
+          });
+        }
+        const diff = await diffPacks(
+          prevPack as unknown as UnrealContentPack,
+          nextPack as unknown as UnrealContentPack,
+        );
+        if ('error' in diff) {
+          return errorResult({
+            ok: false,
+            error: diff.error,
+            ...(diff.hint ? { hint: diff.hint } : {}),
+          });
+        }
+        return okResult({
+          ok: true,
+          diff,
+          formatted: formatDiff(diff, detailed ?? true),
         });
-      }
-      return okResult({
-        ok: true,
-        diff,
-        formatted: formatDiff(diff, detailed ?? true),
-      });
-    },
+      }),
   );
 
   // 7. create_starter_world
@@ -696,38 +1221,40 @@ export function createWorldForgeMcpServer(): McpServer {
         mode: z
           .enum(STARTER_MODE_INPUTS)
           .describe('Authoring scale mode (overworld is accepted as an alias for canonical world mode).'),
-        id: z.string().min(1).optional().describe('Custom project ID (default: starter-<mode>).'),
-        name: z.string().min(1).optional().describe('Custom project display name.'),
+        id: z.string().min(1).max(MAX_STRING_ARG_LENGTH).optional().describe('Custom project ID (default: starter-<mode>).'),
+        name: z.string().min(1).max(MAX_STRING_ARG_LENGTH).optional().describe('Custom project display name.'),
         genre: z
           .string()
           .min(1)
+          .max(64)
           .optional()
           .describe(`Optional genre override (supported: ${VALID_GENRES.join(', ')}).`),
       },
       annotations: PURE_READ_ONLY_ANNOTATIONS,
     },
-    async ({ mode, id, name, genre }) => {
-      if (genre !== undefined && !isValidGenre(genre.trim())) {
-        return errorResult({
-          ok: false,
-          error: `Unsupported genre "${genre}". Supported genres: ${VALID_GENRES.join(', ')}.`,
+    async ({ mode, id, name, genre }) =>
+      runToolSafely('create_starter_world', () => {
+        if (genre !== undefined && !isValidGenre(genre.trim())) {
+          return errorResult({
+            ok: false,
+            error: `Unsupported genre "${genre}". Supported genres: ${VALID_GENRES.join(', ')}.`,
+          });
+        }
+        const project = createStarterWorld({
+          mode: mode as StarterModeInput,
+          id,
+          name,
+          genre,
         });
-      }
-      const project = createStarterWorld({
-        mode: mode as StarterModeInput,
-        id,
-        name,
-        genre,
-      });
-      const validation = validateProject(project);
-      return okResult({
-        project,
-        mode: project.mode,
-        requestedMode: mode,
-        schemaVersion: SCHEMA_VERSION,
-        validation,
-      });
-    },
+        const validation = validateProject(project);
+        return okResult({
+          project,
+          mode: project.mode,
+          requestedMode: mode,
+          schemaVersion: SCHEMA_VERSION,
+          validation,
+        });
+      }),
   );
 
   return server;
