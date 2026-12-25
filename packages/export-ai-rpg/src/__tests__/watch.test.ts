@@ -146,9 +146,12 @@ describe('watchProjectExport (AIR-FT-008)', () => {
     expect(events[0].success).toBe(true);
 
     const contentPack = JSON.parse(await readFile(join(outDir, 'content-pack.json'), 'utf8'));
-    expect(contentPack._debug).toBeDefined();
+    expect('_debug' in contentPack).toBe(false);
     expect(contentPack.schemaVersion).toBeUndefined();
     expect(contentPack.zones[0].name).toBe('Initial Hall');
+    const debugMeta = JSON.parse(await readFile(join(outDir, 'debug.json'), 'utf8'));
+    expect(debugMeta.fidelityVerbose).toBe(true);
+    expect(debugMeta.schemaVersion).toBeTruthy();
     expect(logs.join('\n')).toContain('Verbose Diagnostics');
     expect(logs.join('\n')).toContain('Watch stopped.');
   });

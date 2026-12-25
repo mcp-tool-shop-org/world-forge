@@ -17,7 +17,7 @@ import type { AiRpgDialogueSpeakerBlocker } from './convert-dialogues.js';
 
 /** F-cdc8dd23: Guard against accidentally buffering multi-hundred-MB binary inputs as JSON. */
 export const MAX_JSON_INPUT_BYTES = 50 * 1024 * 1024;
-export const OPTIONAL_EXPORT_SIDECARS = ['assets.json', 'asset-bindings.json', 'asset-packs.json'] as const;
+export const OPTIONAL_EXPORT_SIDECARS = ['debug.json', 'assets.json', 'asset-bindings.json', 'asset-packs.json'] as const;
 export const DEFAULT_WATCH_DEBOUNCE_MS = 120;
 
 export function stripUtf8Bom(raw: string): string {
@@ -121,6 +121,9 @@ export function collectExportFiles(exportResult: ExportResult): Array<{ name: st
     { name: 'pack-meta.json', json: JSON.stringify(exportResult.packMeta, null, 2) },
     { name: 'fidelity.json', json: JSON.stringify(exportResult.fidelity, null, 2) },
   ];
+  if (exportResult.debug) {
+    files.push({ name: 'debug.json', json: JSON.stringify(exportResult.debug, null, 2) });
+  }
   if (exportResult.assets && exportResult.assets.length > 0) {
     files.push({ name: 'assets.json', json: JSON.stringify(exportResult.assets, null, 2) });
   }

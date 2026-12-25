@@ -86,7 +86,9 @@ describe('F-4b060808: CLI --version/-V/-v, -h, --flag=value, flag guards, USAGE,
     const exp = await runCli([validProjectPath, `--out=${outDir}`, '--profile=debug']);
     expect(exp.code).toBe(0);
     const contentPack = JSON.parse(await readFile(join(outDir, 'content-pack.json'), 'utf-8'));
-    expect(contentPack._debug?.fidelityVerbose).toBe(true);
+    expect('_debug' in contentPack).toBe(false);
+    const debugMeta = JSON.parse(await readFile(join(outDir, 'debug.json'), 'utf-8'));
+    expect(debugMeta.fidelityVerbose).toBe(true);
 
     const impOutDir = join(tmpDir, 'eq-import-dir');
     const impPack = await runCli([`--from-pack=${outDir}`, `--out=${impOutDir}`]);

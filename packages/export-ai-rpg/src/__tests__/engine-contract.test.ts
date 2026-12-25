@@ -13,7 +13,7 @@ import {
 import { createStandardChannels } from '@ai-rpg-engine/modules';
 import { createGame } from '@ai-rpg-engine/starter-fantasy';
 import { createEmptyProject, validateProject, type WorldProject } from '@world-forge/schema';
-import { exportToEngine } from '../export.js';
+import { exportToEngine, type ExportOptions } from '../export.js';
 import { vocabularyCoverageProject } from './fixtures/vocabulary-coverage.js';
 
 function installedPackageVersion(pkg: string): string {
@@ -70,13 +70,13 @@ async function loadDogfoodProject(relFromRepoRoot: string, exportName: string): 
   return mod[exportName] as WorldProject;
 }
 
-const METADATA_KEYS = new Set(['schemaVersion', '_debug']);
+const METADATA_KEYS = new Set(['schemaVersion']);
 
-function runContractPipeline(project: WorldProject) {
+function runContractPipeline(project: WorldProject, options?: ExportOptions) {
   const validation = validateProject(project);
   expect(validation.valid, JSON.stringify(validation.errors)).toBe(true);
 
-  const exported = exportToEngine(project);
+  const exported = exportToEngine(project, options);
   expect(exported.success).toBe(true);
   if (!exported.success) throw new Error('exportToEngine failed');
 
@@ -193,6 +193,24 @@ describe('engine contract — world-forge exports pass engine load gate and inta
     it('every non-empty key world-forge wrote either arrived or is named in dropped[]', async () => {
       const { silentlyLost } = await getRun();
       expect(silentlyLost, `silently uncarried keys: ${silentlyLost.join(', ')}`).toEqual([]);
+    });
+  });
+
+  describe('(d) F-7cbe757d regression: debug profile passes the engine load gate', () => {
+    it('exportToEngine(project, { profile: "debug" }).contentPack passes runLoadGate and keeps debug metadata out-of-pack', () => {
+      const { exported, gate, intake } = runContractPipeline(vocabularyCoverageProject, {
+        profile: 'debug',
+        debugTimestamp: '2026-04-22T00:00:00.000Z',
+      });
+      expect(gate.ok, gate.report).toBe(true);
+      expect(intake.ok, JSON.stringify(intake.errors, null, 2)).toBe(true);
+      expect('_debug' in exported.contentPack).toBe(false);
+      expect(exported.debug).toEqual({
+        timestamp: '2026-04-22T00:00:00.000Z',
+        schemaVersion: exported.contentPack.schemaVersion,
+        sourceProjectId: vocabularyCoverageProject.id,
+        fidelityVerbose: true,
+      });
     });
   });
 });

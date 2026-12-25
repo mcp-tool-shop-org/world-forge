@@ -274,22 +274,32 @@ describe('CLI: world-forge-export', () => {
   });
 
   // AIR-FT-001: --profile flag
-  it('defaults to release profile (no _debug in content-pack.json)', async () => {
+  it('defaults to release profile (no _debug in content-pack.json and no debug.json sidecar)', async () => {
     const outDir = join(tmpDir, 'export-profile-default');
     const { code } = await runCli([aiRpgValidJsonPath, '--out', outDir]);
     expect(code).toBe(0);
     const contentPack = JSON.parse(await readFile(join(outDir, 'content-pack.json'), 'utf-8'));
-    expect(contentPack._debug).toBeUndefined();
+    expect('_debug' in contentPack).toBe(false);
+    await expect(access(join(outDir, 'debug.json'))).rejects.toThrow();
   });
 
-  it('--profile debug emits _debug block in content-pack.json', async () => {
+  it('--profile debug writes debug.json beside content-pack.json without polluting content-pack.json', async () => {
     const outDir = join(tmpDir, 'export-profile-debug');
-    const { code } = await runCli([aiRpgValidJsonPath, '--out', outDir, '--profile', 'debug']);
+    const { code, stdout } = await runCli([aiRpgValidJsonPath, '--out', outDir, '--profile', 'debug']);
     expect(code).toBe(0);
+    expect(stdout).toContain('debug.json');
     const contentPack = JSON.parse(await readFile(join(outDir, 'content-pack.json'), 'utf-8'));
-    expect(contentPack._debug).toBeDefined();
-    expect(contentPack._debug.fidelityVerbose).toBe(true);
-    expect(contentPack._debug.sourceProjectId).toBeTruthy();
+    expect('_debug' in contentPack).toBe(false);
+    const debugMeta = JSON.parse(await readFile(join(outDir, 'debug.json'), 'utf-8'));
+    expect(debugMeta.fidelityVerbose).toBe(true);
+    expect(debugMeta.sourceProjectId).toBeTruthy();
+    expect(debugMeta.schemaVersion).toBeTruthy();
+    expect(debugMeta.timestamp).toBeTruthy();
+
+    // Re-exporting with release profile purges stale debug.json sidecar.
+    const releaseRes = await runCli([aiRpgValidJsonPath, '--out', outDir, '--profile', 'release']);
+    expect(releaseRes.code).toBe(0);
+    await expect(access(join(outDir, 'debug.json'))).rejects.toThrow();
   });
 
   it('rejects --profile with no value', async () => {
@@ -859,8 +869,10 @@ describe('CLI: world-forge-export', () => {
     expect(stderr).toContain('[watch:--strict]');
 
     const rebuiltPack = JSON.parse(await readFile(join(watchOutDir, 'content-pack.json'), 'utf-8'));
-    expect(rebuiltPack._debug).toBeDefined();
+    expect('_debug' in rebuiltPack).toBe(false);
     expect(rebuiltPack.zones[0].name).toBe('Watch Updated Hall');
+    const rebuiltDebug = JSON.parse(await readFile(join(watchOutDir, 'debug.json'), 'utf-8'));
+    expect(rebuiltDebug.fidelityVerbose).toBe(true);
 
     // 2. SIGTERM clean exit 0
     const sigtermOutDir = join(tmpDir, 'watch-sigterm-out');
