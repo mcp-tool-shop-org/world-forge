@@ -1,7 +1,7 @@
 // save-project.ts — File → Save with a confirmed write before markClean.
-// F-95295187: the previous <a download> click + immediate revokeObjectURL +
-// markClean/clearAutoSave could wipe the crash-recovery slot even when the
-// browser blocked or aborted the download.
+// File System Access writes can confirm completion; an anchor download can
+// only confirm that a download was triggered, so it never clears dirty state
+// or the crash-recovery slots.
 
 import type { WorldProject } from '@world-forge/schema';
 
@@ -18,7 +18,9 @@ interface FileHandleLike {
 }
 
 export interface SaveProjectDeps {
-  markClean: () => void;
+  markClean: (revision?: number) => void | boolean;
+  /** Revision of `project` when the async write begins, when available. */
+  revision?: number;
   toast: SaveToastFn;
   /** Injected in tests; production reads `globalThis.showSaveFilePicker`. */
   showSaveFilePicker?: (opts: unknown) => Promise<FileHandleLike>;
@@ -101,9 +103,10 @@ export function sanitizeFilenameSlug(raw: string, fallback = 'project'): string 
 }
 
 /**
- * Write `project` to disk. Only calls `markClean` (which also clears the
- * autosave slot) after the write is known to have succeeded. On failure or
- * user-cancel, leaves dirty=true and the autosave intact.
+ * Write `project` to disk. Only a confirmed File System Access write calls
+ * `markClean` (which also clears the autosave slot), and only for the supplied
+ * snapshot revision. Anchor downloads, failures, and user-cancel all leave
+ * dirty=true and the autosave intact.
  */
 export async function saveProjectFile(project: WorldProject, deps: SaveProjectDeps): Promise<boolean> {
   const filename = `${sanitizeFilenameSlug(project.id)}.json`;
@@ -125,9 +128,24 @@ export async function saveProjectFile(project: WorldProject, deps: SaveProjectDe
     const writable = await handle.createWritable();
     await writable.write(json);
     await writable.close();
+    // Keep legacy no-argument mocks/callers compatible when no revision was
+    // supplied. Production passes the snapshot revision so an edit made while
+    // createWritable/write/close was pending remains dirty with autosave intact.
+    let savedSnapshotIsCurrent = true;
+    if (deps.revision === undefined) deps.markClean();
+    else savedSnapshotIsCurrent = deps.markClean(deps.revision) !== false;
+    if (!savedSnapshotIsCurrent) {
+      // The old snapshot did reach disk, but it is not the current project.
+      // Do not cache its handle across a possible load, or claim the newer
+      // edits were saved. The dirty indicator and recovery remain in place.
+      deps.toast(
+        `Saved an earlier snapshot as ${handle.name ?? filename}; newer changes remain unsaved.`,
+        'warning', 4000,
+      );
+      return true;
+    }
     lastSaveHandle = handle;
     deps.onHandle?.(handle);
-    deps.markClean();
     deps.toast(`Saved as ${handle.name ?? filename}`, 'success', 2000);
     return true;
   };
@@ -166,7 +184,8 @@ export async function saveProjectFile(project: WorldProject, deps: SaveProjectDe
     deps.toast('Save failed — the download was blocked or aborted. Auto-save was kept.', 'error', 4000);
     return false;
   }
-  deps.markClean();
-  deps.toast(`Saved as ${filename}`, 'success', 2000);
+  // A browser gives no reliable completion signal for an anchor download.
+  // Report only what we know and keep dirty + recovery until a confirmed write.
+  deps.toast(`Download triggered: ${filename}. Confirm it completed; auto-save was kept.`, 'info', 4000);
   return true;
 }

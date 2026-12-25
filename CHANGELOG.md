@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Hardened editor project persistence. Crash recovery now restores unsaved work as dirty, preserves the original autosave/history until a confirmed save or explicit discard, and leaves unchanged recovered snapshots untouched during interval/unload flushes. Malformed autosaves enter the visible raw-rescue flow instead of looking like no data.
+- Anchor-based Save downloads now report **Download triggered** without falsely confirming persistence or clearing dirty/recovery state. File System Access writes carry the source project revision, so edits or project loads during an asynchronous write remain dirty and recoverable; unchanged dirty snapshots no longer fill the recovery history with duplicates.
 - Added explicit per-test ceilings for three real subprocess tests that exceeded Vitest's default five-second timeout only under coverage instrumentation; assertions and subprocess-level limits remain intact. Regenerated the Atlas map for the new CI smoke script.
 
 ### Security

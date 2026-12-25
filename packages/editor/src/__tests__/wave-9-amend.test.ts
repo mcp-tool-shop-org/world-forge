@@ -1,14 +1,14 @@
 // wave-9-amend.test.ts — Stage B coverage for editor-core findings in swarm-1787820671-c76a wave 9.
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { useProjectStore, createEmptyProject } from '../store/project-store.js';
+import { useProjectStore, createEmptyProject, writeAutoSave } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
 import { useTemplateStore } from '../store/template-store.js';
 import { useSpeedPanelPins, loadJson } from '../store/speed-panel-store.js';
 import { findOrphanedByZone, findOrphanedEncounters } from '../orphans.js';
 import { nextId, generateZoneId } from '../ids.js';
 import { resetFileInput } from '../file-load.js';
-import { saveProjectFile, clearSavedFileHandle } from '../save-project.js';
+import { saveProjectFile, clearSavedFileHandle, getSavedFileHandle } from '../save-project.js';
 import { duplicateSelected } from '../duplicate.js';
 import type { WorldProject, Zone, MarketNode, PropPlacement } from '@world-forge/schema';
 
@@ -43,6 +43,8 @@ describe('F-95295187: saveProjectFile does not markClean on failure', () => {
     expect(write).toHaveBeenCalled();
     expect(close).toHaveBeenCalled();
     expect(markClean).toHaveBeenCalledTimes(1);
+    // No revision supplied: preserve the legacy no-argument callback contract.
+    expect(markClean).toHaveBeenCalledWith();
     expect(toast).toHaveBeenCalledWith(expect.stringContaining('world-1.json'), 'success', expect.any(Number));
   });
 
@@ -74,7 +76,7 @@ describe('F-95295187: saveProjectFile does not markClean on failure', () => {
     expect(toast).toHaveBeenCalledWith(expect.stringContaining('blocked or aborted'), 'error', expect.any(Number));
   });
 
-  it('markClean runs after a successful fallback download', async () => {
+  it('a triggered fallback download is not a confirmed save and keeps dirty recovery', async () => {
     const markClean = vi.fn();
     const toast = vi.fn();
     const ok = await saveProjectFile(createEmptyProject(), {
@@ -83,7 +85,51 @@ describe('F-95295187: saveProjectFile does not markClean on failure', () => {
       downloadViaAnchor: async () => true,
     });
     expect(ok).toBe(true);
-    expect(markClean).toHaveBeenCalledTimes(1);
+    // a.click()+timer cannot prove the browser completed (or even allowed) the
+    // download, so the old markClean assertion pinned a data-loss bug.
+    expect(markClean).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining('Download triggered'), 'info', expect.any(Number));
+  });
+
+  it('an edit made while an async File System Access close is pending stays dirty and recoverable', async () => {
+    useProjectStore.getState().loadProject(createEmptyProject());
+    useProjectStore.getState().updateProject((p) => ({ ...p, name: 'Snapshot being saved' }));
+    writeAutoSave(useProjectStore.getState().project);
+    const saved = useProjectStore.getState();
+    const recoveryBeforeSave = localStorage.getItem('wf-autosave');
+
+    let releaseClose = () => {};
+    const closeGate = new Promise<void>((resolve) => { releaseClose = resolve; });
+    let notifyCloseStarted = () => {};
+    const closeStarted = new Promise<void>((resolve) => { notifyCloseStarted = resolve; });
+
+    const toast = vi.fn();
+    const saving = saveProjectFile(saved.project, {
+      markClean: saved.markClean,
+      revision: saved.revision,
+      toast,
+      showSaveFilePicker: async () => ({
+        name: 'world.json',
+        createWritable: async () => ({
+          write: async () => {},
+          close: async () => {
+            notifyCloseStarted();
+            await closeGate;
+          },
+        }),
+      }),
+    });
+    await closeStarted;
+
+    useProjectStore.getState().updateProject((p) => ({ ...p, name: 'Edited during save' }));
+    releaseClose();
+    expect(await saving).toBe(true);
+
+    expect(useProjectStore.getState().project.name).toBe('Edited during save');
+    expect(useProjectStore.getState().dirty).toBe(true);
+    expect(localStorage.getItem('wf-autosave')).toBe(recoveryBeforeSave);
+    expect(getSavedFileHandle()).toBeNull();
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining('newer changes remain unsaved'), 'warning', expect.any(Number));
   });
 });
 

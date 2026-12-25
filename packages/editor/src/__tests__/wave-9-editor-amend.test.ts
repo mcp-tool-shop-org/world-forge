@@ -289,7 +289,7 @@ describe('Wave 9 editor Stage B proactive robustness fixes', () => {
     storageMap.set('wf-autosave', JSON.stringify({ project: { zones: [null] }, timestamp: Date.now() }));
     storageMap.set('wf-autosave-history', JSON.stringify([{ project: { id: 'hist-1', name: 'Prior Good' }, timestamp: Date.now() }]));
     const outcome = attemptCrashRecovery();
-    expect(outcome).toEqual({ attempted: true, loaded: false });
+    expect(outcome).toEqual({ attempted: true, loaded: false, status: 'needs-rescue' });
     expect(storageMap.has('wf-autosave')).toBe(true);
     expect(storageMap.has('wf-autosave-history')).toBe(true);
 
