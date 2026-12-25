@@ -83,11 +83,13 @@ function resolveSchemaVersion(): string {
  * Export profile controls how much diagnostic metadata is emitted.
  *
  * - `'release'` (default) — minimal, stable, deterministic output suitable for
- *   shipping. No `_debug` block. Fidelity entries are emitted normally.
- * - `'debug'` — adds a top-level `_debug` block (timestamp, schemaVersion,
- *   sourceProjectId, fidelityVerbose: true) to the ContentPack and instructs
- *   downstream consumers to preserve every fidelity entry (no level filtering).
- *   Still deterministic for a fixed project + fixed timestamp.
+ *   shipping. No `ExportResult.debug` metadata. Fidelity entries are emitted
+ *   normally.
+ * - `'debug'` — attaches diagnostic metadata (timestamp, schemaVersion,
+ *   sourceProjectId, fidelityVerbose: true) to `ExportResult.debug` (never on
+ *   `ContentPack`, so engine `runLoadGate` key allowlists continue to pass)
+ *   and instructs downstream consumers to preserve every fidelity entry (no
+ *   level filtering). Still deterministic for a fixed project + fixed timestamp.
  */
 export type ExportProfile = 'debug' | 'release';
 
@@ -111,8 +113,11 @@ export interface ExportOptions {
 }
 
 /**
- * Debug metadata block injected at the top of the ContentPack when
- * `profile === 'debug'`.
+ * Debug metadata block attached to `ExportResult.debug` (and written by the CLI
+ * to `debug.json` beside `content-pack.json`) when `profile === 'debug'`.
+ *
+ * Kept off `ContentPack` because `@ai-rpg-engine/content-schema`'s
+ * `ALLOWED_PACK_KEYS` rejects unknown top-level keys (`F-7cbe757d`).
  *
  * Field ordering here (timestamp → schemaVersion → sourceProjectId →
  * fidelityVerbose) is stable across runs — JSON.stringify preserves object
@@ -126,8 +131,6 @@ export interface ExportDebugBlock {
 }
 
 export type ContentPack = {
-  /** Debug metadata — present only when exported with `profile: 'debug'`. */
-  _debug?: ExportDebugBlock;
   /** Schema version pulled from `@world-forge/schema`. Omitted when `emitSchemaVersion: false`. */
   schemaVersion?: string;
   entities: EntityBlueprint[];
@@ -291,6 +294,8 @@ export type ExportResult = {
   packMeta: PackMetadata;
   warnings: string[];
   fidelity: FidelityReport;
+  /** Debug metadata — present only when exported with `profile: 'debug'`. Kept off `contentPack` so engine `runLoadGate` passes (`F-7cbe757d`). */
+  debug?: ExportDebugBlock;
   assets?: AssetEntry[];
   assetBindings?: AssetBindingMap;
   assetPacks?: AssetPack[];
@@ -754,8 +759,9 @@ export function exportToEngine(
 
     // AIR-FT-001 / AIR-FT-005 / F-9bcffb2c: Assemble the ContentPack with deterministic
     // key order at every depth and zero shared mutable references with WorldProject.
-    // `_debug` and `schemaVersion` go FIRST (when present) so they are easy to spot at
-    // the top of the JSON; `_debug` keeps its documented field ordering.
+    // `schemaVersion` goes FIRST (when present) so it is easy to spot at the top of
+    // the JSON. Debug metadata stays out-of-pack on `ExportResult.debug` (F-7cbe757d)
+    // so `runLoadGate` never rejects the pack for an unknown `_debug` key.
     const normalizedDomains = {
       entities: cloneAndSortJson(entities),
       placements: cloneAndSortJson(placements),
@@ -785,15 +791,17 @@ export function exportToEngine(
       strongholds: cloneAndSortJson(project.strongholds ?? []),
     };
 
+    const debug: ExportDebugBlock | undefined =
+      profile === 'debug'
+        ? {
+            timestamp: options?.debugTimestamp ?? new Date().toISOString(),
+            schemaVersion: resolveSchemaVersion(),
+            sourceProjectId: project.id,
+            fidelityVerbose: true,
+          }
+        : undefined;
+
     const finalPack = {} as ContentPack;
-    if (profile === 'debug') {
-      finalPack._debug = {
-        timestamp: options?.debugTimestamp ?? new Date().toISOString(),
-        schemaVersion: resolveSchemaVersion(),
-        sourceProjectId: project.id,
-        fidelityVerbose: true,
-      };
-    }
     if (emitSchemaVersion) {
       finalPack.schemaVersion = resolveSchemaVersion();
     }
@@ -839,6 +847,7 @@ export function exportToEngine(
       packMeta,
       warnings,
       fidelity: buildFidelityReport(fidelityEntries),
+      ...(debug ? { debug } : {}),
       assets,
       assetBindings,
       assetPacks,

@@ -55,9 +55,9 @@ Options:
   --validate-only           Validate without writing files
                             (mutually exclusive with --out, --dry-run, and --watch)
   --profile <name>          Export profile: 'release' (default) or 'debug' (export-only).
-                            debug adds a _debug block (timestamp, schemaVersion,
-                            sourceProjectId, fidelityVerbose) and keeps every
-                            fidelity entry. release is the stable, minimal output.
+                            debug writes debug.json beside content-pack.json
+                            (timestamp, schemaVersion, sourceProjectId, fidelityVerbose)
+                            and keeps every fidelity entry. release is the stable, minimal output.
   --dry-run                 Validate + report sizes without writing files
                             (mutually exclusive with --out, --validate-only, and --watch)
   --no-emit-schema-version  Strip the ContentPack.schemaVersion field (export-only)
@@ -79,6 +79,7 @@ Produces (under --out):
   manifest.json             — GameManifest
   pack-meta.json            — PackMetadata
   fidelity.json             — lossless / approximated / dropped report
+  debug.json                — when exported with --profile debug
   assets.json               — when ExportResult.assets is present
   asset-bindings.json       — when ExportResult.assetBindings is present
   asset-packs.json          — when ExportResult.assetPacks is present
@@ -843,6 +844,7 @@ async function main(): Promise<void> {
   console.log(`  manifest.json`);
   console.log(`  pack-meta.json`);
   console.log(`  fidelity.json`);
+  if (exportResult.debug) console.log(`  debug.json`);
   if (exportResult.assets && exportResult.assets.length > 0) console.log(`  assets.json`);
   if (exportResult.assetBindings) console.log(`  asset-bindings.json`);
   if (exportResult.assetPacks && exportResult.assetPacks.length > 0) console.log(`  asset-packs.json`);
