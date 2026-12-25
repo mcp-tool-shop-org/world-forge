@@ -55,7 +55,9 @@ jobs:
   publish:
     name: Publish to npm (OIDC trusted publisher)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Worst-case sequential 7-package npm provenance polling is 7 * 255s
+    # (~29.75 min) before counting install, build, test, pack, and Playwright.
+    timeout-minutes: 45
     permissions:
       contents: write      # create draft GitHub Release with tarballs + Sigstore bundle
       id-token: write      # OIDC: npm trusted publishing + Sigstore provenance
@@ -64,6 +66,29 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           ref: ${{ env.TAG }}
+
+      # F-be0bb5e9: on workflow_dispatch (and tag push), verify before any
+      # build or publish step that TAG is strict semver and exists as a real
+      # remote git tag matching HEAD — never an arbitrary branch or SHA.
+      - name: Verify release ref is a real semver git tag
+        run: |
+          set -euo pipefail
+          if [[ ! "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Release tag '${TAG}' does not match strict semver format ^v[0-9]+.[0-9]+.[0-9]+(-[0-9A-Za-z.-]+)?$"
+            exit 1
+          fi
+          if ! git ls-remote --exit-code --tags origin "refs/tags/${TAG}" > /dev/null; then
+            echo "::error::Ref 'refs/tags/${TAG}' does not exist as a git tag on origin (refusing branch or SHA)."
+            exit 1
+          fi
+          git fetch --no-tags --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          TAG_COMMIT="$(git rev-parse --verify "refs/tags/${TAG}^{commit}")"
+          HEAD_COMMIT="$(git rev-parse HEAD)"
+          if [ "${TAG_COMMIT}" != "${HEAD_COMMIT}" ]; then
+            echo "::error::Checked-out HEAD (${HEAD_COMMIT}) does not match refs/tags/${TAG} (${TAG_COMMIT})."
+            exit 1
+          fi
+          echo "Verified remote tag ${TAG} -> ${TAG_COMMIT}"
 
       # F-8cdb6b66: setup-node v7 dropped the dummy NODE_AUTH_TOKEN that
       # short-circuited OIDC exchange (ENEEDAUTH). Keep package-manager-cache:

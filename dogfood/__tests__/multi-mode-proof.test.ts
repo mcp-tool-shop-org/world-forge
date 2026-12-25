@@ -6,9 +6,10 @@
  */
 
 import { describe, it, expect, beforeAll } from 'vitest';
-import { readFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFile, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ensureDogfoodPrereqs, runTsxScript } from './tsx-runner.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -57,5 +58,44 @@ describe('INF-FT-010: dogfood/multi-mode-export-proof.ts', () => {
     const receipt = await readFile(receiptPathForToday(), 'utf-8');
     expect(receipt).toContain('**Verdict:** **FAIL**');
     expect(receipt).toContain('Multi-mode export proof FAILED');
+  }, 60_000);
+
+  it('F-b7d5e6da: fails closed (VERDICT: FAIL, exit non-zero) when @ai-rpg-engine/content-schema cannot be loaded', async () => {
+    const tempDir = await mkdtemp(join(tmpdir(), 'wf-mm-missing-cs-'));
+    try {
+      const hookPath = join(tempDir, 'block-content-schema.mjs');
+      await writeFile(
+        hookPath,
+        [
+          `import { registerHooks } from 'node:module';`,
+          `registerHooks({`,
+          `  resolve(specifier, context, nextResolve) {`,
+          `    if (specifier === '@ai-rpg-engine/content-schema') {`,
+          `      const err = new Error('Simulated missing @ai-rpg-engine/content-schema');`,
+          `      err.code = 'ERR_MODULE_NOT_FOUND';`,
+          `      throw err;`,
+          `    }`,
+          `    return nextResolve(specifier, context);`,
+          `  },`,
+          `});`,
+        ].join('\n'),
+        'utf-8',
+      );
+      const hookUrl = pathToFileURL(hookPath).href;
+      const { code, stdout } = await runTsxScript(SCRIPT_PATH, {
+        NODE_OPTIONS: `--import=${hookUrl}`,
+      });
+      expect(code).not.toBe(0);
+      expect(stdout).toContain('VERDICT: FAIL');
+      expect(stdout).not.toContain('VERDICT: PASS');
+      expect(stdout).not.toContain('Done.');
+      expect(stdout).toContain('Simulated missing @ai-rpg-engine/content-schema');
+
+      const receipt = await readFile(receiptPathForToday(), 'utf-8');
+      expect(receipt).toContain('**Verdict:** **FAIL**');
+      expect(receipt).toContain('@ai-rpg-engine/content-schema');
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
   }, 60_000);
 });

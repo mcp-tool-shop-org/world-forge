@@ -145,7 +145,7 @@ runs:
           rm -f "$VIEW_ERR"
           npm publish --provenance --access public
           # npm can take several minutes to show a fresh attestation; 12 probes
-          # with 5..30 s back-off wait about 5 minutes before failing closed.
+          # with 5..30 s back-off wait 255 s (~4m15s) before failing closed.
           max=12
           URL=""
           for attempt in $(seq 1 "$max"); do

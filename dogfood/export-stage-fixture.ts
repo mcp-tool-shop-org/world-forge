@@ -425,7 +425,11 @@ if (writeStrict) {
     }
 }
 
-// ── Write ────────────────────────────────────────────────────
+// ── Prepare & validate all outputs in memory before any write ──
+// F-89fd5869: run doctoring checks, --out path checks, engine-lane export,
+// --engine-out path checks, and cross-lane zone agreement BEFORE creating
+// directories or writing world.tscn, pack.json, or world.doctored.tscn so a
+// failure in any lane never leaves half-written or unpaired artifacts on disk.
 const dir = resolve(outDir);
 if (existsSync(dir)) {
     let isDir = false;
@@ -440,6 +444,80 @@ if (existsSync(dir)) {
     }
 }
 
+let doctoredScene: string | undefined;
+let doctoredVictim: string | undefined;
+if (writeDoctored) {
+    // Alter exactly one zone_id so the scene and the pack disagree in exactly one
+    // place. Any weaker doctoring (a removed node, a corrupted file) would fail
+    // for reasons unrelated to the join, and would not prove the join is checked.
+    const victim = zoneIds[0];
+    const needle = `metadata/zone_id = "${victim}"`;
+    if (!pack.worldSceneTscn.includes(needle)) {
+        console.error(`  ✗ cannot doctor: '${needle}' not found in the scene text`);
+        process.exit(1);
+    }
+    const doctored = pack.worldSceneTscn.replace(needle, `metadata/zone_id = "${victim}-DOCTORED"`);
+    if (doctored === pack.worldSceneTscn) {
+        console.error('  ✗ doctoring produced an identical file — the control would be vacuous');
+        process.exit(1);
+    }
+    doctoredScene = doctored;
+    doctoredVictim = victim;
+}
+
+// ── The engine lane (computed & validated before any write) ──
+// The same world through `export-ai-rpg`, which is what the sidecar's `--content` reads.
+// Emitted here rather than by a second command because the two halves must describe one
+// world; a CI step that generated them separately is exactly how a scene and a simulation
+// start disagreeing about which zones exist.
+let preparedEngine: {
+    enginePath: string;
+    projected: Record<string, unknown>;
+    dropped: string[];
+    itemPlacementsOmitted: number;
+    engineZoneIds: string[];
+} | undefined;
+if (engineOut !== undefined) {
+    const engineResult = exportToEngine(project);
+    if (!engineResult.success) {
+        console.error('  ✗ engine-lane export failed:');
+        for (const e of engineResult.errors) console.error(`    ${e.path ?? '(root)'}: ${e.message}`);
+        process.exit(1);
+    }
+    const enginePath = resolve(engineOut);
+    if (existsSync(enginePath)) {
+        let isDir = false;
+        try {
+            isDir = statSync(enginePath).isDirectory();
+        } catch {
+            isDir = false;
+        }
+        if (isDir) {
+            console.error(`error: --engine-out path '${enginePath}' already exists and is a directory (expected a file path)`);
+            process.exit(1);
+        }
+    }
+    // The two lanes must agree on the zone set. Checked before writing anything: the
+    // client joins events to nodes by zone id, so a disagreement here is a silent hole later.
+    const engineZoneIds = (engineResult.contentPack.zones ?? []).map((z) => z.id).sort();
+    const mismatch = JSON.stringify(engineZoneIds) !== JSON.stringify(zoneIds);
+    if (mismatch) {
+        console.error('  ✗ the two lanes disagree about which zones exist:');
+        console.error(`    godot : ${zoneIds.join(', ')}`);
+        console.error(`    engine: ${engineZoneIds.join(', ')}`);
+        process.exit(1);
+    }
+    const lane = projectEngineLane(engineResult.contentPack);
+    preparedEngine = {
+        enginePath,
+        projected: lane.projected,
+        dropped: lane.dropped,
+        itemPlacementsOmitted: lane.itemPlacementsOmitted,
+        engineZoneIds,
+    };
+}
+
+// ── Write ────────────────────────────────────────────────────
 try {
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
 
@@ -451,30 +529,44 @@ try {
     writeFileSync(packPath, `${JSON.stringify(wireSide, null, 2)}\n`, 'utf-8');
     console.log(`  → ${packPath}`);
 
-    // ── The RED control ──────────────────────────────────────────
-    if (writeDoctored) {
-        // Alter exactly one zone_id so the scene and the pack disagree in exactly one
-        // place. Any weaker doctoring (a removed node, a corrupted file) would fail
-        // for reasons unrelated to the join, and would not prove the join is checked.
-        const victim = zoneIds[0];
-        const needle = `metadata/zone_id = "${victim}"`;
-        if (!pack.worldSceneTscn.includes(needle)) {
-            console.error(`  ✗ cannot doctor: '${needle}' not found in the scene text`);
-            process.exit(1);
-        }
-        const doctored = pack.worldSceneTscn.replace(needle, `metadata/zone_id = "${victim}-DOCTORED"`);
-        if (doctored === pack.worldSceneTscn) {
-            console.error('  ✗ doctoring produced an identical file — the control would be vacuous');
-            process.exit(1);
-        }
+    if (doctoredScene !== undefined && doctoredVictim !== undefined) {
         const doctoredPath = resolve(dir, 'world.doctored.tscn');
-        writeFileSync(doctoredPath, doctored, 'utf-8');
-        console.log(`  → ${doctoredPath}  (zone '${victim}' → '${victim}-DOCTORED')`);
+        writeFileSync(doctoredPath, doctoredScene, 'utf-8');
+        console.log(`  → ${doctoredPath}  (zone '${doctoredVictim}' → '${doctoredVictim}-DOCTORED')`);
     }
 } catch (err) {
     console.error(`error: cannot write stage fixture under '${dir}': ${err instanceof Error ? err.message : String(err)}`);
     process.exit(1);
 }
+
+let engineLaneWritten = !engineLaneRequested;
+if (preparedEngine !== undefined) {
+    if (preparedEngine.dropped.length > 0 || preparedEngine.itemPlacementsOmitted > 0) {
+        const bits: string[] = [];
+        if (preparedEngine.dropped.length > 0) bits.push(`dropped ${preparedEngine.dropped.join(', ')}`);
+        if (preparedEngine.itemPlacementsOmitted > 0) {
+            bits.push(`omitted ${preparedEngine.itemPlacementsOmitted} itemPlacement(s) with no entityId`);
+        }
+        console.log(`  · engine lane projected for pinned engine (paired stage pin bump): ${bits.join('; ')}`);
+    }
+    try {
+        mkdirSync(dirname(preparedEngine.enginePath), { recursive: true });
+        writeFileSync(preparedEngine.enginePath, `${JSON.stringify(preparedEngine.projected, null, 2)}\n`, 'utf-8');
+    } catch (err) {
+        console.error(`error: cannot write engine lane to '${preparedEngine.enginePath}': ${err instanceof Error ? err.message : String(err)}`);
+        process.exit(1);
+    }
+    console.log(`  → ${preparedEngine.enginePath}  (engine lane, ${preparedEngine.engineZoneIds.length} zones, agrees with the scene)`);
+    engineLaneWritten = true;
+}
+
+// F-aa8332da: never print `done.` until every requested lane has written.
+if (!engineLaneWritten) {
+    console.error('error: --engine-out was requested but the engine lane was not written');
+    process.exit(1);
+}
+
+console.log('done.');
 
 /** Gate lines must sit on the zone node, before the next child header. */
 function gateMetadataOnZoneNode(scene: string, zoneId: string, mode: string): boolean {
@@ -519,68 +611,3 @@ function projectEngineLane(pack: object): {
     }
     return { projected, dropped, itemPlacementsOmitted };
 }
-
-// ── The engine lane ─────────────────────────────────────────
-// The same world through `export-ai-rpg`, which is what the sidecar's `--content` reads.
-// Emitted here rather than by a second command because the two halves must describe one
-// world; a CI step that generated them separately is exactly how a scene and a simulation
-// start disagreeing about which zones exist.
-let engineLaneWritten = !engineLaneRequested;
-if (engineOut !== undefined) {
-    const engineResult = exportToEngine(project);
-    if (!engineResult.success) {
-        console.error('  ✗ engine-lane export failed:');
-        for (const e of engineResult.errors) console.error(`    ${e.path ?? '(root)'}: ${e.message}`);
-        process.exit(1);
-    }
-    const enginePath = resolve(engineOut);
-    if (existsSync(enginePath)) {
-        let isDir = false;
-        try {
-            isDir = statSync(enginePath).isDirectory();
-        } catch {
-            isDir = false;
-        }
-        if (isDir) {
-            console.error(`error: --engine-out path '${enginePath}' already exists and is a directory (expected a file path)`);
-            process.exit(1);
-        }
-    }
-    const lane = projectEngineLane(engineResult.contentPack);
-    if (lane.dropped.length > 0 || lane.itemPlacementsOmitted > 0) {
-        const bits: string[] = [];
-        if (lane.dropped.length > 0) bits.push(`dropped ${lane.dropped.join(', ')}`);
-        if (lane.itemPlacementsOmitted > 0) {
-            bits.push(`omitted ${lane.itemPlacementsOmitted} itemPlacement(s) with no entityId`);
-        }
-        console.log(`  · engine lane projected for pinned engine (paired stage pin bump): ${bits.join('; ')}`);
-    }
-    try {
-        mkdirSync(dirname(enginePath), { recursive: true });
-        writeFileSync(enginePath, `${JSON.stringify(lane.projected, null, 2)}\n`, 'utf-8');
-    } catch (err) {
-        console.error(`error: cannot write engine lane to '${enginePath}': ${err instanceof Error ? err.message : String(err)}`);
-        process.exit(1);
-    }
-
-    // The two lanes must agree on the zone set. Checked rather than trusted: the client
-    // joins events to nodes by zone id, so a disagreement here is a silent hole later.
-    const engineZoneIds = (engineResult.contentPack.zones ?? []).map((z) => z.id).sort();
-    const mismatch = JSON.stringify(engineZoneIds) !== JSON.stringify(zoneIds);
-    if (mismatch) {
-        console.error('  ✗ the two lanes disagree about which zones exist:');
-        console.error(`    godot : ${zoneIds.join(', ')}`);
-        console.error(`    engine: ${engineZoneIds.join(', ')}`);
-        process.exit(1);
-    }
-    console.log(`  → ${enginePath}  (engine lane, ${engineZoneIds.length} zones, agrees with the scene)`);
-    engineLaneWritten = true;
-}
-
-// F-aa8332da: never print `done.` until every requested lane has written.
-if (!engineLaneWritten) {
-    console.error('error: --engine-out was requested but the engine lane was not written');
-    process.exit(1);
-}
-
-console.log('done.');

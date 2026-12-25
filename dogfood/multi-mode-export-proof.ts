@@ -78,22 +78,41 @@ function assert(world: string, name: string, pass: boolean, detail: string): voi
   console.log(`  ${pass ? '✓' : '✗'} [${world}] ${name}: ${detail}`);
 }
 
-async function tryLoadContentSchemaValidator(): Promise<{
+type ContentSchemaValidator = {
   loadContent: (pack: ContentPack) => LoadResult;
   validateRefs: (pack: ContentPack) => RefsResult;
-} | null> {
+};
+
+// F-b7d5e6da: fail closed when @ai-rpg-engine/content-schema cannot be loaded
+// instead of silently skipping loadContent/validateRefs and emitting PASS.
+async function loadContentSchemaValidator(): Promise<
+  | { ok: true; validator: ContentSchemaValidator }
+  | { ok: false; error: string }
+> {
   try {
     const cs = await import('@ai-rpg-engine/content-schema');
-    return { loadContent: cs.loadContent, validateRefs: cs.validateRefs };
-  } catch {
-    return null;
+    if (typeof cs.loadContent !== 'function' || typeof cs.validateRefs !== 'function') {
+      return {
+        ok: false,
+        error: '@ai-rpg-engine/content-schema did not export loadContent and validateRefs functions',
+      };
+    }
+    return {
+      ok: true,
+      validator: { loadContent: cs.loadContent, validateRefs: cs.validateRefs },
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    };
   }
 }
 
 async function verifyWorld(
   world: WorldProject,
   expectedCellSizeCm: number,
-  contentSchema: { loadContent: (pack: ContentPack) => LoadResult; validateRefs: (pack: ContentPack) => RefsResult } | null,
+  contentSchema: ContentSchemaValidator | null,
 ): Promise<WorldReport> {
   const tag = world.id;
   console.log(`\n══════════════════════════════════════════════════`);
@@ -166,6 +185,13 @@ async function verifyWorld(
         '@ai-rpg-engine/content-schema validateRefs',
         refRes.ok,
         refRes.ok ? 'all refs valid' : refRes.errors.map((e) => `${e.path}: ${e.message}`).join('; '),
+      );
+    } else {
+      assert(
+        tag,
+        '@ai-rpg-engine/content-schema validator available',
+        false,
+        'cannot run loadContent/validateRefs because @ai-rpg-engine/content-schema failed to load',
       );
     }
   }
@@ -422,7 +448,16 @@ async function main(): Promise<void> {
   console.log('═══ MULTI-MODE EXPORT PROOF (INF-FT-010) ═══');
   console.log(`Schema: ${SCHEMA_VERSION} | Unreal Pack: ${UNREAL_PACK_FORMAT_VERSION}`);
 
-  const contentSchema = await tryLoadContentSchemaValidator();
+  const contentSchemaResult = await loadContentSchemaValidator();
+  const contentSchema = contentSchemaResult.ok ? contentSchemaResult.validator : null;
+  if (!contentSchemaResult.ok) {
+    assert(
+      'content-schema',
+      '@ai-rpg-engine/content-schema validator loaded',
+      false,
+      `failed to load @ai-rpg-engine/content-schema: ${contentSchemaResult.error}`,
+    );
+  }
   const reports: WorldReport[] = [];
   reports.push(await verifyWorld(spacePortProject, 102400, contentSchema));
   reports.push(await verifyWorld(wildernessTrailProject, 25600, contentSchema));
