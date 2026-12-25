@@ -52,15 +52,17 @@ export function convertItemPlacements(
 
     if (!containerEntityId) {
       const label = ip.name || ip.itemId;
+      const msg = ip.container
+        ? `Item "${ip.itemId}" (${label}) in zone "${ip.zoneId}" has container "${ip.container}" naming no exported entity — omitted from ContentPack.itemPlacements because the engine has no zone-item vocabulary (gate.ts:91-110).`
+        : `Zone-loose item "${ip.itemId}" (${label}) in zone "${ip.zoneId}" omitted from ContentPack.itemPlacements because the engine has no zone-item vocabulary (gate.ts:91-110).`;
+      warnings?.push(msg);
       fidelity?.push({
         domain: 'items',
         level: 'dropped',
         severity: 'warning',
         entityId: ip.itemId,
         fieldPath: 'zoneId',
-        message: ip.container
-          ? `Item "${ip.itemId}" (${label}) in zone "${ip.zoneId}" has container "${ip.container}" naming no exported entity — omitted from ContentPack.itemPlacements because the engine has no zone-item vocabulary (gate.ts:91-110).`
-          : `Zone-loose item "${ip.itemId}" (${label}) in zone "${ip.zoneId}" omitted from ContentPack.itemPlacements because the engine has no zone-item vocabulary (gate.ts:91-110).`,
+        message: msg,
         reason: 'engine-has-no-zone-items',
       });
       continue;

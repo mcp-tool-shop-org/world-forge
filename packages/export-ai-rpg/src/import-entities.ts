@@ -5,6 +5,7 @@ import { formatConditionSpec } from '@world-forge/schema';
 import type { EntityBlueprint } from '@ai-rpg-engine/content-schema';
 import type { FidelityEntry } from './fidelity.js';
 import type { ExportedPlacement } from './convert-placements.js';
+import { UNRESOLVED_FACTION_TAG_PREFIX } from './convert-entities.js';
 
 /** Tags injected per authored role during export — only tags injected by the resolved role are stripped on import. */
 const ROLE_INJECTED_TAGS_BY_ROLE: Record<EntityRole, ReadonlySet<string>> = {
@@ -48,6 +49,7 @@ export function importEntities(
   // so a legacy/hand-built pack lacking this channel still round-robins
   // exactly as before — that is the only case round-robin is still correct.
   placements?: ExportedPlacement[],
+  knownFactionIds?: ReadonlySet<string>,
 ): { placements: EntityPlacement[]; warnings: string[]; fidelity: FidelityEntry[] } {
   const warnings: string[] = [];
   const fidelity: FidelityEntry[] = [];
@@ -142,12 +144,15 @@ export function importEntities(
     // Strip role-injected tags (for the resolved role only) and faction:* / dialogue:* tags
     let factionId: string | undefined;
     let unknownFactionDropped = false;
+    const unresolvedFactionIds: string[] = [];
     let dialogueIdFromTag: string | undefined;
     const authorTags: string[] = [];
     for (const tag of rawTags) {
-      if (tag.startsWith('faction:')) {
+      if (tag.startsWith(UNRESOLVED_FACTION_TAG_PREFIX)) {
+        unresolvedFactionIds.push(tag.slice(UNRESOLVED_FACTION_TAG_PREFIX.length));
+      } else if (tag.startsWith('faction:')) {
         const rawFaction = tag.slice(8);
-        if (rawFaction === 'UNKNOWN' || rawFaction === '') {
+        if (rawFaction === '' || (rawFaction === 'UNKNOWN' && !knownFactionIds?.has('UNKNOWN'))) {
           unknownFactionDropped = true;
         } else {
           factionId = rawFaction;
@@ -198,6 +203,17 @@ export function importEntities(
           message: `Entity '${ebName}' zone round-robin assigned to '${zoneId}' (no placement data available for this entity)`,
           reason: 'zone-placement-round-robin',
         });
+      }
+
+      if (unresolvedFactionIds.length > 0) {
+        for (const unresolvedId of unresolvedFactionIds) {
+          fidelity.push({
+            level: 'dropped', domain: 'entities', severity: 'warning',
+            entityId: ebId, fieldPath: 'factionId',
+            message: `Entity '${ebName}' carried unresolved faction sentinel tag '${UNRESOLVED_FACTION_TAG_PREFIX}${unresolvedId}' (undeclared factionId '${unresolvedId}' on export) — factionId omitted on import.`,
+            reason: 'unknown-faction-dropped',
+          });
+        }
       }
 
       if (unknownFactionDropped) {

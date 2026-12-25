@@ -154,7 +154,7 @@ export function importItems(
         fidelity.push({
           level: 'approximated', domain: 'items', severity: 'warning',
           entityId: eiId, fieldPath: 'zoneId',
-          message: `Item '${eiName}' placed in first zone '${defaultZone}' (original zone unknown)`,
+          message: `Item '${eiName}' placed in first zone '${defaultZone}' (original zone unknown; container, lootTableId, gridX, and gridY metadata lost because no itemPlacements[] record exists)`,
           reason: 'zone-placement-first-zone',
         });
       }
@@ -226,8 +226,12 @@ export function importItems(
     }
   }
 
-  if (fallbackCount > 0 && fallbackCount === placements.length) {
-    warnings.push(`All ${placements.length} item(s) placed in zone '${defaultZone}' (original zones unknown)`);
+  if (fallbackCount > 0) {
+    warnings.push(
+      fallbackCount === placements.length
+        ? `All ${placements.length} item(s) placed in zone '${defaultZone}' (original zones unknown; container, lootTableId, gridX, and gridY metadata lost)`
+        : `${fallbackCount} of ${placements.length} item(s) placed in zone '${defaultZone}' (original zone unknown; container, lootTableId, gridX, and gridY metadata lost)`,
+    );
   }
 
   return { placements, warnings, fidelity };

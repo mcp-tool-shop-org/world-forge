@@ -3,7 +3,7 @@
 export { convertZones } from './convert-zones.js';
 export { convertDistricts } from './convert-districts.js';
 export type { ExportedDistrict, ExportedDistrictEconomy } from './convert-districts.js';
-export { convertEntities } from './convert-entities.js';
+export { convertEntities, UNRESOLVED_FACTION_TAG_PREFIX } from './convert-entities.js';
 export { convertPlacements } from './convert-placements.js';
 export type { ExportedPlacement } from './convert-placements.js';
 export { convertItems } from './convert-items.js';
@@ -20,7 +20,7 @@ export { convertBuildCatalog } from './convert-build-catalog.js';
 export type { ExportedBuildCatalog } from './convert-build-catalog.js';
 export { convertProgressionTrees } from './convert-progression-trees.js';
 export { convertManifest, convertPackMeta } from './convert-pack.js';
-export { exportToEngine, checkAiRpgExportReadiness, splitExportFailureErrors } from './export.js';
+export { exportToEngine, collectAssetBindings, checkAiRpgExportReadiness, splitExportFailureErrors } from './export.js';
 export type {
   AiRpgReadinessCheck,
   ContentPack,

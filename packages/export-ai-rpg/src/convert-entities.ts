@@ -6,6 +6,13 @@ import type { FidelityEntry } from './fidelity.js';
 import { safeLookup } from './safe-lookup.js';
 import { sortRecord } from './json-clone.js';
 
+/**
+ * Non-colliding tag prefix emitted for entity `factionId` values that are not
+ * declared in `project.factionPresences`. Distinct from `faction:<id>` so a
+ * legitimate faction whose ID is literally `'UNKNOWN'` round-trips intact.
+ */
+export const UNRESOLVED_FACTION_TAG_PREFIX = 'faction-unresolved:';
+
 const ROLE_TO_TYPE: Record<EntityRole, string> = {
   'npc': 'npc',
   'enemy': 'enemy',
@@ -97,13 +104,24 @@ export function convertEntities(
     }
     if (ep.factionId) {
       if (!knownFactionIds.has(ep.factionId)) {
-        if (warnings) {
-          const entityLabel = ep.name || ep.entityId;
-          warnings.push(
-            `Entity "${ep.entityId}" (${entityLabel}) references factionId "${ep.factionId}" which is not declared in factionPresences — tagged as faction:UNKNOWN so downstream behavior stays safe. Either add a factionPresence for "${ep.factionId}" or clear this entity's factionId.`,
-          );
-        }
-        tags.push('faction:UNKNOWN');
+        const entityLabel = ep.name || ep.entityId;
+        const sentinelTag = `${UNRESOLVED_FACTION_TAG_PREFIX}${ep.factionId}`;
+        const msg =
+          `Entity "${ep.entityId}" (${entityLabel}) references factionId "${ep.factionId}" which is not declared in factionPresences — ` +
+          `tagged as ${sentinelTag} so downstream behavior stays safe without colliding with a real faction named "UNKNOWN". ` +
+          `Either add a factionPresence for "${ep.factionId}" or clear this entity's factionId.`;
+        if (emitConsoleWarn) console.warn(`[convert-entities] ${msg}`);
+        warnings?.push(msg);
+        fidelity?.push({
+          domain: 'entities',
+          level: 'approximated',
+          severity: 'warning',
+          entityId: ep.entityId,
+          fieldPath: 'factionId',
+          message: msg,
+          reason: 'faction-id-unresolved',
+        });
+        tags.push(sentinelTag);
       } else {
         tags.push(`faction:${ep.factionId}`);
       }
