@@ -770,15 +770,18 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
   }
 
   // 6. Symmetrical neighbors — if A lists B, B should list A
-  // Build neighbor Sets for O(1) lookups (avoids O(n²) find + O(n³) includes)
-  const neighborSets = new Map(
-    project.zones
-      .filter((z) => isNonEmptyString(z.id))
-      .map((z) => [
+  // Build neighbor Sets for O(1) lookups (avoids O(n²) find + O(n³) includes).
+  // F-a79e2338: preserve the first declaration when duplicate zone IDs exist
+  // instead of overwriting with a later duplicate entry.
+  const neighborSets = new Map<string, Set<string>>();
+  for (const z of project.zones) {
+    if (isNonEmptyString(z.id) && !neighborSets.has(z.id)) {
+      neighborSets.set(
         z.id,
         new Set(Array.isArray(z.neighbors) ? z.neighbors.filter((n): n is string => typeof n === 'string') : []),
-      ]),
-  );
+      );
+    }
+  }
   for (const z of project.zones) {
     if (!isNonEmptyString(z.id) || !Array.isArray(z.neighbors)) continue;
     for (const nid of z.neighbors) {
@@ -1564,9 +1567,12 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
     if (requireEntityId(a.id, 'assets', i, 'Asset', 'id', errors)) {
       if (assetIds.has(a.id)) {
         errors.push({ path: `assets.${aId}`, message: `Duplicate asset ID: ${aId}` });
+      } else {
+        // F-a79e2338: preserve the first declaration so duplicate IDs do not
+        // mask kind mismatches on references.
+        assetIds.add(a.id);
+        assetMap.set(a.id, { kind: a.kind });
       }
-      assetIds.add(a.id);
-      assetMap.set(a.id, { kind: a.kind });
     }
   }
 
@@ -2465,6 +2471,11 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
       }
       if (!tilesetIds.has(td.tilesetId)) {
         errors.push({ path: `tilesets.${tsId}.tiles.${tdId}.tilesetId`, message: `Tile "${tdId}" references nonexistent tileset "${safeDisplay(td.tilesetId)}"` });
+      } else if (isNonEmptyString(ts.id) && td.tilesetId !== ts.id) {
+        errors.push({
+          path: `tilesets.${tsId}.tiles.${tdId}.tilesetId`,
+          message: `Tile "${tdId}" in tileset "${tsId}" declares mismatched tilesetId "${safeDisplay(td.tilesetId)}" (expected "${tsId}").`,
+        });
       }
     }
   }

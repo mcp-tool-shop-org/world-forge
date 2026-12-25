@@ -136,6 +136,29 @@ describe('id-uniqueness + cross-reference checks for the new array fields', () =
     expect(result.errors.some((e) => e.message.includes('Duplicate tileset ID'))).toBe(true);
   });
 
+  it('rejects a tile whose tilesetId points to a different existing tileset (F-44d8d248)', () => {
+    const bad: WorldProject = {
+      ...minimalProject,
+      tilesets: [
+        {
+          id: 'tsA',
+          name: 'Stone',
+          tileWidth: 32,
+          tileHeight: 32,
+          tiles: [{ id: 'tile-a', tilesetId: 'tsB', row: 0, col: 0, tags: [], walkable: true, opacity: 1 }],
+        },
+        { id: 'tsB', name: 'Moss', tileWidth: 32, tileHeight: 32, tiles: [] },
+      ],
+    };
+    const result = validateProject(bad);
+    expect(result.valid).toBe(false);
+    expect(
+      result.errors.some(
+        (e) => e.path === 'tilesets.tsA.tiles.tile-a.tilesetId' && e.message.includes('tsB') && e.message.includes('tsA'),
+      ),
+    ).toBe(true);
+  });
+
   it('rejects a tile layer placement referencing a nonexistent tile', () => {
     const bad: WorldProject = {
       ...minimalProject,

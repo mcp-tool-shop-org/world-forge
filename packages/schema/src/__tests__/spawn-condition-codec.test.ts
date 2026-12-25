@@ -188,3 +188,66 @@ describe('F-a320c967: formatSpawnCondition rejects whitespace-only operands', ()
     expect(formatSpawnCondition({ type: 'faction-rep', params: { id: '   ', op: '>=', value: 10 } })).toBeNull();
   });
 });
+
+describe('F-3dc4a241: strict decimal numeric parsing and integer domains', () => {
+  it('rejects hex, binary, octal, scientific, sign-prefixed, and non-finite operands', () => {
+    const invalid = [
+      'random:0x1',
+      'random:0b1',
+      'random:0o1',
+      'random:1e-2',
+      'random:.5',
+      'random:1.',
+      'random:+0.5',
+      'random:-0',
+      'random:NaN',
+      'random:Infinity',
+      'faction:g:>0x10',
+      'faction:g:>0b10',
+      'faction:g:>0o10',
+      'faction:g:>1e5',
+      'faction:g:>+10',
+      'faction:g:>Infinity',
+      'faction:g:>NaN',
+      'level:>=0x5',
+      'level:>=1e2',
+      'level:>=-1',
+      'level:>=2.5',
+      'party-level:>=0x10',
+      'party-level:>=1e1',
+      'party-level:>=-2',
+      'party-level:>=3.5',
+      'party-size:>=0x3',
+      'party-size:>=0b10',
+      'party-size:>=0o10',
+      'party-size:>=1e2',
+      'party-size:>=2.5',
+      'party-size:>=-3',
+      'party-size:>=+3',
+    ];
+    for (const src of invalid) {
+      expect(parseSpawnCondition(src), src).toBeNull();
+      expect(validateSpawnCondition(src), src).not.toBeNull();
+    }
+  });
+
+  it('keeps valid decimal literals and negative faction reputation', () => {
+    expect(parseSpawnCondition('random:0')).toEqual({ type: 'random-probability', params: { p: 0 } });
+    expect(parseSpawnCondition('random:1')).toEqual({ type: 'random-probability', params: { p: 1 } });
+    expect(parseSpawnCondition('random:0.35')).toEqual({ type: 'random-probability', params: { p: 0.35 } });
+    expect(parseSpawnCondition('faction:guild:<-20')).toEqual({ type: 'faction-rep', params: { id: 'guild', op: '<', value: -20 } });
+    expect(parseSpawnCondition('faction:guild:>=12.5')).toEqual({ type: 'faction-rep', params: { id: 'guild', op: '>=', value: 12.5 } });
+    expect(parseSpawnCondition('level:>=0')).toEqual({ type: 'player-level', params: { op: '>=', value: 0 } });
+    expect(parseSpawnCondition('party-level:>=10')).toEqual({ type: 'party-level', params: { op: '>=', value: 10 } });
+    expect(parseSpawnCondition('party-size:>=3')).toEqual({ type: 'party-size', params: { op: '>=', value: 3 } });
+  });
+
+  it('formatSpawnCondition refuses negative or fractional values for integer domains', () => {
+    expect(formatSpawnCondition({ type: 'player-level', params: { op: '>=', value: -1 } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'player-level', params: { op: '>=', value: 2.5 } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'party-level', params: { op: '>=', value: -2 } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'party-level', params: { op: '>=', value: 3.5 } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'party-size', params: { op: '>=', value: -3 } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'party-size', params: { op: '>=', value: 2.5 } })).toBeNull();
+  });
+});
