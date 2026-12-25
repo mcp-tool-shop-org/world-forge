@@ -149,7 +149,7 @@ export function parseProjectBundle(data: unknown): ParseProjectResult | ParsePro
   if (typeof obj.genre !== 'string') warnings.push('Missing genre');
 
   // F-08fe80b7 / F-c138d326: never return a nested project that omitted arrays.
-  const normalized = normalizeProjectShape(obj.project);
+  const normalized = normalizeProjectShape(obj.project, { allowBareObject: true });
   if (!normalized) {
     return { ok: false, error: 'Invalid project bundle: project is not a loadable WorldProject' };
   }

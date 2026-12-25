@@ -23,6 +23,41 @@ interface Props {
 /** Focusable element selector for focus trap. */
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/**
+ * F-f8b5111f: Focus-trap Tab handler for ModalFrame dialogs.
+ * Prevents Tab when the modal has no focusable children, wraps Shift+Tab from
+ * either the first focusable element OR the dialog container card itself to the
+ * last focusable element, and wraps forward Tab from the last element or
+ * outside/container back to the first focusable element.
+ */
+export function handleModalFrameTabKey(
+  e: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'preventDefault'>,
+  card: Pick<HTMLElement, 'querySelectorAll' | 'contains'> | null,
+  activeElement: Element | null = typeof document !== 'undefined' ? document.activeElement : null,
+): boolean {
+  if (e.key !== 'Tab' || !card) return false;
+  const focusable = Array.from(card.querySelectorAll<HTMLElement>(FOCUSABLE));
+  if (focusable.length === 0) {
+    e.preventDefault();
+    return true;
+  }
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  const onCardOrOutside = !activeElement || activeElement === card || !card.contains(activeElement);
+  if (e.shiftKey) {
+    if (activeElement === first || onCardOrOutside) {
+      e.preventDefault();
+      last.focus();
+      return true;
+    }
+  } else if (activeElement === last || onCardOrOutside) {
+    e.preventDefault();
+    first.focus();
+    return true;
+  }
+  return false;
+}
+
 export function ModalFrame({ title, width = 520, onClose, children, cardStyle }: Props) {
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -38,20 +73,7 @@ export function ModalFrame({ title, width = 520, onClose, children, cardStyle }:
     // modal-aware keydown guard — either one alone closes the hole.
     e.stopPropagation();
     if (e.key === 'Escape') { onClose(); return; }
-    if (e.key !== 'Tab') return;
-    const card = cardRef.current;
-    if (!card) return;
-    const focusable = Array.from(card.querySelectorAll<HTMLElement>(FOCUSABLE));
-    if (focusable.length === 0) return;
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
+    handleModalFrameTabKey(e, cardRef.current);
   }, [onClose]);
 
   // Auto-focus the card on mount, restore focus on unmount

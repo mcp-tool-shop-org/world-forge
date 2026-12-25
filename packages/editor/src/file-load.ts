@@ -71,6 +71,7 @@ export function checkInlineAssetPath(
 
 export type UploadedJsonEnvelopeKind =
   | 'not-an-object'
+  | 'unknown'
   | 'starter-kit'
   | 'unreal-export-pack'
   | 'godot-export-pack'
@@ -82,10 +83,56 @@ function isPlainObj(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
+/** Keys strongly indicative of unrelated non-World-Forge JSON manifests (e.g. package.json, tsconfig.json). */
+const FOREIGN_MANIFEST_KEYS = [
+  'scripts', 'dependencies', 'devDependencies', 'peerDependencies',
+  'compilerOptions', 'workspaces', 'packageManager', 'browserslist',
+] as const;
+
 /**
- * F-2af64456: classify parsed JSON at the Load / Import file-upload boundary so
- * Starter Kits (.wfkit.json), one-way UE5/Godot export packs, AI RPG content packs,
- * and ProjectBundles (.wfproject.json) are never misloaded as empty 0-zone projects.
+ * F-e08accdc: positive format-discriminant check for WorldProject JSON objects.
+ *
+ * Accepts:
+ * - Any plain object with a `zones` array (all real v4/v5 WorldProjects, samples, kits, templates).
+ * - Any plain object with a plausible `map` object (gridWidth/gridHeight/tileSize/id/name).
+ * - Legacy pre-zones WorldProject stubs carrying both non-empty string `id` AND non-empty string `name`
+ *   without foreign manifest keys (`scripts`, `dependencies`, `compilerOptions`, etc.).
+ *
+ * Rejects `{}` and unrelated JSON such as `package.json` or `tsconfig.json`.
+ */
+export function hasWorldProjectEvidence(data: unknown): data is Record<string, unknown> {
+  if (!isPlainObj(data)) return false;
+
+  if (Array.isArray(data.zones)) return true;
+
+  if (isPlainObj(data.map)) {
+    const m = data.map;
+    if (
+      'gridWidth' in m ||
+      'gridHeight' in m ||
+      'tileSize' in m ||
+      typeof m.id === 'string' ||
+      typeof m.name === 'string'
+    ) {
+      return true;
+    }
+  }
+
+  const hasNonEmptyId = typeof data.id === 'string' && data.id.trim().length > 0;
+  const hasNonEmptyName = typeof data.name === 'string' && data.name.trim().length > 0;
+  if (hasNonEmptyId && hasNonEmptyName) {
+    const looksLikeForeignManifest = FOREIGN_MANIFEST_KEYS.some((k) => k in data);
+    if (!looksLikeForeignManifest) return true;
+  }
+
+  return false;
+}
+
+/**
+ * F-2af64456 / F-e08accdc: classify parsed JSON at the Load / Import file-upload
+ * boundary so Starter Kits (.wfkit.json), one-way UE5/Godot export packs, AI RPG
+ * content packs, ProjectBundles (.wfproject.json), and unrelated JSON ({},
+ * package.json, tsconfig.json) are never misloaded as empty 0-zone projects.
  * Leaves bare legacy `{ id, name }` objects classified as `'world-project'` so
  * `normalizeProjectShape` / `loadProject` backward-compat guarantees remain intact.
  */
@@ -148,7 +195,12 @@ export function classifyUploadedJsonEnvelope(
     return 'ai-rpg-pack';
   }
 
-  return 'world-project';
+  // 6. Require positive WorldProject format evidence rather than blindly accepting {} or package.json
+  if (hasWorldProjectEvidence(data)) {
+    return 'world-project';
+  }
+
+  return 'unknown';
 }
 
 /** Actionable guidance message when Load receives a non-WorldProject JSON envelope. */
@@ -162,6 +214,8 @@ export function getLoadEnvelopeGuidanceError(kind: UploadedJsonEnvelopeKind): st
       return 'Godot 4 export packs (*-godot-pack.json) are one-way engine outputs and cannot be reopened in World Forge. Open your original .json or .wfproject.json project file instead.';
     case 'ai-rpg-pack':
       return 'This file is an exported AI RPG Engine pack, not a raw World Forge project. Click Import in the top bar to reconstruct it with a fidelity report.';
+    case 'unknown':
+      return 'This JSON file does not look like a World Forge project (missing zones, map, or project identity). Open a .json or .wfproject.json World Forge project file instead.';
     default:
       return null;
   }

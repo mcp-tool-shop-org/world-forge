@@ -33,6 +33,8 @@ import {
 import { appendConnectionToProject, translateAttachedByZones, zoneContainsCell } from '../zone-attached.js';
 import { clearSavedFileHandle } from '../save-project.js';
 import { tileMatchesSelection } from '../hit-testing.js';
+import { hasWorldProjectEvidence } from '../file-load.js';
+import { getTabSessionId, isDangerousObjectKey, isQuotaExceededError } from '../storage-safety.js';
 
 /** F-d94458a6: name the visible top-bar controls (there is no File menu). */
 export const AUTOSAVE_SAVE_HINT = 'Click Save in the top bar (Ctrl+S)';
@@ -125,8 +127,12 @@ export function createEmptyProject(mode?: AuthoringMode): WorldProject {
 export const MAX_MAP_GRID_DIM = 4096;
 export const MAX_MAP_TILE_SIZE = 512;
 
-export function normalizeProjectShape(raw: unknown): WorldProject | null {
+export function normalizeProjectShape(
+  raw: unknown,
+  options?: { allowBareObject?: boolean },
+): WorldProject | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if (!options?.allowBareObject && !hasWorldProjectEvidence(raw)) return null;
   const r = raw as Record<string, unknown>;
   const mode = typeof r.mode === 'string' && isValidMode(r.mode) ? r.mode : undefined;
   const empty = createEmptyProject(mode);
@@ -148,6 +154,18 @@ export function normalizeProjectShape(raw: unknown): WorldProject | null {
   }
   function objArr<T>(v: unknown, fallback: T[] = []): T[] {
     return Array.isArray(v) ? (v.filter(isPlainObj) as unknown as T[]) : fallback;
+  }
+  // F-ecf96761: safely copy finite numeric dictionaries from untrusted JSON without prototype pollution.
+  function safeNumericRecord(v: unknown): Record<string, number> {
+    const out: Record<string, number> = {};
+    if (!isPlainObj(v)) return out;
+    for (const [k, val] of Object.entries(v)) {
+      if (isDangerousObjectKey(k)) continue;
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        Object.defineProperty(out, k, { value: val, enumerable: true, writable: true, configurable: true });
+      }
+    }
+    return out;
   }
   // F-d3c285f0 / F-e88cd381: require finite positives and clamp grid dimensions
   // to MAX_MAP_GRID_DIM so extreme imported dimensions cannot hang the UI thread.
@@ -216,24 +234,24 @@ export function normalizeProjectShape(raw: unknown): WorldProject | null {
     districts: objArr<District>(r.districts, empty.districts).map((d) => {
       const dr = d as unknown as Record<string, unknown>;
       const ep = isPlainObj(dr.economyProfile) ? dr.economyProfile : undefined;
+      const rawMetrics = isPlainObj(dr.baseMetrics) ? dr.baseMetrics : {};
+      // F-cac67acf + F-ecf96761: always backfill baseMetrics and economyProfile safely.
       return {
         ...d,
         id: str(dr.id, ''),
         name: str(dr.name, ''),
         zoneIds: strArr(dr.zoneIds),
         tags: strArr(dr.tags),
-        baseMetrics: (isPlainObj(dr.baseMetrics) ? dr.baseMetrics : {}) as unknown as District['baseMetrics'],
-        ...(dr.economyProfile !== undefined
-          ? {
-              economyProfile: ep
-                ? ({
-                    ...ep,
-                    supplyCategories: strArr(ep.supplyCategories),
-                    scarcityDefaults: isPlainObj(ep.scarcityDefaults) ? ep.scarcityDefaults : {},
-                  } as District['economyProfile'])
-                : undefined,
-            }
-          : {}),
+        baseMetrics: {
+          commerce: finiteNum(rawMetrics.commerce, 50),
+          morale: finiteNum(rawMetrics.morale, 50),
+          safety: finiteNum(rawMetrics.safety, 50),
+          stability: finiteNum(rawMetrics.stability, 50),
+        } as District['baseMetrics'],
+        economyProfile: {
+          supplyCategories: ep ? strArr(ep.supplyCategories) : [],
+          scarcityDefaults: ep ? safeNumericRecord(ep.scarcityDefaults) : {},
+        } as District['economyProfile'],
       };
     }),
     landmarks: objArr<Landmark>(r.landmarks, empty.landmarks).map((l) => {
@@ -272,14 +290,21 @@ export function normalizeProjectShape(raw: unknown): WorldProject | null {
       const rawNodes = isPlainObj(dlr.nodes) ? dlr.nodes : {};
       const nodes: Record<string, DialogueNode> = {};
       for (const [k, v] of Object.entries(rawNodes)) {
-        if (!isPlainObj(v)) continue;
-        nodes[k] = {
+        // F-ecf96761: reject reserved prototype keys so JSON.parse'd "__proto__" cannot mutate prototype chain.
+        if (isDangerousObjectKey(k) || !isPlainObj(v)) continue;
+        const normalizedNode: DialogueNode = {
           ...(v as unknown as DialogueNode),
           id: str(v.id, k),
           speaker: str(v.speaker, ''),
           text: str(v.text, ''),
           choices: objArr<DialogueChoice>(v.choices),
         };
+        Object.defineProperty(nodes, k, {
+          value: normalizedNode,
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
       }
       return {
         ...dl,
@@ -516,6 +541,13 @@ export function normalizeProjectShape(raw: unknown): WorldProject | null {
       const trr = tr as Record<string, unknown>;
       return { ...trr, id: str(trr.id, ''), zoneId: str(trr.zoneId, ''), targetZoneId: str(trr.targetZoneId, '') };
     }) as WorldProject['transitions']),
+    ...(isPlainObj(r.playerTemplate) ? {
+      playerTemplate: {
+        ...(r.playerTemplate as unknown as PlayerTemplate),
+        ...(isPlainObj(r.playerTemplate.baseStats) ? { baseStats: safeNumericRecord(r.playerTemplate.baseStats) } : {}),
+        ...(isPlainObj(r.playerTemplate.baseResources) ? { baseResources: safeNumericRecord(r.playerTemplate.baseResources) } : {}),
+      },
+    } : {}),
   };
 }
 
@@ -780,6 +812,8 @@ function ensureBuildCatalog(p: WorldProject): BuildCatalogDefinition {
 // ── Auto-save constants ──────────────────────────────────────
 const AUTOSAVE_KEY = 'wf-autosave';
 const AUTOSAVE_HISTORY_KEY = 'wf-autosave-history';
+const AUTOSAVE_TAB_PREFIX = 'wf-autosave-tab-';
+const AUTOSAVE_CHANNEL_NAME = 'world-forge-autosave';
 const AUTOSAVE_MAX_HISTORY = 3;
 const AUTOSAVE_INTERVAL_MS = 30_000;
 /**
@@ -793,6 +827,32 @@ const AUTOSAVE_MAX_BYTES = 4.5 * 1024 * 1024;
 interface AutoSaveEntry {
   project: WorldProject;
   timestamp: number;
+  tabId?: string;
+}
+
+/** F-9bab7410: user-inspectable entry from the 3-slot auto-save history ring. */
+export interface AutoSaveHistorySlot {
+  /** 0-based index matching `getAutoSaveHistory()` (0 = most recent). */
+  index: number;
+  timestamp: number;
+  projectId: string;
+  projectName: string;
+  zoneCount: number;
+  tabId?: string;
+  project: WorldProject;
+}
+
+/** F-c4dc0d85: detected external auto-save write from another Studio tab. */
+export interface CrossTabConflict {
+  otherTabId: string;
+  projectId: string;
+  projectName: string;
+  timestamp: number;
+  detectedAt: number;
+}
+
+function getTabAutoSaveKey(): string {
+  return `${AUTOSAVE_TAB_PREFIX}${getTabSessionId()}`;
 }
 
 // Store-driven writes carry a revision so recovery and repeated lifecycle
@@ -817,6 +877,21 @@ function resetAutoSaveSnapshotGuard(): void {
   _lastAutoSavedProject = null;
 }
 
+/** F-2a538feb / F-c4dc0d85 / F-9bab7410: reactive auto-save state listeners (replaces 3s polling). */
+const _autoSaveListeners = new Set<() => void>();
+
+function emitAutoSaveState(): void {
+  for (const listener of _autoSaveListeners) {
+    try { listener(); } catch { /* ignore listener errors */ }
+  }
+}
+
+/** Subscribe to immediate auto-save error, health, history, and cross-tab conflict changes. */
+export function subscribeAutoSaveState(listener: () => void): () => void {
+  _autoSaveListeners.add(listener);
+  return () => { _autoSaveListeners.delete(listener); };
+}
+
 /**
  * ED-A-007: last non-quota auto-save error message, exposed so the UI (modal or
  * future toast) can surface persistent failures. `null` when the latest attempt
@@ -832,6 +907,102 @@ export function getLastAutoSaveError(): string | null {
 /** Clear the last auto-save error — call after the user acknowledges it. */
 export function clearLastAutoSaveError(): void {
   _lastAutoSaveError = null;
+  emitAutoSaveState();
+}
+
+/** F-c4dc0d85: active cross-tab autosave conflict, or null if this tab owns the slot. */
+let _crossTabConflict: CrossTabConflict | null = null;
+
+export function getCrossTabConflict(): CrossTabConflict | null {
+  return _crossTabConflict;
+}
+
+export function clearCrossTabConflict(): void {
+  if (_crossTabConflict !== null) {
+    _crossTabConflict = null;
+    emitAutoSaveState();
+  }
+}
+
+let _broadcastChannel: BroadcastChannel | null = null;
+let _storageListener: ((e: StorageEvent) => void) | null = null;
+
+function broadcastAutoSaveEvent(type: 'autosave-written' | 'autosave-takeover', project: WorldProject, timestamp: number): void {
+  try {
+    if (_broadcastChannel) {
+      _broadcastChannel.postMessage({
+        type,
+        tabId: getTabSessionId(),
+        projectId: project.id,
+        projectName: project.name,
+        timestamp,
+      });
+    }
+  } catch { /* ignore closed/unsupported BroadcastChannel */ }
+}
+
+/** F-c4dc0d85: start cross-tab collision detection via window 'storage' events + BroadcastChannel. */
+export function startCrossTabAutoSaveSync(): void {
+  if (typeof window !== 'undefined' && !_storageListener) {
+    _storageListener = (e: StorageEvent) => {
+      if (e.key !== AUTOSAVE_KEY || !e.newValue) return;
+      const entry = parseAutoSaveEntry(e.newValue);
+      if (!entry?.tabId || entry.tabId === getTabSessionId()) return;
+      _crossTabConflict = {
+        otherTabId: entry.tabId,
+        projectId: entry.project.id ?? 'unknown',
+        projectName: entry.project.name || entry.project.id || 'Untitled World',
+        timestamp: entry.timestamp,
+        detectedAt: Date.now(),
+      };
+      emitAutoSaveState();
+    };
+    window.addEventListener('storage', _storageListener);
+  }
+  if (typeof BroadcastChannel !== 'undefined' && !_broadcastChannel) {
+    try {
+      const ch = new BroadcastChannel(AUTOSAVE_CHANNEL_NAME);
+      ch.onmessage = (ev: MessageEvent) => {
+        const data = ev.data as { type?: unknown; tabId?: unknown; projectId?: unknown; projectName?: unknown; timestamp?: unknown } | null;
+        if (!data || typeof data !== 'object') return;
+        if (data.type !== 'autosave-written' && data.type !== 'autosave-takeover') return;
+        if (typeof data.tabId !== 'string' || !data.tabId || data.tabId === getTabSessionId()) return;
+        _crossTabConflict = {
+          otherTabId: data.tabId,
+          projectId: typeof data.projectId === 'string' ? data.projectId : 'unknown',
+          projectName: typeof data.projectName === 'string' && data.projectName ? data.projectName : 'Untitled World',
+          timestamp: typeof data.timestamp === 'number' && Number.isFinite(data.timestamp) ? data.timestamp : Date.now(),
+          detectedAt: Date.now(),
+        };
+        emitAutoSaveState();
+      };
+      _broadcastChannel = ch;
+    } catch { /* ignore environments where BroadcastChannel throws */ }
+  }
+}
+
+/** Stop cross-tab collision listeners. */
+export function stopCrossTabAutoSaveSync(): void {
+  if (typeof window !== 'undefined' && _storageListener) {
+    window.removeEventListener('storage', _storageListener);
+    _storageListener = null;
+  }
+  if (_broadcastChannel) {
+    try { _broadcastChannel.close(); } catch { /* ignore */ }
+    _broadcastChannel = null;
+  }
+}
+
+/**
+ * F-c4dc0d85: explicit user override ("Save / Take Over in This Tab").
+ * Claims primary `wf-autosave` ownership for this tab and writes the current project.
+ */
+export function takeOverAutoSaveInThisTab(): void {
+  _crossTabConflict = null;
+  resetAutoSaveSnapshotGuard();
+  const state = useProjectStore.getState();
+  writeAutoSave(state.project, state.revision, { force: true });
+  emitAutoSaveState();
 }
 
 /**
@@ -899,6 +1070,66 @@ function readRawAutoSave(): string | null {
 }
 
 /**
+ * F-9bab7410: read valid snapshots from `wf-autosave-history`, ordered newest-first.
+ * Each slot's `index` can be passed directly to `restoreAutoSaveHistorySlot(index)`.
+ */
+export function getAutoSaveHistory(): AutoSaveHistorySlot[] {
+  let raw: string | null = null;
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    raw = localStorage.getItem(AUTOSAVE_HISTORY_KEY);
+  } catch {
+    return [];
+  }
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const valid: AutoSaveEntry[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const entry = item as Partial<AutoSaveEntry>;
+      if (typeof entry.timestamp !== 'number' || !Number.isFinite(entry.timestamp)) continue;
+      const normalized = normalizeProjectShape(entry.project);
+      if (!normalized) continue;
+      valid.push({
+        project: normalized,
+        timestamp: entry.timestamp,
+        ...(typeof entry.tabId === 'string' ? { tabId: entry.tabId } : {}),
+      });
+    }
+    // Newest-first for UI display and 0-indexed latest access.
+    return valid.reverse().map((e, i) => ({
+      index: i,
+      timestamp: e.timestamp,
+      projectId: e.project.id,
+      projectName: e.project.name || e.project.id || 'Untitled World',
+      zoneCount: e.project.zones.length,
+      ...(e.tabId ? { tabId: e.tabId } : {}),
+      project: e.project,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * F-9bab7410: restore one of the up-to-3 snapshots from `wf-autosave-history`
+ * (using the 0-based newest-first index from `getAutoSaveHistory()`).
+ * Keeps recovered state `dirty: true` and preserves autosave/history slots.
+ */
+export function restoreAutoSaveHistorySlot(index: number): boolean {
+  if (!Number.isInteger(index) || index < 0) return false;
+  const slots = getAutoSaveHistory();
+  const slot = slots[index];
+  if (!slot) return false;
+  const loaded = useProjectStore.getState().loadProject(structuredClone(slot.project), { recovery: true });
+  if (!loaded) return false;
+  emitAutoSaveState();
+  return true;
+}
+
+/**
  * Classify the raw autosave without destroying or hiding malformed data.
  * `needs-rescue` means a non-empty raw value exists but is not a valid
  * autosave envelope; callers must preserve it and offer the raw-download UX.
@@ -919,12 +1150,28 @@ export function recoverAutoSave(): WorldProject | null {
   return parseAutoSaveEntry(readRawAutoSave())?.project ?? null;
 }
 
-/** Remove all auto-save data from localStorage after save or explicit discard. */
-export function clearAutoSave(): void {
+/**
+ * Remove auto-save data from localStorage after save or explicit discard.
+ * F-c4dc0d85: when another Studio tab owns `wf-autosave` (different `tabId`)
+ * and `options.force` is not set, preserve the other tab's `wf-autosave` and
+ * `wf-autosave-history` while clearing only this tab's fallback slot.
+ */
+export function clearAutoSave(options?: { force?: boolean }): void {
   resetAutoSaveSnapshotGuard();
   try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.removeItem(getTabAutoSaveKey());
+    if (!options?.force) {
+      const existing = parseAutoSaveEntry(localStorage.getItem(AUTOSAVE_KEY));
+      if (existing?.tabId && existing.tabId !== getTabSessionId()) {
+        emitAutoSaveState();
+        return;
+      }
+    }
     localStorage.removeItem(AUTOSAVE_KEY);
     localStorage.removeItem(AUTOSAVE_HISTORY_KEY);
+    _crossTabConflict = null;
+    emitAutoSaveState();
   } catch {
     // Ignore storage errors
   }
@@ -974,26 +1221,31 @@ export function attemptCrashRecovery(): CrashRecoveryOutcome {
 /**
  * Save the current project to localStorage auto-save slot.
  *
- * ED-A-007: Quota-exceeded errors are surfaced via `_lastAutoSaveError` AND a
- * one-time console.warn (so we don't flood the console on every 30s tick).
- * ED-A-014: If the serialized project size exceeds the practical per-origin
- * limit, we skip the setItem call entirely (and warn once).
+ * ED-A-007 / F-2a538feb: Quota-exceeded errors are detected cross-realm safely
+ * and surfaced immediately to reactive listeners.
+ * F-c4dc0d85: If another open Studio tab owns a newer `wf-autosave`, refuse to
+ * silently clobber it (unless `options.force` is true), save to this tab's own
+ * backup slot instead, and surface a cross-tab conflict banner.
+ * F-9bab7410: Primary `wf-autosave` is decoupled from `wf-autosave-history`
+ * quota errors — if primary succeeds and only history overflows quota, trim or
+ * drop history instead of rolling back primary crash recovery.
  */
-/**
- * Exposed so lifecycle-flush tests can spy the writer (F-e6f1b71a).
- * The optional revision is additive: legacy one-argument calls always write,
- * while store-driven calls skip only an unchanged, successfully written revision.
- */
-export function writeAutoSave(project: WorldProject, revision?: number): void {
-  if (isAutoSaveSnapshotUnchanged(project, revision)) return;
+export function writeAutoSave(
+  project: WorldProject,
+  revision?: number,
+  options?: { force?: boolean },
+): void {
+  if (!options?.force && isAutoSaveSnapshotUnchanged(project, revision)) return;
   const now = Date.now();
-  const entry: AutoSaveEntry = { project, timestamp: now };
+  const tabId = getTabSessionId();
+  const entry: AutoSaveEntry = { project, timestamp: now, tabId };
   let serialized: string;
   try {
     serialized = JSON.stringify(entry);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     _lastAutoSaveError = `Auto-save skipped: could not serialize project (${msg}).`;
+    emitAutoSaveState();
     return;
   }
 
@@ -1012,15 +1264,10 @@ export function writeAutoSave(project: WorldProject, revision?: number): void {
     }
     _lastAutoSaveError = `Auto-save skipped: project is too large for local storage. ${AUTOSAVE_SAVE_HINT}.`;
     _oversize = true;
+    emitAutoSaveState();
     return;
   }
 
-  // ED-B-001: Transactional write. Snapshot the prior values of BOTH keys before
-  // touching anything, so if either setItem throws (quota / disabled storage)
-  // we can roll the pair back to a consistent state. wf-autosave-history stores
-  // the last N autosave snapshots (not the in-memory undo stack, which is never
-  // persisted). A failed history write would otherwise leave the crash-recovery
-  // slot pointing at a snapshot whose previous-snapshot ring doesn't match.
   let priorProject: string | null = null;
   let priorHistoryRaw: string | null = null;
   try {
@@ -1028,8 +1275,43 @@ export function writeAutoSave(project: WorldProject, revision?: number): void {
     priorHistoryRaw = localStorage.getItem(AUTOSAVE_HISTORY_KEY);
   } catch { /* ignore — we'll fail on the write below with a better message */ }
 
-  // Pre-compute the new history payload up front so the second write is just
-  // a string setItem with a known size.
+  // F-c4dc0d85: Detect external write from another open Studio tab before overwriting.
+  if (!options?.force) {
+    const existingEntry = parseAutoSaveEntry(priorProject);
+    if (existingEntry?.tabId && existingEntry.tabId !== tabId) {
+      _crossTabConflict = {
+        otherTabId: existingEntry.tabId,
+        projectId: existingEntry.project.id ?? 'unknown',
+        projectName: existingEntry.project.name || existingEntry.project.id || 'Untitled World',
+        timestamp: existingEntry.timestamp,
+        detectedAt: now,
+      };
+      // Keep a best-effort tab-scoped backup so this tab's edits still survive a crash.
+      try { localStorage.setItem(getTabAutoSaveKey(), serialized); } catch { /* ignore */ }
+      emitAutoSaveState();
+      return;
+    }
+  }
+
+  // 1. Primary project snapshot write
+  try {
+    localStorage.setItem(AUTOSAVE_KEY, serialized);
+  } catch (err) {
+    surfaceAutoSaveFailure(err, 'project snapshot');
+    emitAutoSaveState();
+    return;
+  }
+
+  // Primary succeeded! Record snapshot immediately and broadcast ownership.
+  _oversize = false;
+  _warnedOversize = false;
+  if (options?.force) _crossTabConflict = null;
+  if (revision !== undefined) rememberAutoSaveSnapshot(project, revision);
+  broadcastAutoSaveEvent(options?.force ? 'autosave-takeover' : 'autosave-written', project, now);
+
+  // 2. History ring write (F-9bab7410): decoupled from primary rollback.
+  // If history exceeds quota, trim older entries or drop history instead of
+  // rolling back the already-succeeded primary `wf-autosave`.
   let history: AutoSaveEntry[] = [];
   if (priorHistoryRaw) {
     try {
@@ -1041,76 +1323,74 @@ export function writeAutoSave(project: WorldProject, revision?: number): void {
   if (history.length > AUTOSAVE_MAX_HISTORY) {
     history = history.slice(history.length - AUTOSAVE_MAX_HISTORY);
   }
-  let serializedHistory: string;
-  try {
-    serializedHistory = JSON.stringify(history);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    _lastAutoSaveError = `Auto-save skipped — could not serialize autosave history (${msg}). Your canvas is safe; ${AUTOSAVE_EXPORT_HINT}.`;
-    return;
-  }
 
-  const rollbackProject = () => {
+  let historyWritten = false;
+  let lastHistoryErr: unknown = null;
+  for (let start = 0; start < history.length; start++) {
+    const candidate = history.slice(start);
+    let serializedHistory: string;
     try {
-      if (priorProject != null) localStorage.setItem(AUTOSAVE_KEY, priorProject);
-      else localStorage.removeItem(AUTOSAVE_KEY);
-    } catch { /* best-effort — if rollback itself fails, we already reported the first failure */ }
-  };
+      serializedHistory = JSON.stringify(candidate);
+    } catch (err) {
+      lastHistoryErr = err;
+      break;
+    }
+    try {
+      localStorage.setItem(AUTOSAVE_HISTORY_KEY, serializedHistory);
+      historyWritten = true;
+      break;
+    } catch (err) {
+      lastHistoryErr = err;
+      // Only retry with fewer entries on quota errors; other errors won't be fixed by trimming.
+      if (!isQuotaExceededError(err)) break;
+    }
+  }
 
-  // 1. Project write
-  try {
-    localStorage.setItem(AUTOSAVE_KEY, serialized);
-  } catch (err) {
-    surfaceAutoSaveFailure(err, 'project snapshot');
+  if (!historyWritten && lastHistoryErr !== null) {
+    // Free stale history space on quota failure so future primary auto-saves keep succeeding.
+    if (isQuotaExceededError(lastHistoryErr)) {
+      try { localStorage.removeItem(AUTOSAVE_HISTORY_KEY); } catch { /* ignore */ }
+    }
+    surfaceAutoSaveFailure(lastHistoryErr, 'autosave history', /* primaryPreserved */ true);
+    emitAutoSaveState();
     return;
   }
 
-  // 2. History write — on failure, roll back the project so both keys stay in sync.
-  try {
-    localStorage.setItem(AUTOSAVE_HISTORY_KEY, serializedHistory);
-  } catch (err) {
-    rollbackProject();
-    surfaceAutoSaveFailure(err, 'autosave history', /* afterRollback */ true);
-    return;
-  }
-
-  // Success: clear prior error + reset warn flags so we'll warn again if the
-  // user hits the same condition later.
+  // Full success: clear prior error + reset warn flags.
   _lastAutoSaveError = null;
   _warnedQuota = false;
-  _warnedOversize = false;
-  _oversize = false;
-  if (revision !== undefined) rememberAutoSaveSnapshot(project, revision);
+  emitAutoSaveState();
 }
 
 /**
- * ED-B-001: shared error surface for the two-phase auto-save. `stage` names the
- * specific write that failed ("project snapshot" vs "autosave history") so the
- * user-facing message can be specific rather than "something failed." When
- * `afterRollback` is true we add a line confirming the previous save is still
- * intact — that's the user's safety net after a mid-transaction failure.
+ * ED-B-001 / F-2a538feb / F-9bab7410: shared error surface for auto-save writes.
+ * Uses cross-realm `isQuotaExceededError(err)` instead of strict `instanceof Error`.
+ * When `primaryPreserved` is true (history-only failure), confirms the latest
+ * primary auto-save succeeded and was NOT rolled back.
  */
-function surfaceAutoSaveFailure(err: unknown, stage: string, afterRollback = false): void {
-  const msg = err instanceof Error ? err.message : String(err);
-  const isQuota =
-    err instanceof Error &&
-    (err.name === 'QuotaExceededError' || /quota/i.test(err.message));
+function surfaceAutoSaveFailure(err: unknown, stage: string, primaryPreserved = false): void {
+  const msg = err && typeof err === 'object' && 'message' in err && typeof (err as { message?: unknown }).message === 'string'
+    ? (err as { message: string }).message
+    : String(err);
+  const isQuota = isQuotaExceededError(err);
   if (isQuota && !_warnedQuota) {
     console.warn(
       `[auto-save] localStorage quota exceeded while writing ${stage}; ` +
-      'auto-save suspended until space is freed. ' +
+      (primaryPreserved
+        ? 'primary auto-save was kept, history ring trimmed/skipped. '
+        : 'auto-save suspended until space is freed. ') +
       `${AUTOSAVE_EXPORT_HINT}.`,
     );
     _warnedQuota = true;
   } else if (!isQuota) {
     console.warn(`[auto-save] localStorage write failed on ${stage}: ${msg}`);
   }
-  const rollbackNote = afterRollback
-    ? ' Your previous auto-save is still intact.'
+  const safetyNote = primaryPreserved
+    ? ' Your latest primary auto-save is still intact.'
     : '';
   _lastAutoSaveError = isQuota
-    ? `Auto-save paused — local storage is full (${stage}). ${AUTOSAVE_EXPORT_HINT}.${rollbackNote}`
-    : `Auto-save failed on ${stage}: ${msg}. ${AUTOSAVE_EXPORT_HINT}.${rollbackNote}`;
+    ? `Auto-save ${primaryPreserved ? 'history skipped' : 'paused'} — local storage is full (${stage}). ${AUTOSAVE_EXPORT_HINT}.${safetyNote}`
+    : `Auto-save failed on ${stage}: ${msg}. ${AUTOSAVE_EXPORT_HINT}.${safetyNote}`;
 }
 
 /**
@@ -1130,8 +1410,9 @@ function surfaceAutoSaveFailure(err: unknown, stage: string, afterRollback = fal
  */
 let _autoSaveTimer: ReturnType<typeof setInterval> | null = null;
 
-/** Start the auto-save interval. Safe to call multiple times. */
+/** Start the auto-save interval and cross-tab collision sync. Safe to call multiple times. */
 export function startAutoSave(): void {
+  startCrossTabAutoSaveSync();
   if (_autoSaveTimer != null) return;
   _autoSaveTimer = setInterval(() => {
     const state = useProjectStore.getState();
@@ -1141,8 +1422,9 @@ export function startAutoSave(): void {
   }, AUTOSAVE_INTERVAL_MS);
 }
 
-/** Stop the auto-save interval. Also used as the store/app teardown hook (ED-A-004). */
+/** Stop the auto-save interval and cross-tab listeners. Also used as the store/app teardown hook (ED-A-004). */
 export function stopAutoSave(): void {
+  stopCrossTabAutoSaveSync();
   if (_autoSaveTimer != null) {
     clearInterval(_autoSaveTimer);
     _autoSaveTimer = null;
@@ -1207,16 +1489,12 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       loadGeneration: s.loadGeneration + 1,
       revision: s.revision + 1,
     }));
-    const editor = useEditorStore.getState();
-    editor.clearSelection();
-    editor.clearSpeedPanelPick();
-    // F-17014243: hidden ids are a global localStorage set; chapel-style
-    // projects reuse stable ids, so hiding in A then loading B hid B's objects.
-    editor.clearHiddenIds();
-    // F-ee492578: clear stale import provenance/snapshot so loading a new
-    // project doesn't leave Import/Diff tabs pointing at the previous import.
-    editor.clearImportFidelity();
-    editor.setProjectBundleSource(null);
+    // F-4573e19d: central workspace-boundary reset clears stale tools, tiles,
+    // props, connections, kit provenance, import snapshots, speed panel, and
+    // hidden IDs across every load path.
+    useEditorStore.getState().resetWorkspaceForProjectSwitch({
+      isEmptyProject: normalized.zones.length === 0,
+    });
     // F-9e54f408: an explicit file/sample load discards the previous recovery.
     // Boot recovery is different: its original snapshot/history must survive
     // until a confirmed save or an explicit New/Load discard.
@@ -1231,12 +1509,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       loadGeneration: s.loadGeneration + 1,
       revision: s.revision + 1,
     }));
-    const editor = useEditorStore.getState();
-    editor.clearSelection();
-    editor.clearSpeedPanelPick();
-    editor.clearHiddenIds();
-    editor.clearImportFidelity();
-    editor.setProjectBundleSource(null);
+    useEditorStore.getState().resetWorkspaceForProjectSwitch({ isEmptyProject: true });
     // F-9e54f408: New abandons the previous in-memory project; drop its slot.
     clearAutoSave();
     clearSavedFileHandle();

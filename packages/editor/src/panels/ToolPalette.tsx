@@ -7,6 +7,7 @@ import { buttonBase } from '../ui/styles.js';
 import { defaultShowElevation } from './zone-2d5-helpers.js';
 import { LayerChip } from './shared.js';
 import { getToolPaletteEntries, runCommand, type ToolPaletteEntry } from '../command-registry.js';
+import { safePersistLocalStorage } from '../storage-safety.js';
 
 const toolEntries: ToolPaletteEntry[] = getToolPaletteEntries();
 
@@ -34,12 +35,16 @@ export function ToolPalette() {
   useEffect(() => {
     try {
       if (localStorage.getItem('wf-show-elevation') != null) return;
-      const next = defaultShowElevation(project.mode);
-      if (next !== useEditorStore.getState().showElevation) {
-        useEditorStore.setState({ showElevation: next });
-      }
-      localStorage.setItem('wf-show-elevation', String(next));
-    } catch { /* private mode / quota — keep in-memory default */ }
+    } catch { return; }
+    const next = defaultShowElevation(project.mode);
+    if (next !== useEditorStore.getState().showElevation) {
+      useEditorStore.setState({ showElevation: next });
+    }
+    safePersistLocalStorage('wf-show-elevation', String(next), {
+      contextLabel: 'elevation overlay preference',
+      warnOnceKey: 'wf-show-elevation',
+      onWarning: (msg) => useEditorStore.getState().setStorageWarning(msg),
+    });
   }, [project.mode]);
 
   const getCanvasSize = () => {

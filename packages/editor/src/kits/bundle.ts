@@ -157,7 +157,7 @@ export function parseKitBundle(
   if (!parsedObj.project || typeof parsedObj.project !== 'object' || Array.isArray(parsedObj.project)) {
     return { ok: false, error: 'Invalid kit bundle: project is required' };
   }
-  const normalizedProject = normalizeProjectShape(parsedObj.project);
+  const normalizedProject = normalizeProjectShape(parsedObj.project, { allowBareObject: true });
   if (!normalizedProject) {
     return { ok: false, error: 'Invalid kit bundle: project is not a loadable WorldProject' };
   }

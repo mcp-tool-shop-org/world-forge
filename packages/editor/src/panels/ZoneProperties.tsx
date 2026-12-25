@@ -6,6 +6,7 @@ import { ScenePreview } from './ScenePreview.js';
 import { getModeProfile } from '../mode-profiles.js';
 import { PanelHeader } from './shared.js';
 import { labelText, inputCompact, buttonDangerFull as deleteBtnStyle } from '../ui/styles.js';
+import { toSafeCssImageUrl } from '../ui/safe-css-url.js';
 import { VisibilityToggle } from './shared.js';
 import type { ParallaxLayer, Zone } from '@world-forge/schema';
 import { validateSpawnCondition } from '@world-forge/schema';
@@ -615,7 +616,7 @@ function ParallaxPreviewStack({
     >
       {sorted.map((layer, i) => {
         const asset = assets.find((a) => a.id === layer.assetRef);
-        const hasPath = asset?.path != null && asset.path.length > 0;
+        const safeCssUrl = toSafeCssImageUrl(asset?.path);
         const z = i + 1; // further back layers drawn first = lower z
         // Stack tiles with a small offset so each is visible.
         const offset = i * 6;
@@ -633,8 +634,8 @@ function ParallaxPreviewStack({
               top: offset + 6,
               right: offset + 6,
               height: 60 - offset,
-              background: hasPath
-                ? `center / cover no-repeat url(${safeUrl(asset!.path)})`
+              background: safeCssUrl
+                ? `center / cover no-repeat ${safeCssUrl}`
                 : color,
               opacity: 0.85,
               border: '1px solid var(--wf-border-default)',
@@ -661,12 +662,6 @@ function ParallaxPreviewStack({
       })}
     </div>
   );
-}
-
-/** Defensive: paths may contain spaces or parentheses. Escape for url(). */
-function safeUrl(path: string): string {
-  // Escape backslashes and quotes, wrap in single quotes.
-  return `'${path.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 }
 
 const labelStyle: React.CSSProperties = labelText;
