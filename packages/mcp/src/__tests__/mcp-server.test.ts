@@ -12,6 +12,8 @@ import { SCHEMA_VERSION } from '@world-forge/schema';
 import { GODOT_PACK_FORMAT_VERSION } from '@world-forge/export-godot';
 import { UNREAL_PACK_FORMAT_VERSION } from '@world-forge/export-unreal';
 import {
+  buildGodotFileMap,
+  buildUnrealFileMap,
   checkJsonPayloadBounds,
   MAX_COLLECTION_ITEMS,
   MAX_INPUT_BYTES,
@@ -1034,6 +1036,235 @@ describe('@world-forge/mcp F-dc3fa518 runToolSafely exception boundary', () => {
       expect(boomBody.message).toBe('simulated runtime crash');
       expect(boomBody.message).not.toContain('secret.ts');
       expect(boomBody.hint.length).toBeGreaterThan(0);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+});
+
+describe('@world-forge/mcp wave-4 hardening (F-66856d35, F-1fb4e034, F-da4fe8b0, F-3790d4b7)', () => {
+  it('F-66856d35: accounts for JSON string escape expansion in checkJsonPayloadBounds and rejects mixed kit+project envelopes', () => {
+    const nullExpanded = checkJsonPayloadBounds({ s: '\u0000'.repeat(5_242_880) }, 'project');
+    expect(nullExpanded.ok).toBe(false);
+    if (!nullExpanded.ok) {
+      expect(nullExpanded.limit).toBe('maxBytes');
+    }
+
+    const quoteExpanded = checkJsonPayloadBounds({ s: '"'.repeat(10_485_750) }, 'project');
+    expect(quoteExpanded.ok).toBe(false);
+    if (!quoteExpanded.ok) {
+      expect(quoteExpanded.limit).toBe('maxBytes');
+    }
+
+    const keyExpanded = checkJsonPayloadBounds({ ['\u0000'.repeat(2_000_000)]: 'x' }, 'project');
+    expect(keyExpanded.ok).toBe(false);
+    if (!keyExpanded.ok) {
+      expect(keyExpanded.limit).toBe('maxBytes');
+    }
+
+    const sample = {
+      ascii: 'hello world',
+      escapes: '"\b\f\n\r\t\\\u0000\u0001\u001f',
+      ['key\n"\\\u0007']: 'val',
+      utf8: 'é 中 🚀',
+      loneHigh: '\ud800',
+      loneLow: '\udc00',
+    };
+    const res = checkJsonPayloadBounds(sample, 'sample');
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.bytes).toBe(Buffer.byteLength(JSON.stringify(sample), 'utf8'));
+    }
+
+    // Mixed { bundleVersion, kit, project } envelope must be rejected
+    const project = createStarterWorld({ mode: 'dungeon', id: 'mixed-test', name: 'Mixed' }) as unknown as Record<string, unknown>;
+    const mixed = unwrapProjectInput({ bundleVersion: 1, kit: { name: 'Kit' }, project });
+    expect(mixed.ok).toBe(false);
+    if (!mixed.ok) {
+      expect(mixed.code).toBe('UNSUPPORTED_ENVELOPE');
+    }
+
+    // Inherited prototype property must not trigger false envelope detection
+    const protoObj = Object.create({ bundleVersion: 1, kit: { name: 'Inherited' } }) as Record<string, unknown>;
+    protoObj.id = 'plain-proj';
+    const unwrappedProto = unwrapProjectInput(protoObj);
+    expect(unwrappedProto.ok).toBe(true);
+    if (unwrappedProto.ok) {
+      expect(unwrappedProto.envelope).toBe('world-project');
+    }
+  });
+
+  it('F-1fb4e034: buildUnrealFileMap strips trailing dots/spaces, prefixes Windows reserved stems, and dedups case-insensitively on null-proto object', () => {
+    const fakeResult = {
+      contentPack: {
+        Meta: {},
+        WorldPartition: {},
+        Connections: [],
+        Actors: [],
+        Parallax: [],
+        Transitions: [],
+        Spawns: [],
+        Strata: [],
+        Tiles: [],
+        Props: [],
+        Hazards: [],
+        Zones: [
+          { Id: 'zone. ' },
+          { Id: 'CON' },
+          { Id: 'con.json' },
+          { Id: 'COM1' },
+          { Id: 'lpt9' },
+          { Id: 'ZoneA' },
+          { Id: 'zonea' },
+          { Id: '__proto__' },
+        ],
+        Districts: [{ Id: 'NUL' }, { Id: 'nul' }, { Id: 'dist...' }],
+      },
+      fidelity: {},
+    } as unknown as Parameters<typeof buildUnrealFileMap>[0];
+
+    const files = buildUnrealFileMap(fakeResult);
+    expect(Object.getPrototypeOf(files)).toBeNull();
+    const zoneKeys = Object.keys(files).filter((k) => k.startsWith('zones/'));
+    expect(zoneKeys).toEqual([
+      'zones/zone.json',
+      'zones/_CON.json',
+      'zones/_con.json.json',
+      'zones/_COM1.json',
+      'zones/_lpt9.json',
+      'zones/ZoneA.json',
+      'zones/zonea-2.json',
+      'zones/___proto__.json',
+    ]);
+    const districtKeys = Object.keys(files).filter((k) => k.startsWith('districts/'));
+    expect(districtKeys).toEqual([
+      'districts/_NUL.json',
+      'districts/_nul-2.json',
+      'districts/dist.json',
+    ]);
+  });
+
+  it('F-da4fe8b0: buildGodotFileMap sanitizes traversal, drive prefixes, reserved names, prototype keys, and fixed output collisions', () => {
+    const fakeGodotResult = {
+      contentPack: {
+        meta: { name: 'Safe World' },
+        worldSceneTscn: '[gd_scene format=3]\n',
+        files: {
+          'res://world_data/zones/zone_a.tres': 'legit',
+          'res://../evil.txt': 'escape1',
+          'res://world_data/../../outside.tres': 'escape2',
+          'res://C:\\Windows\\System32\\cmd.exe': 'winabs',
+          'res://CON.tres': 'reserved',
+          'res://__proto__': 'proto1',
+          'res://constructor/prototype': 'proto2',
+          'res://project.godot': 'clobber-project',
+          'res://pack.json': 'clobber-pack',
+          'res://fidelity.json': 'clobber-fidelity',
+          'res://scripts/player.gd': 'clobber-player',
+          'res://world_data/ZoneB.tres': 'case1',
+          'res://world_data/zoneb.tres': 'case2',
+          'res://a\0b/zone. .tres': 'null-and-dot',
+        },
+      },
+      fidelity: { ok: true },
+    } as unknown as Parameters<typeof buildGodotFileMap>[1];
+
+    const files = buildGodotFileMap('Safe World', fakeGodotResult);
+    expect(Object.getPrototypeOf(files)).toBeNull();
+    const keys = Object.keys(files);
+    for (const key of keys) {
+      expect(key).not.toMatch(/(^|\/)\.\.(\/|$)/);
+      expect(key).not.toMatch(/^[a-zA-Z]:/);
+      expect(key).not.toContain('\\');
+      expect(key).not.toContain('\0');
+      expect(key.split('/')).not.toContain('__proto__');
+      expect(key.split('/')).not.toContain('constructor');
+      expect(key.split('/')).not.toContain('prototype');
+    }
+
+    // Legit resource preserved verbatim
+    expect(files['world_data/zones/zone_a.tres']).toBe('legit');
+    // Traversal / drive / reserved / proto sanitized
+    expect(files['evil.txt']).toBe('escape1');
+    expect(files['world_data/outside.tres']).toBe('escape2');
+    expect(files['Windows/System32/cmd.exe']).toBe('winabs');
+    expect(files['_CON.tres']).toBe('reserved');
+    expect(files['___proto__']).toBe('proto1');
+    expect(files['_constructor/_prototype']).toBe('proto2');
+    // Case-insensitive collision disambiguated
+    expect(files['world_data/ZoneB.tres']).toBe('case1');
+    expect(files['world_data/zoneb-2.tres']).toBe('case2');
+    // Fixed outputs preserved, colliding entries disambiguated
+    expect(files['project.godot']).toContain('config_version=5');
+    expect(files['project-2.godot']).toBe('clobber-project');
+    expect(files['pack.json']).toContain('Safe World');
+    expect(files['pack-2.json']).toBe('clobber-pack');
+    expect(JSON.parse(files['fidelity.json'])).toEqual({ ok: true });
+    expect(files['fidelity-2.json']).toBe('clobber-fidelity');
+    expect(files['scripts/player.gd']).toContain('CharacterBody2D');
+    expect(files['scripts/player-2.gd']).toBe('clobber-player');
+  });
+
+  it('F-3790d4b7: enforces strict bounds on sceneUidPrefix, tileSizeCm, hism thresholds, and targetVersion', async () => {
+    const server = createWorldForgeMcpServer();
+    const client = new Client(
+      { name: 'bounds-options-client', version: MCP_SERVER_VERSION },
+      { capabilities: {} },
+    );
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    try {
+      const project = createStarterWorld({ mode: 'dungeon', id: 'opts-world', name: 'Opts World' });
+
+      // Invalid sceneUidPrefix values
+      for (const badPrefix of ['', 'a'.repeat(33), 'wf"quote', 'wf\nnewline', 'wf[bracket]', 'wf space']) {
+        const res = await client.callTool({
+          name: 'export_world',
+          arguments: { project, target: 'godot', options: { sceneUidPrefix: badPrefix } },
+        });
+        expect(res.isError, `sceneUidPrefix=${JSON.stringify(badPrefix)} should fail`).toBe(true);
+      }
+
+      // Valid sceneUidPrefix
+      const goodGodot = await client.callTool({
+        name: 'export_world',
+        arguments: { project, target: 'godot', options: { sceneUidPrefix: 'wf_test-1' } },
+      });
+      expect(goodGodot.isError).not.toBe(true);
+
+      // Invalid tileSizeCm values
+      for (const badSize of [0, -10, 0.5, 100_001, 1e308]) {
+        const res = await client.callTool({
+          name: 'export_world',
+          arguments: { project, target: 'unreal', options: { tileSizeCm: badSize } },
+        });
+        expect(res.isError, `tileSizeCm=${String(badSize)} should fail`).toBe(true);
+      }
+
+      // Valid upper-bound tileSizeCm
+      const goodUnreal = await client.callTool({
+        name: 'export_world',
+        arguments: { project, target: 'unreal', options: { tileSizeCm: 100_000 } },
+      });
+      expect(goodUnreal.isError).not.toBe(true);
+
+      // Invalid HISM threshold
+      const badHism = await client.callTool({
+        name: 'export_world',
+        arguments: { project, target: 'unreal', options: { hism: { propThreshold: 1_000_001 } } },
+      });
+      expect(badHism.isError).toBe(true);
+
+      // Invalid targetVersion values
+      for (const badVer of ['', '1.4', '01.2.3', '1.4.0\nbad', '1.2.3-pre'.padEnd(33, 'a')]) {
+        const res = await client.callTool({
+          name: 'migrate_unreal_pack',
+          arguments: { pack: { Meta: { FormatVersion: '1.0.0' } }, targetVersion: badVer },
+        });
+        expect(res.isError, `targetVersion=${JSON.stringify(badVer)} should fail`).toBe(true);
+      }
     } finally {
       await client.close();
       await server.close();

@@ -96,20 +96,83 @@ function errorResult(payload: unknown) {
   };
 }
 
-function sanitizeVirtualFilename(raw: string, fallback: string, used: Set<string>): string {
-  const cleaned = raw
+const WINDOWS_RESERVED_DEVICE_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i;
+const FORBIDDEN_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const STRICT_SEMVER_RE =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+const GODOT_RESERVED_OUTPUT_PATHS = [
+  'project.godot',
+  'world.tscn',
+  'scripts/player.gd',
+  'scripts/world_runtime.gd',
+  'pack.json',
+  'fidelity.json',
+] as const;
+
+function sanitizeVirtualSegment(raw: string, fallback: string): string {
+  let cleaned = raw
+    .replace(/\0/g, '')
     .trim()
     .replace(/[^a-zA-Z0-9._-]+/g, '-')
     .replace(/^\.+/, '')
+    .replace(/[.\s]+$/, '')
     .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '') || fallback;
+    .replace(/^[.-]+|[.-]+$/g, '');
+  if (!cleaned) {
+    cleaned = fallback;
+  }
+  if (WINDOWS_RESERVED_DEVICE_RE.test(cleaned) || FORBIDDEN_OBJECT_KEYS.has(cleaned.toLowerCase())) {
+    cleaned = `_${cleaned}`;
+  }
+  return cleaned;
+}
+
+function sanitizeVirtualFilename(raw: string, fallback: string, used: Set<string>): string {
+  const cleaned = sanitizeVirtualSegment(raw, fallback);
   let candidate = cleaned;
   let suffix = 2;
-  while (used.has(candidate)) {
+  while (used.has(candidate.toLowerCase())) {
     candidate = `${cleaned}-${suffix}`;
     suffix += 1;
   }
-  used.add(candidate);
+  used.add(candidate.toLowerCase());
+  return candidate;
+}
+
+function sanitizeGodotRelativePath(resPath: string, usedPaths: Set<string>): string {
+  const stripped = resPath
+    .replace(/\0/g, '')
+    .replace(/^res:\/\//i, '')
+    .replace(/\\/g, '/')
+    .replace(/^[a-zA-Z]:(?=\/|$)/, '')
+    .replace(/^\/+/, '');
+  const cleanSegments: string[] = [];
+  for (const seg of stripped.split('/')) {
+    const trimmed = seg.trim();
+    if (!trimmed || trimmed === '.' || trimmed === '..') continue;
+    cleanSegments.push(sanitizeVirtualSegment(trimmed, 'file'));
+  }
+  if (cleanSegments.length === 0) {
+    cleanSegments.push('file');
+  }
+  const relPath = cleanSegments.join('/');
+  if (!usedPaths.has(relPath.toLowerCase())) {
+    usedPaths.add(relPath.toLowerCase());
+    return relPath;
+  }
+  const lastSlash = relPath.lastIndexOf('/');
+  const dir = lastSlash >= 0 ? relPath.slice(0, lastSlash + 1) : '';
+  const base = lastSlash >= 0 ? relPath.slice(lastSlash + 1) : relPath;
+  const dotIdx = base.lastIndexOf('.');
+  const stem = dotIdx > 0 ? base.slice(0, dotIdx) : base;
+  const ext = dotIdx > 0 ? base.slice(dotIdx) : '';
+  let suffix = 2;
+  let candidate = `${dir}${stem}-${suffix}${ext}`;
+  while (usedPaths.has(candidate.toLowerCase())) {
+    suffix += 1;
+    candidate = `${dir}${stem}-${suffix}${ext}`;
+  }
+  usedPaths.add(candidate.toLowerCase());
   return candidate;
 }
 
@@ -123,7 +186,8 @@ export function buildAiRpgFileMap(result: ExportResult): Record<string, string> 
 }
 
 export function buildGodotFileMap(projectName: string, result: GodotExportResult): Record<string, string> {
-  const files: Record<string, string> = {};
+  const files: Record<string, string> = Object.create(null);
+  const usedPaths = new Set<string>(GODOT_RESERVED_OUTPUT_PATHS.map((p) => p.toLowerCase()));
   const hasWorldTscn = result.contentPack.worldSceneTscn.length > 0;
   files['project.godot'] = buildProjectGodot({
     name: projectName || result.contentPack.meta.name || 'World Forge',
@@ -135,7 +199,7 @@ export function buildGodotFileMap(projectName: string, result: GodotExportResult
   files['scripts/player.gd'] = PLAYER_MOVE_SCRIPT;
   files['scripts/world_runtime.gd'] = WORLD_RUNTIME_SCRIPT;
   for (const [resPath, body] of Object.entries(result.contentPack.files)) {
-    const relPath = resPath.replace(/^res:\/\//, '');
+    const relPath = sanitizeGodotRelativePath(resPath, usedPaths);
     files[relPath] = body;
   }
   files['pack.json'] = jsonText(result.contentPack);
@@ -145,7 +209,7 @@ export function buildGodotFileMap(projectName: string, result: GodotExportResult
 
 export function buildUnrealFileMap(result: UnrealExportResult): Record<string, string> {
   const pack = result.contentPack;
-  const files: Record<string, string> = {
+  const files: Record<string, string> = Object.assign(Object.create(null), {
     'pack.json': jsonText(pack.Meta),
     'world-partition.json': jsonText(pack.WorldPartition),
     'connections.json': jsonText(pack.Connections),
@@ -158,7 +222,7 @@ export function buildUnrealFileMap(result: UnrealExportResult): Record<string, s
     'props/manifest.json': jsonText(pack.Props),
     'hazards/manifest.json': jsonText(pack.Hazards),
     'fidelity.json': jsonText(result.fidelity),
-  };
+  });
 
   const usedZones = new Set<string>();
   for (const zone of pack.Zones) {
@@ -244,10 +308,58 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function estimateJsonStringBytes(str: string, remainingBudget: number, overhead: number): number {
+  let total = overhead;
+  if (total > remainingBudget || str.length + overhead > remainingBudget) {
+    return remainingBudget + 1;
+  }
+  for (let i = 0; i < str.length; i += 1) {
+    const code = str.charCodeAt(i);
+    if (code < 0x80) {
+      if (
+        code === 0x22 ||
+        code === 0x5c ||
+        code === 0x08 ||
+        code === 0x09 ||
+        code === 0x0a ||
+        code === 0x0c ||
+        code === 0x0d
+      ) {
+        total += 2;
+      } else if (code < 0x20) {
+        total += 6;
+      } else {
+        total += 1;
+      }
+    } else if (code < 0x800) {
+      total += 2;
+    } else if (code >= 0xd800 && code <= 0xdbff) {
+      if (i + 1 < str.length) {
+        const next = str.charCodeAt(i + 1);
+        if (next >= 0xdc00 && next <= 0xdfff) {
+          total += 4;
+          i += 1;
+        } else {
+          total += 6;
+        }
+      } else {
+        total += 6;
+      }
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      total += 6;
+    } else {
+      total += 3;
+    }
+    if (total > remainingBudget) {
+      return remainingBudget + 1;
+    }
+  }
+  return total;
+}
+
 function estimateScalarJsonBytes(value: unknown, remainingBudget: number): number {
   if (typeof value === 'string') {
-    if (value.length + 2 > remainingBudget) return remainingBudget + 1;
-    return Buffer.byteLength(value, 'utf8') + 2;
+    return estimateJsonStringBytes(value, remainingBudget, 2);
   }
   if (typeof value === 'number') {
     return Number.isFinite(value) ? String(value).length : 4;
@@ -394,19 +506,7 @@ export function checkJsonPayloadBounds(
         for (let i = keys.length - 1; i >= 0; i -= 1) {
           const key = keys[i];
           const remaining = limits.maxBytes - bytes;
-          if (key.length + 3 > remaining) {
-            bytes = limits.maxBytes + 1;
-            return {
-              ok: false,
-              code: 'INPUT_LIMIT_EXCEEDED',
-              limit: 'maxBytes',
-              max: limits.maxBytes,
-              actual: bytes,
-              message: `Input "${label}" exceeds maximum serialized size (${limits.maxBytes} bytes).`,
-              hint: `Reduce the payload size of "${label}" to <= ${limits.maxBytes} bytes and retry.`,
-            };
-          }
-          bytes += Buffer.byteLength(key, 'utf8') + 3;
+          bytes += estimateJsonStringBytes(key, remaining, 3);
           if (bytes > limits.maxBytes) {
             return {
               ok: false,
@@ -462,14 +562,15 @@ export type UnwrapProjectResult =
  * or one-way export packs before WorldProject validation/inspection/export.
  */
 export function unwrapProjectInput(raw: Record<string, unknown>): UnwrapProjectResult {
-  // 1. Starter Kit (.wfkit.json) / KitBundle envelope
+  const hasOwn = (key: string) => Object.hasOwn(raw, key);
+  // 1. Starter Kit (.wfkit.json) / KitBundle envelope (including mixed { bundleVersion, kit, project })
   if (
-    'bundleVersion' in raw &&
+    hasOwn('bundleVersion') &&
     (Array.isArray(raw.modes) ||
-      'presetRefs' in raw ||
-      'guideHints' in raw ||
-      'speedPanelPresets' in raw ||
-      ('kit' in raw && !('project' in raw)))
+      hasOwn('presetRefs') ||
+      hasOwn('guideHints') ||
+      hasOwn('speedPanelPresets') ||
+      hasOwn('kit'))
   ) {
     return {
       ok: false,
@@ -480,7 +581,7 @@ export function unwrapProjectInput(raw: Record<string, unknown>): UnwrapProjectR
   }
 
   // 2. ProjectBundle (.wfproject.json) envelope
-  if ('bundleVersion' in raw && 'project' in raw) {
+  if (hasOwn('bundleVersion') && hasOwn('project')) {
     const version = raw.bundleVersion;
     if (
       typeof version !== 'number' ||
@@ -512,7 +613,7 @@ export function unwrapProjectInput(raw: Record<string, unknown>): UnwrapProjectR
   }
 
   // 3. Unrecognized bundleVersion envelope
-  if ('bundleVersion' in raw) {
+  if (hasOwn('bundleVersion')) {
     return {
       ok: false,
       code: 'UNSUPPORTED_ENVELOPE',
@@ -522,7 +623,7 @@ export function unwrapProjectInput(raw: Record<string, unknown>): UnwrapProjectR
   }
 
   // 4. One-way export pack envelopes mistakenly passed as WorldProject
-  if (isPlainObject(raw.Meta) && Array.isArray(raw.Zones) && !('zones' in raw)) {
+  if (isPlainObject(raw.Meta) && Array.isArray(raw.Zones) && !hasOwn('zones')) {
     return {
       ok: false,
       code: 'UNSUPPORTED_ENVELOPE',
@@ -531,8 +632,8 @@ export function unwrapProjectInput(raw: Record<string, unknown>): UnwrapProjectR
     };
   }
   if (
-    'worldSceneTscn' in raw ||
-    (isPlainObject(raw.entities) && 'byZone' in raw.entities && Array.isArray(raw.zones))
+    hasOwn('worldSceneTscn') ||
+    (isPlainObject(raw.entities) && Object.hasOwn(raw.entities, 'byZone') && Array.isArray(raw.zones))
   ) {
     return {
       ok: false,
@@ -542,8 +643,8 @@ export function unwrapProjectInput(raw: Record<string, unknown>): UnwrapProjectR
     };
   }
   if (
-    ('contentPack' in raw && !('zones' in raw)) ||
-    ('packMeta' in raw && 'manifest' in raw && !('zones' in raw))
+    (hasOwn('contentPack') && !hasOwn('zones')) ||
+    (hasOwn('packMeta') && hasOwn('manifest') && !hasOwn('zones'))
   ) {
     return {
       ok: false,
@@ -932,14 +1033,26 @@ export function createWorldForgeMcpServer(): McpServer {
             profile: z.enum(['release', 'debug']).optional().describe('AI RPG export profile (default: release).'),
             emitSchemaVersion: z.boolean().optional().describe('AI RPG: include schemaVersion on ContentPack (default: true).'),
             includeWorldTscn: z.boolean().optional().describe('Godot: emit playable world.tscn text (default: true).'),
-            sceneUidPrefix: z.string().max(64).optional().describe('Godot: uid prefix for generated scenes (default: wf).'),
+            sceneUidPrefix: z
+              .string()
+              .min(1)
+              .max(32)
+              .regex(/^[a-zA-Z0-9_-]+$/)
+              .optional()
+              .describe('Godot: uid prefix for generated scenes (default: wf).'),
             joinGraph: z.boolean().optional().describe('Godot: emit stage join graph instead of pawn scene (default: false).'),
-            tileSizeCm: z.number().positive().optional().describe('Unreal: tile size in centimeters (default: 100).'),
+            tileSizeCm: z
+              .number()
+              .finite()
+              .min(1)
+              .max(100_000)
+              .optional()
+              .describe('Unreal: tile size in centimeters (default: 100).'),
             hism: z
               .object({
                 enabled: z.boolean().optional(),
-                propThreshold: z.number().int().positive().optional(),
-                tileThreshold: z.number().int().positive().optional(),
+                propThreshold: z.number().int().finite().min(1).max(1_000_000).optional(),
+                tileThreshold: z.number().int().finite().min(1).max(1_000_000).optional(),
               })
               .optional()
               .describe('Unreal: HISM instancing hint options.'),
@@ -1084,7 +1197,9 @@ export function createWorldForgeMcpServer(): McpServer {
         pack: z.record(z.string(), z.unknown()).describe('UnrealContentPack JSON object to migrate forward.'),
         targetVersion: z
           .string()
-          .max(64)
+          .min(1)
+          .max(32)
+          .regex(STRICT_SEMVER_RE)
           .optional()
           .describe(`Target Unreal pack FormatVersion semver (default: ${UNREAL_PACK_FORMAT_VERSION}).`),
       },
