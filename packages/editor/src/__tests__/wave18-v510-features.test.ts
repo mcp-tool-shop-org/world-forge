@@ -105,28 +105,28 @@ describe('F-351cd88f: subpath Vite base, relative assets, and zero-install boot 
   it('resolveZeroInstallBootAction never overrides crash recovery or existing autosave slots', () => {
     expect(resolveZeroInstallBootAction({
       search: '?sample=chapel-threshold',
-      crashOutcome: { attempted: true, loaded: true },
+      crashOutcome: { attempted: true, loaded: true, status: 'recoverable' },
       hasAutoSaveSlot: false,
       hasAutoSaveHistory: false,
     })).toEqual({ kind: 'none', reason: 'recovery-attempted' });
 
     expect(resolveZeroInstallBootAction({
       search: '?sample=chapel-threshold',
-      crashOutcome: { attempted: true, loaded: false },
+      crashOutcome: { attempted: true, loaded: false, status: 'needs-rescue' },
       hasAutoSaveSlot: false,
       hasAutoSaveHistory: false,
     })).toEqual({ kind: 'none', reason: 'recovery-attempted' });
 
     expect(resolveZeroInstallBootAction({
       search: '?sample=chapel-threshold',
-      crashOutcome: { attempted: false },
+      crashOutcome: { attempted: false, status: 'none' },
       hasAutoSaveSlot: true,
       hasAutoSaveHistory: false,
     })).toEqual({ kind: 'none', reason: 'autosave-present' });
 
     expect(resolveZeroInstallBootAction({
       search: '?kit=dungeon-starter',
-      crashOutcome: { attempted: false },
+      crashOutcome: { attempted: false, status: 'none' },
       hasAutoSaveSlot: false,
       hasAutoSaveHistory: true,
     })).toEqual({ kind: 'none', reason: 'autosave-present' });
@@ -135,7 +135,7 @@ describe('F-351cd88f: subpath Vite base, relative assets, and zero-install boot 
   it('resolveZeroInstallBootAction loads ?sample=<id>, ?kit=<id>, or optional defaultSampleId only on clean boot', () => {
     const sampleRes = resolveZeroInstallBootAction({
       search: '?sample=chapel-threshold',
-      crashOutcome: { attempted: false },
+      crashOutcome: { attempted: false, status: 'none' },
       hasAutoSaveSlot: false,
       hasAutoSaveHistory: false,
     });
@@ -148,7 +148,7 @@ describe('F-351cd88f: subpath Vite base, relative assets, and zero-install boot 
 
     const kitRes = resolveZeroInstallBootAction({
       search: '?kit=dungeon-starter',
-      crashOutcome: { attempted: false },
+      crashOutcome: { attempted: false, status: 'none' },
       hasAutoSaveSlot: false,
       hasAutoSaveHistory: false,
     });
@@ -160,21 +160,21 @@ describe('F-351cd88f: subpath Vite base, relative assets, and zero-install boot 
 
     expect(resolveZeroInstallBootAction({
       search: '?sample=does-not-exist',
-      crashOutcome: { attempted: false },
+      crashOutcome: { attempted: false, status: 'none' },
       hasAutoSaveSlot: false,
       hasAutoSaveHistory: false,
     })).toEqual({ kind: 'none', reason: 'no-match' });
 
     expect(resolveZeroInstallBootAction({
       search: '',
-      crashOutcome: { attempted: false },
+      crashOutcome: { attempted: false, status: 'none' },
       hasAutoSaveSlot: false,
       hasAutoSaveHistory: false,
     })).toEqual({ kind: 'none', reason: 'empty-default' });
 
     const defaultRes = resolveZeroInstallBootAction({
       search: '',
-      crashOutcome: { attempted: false },
+      crashOutcome: { attempted: false, status: 'none' },
       hasAutoSaveSlot: false,
       hasAutoSaveHistory: false,
       defaultSampleId: 'chapel-threshold',

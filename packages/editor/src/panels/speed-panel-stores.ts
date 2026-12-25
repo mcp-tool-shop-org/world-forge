@@ -139,7 +139,7 @@ export function productionHotkeyContext(onSave?: () => void): HotkeyContext {
     },
     save: onSave ?? (() => {
       const p = useProjectStore.getState();
-      void saveProjectFile(p.project, { markClean: p.markClean, toast: pushToast });
+      void saveProjectFile(p.project, { markClean: p.markClean, revision: p.revision, toast: pushToast });
     }),
     applyPreset: () => {
       const ed = useEditorStore.getState();

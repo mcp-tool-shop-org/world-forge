@@ -3,6 +3,7 @@ import {
   useProjectStore,
   createEmptyProject,
   hasAutoSaveRecovery,
+  getAutoSaveRecoveryStatus,
   recoverAutoSave,
   clearAutoSave,
   startAutoSave,
@@ -27,6 +28,7 @@ Object.defineProperty(globalThis, 'localStorage', { value: localStorageMock, wri
 describe('Auto-save + Crash Recovery (FT-001)', () => {
   beforeEach(() => {
     store.clear();
+    clearAutoSave(); // also reset the module-level revision dedupe between tests
     stopAutoSave();
     vi.useFakeTimers();
   });
@@ -40,9 +42,10 @@ describe('Auto-save + Crash Recovery (FT-001)', () => {
     expect(hasAutoSaveRecovery()).toBe(false);
   });
 
-  it('hasAutoSaveRecovery returns false for invalid JSON', () => {
+  it('invalid JSON is not automatically recoverable but is classified needs-rescue', () => {
     store.set('wf-autosave', '{invalid');
     expect(hasAutoSaveRecovery()).toBe(false);
+    expect(getAutoSaveRecoveryStatus()).toBe('needs-rescue');
   });
 
   it('recoverAutoSave returns null when nothing saved', () => {
@@ -144,6 +147,26 @@ describe('Auto-save + Crash Recovery (FT-001)', () => {
     expect(recoverAutoSave()?.name).toBe('Flushed');
   });
 
+  it('flush and interval skip an unchanged dirty revision, then save a real edit', () => {
+    useProjectStore.getState().loadProject(createEmptyProject());
+    useProjectStore.getState().updateProject((p) => ({ ...p, name: 'First revision' }));
+    expect(flushAutoSaveIfDirty()).toBe(true);
+    const raw = store.get('wf-autosave');
+    const history = store.get('wf-autosave-history');
+
+    expect(flushAutoSaveIfDirty()).toBe(false);
+    startAutoSave();
+    vi.advanceTimersByTime(90_000);
+    expect(store.get('wf-autosave')).toBe(raw);
+    expect(store.get('wf-autosave-history')).toBe(history);
+
+    useProjectStore.getState().updateProject((p) => ({ ...p, name: 'Second revision' }));
+    vi.advanceTimersByTime(30_000);
+    expect(store.get('wf-autosave')).not.toBe(raw);
+    expect(recoverAutoSave()?.name).toBe('Second revision');
+    expect(JSON.parse(store.get('wf-autosave-history')!)).toHaveLength(2);
+  });
+
   it('F-e6f1b71a: flushAutoSaveIfDirty calls writeAutoSave', () => {
     useProjectStore.getState().loadProject(createEmptyProject());
     useProjectStore.getState().updateProject((p) => ({ ...p, name: 'Spy' }));
@@ -183,6 +206,25 @@ describe('Phase 17: markClean resets dirty flag', () => {
     useProjectStore.getState().updateProject((p) => ({ ...p, name: 'Second' }));
     expect(useProjectStore.getState().dirty).toBe(true);
   });
+
+  it('a stale saved revision cannot mark newer edits clean or clear their autosave', () => {
+    useProjectStore.getState().loadProject(createEmptyProject());
+    useProjectStore.getState().updateProject((p) => ({ ...p, name: 'Snapshot being saved' }));
+    writeAutoSave(useProjectStore.getState().project);
+    const savedRevision = useProjectStore.getState().revision;
+
+    useProjectStore.getState().updateProject((p) => ({ ...p, name: 'Edited during save' }));
+    expect(useProjectStore.getState().revision).toBeGreaterThan(savedRevision);
+    expect(useProjectStore.getState().markClean(savedRevision)).toBe(false);
+
+    expect(useProjectStore.getState().dirty).toBe(true);
+    expect(useProjectStore.getState().project.name).toBe('Edited during save');
+    expect(hasAutoSaveRecovery()).toBe(true);
+
+    useProjectStore.getState().markClean(useProjectStore.getState().revision);
+    expect(useProjectStore.getState().dirty).toBe(false);
+    expect(hasAutoSaveRecovery()).toBe(false);
+  });
 });
 
 // F-9e54f408: clearAutoSave existed but production lifecycle never called it
@@ -192,6 +234,7 @@ describe('Phase 17: markClean resets dirty flag', () => {
 describe('F-9e54f408: loadProject / newProject / markClean drop the crash-recovery slot', () => {
   beforeEach(() => {
     store.clear();
+    clearAutoSave(); // also reset the module-level revision dedupe between tests
     stopAutoSave();
     vi.useFakeTimers();
   });

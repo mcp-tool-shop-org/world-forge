@@ -121,7 +121,7 @@
       "externals": 0,
       "files": [
         {
-          "hash": "04878538f7aa3d58a82f55e218e8d7f82d6a66379aa5c255ac46092cf66c09fe",
+          "hash": "19e8879131a0e471271ef95275454fd1af1ae249015d3d3bd6d4a0adfc2e7925",
           "path": "docs/README.md"
         },
         {
@@ -131,6 +131,10 @@
         {
           "hash": "474183e8751e3b4370acd8b69fccb127af007c97e73ea2b4e9beb96d7e719bd4",
           "path": "docs/audit/2026-11-21-truth-reconciliation.md"
+        },
+        {
+          "hash": "c71c5b667b4cd6c585ea8f6163eec87127b7d07835adca6bfc662a167bab6d97",
+          "path": "docs/audit/2026-12-25-fleet-product-audit.md"
         },
         {
           "hash": "6db5015ffdcd0012764a69a0753015361148385b369c600215b42a2ce9623066",
@@ -1460,6 +1464,13 @@
           "path": "e2e/navigation-and-subpath.spec.ts"
         },
         {
+          "hash": "e6c1bed6d4bfdc5dbdc06d37e8139cf6dc40ed28074548f3a6e171416d499f50",
+          "importsFiles": [
+            "e2e/helpers.ts"
+          ],
+          "path": "e2e/persistence-recovery.spec.ts"
+        },
+        {
           "hash": "d0ee96e570061b65e8b2e8c1e16209abd5d22d6ce7aca920c5c60f331ae67c2f",
           "importsFiles": [
             "e2e/helpers.ts"
@@ -1518,7 +1529,7 @@
       "name": "e2e",
       "origin": "authored",
       "role": "code",
-      "testedBy": 6,
+      "testedBy": 7,
       "unresolvedSites": 0
     },
     {
@@ -1665,25 +1676,25 @@
             {
               "in": "App",
               "kind": "catch",
-              "line": 208
+              "line": 206
             },
             {
               "in": "App",
               "kind": "catch",
-              "line": 287
+              "line": 285
             },
             {
               "in": "reader.onload",
               "kind": "catch",
-              "line": 367
+              "line": 365
             },
             {
               "in": "reader.onload",
               "kind": "catch",
-              "line": 370
+              "line": 368
             }
           ],
-          "hash": "cd601458f90f49682ee4ac02951b18db87336bc3ab0aba3df1259b953044da4a",
+          "hash": "84c72c8cb8424a70d028e72f430848b157ea59f027b6b398b02e4015dfe040df",
           "importNames": [
             {
               "form": "import",
@@ -2225,7 +2236,7 @@
           "path": "packages/editor/src/__tests__/TODO-ui-coverage.md"
         },
         {
-          "hash": "5f098ce0c05b81b8c0136d6172c95fd1911ff0e64c8992860c6cd2d37f94d900",
+          "hash": "e819aa26a10f075321e9a996def8557484bf9364bc911dff2d0b6bb007c3f2d1",
           "importNames": [
             {
               "form": "import",
@@ -4835,7 +4846,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "a36d446bcdf8e314e9537348a78f1cfb26d7122f51d42ac1a6b0d11115609096",
+          "hash": "e5211758397dd89d5b00ed9236a1876b6e09542d87fe7ff6ca4e192d5d67d586",
           "importNames": [
             {
               "form": "import",
@@ -4860,7 +4871,7 @@
             },
             {
               "form": "import",
-              "line": 33,
+              "line": 36,
               "names": [
                 {
                   "name": "WorldProject",
@@ -7523,7 +7534,7 @@
           "path": "packages/editor/src/__tests__/wave-6-editor-amend.test.ts"
         },
         {
-          "hash": "b429cdcd922e15abfeb8c9fdc1c431ea3e32f594f0d220a8d40f0ff3d4136664",
+          "hash": "a2671faa9df380ab43e591f9bfc4ff9a56431e496802a32ff694b412405f2281",
           "importNames": [
             {
               "form": "import",
@@ -7613,7 +7624,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "335a1b26e540e872d115060c5f837060a788c37d6502920f8a043c036e994faa",
+          "hash": "27e3e3bfbdd3442809651e371f4fcacc3acaac567ccacd2d6c8518231ed5c17d",
           "importNames": [
             {
               "form": "import",
@@ -7763,7 +7774,7 @@
           "path": "packages/editor/src/__tests__/wave15-stage-d-polish.test.ts"
         },
         {
-          "hash": "d3e5a6fefb901e32a7f86a7cadfcb7f5d63b1a959a3722172483fedde48df4b2",
+          "hash": "bebb968acba4ea10e26c16c0d1a5268084bf2dee4aec3029cb206d1208d317d2",
           "importNames": [
             {
               "form": "import",
@@ -13957,7 +13968,7 @@
             "productionHotkeyContext",
             "productionStepStores"
           ],
-          "hash": "1e50016fa93425576948da6b27e92c904acaffad48d6db81ef6bdaa5dc703929",
+          "hash": "32e42203372f15c2d5e4db72258701c7bbdc0d356fec5bb9044fdf788acee180",
           "importOrder": [
             "packages/editor/src/store/editor-store.ts",
             "packages/editor/src/store/project-store.ts",
@@ -14664,35 +14675,35 @@
             {
               "in": "finish",
               "kind": "catch",
-              "line": 78
+              "line": 80
             },
             {
               "in": "finish",
               "kind": "catch",
-              "line": 80
+              "line": 82
             },
             {
               "in": "defaultDownloadViaAnchor",
               "kind": "catch",
-              "line": 88
+              "line": 90
             },
             {
               "in": "saveProjectFile",
               "kind": "catch",
-              "line": 113
+              "line": 116
             },
             {
               "in": "saveProjectFile",
               "kind": "catch",
-              "line": 138
+              "line": 156
             },
             {
               "in": "saveProjectFile",
               "kind": "catch",
-              "line": 153
+              "line": 171
             }
           ],
-          "hash": "69c68a0da1293b3d58c14d976e0add17e3efa986c12282df63e49497663d5700",
+          "hash": "5e62fae266ce15c52cdd3cc2c3b43bb133d0403b684c48b487096def2ed6f524",
           "importNames": [
             {
               "form": "import",
@@ -15663,6 +15674,7 @@
             "createEmptyProject",
             "flushAutoSaveIfDirty",
             "getAutoSaveHealth",
+            "getAutoSaveRecoveryStatus",
             "getLastAutoSaveError",
             "hasAutoSaveRecovery",
             "normalizeProjectShape",
@@ -15673,77 +15685,62 @@
           ],
           "failurePaths": [
             {
-              "in": "hasAutoSaveRecovery",
+              "in": "parseAutoSaveEntry",
               "kind": "catch",
-              "line": 855
+              "line": 888
             },
             {
-              "in": "recoverAutoSave",
+              "in": "readRawAutoSave",
               "kind": "catch",
-              "line": 867
+              "line": 896
             },
             {
               "in": "clearAutoSave",
               "kind": "catch",
-              "line": 877
-            },
-            {
-              "in": "attemptCrashRecovery",
-              "kind": "catch",
-              "line": 931
-            },
-            {
-              "in": "restoreRecoverySlots",
-              "kind": "catch",
-              "line": 937
-            },
-            {
-              "in": "attemptCrashRecovery",
-              "kind": "catch",
-              "line": 948
+              "line": 928
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 972
+              "line": 994
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 1007
+              "line": 1029
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 1016
+              "line": 1038
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 1025
+              "line": 1047
             },
             {
               "in": "rollbackProject",
               "kind": "catch",
-              "line": 1035
+              "line": 1057
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 1041
+              "line": 1063
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 1049
+              "line": 1071
             },
             {
               "in": "loadProject",
               "kind": "catch",
-              "line": 1173
+              "line": 1197
             }
           ],
-          "hash": "3dbf848a2ae7b9aabaf2d86d7ebb6933f4586be9a6206fc00fe3fa5b2cdb5623",
+          "hash": "69f46aea77ccdaec2d7444026bb60201028c1c074f878a483e599055d3b5186a",
           "importNames": [
             {
               "form": "import",
@@ -30426,7 +30423,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "14f17b5615e22701443f1ce984dc8c92f0366b1ba5308d35d9618a7f61d637d1",
+          "hash": "f28498a38023338f49f3f8b81af28cf0fc38e704e8baed787bd20b4201f6c290",
           "importNames": [
             {
               "form": "import",
@@ -32369,7 +32366,7 @@
           "path": "AUDIT_PASS_2026-04-30.md"
         },
         {
-          "hash": "5240a80a3fce221b0e9de08d4a3af97c10c3cd99431f3ec02e18f11bbf89827b",
+          "hash": "c8ba94f32aca2f2db8ecb2d8fe782b1d722c724ef7fd8b4b66cfee1dfad37587",
           "path": "CHANGELOG.md"
         },
         {
@@ -32401,7 +32398,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "ebcbd37d7e6b2f45804e67d8d9de48e61c689f456da67d3690ddf8140f301079",
+          "hash": "c5d30bb8d5edb603219dec72cd963845ba77ca6b029e811fa929a566bc25442c",
           "path": "README.md"
         },
         {
@@ -33827,7 +33824,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "c4ea34362f94daef662247e5ca96b2b91912094c6950ee8d81823986da0c29dd",
+          "hash": "4cca7fa68bd66ca948b4435e6926ca93b52d912f6ad5f2dc37bc3dcc13582afa",
           "importNames": [
             {
               "form": "import",
@@ -34657,7 +34654,7 @@
           "path": "site/src/content/docs/handbook/beginners.md"
         },
         {
-          "hash": "adf776a14d13086ff947932b29fe283f7cfa4c792b6a1fcb106b97785184b156",
+          "hash": "157fcf3e97f806b26f135250e675c8fad2342f0b971096b34581b221a7a14e6e",
           "path": "site/src/content/docs/handbook/editor-workflow.md"
         },
         {
@@ -35174,7 +35171,7 @@
         {
           "boundary": "e2e",
           "depth": 0,
-          "files": 8
+          "files": 9
         },
         {
           "boundary": "editor",
@@ -36888,7 +36885,7 @@
         {
           "boundary": "e2e",
           "depth": 0,
-          "files": 8
+          "files": 9
         },
         {
           "boundary": "editor",
@@ -38528,8 +38525,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "2a193d198a08189003e8c07a1aa472816c13d990",
-    "tracked": 730
+    "commit": "c2a84ffaf373808054e7d7a6a8cbd408e21f8bb1",
+    "tracked": 732
   },
   "landings": [
     {
@@ -41322,7 +41319,7 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 285,
+  "testFiles": 286,
   "unassigned": [],
   "workspaces": [
     "packages/editor",

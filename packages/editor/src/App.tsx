@@ -112,7 +112,7 @@ export function getInitialTheme(): 'dark' | 'light' {
 }
 
 export function App() {
-  const { project, dirty, loadProject, markClean, undo, redo, getUndoCount, getRedoCount, getUndoLabel, getRedoLabel } = useProjectStore();
+  const { project, dirty, revision, loadProject, markClean, undo, redo, getUndoCount, getRedoCount, getUndoLabel, getRedoLabel } = useProjectStore();
   const {
     activeTool, setTool, selection, selectedConnection, clearSelection,
     leftCollapsed, setLeftCollapsed,
@@ -161,11 +161,9 @@ export function App() {
   }, [issueCount]);
 
   // FT-001: Start auto-save timer on mount; check for crash recovery.
-  // F-b7d3a887: the recover-then-clear decision lives in attemptCrashRecovery
-  // (project-store.ts) — it only deletes the autosave AFTER the recovered
-  // snapshot is confirmed loadable, so a corrupted/legacy-schema snapshot
-  // that fails to load survives instead of being destroyed in the same tick
-  // the failed load is discovered.
+  // Recovery is an unsaved restore, not a clean file load: the store keeps
+  // dirty=true and retains both autosave slots. Malformed raw data follows the
+  // same needs-rescue path as a rejected project, so the banner stays visible.
   useEffect(() => {
     const outcome = attemptCrashRecovery();
     if (outcome.attempted) {
@@ -401,12 +399,12 @@ export function App() {
     if (savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
-    // F-95295187: never markClean/clearAutoSave until the write is confirmed.
-    void saveProjectFile(project, { markClean, toast: pushToast }).finally(() => {
+    // Only a confirmed write of this exact revision may clear dirty/recovery.
+    void saveProjectFile(project, { markClean, revision, toast: pushToast }).finally(() => {
       savingRef.current = false;
       setSaving(false);
     });
-  }, [project, markClean]);
+  }, [project, revision, markClean]);
 
   const handleOpenSample = useCallback(() => {
     if (dirty && !confirmDiscard()) return;
@@ -599,7 +597,7 @@ export function App() {
                   if (savingRef.current) return;
                   savingRef.current = true;
                   setSaving(true);
-                  void saveProjectFile(project, { markClean, toast: pushToast, saveAs: true }).finally(() => {
+                  void saveProjectFile(project, { markClean, revision, toast: pushToast, saveAs: true }).finally(() => {
                     savingRef.current = false;
                     setSaving(false);
                   });

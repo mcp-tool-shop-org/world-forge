@@ -531,6 +531,8 @@ interface ProjectState {
   undoStack: UndoEntry[];
   redoStack: UndoEntry[];
   loadGeneration: number;
+  /** Monotonically increases whenever the current project snapshot changes. */
+  revision: number;
 
   // Actions
   /**
@@ -540,11 +542,15 @@ interface ProjectState {
    * project object; returns `true` once the (possibly repaired) project has
    * replaced the store's project.
    */
-  loadProject: (p: WorldProject) => boolean;
+  loadProject: (p: WorldProject, options?: { recovery?: boolean }) => boolean;
   newProject: () => void;
   updateProject: (updater: (p: WorldProject) => WorldProject, label?: string) => void;
-  /** Mark the project as clean (not dirty). Called after successful save. Also drops the crash-recovery autosave slot. */
-  markClean: () => void;
+  /**
+   * Mark the project as clean after a confirmed save and drop its autosave.
+   * When `revision` is supplied, a newer edit/load returns false so an async
+   * save cannot mark a different, unsaved snapshot clean.
+   */
+  markClean: (revision?: number) => boolean;
   undo: () => void;
   redo: () => void;
 
@@ -789,6 +795,28 @@ interface AutoSaveEntry {
   timestamp: number;
 }
 
+// Store-driven writes carry a revision so recovery and repeated lifecycle
+// flushes do not rewrite an unchanged snapshot. Project identity also keeps a
+// reused/reset revision from leaking across tests or manually reset stores.
+let _lastAutoSavedRevision: number | null = null;
+let _lastAutoSavedProject: WorldProject | null = null;
+
+function isAutoSaveSnapshotUnchanged(project: WorldProject, revision: number | undefined): boolean {
+  return revision !== undefined
+    && revision === _lastAutoSavedRevision
+    && project === _lastAutoSavedProject;
+}
+
+function rememberAutoSaveSnapshot(project: WorldProject, revision: number): void {
+  _lastAutoSavedRevision = revision;
+  _lastAutoSavedProject = project;
+}
+
+function resetAutoSaveSnapshotGuard(): void {
+  _lastAutoSavedRevision = null;
+  _lastAutoSavedProject = null;
+}
+
 /**
  * ED-A-007: last non-quota auto-save error message, exposed so the UI (modal or
  * future toast) can surface persistent failures. `null` when the latest attempt
@@ -845,32 +873,55 @@ export function getAutoSaveHealth(): AutoSaveHealth {
 let _warnedQuota = false;
 let _warnedOversize = false;
 
-/** Check whether recoverable auto-save data exists in localStorage. */
-export function hasAutoSaveRecovery(): boolean {
-  try {
-    const raw = localStorage.getItem(AUTOSAVE_KEY);
-    if (!raw) return false;
-    const entry: AutoSaveEntry = JSON.parse(raw);
-    return entry != null && entry.project != null && typeof entry.timestamp === 'number';
-  } catch {
-    return false;
-  }
-}
+export type AutoSaveRecoveryStatus = 'none' | 'recoverable' | 'needs-rescue';
 
-/** Load the most recent auto-saved project (or null if none). */
-export function recoverAutoSave(): WorldProject | null {
+function parseAutoSaveEntry(raw: string | null): AutoSaveEntry | null {
+  if (!raw) return null;
   try {
-    const raw = localStorage.getItem(AUTOSAVE_KEY);
-    if (!raw) return null;
-    const entry: AutoSaveEntry = JSON.parse(raw);
-    return entry?.project ?? null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const entry = parsed as Partial<AutoSaveEntry>;
+    if (entry.project == null || typeof entry.timestamp !== 'number' || !Number.isFinite(entry.timestamp)) {
+      return null;
+    }
+    return entry as AutoSaveEntry;
   } catch {
     return null;
   }
 }
 
-/** Remove all auto-save data from localStorage. */
+function readRawAutoSave(): string | null {
+  try {
+    return localStorage.getItem(AUTOSAVE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Classify the raw autosave without destroying or hiding malformed data.
+ * `needs-rescue` means a non-empty raw value exists but is not a valid
+ * autosave envelope; callers must preserve it and offer the raw-download UX.
+ */
+export function getAutoSaveRecoveryStatus(): AutoSaveRecoveryStatus {
+  const raw = readRawAutoSave();
+  if (!raw) return 'none';
+  return parseAutoSaveEntry(raw) ? 'recoverable' : 'needs-rescue';
+}
+
+/** Check whether a valid, automatically recoverable autosave envelope exists. */
+export function hasAutoSaveRecovery(): boolean {
+  return getAutoSaveRecoveryStatus() === 'recoverable';
+}
+
+/** Load the most recent valid auto-saved project (or null if none). */
+export function recoverAutoSave(): WorldProject | null {
+  return parseAutoSaveEntry(readRawAutoSave())?.project ?? null;
+}
+
+/** Remove all auto-save data from localStorage after save or explicit discard. */
 export function clearAutoSave(): void {
+  resetAutoSaveSnapshotGuard();
   try {
     localStorage.removeItem(AUTOSAVE_KEY);
     localStorage.removeItem(AUTOSAVE_HISTORY_KEY);
@@ -881,77 +932,43 @@ export function clearAutoSave(): void {
 
 /** Outcome of a boot-time crash-recovery attempt — see attemptCrashRecovery(). */
 export type CrashRecoveryOutcome =
-  /** No recoverable autosave was present — nothing to do. */
-  | { attempted: false }
-  /** An autosave was found and successfully loaded; the slot was cleared. */
-  | { attempted: true; loaded: true }
-  /**
-   * An autosave was found but failed to load (not a plausible project
-   * object). The slot was DELIBERATELY left in place — see the rule below.
-   */
-  | { attempted: true; loaded: false };
+  /** No raw autosave was present — nothing to do. */
+  | { attempted: false; status: 'none' }
+  /** A valid autosave loaded as dirty, with the original slots retained. */
+  | { attempted: true; loaded: true; status: 'recoverable' }
+  /** Raw data exists but could not be loaded; preserve it for manual rescue. */
+  | { attempted: true; loaded: false; status: 'needs-rescue' };
 
 /**
- * F-b7d3a887: crash-recovery-at-boot, extracted out of App.tsx's mount
- * effect so the ordering guarantee is testable without mounting React (this
- * repo's vitest setup has no jsdom).
+ * Crash-recovery-at-boot is deliberately different from loading a clean file.
+ * A recovered project is unsaved work: it remains dirty, and BOTH the original
+ * autosave and history slots remain intact until a confirmed save or explicit
+ * New/Load discard. This keeps dirty guards active and makes recover → reload
+ * (without another edit) recoverable again.
  *
- * Previously, App.tsx called `loadProject(recovered)` with NO try/catch and
- * then unconditionally `clearAutoSave()`'d BOTH the autosave slot and its
- * 3-entry history immediately after — before the render-time crash a bad
- * snapshot could cause was even discoverable. A corrupted or legacy-schema
- * autosave could crash the app AND destroy the only remaining copy of the
- * recovered work in the same tick.
- *
- * The rule now: delete the autosave ONLY after loadProject reports the
- * snapshot was actually loadable (loadProject's own boolean return, backed
- * by normalizeProjectShape). A snapshot that fails to load is left in
- * place — untouched, available for a future retry or manual inspection —
- * instead of being destroyed alongside the failed attempt to use it.
+ * Malformed JSON and invalid envelopes are `needs-rescue`, not `none`. Their
+ * raw bytes are never cleared here, allowing App.tsx's existing rescue banner
+ * and raw download to make the failure visible.
  */
 export function attemptCrashRecovery(): CrashRecoveryOutcome {
-  if (!hasAutoSaveRecovery()) return { attempted: false };
+  const status = getAutoSaveRecoveryStatus();
+  if (status === 'none') {
+    resetAutoSaveSnapshotGuard();
+    return { attempted: false, status };
+  }
+
   const recovered = recoverAutoSave();
-  if (!recovered) {
-    // Nothing usable was actually recoverable (e.g. the entry's `project`
-    // field itself was null) — matches hasAutoSaveRecovery's own check, so
-    // there's nothing left to preserve by keeping the slot around.
-    clearAutoSave();
-    return { attempted: false };
-  }
-  // F-dfc0fcf0: snapshot autosave before loadProject (which clears wf-autosave
-  // on commit) so if post-load validation throws or loadProject rejects a
-  // fundamentally corrupted payload (e.g. `{ zones: [null] }`), both
-  // `wf-autosave` and `wf-autosave-history` survive intact for troubleshooting.
-  let priorAutoSave: string | null = null;
-  let priorHistory: string | null = null;
-  try {
-    priorAutoSave = localStorage.getItem(AUTOSAVE_KEY);
-    priorHistory = localStorage.getItem(AUTOSAVE_HISTORY_KEY);
-  } catch { /* ignore */ }
+  if (!recovered) return { attempted: true, loaded: false, status: 'needs-rescue' };
 
-  const restoreRecoverySlots = () => {
-    try {
-      if (priorAutoSave != null) localStorage.setItem(AUTOSAVE_KEY, priorAutoSave);
-      if (priorHistory != null) localStorage.setItem(AUTOSAVE_HISTORY_KEY, priorHistory);
-    } catch { /* ignore */ }
-  };
-
-  const prevProject = useProjectStore.getState().project;
-  const loaded = useProjectStore.getState().loadProject(recovered);
-  if (!loaded) {
-    restoreRecoverySlots();
-    return { attempted: true, loaded: false };
-  }
-  try {
-    validateProject(useProjectStore.getState().project);
-  } catch {
-    useProjectStore.setState({ project: prevProject, dirty: false });
-    restoreRecoverySlots();
-    return { attempted: true, loaded: false };
-  }
-  clearAutoSave();
-  return { attempted: true, loaded: true };
+  // Recovery mode commits the normalized project as dirty and does not clear
+  // either recovery slot. A rejected load leaves the current project untouched.
+  const loaded = useProjectStore.getState().loadProject(recovered, { recovery: true });
+  if (!loaded) return { attempted: true, loaded: false, status: 'needs-rescue' };
+  // The raw slot already contains this exact recovered revision. Treat it as
+  // persisted for autosave dedupe WITHOUT writing it again or appending history.
+  const state = useProjectStore.getState();
+  rememberAutoSaveSnapshot(state.project, state.revision);
+  return { attempted: true, loaded: true, status: 'recoverable' };
 }
 
 /**
@@ -962,8 +979,13 @@ export function attemptCrashRecovery(): CrashRecoveryOutcome {
  * ED-A-014: If the serialized project size exceeds the practical per-origin
  * limit, we skip the setItem call entirely (and warn once).
  */
-/** Exposed so lifecycle-flush tests can spy the writer (F-e6f1b71a). */
-export function writeAutoSave(project: WorldProject): void {
+/**
+ * Exposed so lifecycle-flush tests can spy the writer (F-e6f1b71a).
+ * The optional revision is additive: legacy one-argument calls always write,
+ * while store-driven calls skip only an unchanged, successfully written revision.
+ */
+export function writeAutoSave(project: WorldProject, revision?: number): void {
+  if (isAutoSaveSnapshotUnchanged(project, revision)) return;
   const now = Date.now();
   const entry: AutoSaveEntry = { project, timestamp: now };
   let serialized: string;
@@ -1058,6 +1080,7 @@ export function writeAutoSave(project: WorldProject): void {
   _warnedQuota = false;
   _warnedOversize = false;
   _oversize = false;
+  if (revision !== undefined) rememberAutoSaveSnapshot(project, revision);
 }
 
 /**
@@ -1113,7 +1136,7 @@ export function startAutoSave(): void {
   _autoSaveTimer = setInterval(() => {
     const state = useProjectStore.getState();
     if (state.dirty) {
-      writeAutoSave(state.project);
+      writeAutoSave(state.project, state.revision);
     }
   }, AUTOSAVE_INTERVAL_MS);
 }
@@ -1129,12 +1152,12 @@ export function stopAutoSave(): void {
 /**
  * F-e6f1b71a: synchronous crash-recovery flush for pagehide / visibilitychange.
  * beforeunload stays the unsaved-changes prompt and does not write.
- * Returns true when a write was attempted.
+ * Returns true when a write was attempted; false for clean or unchanged state.
  */
 export function flushAutoSaveIfDirty(): boolean {
   const state = useProjectStore.getState();
-  if (!state.dirty) return false;
-  writeAutoSave(state.project);
+  if (!state.dirty || isAutoSaveSnapshotUnchanged(state.project, state.revision)) return false;
+  writeAutoSave(state.project, state.revision);
   return true;
 }
 
@@ -1144,8 +1167,9 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   undoStack: [],
   redoStack: [],
   loadGeneration: 0,
+  revision: 0,
 
-  loadProject: (p) => {
+  loadProject: (p, options) => {
     // F-b7d3a887: normalize FIRST, commit ONCE. If normalization rejects the
     // input (not even a plausible project object), bail out before touching
     // `set()` at all — the current project is left completely untouched,
@@ -1179,8 +1203,9 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     }
     set((s) => ({
       project: normalized,
-      dirty: false, undoStack: [], redoStack: [],
+      dirty: options?.recovery === true, undoStack: [], redoStack: [],
       loadGeneration: s.loadGeneration + 1,
+      revision: s.revision + 1,
     }));
     const editor = useEditorStore.getState();
     editor.clearSelection();
@@ -1192,11 +1217,11 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     // project doesn't leave Import/Diff tabs pointing at the previous import.
     editor.clearImportFidelity();
     editor.setProjectBundleSource(null);
-    // F-9e54f408: the user explicitly loaded a project — drop the crash-recovery
-    // slot so abandoned project A cannot resurrect after loading B. Failed loads
-    // return false above without reaching here.
-    clearAutoSave();
-    // F-8680d2f9: a loaded file is not the previous Save handle.
+    // F-9e54f408: an explicit file/sample load discards the previous recovery.
+    // Boot recovery is different: its original snapshot/history must survive
+    // until a confirmed save or an explicit New/Load discard.
+    if (options?.recovery !== true) clearAutoSave();
+    // F-8680d2f9: a loaded or recovered project is not the previous Save handle.
     clearSavedFileHandle();
     return true;
   },
@@ -1204,6 +1229,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     set((s) => ({
       project: createEmptyProject(), dirty: false, undoStack: [], redoStack: [],
       loadGeneration: s.loadGeneration + 1,
+      revision: s.revision + 1,
     }));
     const editor = useEditorStore.getState();
     editor.clearSelection();
@@ -1216,11 +1242,16 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     clearSavedFileHandle();
   },
 
-  markClean: () => {
+  markClean: (savedRevision) => {
+    // An async File System Access write may finish after another edit/load.
+    // Only the exact snapshot handed to that write may become clean or clear
+    // recovery. No argument retains compatibility for synchronous callers.
+    if (savedRevision !== undefined && savedRevision !== get().revision) return false;
     // F-9e54f408: successful Save — the disk copy is the source of truth, so
     // the crash-recovery slot for this (now-saved) project must not linger.
     clearAutoSave();
     set({ dirty: false });
+    return true;
   },
 
   updateProject: (updater, label) => {
@@ -1231,7 +1262,10 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     if (next === project) return;
     const entry: UndoEntry = { project, label: label ?? 'Edit' };
     const newStack = [...undoStack.slice(-UNDO_DEPTH_LIMIT), entry];
-    set({ project: next, dirty: true, undoStack: newStack, redoStack: [] });
+    set((s) => ({
+      project: next, dirty: true, undoStack: newStack, redoStack: [],
+      revision: s.revision + 1,
+    }));
   },
 
   undo: () => {
@@ -1240,12 +1274,13 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     const prev = undoStack[undoStack.length - 1];
     // The current project becomes a redo entry; use the label from the undo entry being restored
     const redoEntry: UndoEntry = { project, label: prev.label };
-    set({
+    set((s) => ({
       project: prev.project,
       undoStack: undoStack.slice(0, -1),
       redoStack: [...redoStack, redoEntry],
       dirty: true,
-    });
+      revision: s.revision + 1,
+    }));
     useEditorStore.getState().clearSpeedPanelPick();
   },
 
@@ -1254,12 +1289,13 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     if (redoStack.length === 0) return;
     const next = redoStack[redoStack.length - 1];
     const undoEntry: UndoEntry = { project, label: next.label };
-    set({
+    set((s) => ({
       project: next.project,
       undoStack: [...undoStack, undoEntry],
       redoStack: redoStack.slice(0, -1),
       dirty: true,
-    });
+      revision: s.revision + 1,
+    }));
     useEditorStore.getState().clearSpeedPanelPick();
   },
 

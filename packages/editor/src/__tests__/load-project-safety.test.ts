@@ -26,9 +26,12 @@ import {
   createEmptyProject,
   normalizeProjectShape,
   attemptCrashRecovery,
+  getAutoSaveRecoveryStatus,
   hasAutoSaveRecovery,
+  recoverAutoSave,
   clearAutoSave,
   stopAutoSave,
+  flushAutoSaveIfDirty,
 } from '../store/project-store.js';
 import type { WorldProject } from '@world-forge/schema';
 
@@ -186,16 +189,17 @@ describe('loadProject — the previous project survives a failed load (F-b7d3a88
   });
 });
 
-describe('attemptCrashRecovery — the autosave survives a failed recovery (F-b7d3a887, rule 3)', () => {
+describe('attemptCrashRecovery — recovery stays dirty and every raw snapshot survives', () => {
   beforeEach(() => {
     store.clear();
+    clearAutoSave(); // also reset the module-level revision dedupe between tests
     stopAutoSave();
     useProjectStore.setState({ project: createEmptyProject(), dirty: false, undoStack: [], redoStack: [] });
   });
 
   it('does nothing when there is no autosave to recover', () => {
     const outcome = attemptCrashRecovery();
-    expect(outcome).toEqual({ attempted: false });
+    expect(outcome).toEqual({ attempted: false, status: 'none' });
   });
 
   it('CRITICAL: a corrupted recovery snapshot (project is not an object) does NOT get deleted — it survives the failed load', () => {
@@ -208,45 +212,114 @@ describe('attemptCrashRecovery — the autosave survives a failed recovery (F-b7
     const before = useProjectStore.getState().project;
     const outcome = attemptCrashRecovery();
 
-    expect(outcome).toEqual({ attempted: true, loaded: false });
+    expect(outcome).toEqual({ attempted: true, loaded: false, status: 'needs-rescue' });
     // The autosave must still be there — NOT wiped alongside the failed load.
     expect(store.has('wf-autosave')).toBe(true);
     // And the previous in-memory project was never replaced.
     expect(useProjectStore.getState().project).toBe(before);
   });
 
-  it('a good recovery snapshot loads successfully AND clears the autosave', () => {
+  it('a good recovery snapshot loads as dirty and preserves the original autosave and history', () => {
     const project = createEmptyProject();
     project.name = 'Recovered Work';
-    store.set('wf-autosave', JSON.stringify({ project, timestamp: Date.now() }));
-    store.set('wf-autosave-history', JSON.stringify([{ project, timestamp: Date.now() }]));
+    const raw = JSON.stringify({ project, timestamp: Date.now() });
+    const history = JSON.stringify([{ project, timestamp: Date.now() }]);
+    store.set('wf-autosave', raw);
+    store.set('wf-autosave-history', history);
 
     const outcome = attemptCrashRecovery();
 
-    expect(outcome).toEqual({ attempted: true, loaded: true });
+    expect(outcome).toEqual({ attempted: true, loaded: true, status: 'recoverable' });
     expect(useProjectStore.getState().project.name).toBe('Recovered Work');
+    expect(useProjectStore.getState().dirty).toBe(true);
+    // Recovery is not confirmation that the work reached disk. Clearing these
+    // copies here used to make recover → reload lose both recovery and guards.
+    expect(store.get('wf-autosave')).toBe(raw);
+    expect(store.get('wf-autosave-history')).toBe(history);
+  });
+
+  it('recover → flush/reload preserves raw bytes until an edit, then autosaves the new revision', () => {
+    const project = { ...createEmptyProject(), name: 'Still Unsaved' };
+    const raw = JSON.stringify({ project, timestamp: 1234 });
+    const history = JSON.stringify([{ project, timestamp: 1234 }]);
+    store.set('wf-autosave', raw);
+    store.set('wf-autosave-history', history);
+
+    expect(attemptCrashRecovery()).toEqual({ attempted: true, loaded: true, status: 'recoverable' });
+    expect(useProjectStore.getState().dirty).toBe(true);
+    // Exercise the real App unmount/pagehide path: recovered-but-unedited state
+    // is already in the raw slot, so no write or duplicate history is needed.
+    expect(flushAutoSaveIfDirty()).toBe(false);
+    expect(store.get('wf-autosave')).toBe(raw);
+    expect(store.get('wf-autosave-history')).toBe(history);
+
+    // Simulate a fresh store on reload WITHOUT calling loadProject, which is an
+    // explicit file/sample discard in production and therefore clears slots.
+    useProjectStore.setState({ project: createEmptyProject(), dirty: false, undoStack: [], redoStack: [] });
+    expect(attemptCrashRecovery()).toEqual({ attempted: true, loaded: true, status: 'recoverable' });
+    expect(useProjectStore.getState().project.name).toBe('Still Unsaved');
+    expect(useProjectStore.getState().dirty).toBe(true);
+    expect(flushAutoSaveIfDirty()).toBe(false);
+    expect(store.get('wf-autosave')).toBe(raw);
+    expect(store.get('wf-autosave-history')).toBe(history);
+
+    useProjectStore.getState().updateProject((p) => ({ ...p, name: 'Edited After Recovery' }));
+    expect(flushAutoSaveIfDirty()).toBe(true);
+    expect(store.get('wf-autosave')).not.toBe(raw);
+    expect(recoverAutoSave()?.name).toBe('Edited After Recovery');
+    const updatedHistory = JSON.parse(store.get('wf-autosave-history')!) as { project: WorldProject }[];
+    expect(updatedHistory).toHaveLength(2);
+    expect(updatedHistory[1].project.name).toBe('Edited After Recovery');
+  });
+
+  it('only a confirmed clean mark releases a recovered snapshot and its history', () => {
+    const project = { ...createEmptyProject(), name: 'Recovered then saved' };
+    store.set('wf-autosave', JSON.stringify({ project, timestamp: 1 }));
+    store.set('wf-autosave-history', JSON.stringify([{ project, timestamp: 1 }]));
+    expect(attemptCrashRecovery()).toEqual({ attempted: true, loaded: true, status: 'recoverable' });
+    expect(useProjectStore.getState().dirty).toBe(true);
+
+    useProjectStore.getState().markClean(useProjectStore.getState().revision);
+    expect(useProjectStore.getState().dirty).toBe(false);
     expect(store.has('wf-autosave')).toBe(false);
     expect(store.has('wf-autosave-history')).toBe(false);
   });
 
-  it('a legacy snapshot missing `zones` still recovers successfully (normalized, not rejected) and clears the autosave', () => {
+  it('a legacy snapshot missing `zones` recovers normalized, dirty, and with its raw autosave intact', () => {
     const legacyProject = { id: 'old', name: 'Pre-schema-change save' }; // no zones array
-    store.set('wf-autosave', JSON.stringify({ project: legacyProject, timestamp: Date.now() }));
+    const raw = JSON.stringify({ project: legacyProject, timestamp: Date.now() });
+    store.set('wf-autosave', raw);
 
     const outcome = attemptCrashRecovery();
 
-    expect(outcome).toEqual({ attempted: true, loaded: true });
+    expect(outcome).toEqual({ attempted: true, loaded: true, status: 'recoverable' });
     expect(useProjectStore.getState().project.name).toBe('Pre-schema-change save');
     expect(useProjectStore.getState().project.zones).toEqual([]);
-    expect(store.has('wf-autosave')).toBe(false);
+    expect(useProjectStore.getState().dirty).toBe(true);
+    expect(store.get('wf-autosave')).toBe(raw);
   });
 
-  it('clears the slot when the outer entry has no usable project at all (nothing to preserve)', () => {
-    store.set('wf-autosave', JSON.stringify({ project: null, timestamp: Date.now() }));
-    // hasAutoSaveRecovery requires entry.project != null, so this path isn't
-    // reachable via attemptCrashRecovery's normal flow — confirms the guard.
+  it('an invalid envelope is needs-rescue, not no-data, and its raw value survives', () => {
+    const raw = JSON.stringify({ project: null, timestamp: Date.now() });
+    store.set('wf-autosave', raw);
     expect(hasAutoSaveRecovery()).toBe(false);
+    expect(getAutoSaveRecoveryStatus()).toBe('needs-rescue');
+
     const outcome = attemptCrashRecovery();
-    expect(outcome).toEqual({ attempted: false });
+    expect(outcome).toEqual({ attempted: true, loaded: false, status: 'needs-rescue' });
+    expect(store.get('wf-autosave')).toBe(raw);
+  });
+
+  it('malformed raw JSON is visible to the existing attempted/not-loaded rescue banner path', () => {
+    const raw = '{this is not json';
+    const history = JSON.stringify([{ project: createEmptyProject(), timestamp: 1 }]);
+    store.set('wf-autosave', raw);
+    store.set('wf-autosave-history', history);
+
+    expect(getAutoSaveRecoveryStatus()).toBe('needs-rescue');
+    expect(attemptCrashRecovery()).toEqual({ attempted: true, loaded: false, status: 'needs-rescue' });
+    // No silent clear of either the malformed primary or its history fallback.
+    expect(store.get('wf-autosave')).toBe(raw);
+    expect(store.get('wf-autosave-history')).toBe(history);
   });
 });
