@@ -319,9 +319,9 @@ export function formatConditionSpec(
  * without throwing — `s.trim` is not safe on a number.
  */
 export function validateSpawnCondition(s: unknown): string | null {
-  if (s === undefined || s === null) return null;
+  if (s === undefined) return null;
   if (typeof s !== 'string') {
-    return `Spawn condition must be a string (got ${typeof s}).`;
+    return `Spawn condition must be a string (got ${s === null ? 'null' : typeof s}).`;
   }
   const trimmed = s.trim();
   if (trimmed.length === 0) return null;

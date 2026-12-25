@@ -10,6 +10,8 @@
 // fixtures/harbour-occupancy.json @ 839ad31). It is never derived from
 // EntityPlacement.gridX/gridY and never multiplied by a sandbox scale.
 
+import { safeDisplay } from './safe-display.js';
+
 export const PRESENTATION_VIEWS = ['dimetric-2:1'] as const;
 export type PresentationView = typeof PRESENTATION_VIEWS[number];
 
@@ -129,6 +131,8 @@ export function presentationAdvisories(project: PresentationAdvisoryInput): stri
   let sawPlayer = false;
 
   for (const actor of occupancy) {
+    const actorId = safeDisplay(actor.id);
+    const actorZone = safeDisplay(actor.zone);
     if (actor.id === PRESENTATION_PLAYER_ID) sawPlayer = true;
 
     // Rule 8 — two rows drawing the same id; the client would bind one twice.
@@ -142,7 +146,7 @@ export function presentationAdvisories(project: PresentationAdvisoryInput): stri
 
     // Rule 2 — drawn in a zone with no anchor cell, so there is nowhere to put them.
     if (!hasAnchor || anchor === undefined) {
-      say(`actor '${actor.id}' stands in zone '${actor.zone}' with no anchor`);
+      say(`actor '${actorId}' stands in zone '${actorZone}' with no anchor`);
     } else if (
       isFinitePair(anchor)
       && isFinitePair(actor.cell)
@@ -159,7 +163,7 @@ export function presentationAdvisories(project: PresentationAdvisoryInput): stri
       const inside = (c: number, a: number) => c >= a && c <= a + span - 1;
       if (!inside(cx, ax) || !inside(cy, ay)) {
         say(
-          `actor '${actor.id}' cell [${cx},${cy}] is outside zone '${actor.zone}' `
+          `actor '${actorId}' cell [${cx},${cy}] is outside zone '${actorZone}' `
           + `span (anchor [${ax},${ay}], span ${span})`,
         );
       }
@@ -169,11 +173,11 @@ export function presentationAdvisories(project: PresentationAdvisoryInput): stri
       const simZone = placementZone.get(actor.id);
       if (simZone === undefined) {
         // Rule 5 — a drawn person the simulation has never heard of.
-        say(`actor '${actor.id}' has no sim placement`);
+        say(`actor '${actorId}' has no sim placement`);
       } else if (simZone !== actor.zone) {
         // Rule 6 — THE drift this whole exercise exists to prevent: a person
         // drawn in a room the sim says they are not in.
-        say(`actor '${actor.id}' is drawn in '${actor.zone}' but the sim places it in '${simZone}'`);
+        say(`actor '${actorId}' is drawn in '${actorZone}' but the sim places it in '${simZone}'`);
       }
     }
   }

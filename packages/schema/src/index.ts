@@ -128,6 +128,8 @@ export {
   isValidGenre, isValidTone, isValidDifficulty,
 } from './flavor.js';
 
+export { safeDisplay } from './safe-display.js';
+
 export type { ValidationError, ValidationResult, ValidateOptions, ClosedUnionSet } from './validate.js';
 export {
   validateProject, stampProjectSchemaVersion,
