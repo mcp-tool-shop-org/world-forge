@@ -86,7 +86,7 @@ export interface ConvertEntitiesResult {
 export function convertEntities(project: WorldProject, tileSizeCm: number = DEFAULT_TILE_SIZE_CM): ConvertEntitiesResult {
   const fidelity: FidelityEntry[] = [];
   const zonesById = new Map<string, Zone>(project.zones.map((z) => [z.id, z]));
-  const byZone: Record<string, UnrealActorSpawnEntry[]> = {};
+  const byZone: Record<string, UnrealActorSpawnEntry[]> = Object.create(null);
   const all: UnrealActorSpawnEntry[] = [];
   const dropped: UnrealDroppedEntity[] = [];
 
@@ -127,7 +127,9 @@ export function convertEntities(project: WorldProject, tileSizeCm: number = DEFA
       });
     }
 
-    const mappedTag: UnrealBlueprintTag | undefined = ROLE_TO_BP_TAG[placement.role];
+    const mappedTag: UnrealBlueprintTag | undefined = Object.prototype.hasOwnProperty.call(ROLE_TO_BP_TAG, placement.role)
+      ? ROLE_TO_BP_TAG[placement.role]
+      : undefined;
     let blueprintTag: UnrealBlueprintTag;
     if (mappedTag === undefined) {
       blueprintTag = FALLBACK_BP_TAG;
@@ -170,7 +172,10 @@ export function convertEntities(project: WorldProject, tileSizeCm: number = DEFA
     };
 
     all.push(entry);
-    (byZone[placement.zoneId] ??= []).push(entry);
+    if (!Object.prototype.hasOwnProperty.call(byZone, placement.zoneId)) {
+      byZone[placement.zoneId] = [];
+    }
+    byZone[placement.zoneId].push(entry);
   }
 
   return {

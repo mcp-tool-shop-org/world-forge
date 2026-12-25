@@ -70,20 +70,22 @@ export function convertWorldPartition(
 
   const rawWidth = project.map.gridWidth;
   const rawHeight = project.map.gridHeight;
+  const widthInvalid = !Number.isFinite(rawWidth) || rawWidth < 1;
+  const heightInvalid = !Number.isFinite(rawHeight) || rawHeight < 1;
 
-  if (rawWidth < 1 || rawHeight < 1) {
+  if (widthInvalid || heightInvalid) {
     fidelity.push({
       level: 'dropped',
       domain: 'world-partition',
       severity: 'warning',
       fieldPath: 'map.gridWidth/gridHeight',
-      message: `WorldPartition extent clamped — map.gridWidth=${rawWidth}, map.gridHeight=${rawHeight} below minimum of 1.`,
-      reason: 'Grid dimensions must be >= 1; clamped to 1 so the pack remains structurally valid.',
+      message: `WorldPartition extent clamped — map.gridWidth=${rawWidth}, map.gridHeight=${rawHeight} must be finite and >= 1.`,
+      reason: 'Grid dimensions must be finite and >= 1; clamped to 1 so the pack remains structurally valid.',
     });
   }
 
-  const gridWidth = Math.max(1, rawWidth);
-  const gridHeight = Math.max(1, rawHeight);
+  const gridWidth = widthInvalid ? 1 : rawWidth;
+  const gridHeight = heightInvalid ? 1 : rawHeight;
   const widthCm = gridWidth * tileSizeCm;
   const depthCm = gridHeight * tileSizeCm;
 

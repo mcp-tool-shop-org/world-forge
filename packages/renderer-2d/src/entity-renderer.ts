@@ -115,8 +115,12 @@ export class EntityRenderer {
         ? zonePos.elevation
         : 0;
       const y = (ep.gridY ?? zonePos.y + 2) * this.tileSize - Math.min(Math.max(elev, -10), 10) * 0.8;
-      const color = ROLE_COLORS[ep.role] ?? 0xcccccc;
-      const shape = ROLE_SHAPES[ep.role] ?? 'circle';
+      const color = Object.prototype.hasOwnProperty.call(ROLE_COLORS, ep.role)
+        ? ROLE_COLORS[ep.role]
+        : 0xcccccc;
+      const shape = Object.prototype.hasOwnProperty.call(ROLE_SHAPES, ep.role)
+        ? ROLE_SHAPES[ep.role]
+        : 'circle';
       const size = ep.role === 'boss' ? 10 : 6;
       const isSelected = ep.entityId === selectedEntityId;
       const isHovered = ep.entityId === hoveredEntityId;

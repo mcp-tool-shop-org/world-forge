@@ -19,6 +19,8 @@ const TYPE_TO_SCENE: Record<TransitionEntityType, string> = {
     stairwell: 'res://transitions/stairwell.tscn',
 };
 
+const FALLBACK_TRANSITION_SCENE = 'res://transitions/warp.tscn';
+
 export interface GodotTransitionNode {
     id: string;
     zoneId: string;
@@ -88,6 +90,9 @@ export function convertTransitions(project: WorldProject): ConvertTransitionsRes
             continue;
         }
 
+        const hasKnownType = Object.prototype.hasOwnProperty.call(TYPE_TO_SCENE, t.type);
+        const sceneTemplate = hasKnownType ? TYPE_TO_SCENE[t.type] : FALLBACK_TRANSITION_SCENE;
+
         let gridX = t.gridX;
         let gridY = t.gridY;
 
@@ -103,7 +108,7 @@ export function convertTransitions(project: WorldProject): ConvertTransitionsRes
                 message: `Transition "${t.id}" position defaulted to zone origin — likely not the intended doorway; set gridX/gridY.`,
                 reason: 'No gridX/gridY authored; zone origin is rarely the correct transition position.',
             });
-        } else {
+        } else if (hasKnownType) {
             fidelity.push({
                 level: 'lossless',
                 domain: 'transitions',
@@ -115,6 +120,18 @@ export function convertTransitions(project: WorldProject): ConvertTransitionsRes
             });
         }
 
+        if (!hasKnownType) {
+            fidelity.push({
+                level: 'approximated',
+                domain: 'transitions',
+                severity: 'warning',
+                entityId: t.id,
+                fieldPath: `transitions.${t.id}.type`,
+                message: `Transition "${t.id}" type "${String(t.type)}" has no Godot scene template — defaulted to warp.`,
+                reason: 'Unknown transition type mapped to fallback template.',
+            });
+        }
+
         const localPosition = gridToGodot2D(gridX - zone.gridX, gridY - zone.gridY, tileSize);
 
         transitions.push({
@@ -123,7 +140,7 @@ export function convertTransitions(project: WorldProject): ConvertTransitionsRes
             targetZoneId: t.targetZoneId,
             type: t.type,
             localPosition,
-            sceneTemplate: TYPE_TO_SCENE[t.type],
+            sceneTemplate,
             label: t.label,
             animation: t.animation,
             durationSeconds: t.durationSeconds,

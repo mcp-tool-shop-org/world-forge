@@ -36,12 +36,23 @@ export function fallbackTileColor(tags: readonly string[]): string {
 /** Format a CSS hex + opacity as a Godot 4 `Color(r, g, b, a)` literal. */
 export function cssHexToGodotColor(hex: string, opacity: number = 1): string {
     const raw = hex.trim().replace(/^#/, '');
-    const full = raw.length === 3 ? raw.split('').map((c) => c + c).join('') : raw;
-    const n = Number.parseInt(full, 16);
-    const chan = Number.isFinite(n)
-        ? [(n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff].map((v) => v / 255)
-        : [0.2, 0.2, 0.2];
-    const a = Number.isFinite(opacity) ? Math.max(0, Math.min(1, opacity)) : 1;
+    const baseOpacity = Number.isFinite(opacity) ? Math.max(0, Math.min(1, opacity)) : 1;
+    let chan: number[] = [0.2, 0.2, 0.2];
+    let hexAlpha = 1;
+    if (/^(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(raw)) {
+        const full = raw.length === 3 || raw.length === 4
+            ? raw.split('').map((c) => c + c).join('')
+            : raw;
+        chan = [
+            Number.parseInt(full.slice(0, 2), 16) / 255,
+            Number.parseInt(full.slice(2, 4), 16) / 255,
+            Number.parseInt(full.slice(4, 6), 16) / 255,
+        ];
+        if (full.length === 8) {
+            hexAlpha = Number.parseInt(full.slice(6, 8), 16) / 255;
+        }
+    }
+    const a = baseOpacity * hexAlpha;
     const fmt = (v: number): string => {
         if (v === 0) return '0';
         if (v === 1) return '1';

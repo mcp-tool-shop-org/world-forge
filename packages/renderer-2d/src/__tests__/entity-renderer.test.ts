@@ -19,12 +19,13 @@ vi.mock('pixi.js', () => {
   }
   class MockGraphics {
     calls: string[] = [];
+    fillArgs: unknown[] = [];
     circle() { this.calls.push('circle'); return this; }
     rect() { this.calls.push('rect'); return this; }
     moveTo() { this.calls.push('moveTo'); return this; }
     lineTo() { this.calls.push('lineTo'); return this; }
     closePath() { this.calls.push('closePath'); return this; }
-    fill() { this.calls.push('fill'); return this; }
+    fill(arg?: unknown) { this.calls.push('fill'); this.fillArgs.push(arg); return this; }
     stroke() { this.calls.push('stroke'); return this; }
     destroy(opts?: unknown) { destroyCalls.push({ kind: 'Graphics', opts }); }
   }
@@ -72,6 +73,20 @@ describe('EntityRenderer', () => {
     expect(() => renderer.update(entities, zonePositions)).not.toThrow();
     // Rest state: role mark only (no id label).
     expect(renderer.container.children.length).toBe(1);
+  });
+
+  it('uses fallback color/shape for prototype-key roles (F-b7a1f260)', () => {
+    for (const key of ['constructor', 'toString', '__proto__']) {
+      expect(() =>
+        renderer.update(
+          [{ entityId: 'proto-1', zoneId: 'zone-1', role: key as EntityPlacement['role'] }],
+          zonePositions,
+        ),
+      ).not.toThrow();
+      const g = renderer.container.children[0] as unknown as { calls: string[]; fillArgs: unknown[] };
+      expect(g.calls).toContain('circle');
+      expect(g.fillArgs[0]).toBe(0xcccccc);
+    }
   });
 
   it('warns and skips entities whose zoneId has no position (IB-002)', () => {
