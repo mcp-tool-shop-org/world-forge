@@ -191,3 +191,82 @@ describe('sync-version.mjs comma-formatted test counts (F-6c2a00a6)', () => {
         }
     }, 30_000);
 });
+
+describe('sync-version.mjs error handling & CI short-circuit (F-123aebd4)', () => {
+    function localEnv(root: string): NodeJS.ProcessEnv {
+        const env: NodeJS.ProcessEnv = { ...process.env, WORLD_FORGE_SYNC_VERSION_ROOT: root };
+        delete env.CI;
+        delete env.GITHUB_ACTIONS;
+        return env;
+    }
+
+    it('exits 2 with a concise [sync-version] error when root package.json is missing', () => {
+        const tmp = mkdtempSync(join(tmpdir(), 'wf-sync-nopkg-'));
+        try {
+            const res = spawnSync(process.execPath, [SCRIPT, '--check'], {
+                cwd: REPO_ROOT,
+                encoding: 'utf-8',
+                env: localEnv(tmp),
+                timeout: 15_000,
+            });
+            expect(res.status).toBe(2);
+            expect(res.stderr).toContain('[sync-version] could not read or parse root package.json');
+            expect(res.stderr).not.toMatch(/\bat\s+\S+:\d+:\d+/);
+        } finally {
+            rmSync(tmp, { recursive: true, force: true });
+        }
+    });
+
+    it('exits 2 with a concise [sync-version] error when root package.json is malformed JSON', () => {
+        const tmp = mkdtempSync(join(tmpdir(), 'wf-sync-badpkg-'));
+        try {
+            writeFileSync(join(tmp, 'package.json'), '{ broken json');
+            const res = spawnSync(process.execPath, [SCRIPT, '--check'], {
+                cwd: REPO_ROOT,
+                encoding: 'utf-8',
+                env: localEnv(tmp),
+                timeout: 15_000,
+            });
+            expect(res.status).toBe(2);
+            expect(res.stderr).toContain('[sync-version] could not read or parse root package.json');
+            expect(res.stderr).not.toMatch(/\bat\s+JSON\.parse/);
+        } finally {
+            rmSync(tmp, { recursive: true, force: true });
+        }
+    });
+
+    it('exits 2 with a concise [sync-version] error when README.md is missing', () => {
+        const tmp = mkdtempSync(join(tmpdir(), 'wf-sync-noreadme-'));
+        try {
+            writeFileSync(join(tmp, 'package.json'), JSON.stringify({ name: 'tmp-root', version: '1.0.0' }));
+            const res = spawnSync(process.execPath, [SCRIPT, '--check'], {
+                cwd: REPO_ROOT,
+                encoding: 'utf-8',
+                env: localEnv(tmp),
+                timeout: 15_000,
+            });
+            expect(res.status).toBe(2);
+            expect(res.stderr).toContain('[sync-version] could not read README.md');
+            expect(res.stderr).not.toMatch(/\bat\s+\S+:\d+:\d+/);
+        } finally {
+            rmSync(tmp, { recursive: true, force: true });
+        }
+    });
+
+    it('short-circuits --sync-tests immediately in CI without reading files or running vitest', () => {
+        const tmp = mkdtempSync(join(tmpdir(), 'wf-sync-ci-short-'));
+        try {
+            const res = spawnSync(process.execPath, [SCRIPT, '--sync-tests'], {
+                cwd: REPO_ROOT,
+                encoding: 'utf-8',
+                env: { ...process.env, CI: 'true', WORLD_FORGE_SYNC_VERSION_ROOT: tmp },
+                timeout: 10_000,
+            });
+            expect(res.status).toBe(0);
+            expect(res.stdout).toMatch(/refusing to write README/);
+            expect(res.stdout).not.toMatch(/stamped/);
+        } finally {
+            rmSync(tmp, { recursive: true, force: true });
+        }
+    });
+});

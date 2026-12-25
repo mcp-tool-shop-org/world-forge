@@ -234,14 +234,45 @@ if (CHECK && SYNC_TESTS) {
 // the already-rewritten file and could not see committed README drift.
 const IN_CI = process.env.CI === 'true' || process.env.CI === '1' || Boolean(process.env.GITHUB_ACTIONS);
 
-const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+if (!CHECK && IN_CI) {
+  // Refuse every write path in CI (default stamp and --sync-tests) before
+  // reading repo files or running Vitest. --check is the only CI-safe mode:
+  // a read-only comparison against the committed README.
+  console.log(
+    `[sync-version] CI/GITHUB_ACTIONS set — refusing to write README.md. ` +
+      `Use --check to compare the committed README against package.json.`
+  );
+  process.exit(0);
+}
+
+let pkg;
+try {
+  pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+} catch (err) {
+  console.error(
+    `[sync-version] could not read or parse root package.json (${pkgPath}): ${err instanceof Error ? err.message : err}`
+  );
+  process.exit(2);
+}
+if (!pkg || typeof pkg !== 'object' || Array.isArray(pkg)) {
+  console.error(`[sync-version] root package.json (${pkgPath}) must be a JSON object.`);
+  process.exit(2);
+}
 const version = pkg.version;
 if (!version) {
   console.error('[sync-version] root package.json has no version field');
   process.exit(2);
 }
 
-const readme = readFileSync(readmePath, 'utf8');
+let readme;
+try {
+  readme = readFileSync(readmePath, 'utf8');
+} catch (err) {
+  console.error(
+    `[sync-version] could not read README.md (${readmePath}): ${err instanceof Error ? err.message : err}`
+  );
+  process.exit(2);
+}
 const START = '<!-- version:start -->';
 const END = '<!-- version:end -->';
 const startIdx = readme.indexOf(START);
@@ -329,17 +360,6 @@ if (CHECK) {
     console.error(`\n${hints.join('\n')}`);
   }
   process.exit(1);
-}
-
-if (IN_CI) {
-  // Refuse every write path in CI (default stamp and --sync-tests). --check
-  // above is the only CI-safe mode: a read-only comparison against the
-  // committed README.
-  console.log(
-    `[sync-version] CI/GITHUB_ACTIONS set — refusing to write README.md. ` +
-      `Use --check to compare the committed README against package.json v${version}.`
-  );
-  process.exit(0);
 }
 
 if (nextInner === inner) {
