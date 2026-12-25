@@ -189,13 +189,19 @@ export function scanDependencies(
   // SCH-B-006: callers like buildReviewSnapshot that also run validateProject
   // and advisoryValidation against the same project can share these to avoid
   // rebuilding four maps per validator pass.
-  const assetMap: Map<string, { kind: string; label: string }> =
-    prebuilt?.assetMap ??
-    new Map(
-      assets
-        .filter((a) => typeof a.id === 'string')
-        .map((a) => [a.id, { kind: a.kind, label: a.label }]),
-    );
+  // F-8a5928ce: preserve the first declaration on duplicate asset IDs so
+  // scanDependencies() agrees with validateProject().
+  let assetMap: Map<string, { kind: string; label: string }>;
+  if (prebuilt?.assetMap) {
+    assetMap = prebuilt.assetMap;
+  } else {
+    assetMap = new Map();
+    for (const a of assets) {
+      if (typeof a.id === 'string' && !assetMap.has(a.id)) {
+        assetMap.set(a.id, { kind: a.kind, label: a.label });
+      }
+    }
+  }
 
   const packIds = prebuilt?.packIds ?? new Set(assetPacks.filter((p) => typeof p.id === 'string').map((p) => p.id));
   const zoneIds = prebuilt?.zoneIds ?? new Set(zones.filter((z) => typeof z.id === 'string').map((z) => z.id));

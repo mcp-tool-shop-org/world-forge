@@ -535,3 +535,24 @@ describe('parallaxLayers non-array (F-4945ef30)', () => {
     expect(() => scanDependencies(proj)).not.toThrow();
   });
 });
+
+describe('duplicate asset IDs preserve first declaration (F-8a5928ce)', () => {
+  it('uses the first declared asset kind and label when duplicate IDs exist', () => {
+    const proj = withOverrides({
+      assets: [
+        { id: 'a1', kind: 'sprite', label: 'First Sprite', path: '/a1.png', tags: [] },
+        { id: 'a1', kind: 'background', label: 'Second Bg', path: '/a2.png', tags: [] },
+      ],
+      zones: [
+        { ...minimalProject.zones[0], backgroundId: 'a1' },
+        minimalProject.zones[1],
+      ],
+    });
+    const report = scanDependencies(proj);
+    const bgEdges = report.edges.filter((e) => e.domain === 'zone-asset' && e.fieldName === 'backgroundId');
+    expect(bgEdges).toHaveLength(1);
+    expect(bgEdges[0].status).toBe('mismatched');
+    expect(bgEdges[0].expectedKind).toBe('background');
+    expect(bgEdges[0].actualKind).toBe('sprite');
+  });
+});

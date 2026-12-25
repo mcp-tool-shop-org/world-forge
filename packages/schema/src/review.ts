@@ -339,12 +339,16 @@ export function buildReviewSnapshot(
   const hazards = asObjectArray(root.hazardDefinitions);
   const tileLayers = asObjectArray(root.tileLayers);
 
+  // F-856512a7: preserve the first declaration on duplicate asset IDs so
+  // buildReviewSnapshot() agrees with validateProject().
+  const assetMap = new Map<string, { kind: string; label: string }>();
+  for (const a of assets) {
+    if (typeof a.id === 'string' && !assetMap.has(a.id)) {
+      assetMap.set(a.id, { kind: a.kind, label: a.label });
+    }
+  }
   const sharedLookups = {
-    assetMap: new Map(
-      assets
-        .filter((a) => typeof a.id === 'string')
-        .map((a) => [a.id, { kind: a.kind, label: a.label }]),
-    ),
+    assetMap,
     packIds: new Set(assetPacks.filter((p) => typeof p.id === 'string').map((p) => p.id)),
     zoneIds: new Set(zones.filter((z) => typeof z.id === 'string').map((z) => z.id)),
     dialogueIds: new Set(dialogues.filter((d) => typeof d.id === 'string').map((d) => d.id)),
@@ -408,7 +412,13 @@ export function buildReviewSnapshot(
   // cached if buildReviewSnapshot is called repeatedly on the same project
   // (e.g. during editor live-refresh with sub-second intervals). Currently
   // expected to be called once per user action, so rebuild cost is acceptable.
-  const zoneMap = new Map(zones.filter((z) => typeof z.id === 'string').map((z) => [z.id, z]));
+  // F-856512a7: preserve the first declaration on duplicate zone IDs.
+  const zoneMap = new Map<string, (typeof zones)[number]>();
+  for (const z of zones) {
+    if (typeof z.id === 'string' && !zoneMap.has(z.id)) {
+      zoneMap.set(z.id, z);
+    }
+  }
   const regions: RegionSummary[] = districts.map((d) => {
     const districtZoneIdsList = asArray(d.zoneIds).filter((zid): zid is string => typeof zid === 'string');
     const districtZoneIds = new Set(districtZoneIdsList);
