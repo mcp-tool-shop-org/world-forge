@@ -14,7 +14,7 @@ import type { WorldProject } from '@world-forge/schema';
 import { formatDroppedIdentities, type FidelityEntry } from './fidelity.js';
 import { gridToGodot2D, resolveTileSize, type GodotVec2 } from './coordinate-transform.js';
 import { uniqueSiblingName } from './node-naming.js';
-import { deriveGodotFilename, disambiguateAssetPath } from './convert-assets.js';
+import { deriveGodotFilename, disambiguateAssetPath, type GodotAssetBinding } from './convert-assets.js';
 
 /** Godot dest for a prop image — copied under --out when the authored file is local. */
 export function propTexturePath(propId: string, imagePath: string): string {
@@ -47,11 +47,21 @@ export interface ConvertPropsResult {
     fidelity: FidelityEntry[];
 }
 
-export function convertProps(project: WorldProject): ConvertPropsResult {
+export function convertProps(
+    project: WorldProject,
+    claimedAssets?: readonly GodotAssetBinding[],
+): ConvertPropsResult {
     const tileSize = resolveTileSize(project);
     const fidelity: FidelityEntry[] = [];
     const defs = new Map((project.props ?? []).map((p) => [p.id, p]));
     const claimedPropPaths = new Map<string, string>();
+    if (claimedAssets) {
+        for (const a of claimedAssets) {
+            if (a.godotPath.toLowerCase().startsWith('res://assets/props/')) {
+                claimedPropPaths.set(a.godotPath.toLowerCase(), a.sourcePath);
+            }
+        }
+    }
     const texPathByPropId = new Map<string, string>();
     for (const p of project.props ?? []) {
         if (!p.imagePath) continue;

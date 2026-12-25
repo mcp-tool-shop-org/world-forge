@@ -59,6 +59,9 @@ const DEFAULT_SIGNED_FIELDS: ReadonlyArray<keyof UnrealPackMeta> = [
   'FormatVersion',
 ];
 
+// Top-level runtime payload files covered by Signature.files. `fidelity.json`
+// is intentionally excluded: it is an export diagnostic report rather than
+// runtime UE5 payload data, and existing signed v1.x packs do not include it.
 const TOP_LEVEL_PAYLOAD_FILES = ['connections.json', 'world-partition.json'] as const;
 const PAYLOAD_SUBDIRS = ['zones', 'districts', 'actors', 'streaming', 'world-partition'] as const;
 
@@ -353,8 +356,18 @@ export interface VerifyResult {
   reason?: string;
 }
 
+const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
+
 function isValidRelativePayloadPath(relPath: string): boolean {
-  if (relPath.length === 0 || relPath.startsWith('/') || relPath.includes('\\')) return false;
+  if (
+    relPath.length === 0
+    || relPath.startsWith('/')
+    || relPath.includes('\\')
+    || relPath.includes(':')
+    || CONTROL_CHAR_RE.test(relPath)
+  ) {
+    return false;
+  }
   const segments = relPath.split('/');
   return segments.every((s) => s.length > 0 && s !== '.' && s !== '..');
 }

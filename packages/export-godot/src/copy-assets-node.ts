@@ -16,9 +16,10 @@ import {
     isRemoteAssetUri,
     type AssetFsAdapter,
     type GodotAssetCopy,
+    type PlannedAssetPaths,
 } from './copy-assets.js';
 
-export { resourcePathToRel, isRemoteAssetUri, type AssetFsAdapter, type GodotAssetCopy };
+export { resourcePathToRel, isRemoteAssetUri, type AssetFsAdapter, type GodotAssetCopy, type PlannedAssetPaths };
 
 function isWithinBaseDir(baseDir: string, absPath: string): boolean {
     try {
@@ -65,6 +66,6 @@ export function planAuthoredAssetCopies(args: {
     baseDir: string;
     fs?: AssetFsAdapter;
     allowOutsideBaseDir?: boolean;
-}): { copies: GodotAssetCopy[]; fidelity: FidelityEntry[] } {
+}): { copies: GodotAssetCopy[]; fidelity: FidelityEntry[]; resolvedPaths: PlannedAssetPaths } {
     return planCopiesPure({ ...args, fs: args.fs ?? nodeAssetFs });
 }

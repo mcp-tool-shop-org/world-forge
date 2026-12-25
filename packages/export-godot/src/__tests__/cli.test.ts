@@ -11,8 +11,9 @@ import { writeFile, rm, mkdtemp, access, readFile, mkdir, symlink } from 'node:f
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { runGodotCli, USAGE } from '../cli.js';
-import { GODOT_PACK_FORMAT_VERSION } from '../export.js';
+import { runGodotCli, writeGodotPackToDisk, USAGE } from '../cli.js';
+import { exportToGodot, GODOT_PACK_FORMAT_VERSION } from '../export.js';
+import { nodeAssetFs } from '../copy-assets-node.js';
 import { minimalProject } from '../../../schema/src/__tests__/fixtures/minimal.js';
 import { invalidOrphanProject } from '../../../schema/src/__tests__/fixtures/invalid-orphan.js';
 
@@ -403,5 +404,135 @@ describe('CLI: world-forge-export-godot', () => {
         expect(await readFile(sentinelFile, 'utf-8')).toBe('do not delete');
         // No zone files should have been created in the outside directory.
         await expect(access(join(outsideDir, 'zones'))).rejects.toThrow();
+    });
+
+    it('F-0167c1f5: rejects whitespace-only --out and refuses --out matching or containing project.json', async () => {
+        for (const badArgs of [
+            [validJsonPath, '--out', '   '],
+            [validJsonPath, '--out=   '],
+            [validJsonPath, '--out='],
+        ]) {
+            const cap = capture();
+            const code = await runGodotCli(badArgs, cap.io);
+            expect(code).toBe(1);
+            expect(cap.stderr.join('\n')).toContain('--out requires a path');
+        }
+
+        // --out pointing directly at dirname(projectAbs)
+        const sameDir = join(tmpDir, 'same-dir-project');
+        await mkdir(sameDir, { recursive: true });
+        const sameProjPath = join(sameDir, 'project.json');
+        await writeFile(sameProjPath, JSON.stringify(minimalProject, null, 2));
+        const capSame = capture();
+        expect(await runGodotCli([sameProjPath, '--out', sameDir], capSame.io)).toBe(1);
+        expect(capSame.stderr.join('\n')).toMatch(/cannot match or contain/i);
+        expect(await readFile(sameProjPath, 'utf-8')).toContain(minimalProject.id);
+
+        // --out as an ancestor such that project.json sits under resolvedOut/world_data/
+        const ancestorDir = join(tmpDir, 'ancestor-out');
+        const nestedWorldData = join(ancestorDir, 'world_data');
+        await mkdir(nestedWorldData, { recursive: true });
+        const nestedProjPath = join(nestedWorldData, 'project.json');
+        await writeFile(nestedProjPath, JSON.stringify(minimalProject, null, 2));
+        const capNested = capture();
+        expect(await runGodotCli([nestedProjPath, '--out', ancestorDir], capNested.io)).toBe(1);
+        expect(capNested.stderr.join('\n')).toMatch(/cannot match or contain/i);
+        expect(await readFile(nestedProjPath, 'utf-8')).toContain(minimalProject.id);
+    });
+
+    it('F-86befc72: disambiguates case-colliding zone IDs on disk and preserves differing-case files during pruning', async () => {
+        const caseProj = {
+            ...minimalProject,
+            zones: [
+                ...minimalProject.zones,
+                {
+                    ...minimalProject.zones[0],
+                    id: 'Cave',
+                    name: 'Upper Cave',
+                    gridX: 10,
+                    gridY: 0,
+                    neighbors: ['cave'],
+                    exits: [{ targetZoneId: 'cave', label: 'down' }],
+                    parentDistrictId: undefined,
+                },
+                {
+                    ...minimalProject.zones[1],
+                    id: 'cave',
+                    name: 'Lower Cave',
+                    gridX: 10,
+                    gridY: 10,
+                    neighbors: ['Cave'],
+                    exits: [{ targetZoneId: 'Cave', label: 'up' }],
+                    parentDistrictId: undefined,
+                },
+            ],
+        };
+        const caseProjPath = join(tmpDir, 'case-zones.json');
+        await writeFile(caseProjPath, JSON.stringify(caseProj, null, 2));
+        const outDir = join(tmpDir, 'case-zones-out');
+
+        const cap = capture();
+        expect(await runGodotCli([caseProjPath, '--out', outDir], cap.io)).toBe(0);
+        const pack = JSON.parse(await readFile(join(outDir, 'pack.json'), 'utf-8'));
+        const cavePaths = pack.zones
+            .filter((z: { id: string }) => z.id === 'Cave' || z.id === 'cave')
+            .map((z: { resourcePath: string }) => z.resourcePath);
+        expect(cavePaths).toEqual([
+            'res://world_data/zones/Cave.tres',
+            'res://world_data/zones/cave_2.tres',
+        ]);
+        await expect(access(join(outDir, 'world_data', 'zones', 'Cave.tres'))).resolves.toBeUndefined();
+        await expect(access(join(outDir, 'world_data', 'zones', 'cave_2.tres'))).resolves.toBeUndefined();
+    });
+
+    it('F-9ffc5e9c: closes TOCTOU window when an authored asset is replaced with a symlink after planning', async () => {
+        const projDir = join(tmpDir, 'toctou-proj');
+        const outsideDir = join(tmpDir, 'toctou-outside');
+        const outDir = join(tmpDir, 'toctou-out');
+        await mkdir(projDir, { recursive: true });
+        await mkdir(outsideDir, { recursive: true });
+
+        const imgPath = join(projDir, 'hero.png');
+        const secretPath = join(outsideDir, 'secret.txt');
+        await writeFile(imgPath, Buffer.from('original-png'));
+        await writeFile(secretPath, Buffer.from('TOP-SECRET-BYTES'));
+
+        const proj = {
+            ...minimalProject,
+            entityPlacements: minimalProject.entityPlacements.map((e, i) =>
+                i === 0 ? { ...e, spriteId: 'hero' } : e,
+            ),
+            assets: [
+                { id: 'hero', kind: 'sprite' as const, label: 'Hero', path: 'hero.png', tags: [] },
+            ],
+        };
+        const planned = exportToGodot(proj, { assetBaseDir: projDir, assetFs: nodeAssetFs });
+        expect(planned.success).toBe(true);
+        if (!planned.success) return;
+        expect(planned.assetCopies).toHaveLength(1);
+
+        // Simulate TOCTOU swap: replace hero.png with a symlink to secret outside baseDir.
+        await rm(imgPath, { force: true });
+        try {
+            await symlink(secretPath, imgPath, 'file');
+        } catch {
+            // Unprivileged Windows without Developer Mode may disallow file symlinks;
+            // still exercise the realpath-escape containment check by pointing sourceAbs outside baseDir.
+            const fakeEscape = {
+                ...planned,
+                assetCopies: [{ ...planned.assetCopies[0], sourceAbs: secretPath }],
+            };
+            const escRes = await writeGodotPackToDisk(outDir, fakeEscape, true, capture().io, false, projDir);
+            expect(escRes.ok).toBe(false);
+            if (!escRes.ok) expect(escRes.message).toMatch(/escapes base directory/i);
+            return;
+        }
+
+        const writeRes = await writeGodotPackToDisk(outDir, planned, true, capture().io, false, projDir);
+        expect(writeRes.ok).toBe(false);
+        if (!writeRes.ok) {
+            expect(writeRes.message).toMatch(/symlink|escapes/i);
+        }
+        await expect(access(join(outDir, 'assets', 'sprites', 'hero.png'))).rejects.toThrow();
     });
 });

@@ -832,4 +832,80 @@ describe('CLI: world-forge-export-unreal', () => {
     // Must not have written any exported zone json files into outsideDir.
     expect(await readdir(outsideDir)).toEqual(['keep-me.json']);
   });
+
+  it('F-0167c1f5: rejects whitespace-only --out/--summary/--verify/--diff and refuses --out matching or containing project.json', async () => {
+    for (const args of [
+      [validJsonPath, '--out', '   '],
+      [validJsonPath, '--out=   '],
+      ['--summary', '   '],
+      ['--verify', '   '],
+      ['--diff', '   ', tmpDir],
+    ]) {
+      const res = await runCli(args);
+      expect(res.code).toBe(1);
+    }
+
+    const { mkdir } = await import('node:fs/promises');
+    const sameDir = join(tmpDir, 'ue-same-dir');
+    await mkdir(sameDir, { recursive: true });
+    const sameProj = join(sameDir, 'project.json');
+    await writeFile(sameProj, JSON.stringify(minimalProject, null, 2));
+    const sameRes = await runCli([sameProj, '--out', sameDir]);
+    expect(sameRes.code).toBe(1);
+    expect(sameRes.stderr).toMatch(/cannot match or contain/i);
+    expect(await readFile(sameProj, 'utf-8')).toContain(minimalProject.id);
+
+    const ancestorDir = join(tmpDir, 'ue-ancestor-out');
+    const nestedZonesDir = join(ancestorDir, 'zones');
+    await mkdir(nestedZonesDir, { recursive: true });
+    const nestedProj = join(nestedZonesDir, 'project.json');
+    await writeFile(nestedProj, JSON.stringify(minimalProject, null, 2));
+    const nestedRes = await runCli([nestedProj, '--out', ancestorDir]);
+    expect(nestedRes.code).toBe(1);
+    expect(nestedRes.stderr).toMatch(/cannot match or contain/i);
+    expect(await readFile(nestedProj, 'utf-8')).toContain(minimalProject.id);
+  });
+
+  it('F-86befc72: assignUniqueFilenames and signed CLI export handle case-colliding zone IDs without overwriting', async () => {
+    expect(assignUniqueFilenames(['Cave', 'cave', 'CAVE_2'])).toEqual(['Cave', 'cave_2', 'CAVE_2_2']);
+
+    const caseProject = {
+      ...minimalProject,
+      zones: [
+        ...minimalProject.zones,
+        {
+          ...minimalProject.zones[0],
+          id: 'Cave',
+          name: 'Upper Cave',
+          gridX: 10,
+          gridY: 0,
+          neighbors: ['cave'],
+          exits: [{ targetZoneId: 'cave', label: 'down' }],
+          parentDistrictId: undefined,
+        },
+        {
+          ...minimalProject.zones[1],
+          id: 'cave',
+          name: 'Lower Cave',
+          gridX: 10,
+          gridY: 10,
+          neighbors: ['Cave'],
+          exits: [{ targetZoneId: 'Cave', label: 'up' }],
+          parentDistrictId: undefined,
+        },
+      ],
+    };
+    const caseProjPath = join(tmpDir, 'ue-case-zones.json');
+    await writeFile(caseProjPath, JSON.stringify(caseProject, null, 2));
+    const outDir = join(tmpDir, 'ue-case-zones-out');
+
+    const expRes = await runCli([caseProjPath, '--out', outDir, '--sign']);
+    expect(expRes.code).toBe(0);
+    const zoneFiles = (await readdir(join(outDir, 'zones'))).map((f) => f.toLowerCase());
+    expect(zoneFiles).toContain('cave.json');
+    expect(zoneFiles).toContain('cave_2.json');
+
+    const verifyRes = await runCli(['--verify', outDir]);
+    expect(verifyRes.code).toBe(0);
+  });
 });

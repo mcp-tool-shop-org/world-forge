@@ -207,4 +207,87 @@ describe('planAuthoredAssetCopies', () => {
             }),
         ]);
     });
+
+    it('F-dffc5a2c & F-86befc72: propagates deduped godotPath from planAuthoredAssetCopies to resolvedPaths, pack.json, and world.tscn', async () => {
+        await mkdir(join(dir, 'propA'), { recursive: true });
+        await mkdir(join(dir, 'propB'), { recursive: true });
+        await mkdir(join(dir, 'tilesA'), { recursive: true });
+        await mkdir(join(dir, 'tilesB'), { recursive: true });
+        await writeFile(join(dir, 'propA', 'Crate.png'), Buffer.from('crate-a'));
+        await writeFile(join(dir, 'propB', 'crate.png'), Buffer.from('crate-b'));
+        await writeFile(join(dir, 'tilesA', 'Floor.png'), Buffer.from('floor-a'));
+        await writeFile(join(dir, 'tilesB', 'floor.png'), Buffer.from('floor-b'));
+
+        // Direct planAuthoredAssetCopies collision via pre-colliding godotPath entries updates resolvedPaths.
+        const planned = planAuthoredAssetCopies({
+            assets: [
+                {
+                    id: 'a-upper', kind: 'sprite', label: 'A',
+                    sourcePath: 'propA/Crate.png', godotPath: 'res://assets/sprites/Crate.png', tags: [],
+                },
+                {
+                    id: 'a-lower', kind: 'sprite', label: 'B',
+                    sourcePath: 'propB/crate.png', godotPath: 'res://assets/sprites/crate.png', tags: [],
+                },
+            ],
+            tilesets: [],
+            props: [],
+            baseDir: dir,
+        });
+        expect(planned.copies).toHaveLength(2);
+        expect(planned.resolvedPaths.assets['a-upper']).toBe('res://assets/sprites/Crate.png');
+        expect(planned.resolvedPaths.assets['a-lower']).toBe('res://assets/sprites/crate_a-lower.png');
+        expect(planned.copies[1].godotPath).toBe(planned.resolvedPaths.assets['a-lower']);
+
+        // End-to-end exportToGodot keeps assets, tileLayers, props, world.tscn, and assetCopies in 100% agreement.
+        const project: WorldProject = {
+            ...minimalProject,
+            zones: minimalProject.zones.map((z, i) => (i === 1 ? { ...z, tilesetId: 'tile-upper' } : z)),
+            assets: [
+                { id: 'tile-upper', kind: 'tileset', label: 'Floor Upper', path: 'tilesA/Floor.png', tags: [] },
+            ],
+            tilesets: [
+                {
+                    id: 'floor-lower',
+                    name: 'Floor Lower',
+                    tileWidth: 32,
+                    tileHeight: 32,
+                    imagePath: 'tilesB/floor.png',
+                    tiles: [{ id: 't-f', tilesetId: 'floor-lower', row: 0, col: 0, tags: ['floor'], walkable: true, opacity: 1 }],
+                },
+            ],
+            tileLayers: [
+                { id: 'ground', name: 'Ground', zIndex: 0, tiles: [{ tileId: 't-f', gridX: 0, gridY: 0 }] },
+            ],
+            props: [
+                { id: 'p-upper', name: 'Upper Crate', imagePath: 'propA/Crate.png', width: 1, height: 1, walkable: false, interactable: false, tags: [] },
+                { id: 'p-lower', name: 'Lower Crate', imagePath: 'propB/crate.png', width: 1, height: 1, walkable: false, interactable: false, tags: [] },
+            ],
+            propPlacements: [
+                { id: 'pp-1', propId: 'p-upper', gridX: 0, gridY: 0 },
+                { id: 'pp-2', propId: 'p-lower', gridX: 1, gridY: 0 },
+            ],
+        };
+
+        const res = exportToGodot(project, { assetBaseDir: dir, assetFs: nodeAssetFs });
+        expect(res.success).toBe(true);
+        if (!res.success) return;
+
+        const copyPaths = new Set(res.assetCopies.map((c) => c.godotPath));
+        expect(copyPaths.has(res.contentPack.assets[0].godotPath)).toBe(true);
+        const tileTexPath = res.contentPack.tileLayers[0].atlasSources[0].texturePath;
+        expect(tileTexPath).toBe('res://assets/tilesets/floor_floor-lower.png');
+        expect(copyPaths.has(tileTexPath)).toBe(true);
+        expect(res.contentPack.worldSceneTscn).toContain(`[ext_resource type="Texture2D" path="${tileTexPath}"`);
+
+        const propPaths = res.contentPack.props.map((p) => p.godotPath);
+        expect(propPaths).toEqual([
+            'res://assets/props/Crate.png',
+            'res://assets/props/crate_p-lower.png',
+        ]);
+        for (const pp of propPaths) {
+            expect(copyPaths.has(pp!)).toBe(true);
+            expect(res.contentPack.worldSceneTscn).toContain(`metadata/godot_path = "${pp}"`);
+        }
+    });
 });

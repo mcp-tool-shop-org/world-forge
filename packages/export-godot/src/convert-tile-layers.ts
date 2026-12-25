@@ -140,8 +140,8 @@ export function convertTileLayers(
     const claimedTilesetPaths = new Map<string, string>();
     if (claimedAssets) {
         for (const a of claimedAssets) {
-            if (a.godotPath.startsWith('res://assets/tilesets/')) {
-                claimedTilesetPaths.set(a.godotPath, a.sourcePath);
+            if (a.godotPath.toLowerCase().startsWith('res://assets/tilesets/')) {
+                claimedTilesetPaths.set(a.godotPath.toLowerCase(), a.sourcePath);
             }
         }
     } else {
