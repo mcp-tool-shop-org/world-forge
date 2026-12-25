@@ -1,5 +1,5 @@
 // workflow-guards.test.ts — regression guards for CI/release workflow invariants
-// (F-0551764b, F-d6c51e6a, F-be0bb5e9).
+// (F-0551764b, F-d6c51e6a, F-be0bb5e9, F-0961bfcc, F-9bce5059).
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -13,6 +13,31 @@ function readRepoFile(relPath: string): string {
   return readFileSync(resolve(REPO_ROOT, relPath), 'utf-8').replace(/\r\n/g, '\n');
 }
 
+function getCheckoutStepBlocks(workflowContent: string): string[] {
+  const lines = workflowContent.split('\n');
+  const blocks: string[] = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    if (/^\s*-\s+(?:name:.*|uses:\s*actions\/checkout@)/.test(lines[i])) {
+      if (lines[i].includes('uses: actions/checkout@')) {
+        const stepIndent = lines[i].match(/^(\s*)/)![1].length;
+        const stepLines = [lines[i]];
+        for (let j = i + 1; j < lines.length; j += 1) {
+          const line = lines[j];
+          if (line.trim() === '') {
+            stepLines.push(line);
+            continue;
+          }
+          const indent = line.match(/^(\s*)/)![1].length;
+          if (indent <= stepIndent) break;
+          stepLines.push(line);
+        }
+        blocks.push(stepLines.join('\n'));
+      }
+    }
+  }
+  return blocks;
+}
+
 describe('.github/workflows/ci.yml (F-0551764b)', () => {
   it('restricts on.push to branches: [main] while retaining paths-ignore', () => {
     const ci = readRepoFile('.github/workflows/ci.yml');
@@ -22,6 +47,44 @@ describe('.github/workflows/ci.yml (F-0551764b)', () => {
     expect(onPushBlock).toContain('branches: [main]');
     expect(onPushBlock).toContain('paths-ignore:');
     expect(onPushBlock).toContain("- '**/*.md'");
+  });
+});
+
+describe('actions/checkout persist-credentials hardening (F-0961bfcc)', () => {
+  const workflows: Array<{ path: string; expectedCheckouts: number }> = [
+    { path: '.github/workflows/ci.yml', expectedCheckouts: 4 },
+    { path: '.github/workflows/pages.yml', expectedCheckouts: 1 },
+    { path: '.github/workflows/release.yml', expectedCheckouts: 1 },
+  ];
+
+  for (const { path, expectedCheckouts } of workflows) {
+    it(`sets persist-credentials: false on every checkout step in ${path}`, () => {
+      const content = readRepoFile(path);
+      const checkoutBlocks = getCheckoutStepBlocks(content);
+      expect(checkoutBlocks, `expected ${expectedCheckouts} checkout step(s) in ${path}`).toHaveLength(expectedCheckouts);
+      for (const block of checkoutBlocks) {
+        expect(block, `missing persist-credentials: false in:\n${block}`).toMatch(
+          /^\s+with:\n(?:\s+.*\n)*?\s+persist-credentials:\s*false\b/m,
+        );
+      }
+    });
+  }
+});
+
+describe('.github/workflows/pages.yml SVGO override gate (F-9bce5059)', () => {
+  it('runs npm run test:svgo in site/ after Dependency audit and before Build site', () => {
+    const pages = readRepoFile('.github/workflows/pages.yml');
+    const auditIdx = pages.indexOf('- name: Dependency audit');
+    const svgoIdx = pages.indexOf('- name: Verify SVGO security overrides');
+    const buildSiteIdx = pages.indexOf('- name: Build site');
+
+    expect(auditIdx).toBeGreaterThan(0);
+    expect(svgoIdx).toBeGreaterThan(auditIdx);
+    expect(buildSiteIdx).toBeGreaterThan(svgoIdx);
+
+    const svgoSlice = pages.slice(svgoIdx, buildSiteIdx);
+    expect(svgoSlice).toContain('working-directory: site');
+    expect(svgoSlice).toContain('run: npm run test:svgo');
   });
 });
 

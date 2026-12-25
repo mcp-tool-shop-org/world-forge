@@ -111,6 +111,35 @@ export function evaluateVitestReport(report, exitStatus = 0) {
   return { ok: true, count: report.numTotalTests };
 }
 
+export const TESTS_COUNT_REGEX = /(?<![\d,])(\d{1,3}(?:,\d{3})+|\d+)(\s+tests\b)/;
+
+/**
+ * F-6c2a00a6: Match and optionally rewrite the "N tests" token inside README's
+ * version block. Handles both plain ("4031 tests") and comma-grouped
+ * ("4,031 tests") counts, comparing numeric values after stripping commas and
+ * preserving the existing comma-formatting style when rewriting.
+ */
+export function syncTestCountInBlock(block, measuredCount) {
+  const match = TESTS_COUNT_REGEX.exec(block);
+  if (!match) {
+    return { found: false, drifted: false, currentCount: null, nextBlock: block };
+  }
+  const [, currentToken, suffix] = match;
+  const parsedCurrent = Number(currentToken.replaceAll(',', ''));
+  const formattedNext = currentToken.includes(',')
+    ? String(measuredCount).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+    : String(measuredCount);
+  const drifted = parsedCurrent !== measuredCount;
+  if (!drifted) {
+    return { found: true, drifted: false, currentCount: currentToken, nextBlock: block };
+  }
+  const nextBlock =
+    block.slice(0, match.index) +
+    `${formattedNext}${suffix}` +
+    block.slice(match.index + match[0].length);
+  return { found: true, drifted: true, currentCount: currentToken, nextBlock };
+}
+
 /**
  * F-6599865e: Build actionable remediation hints for `sync-version --check`
  * failures, including when only sub-package manifests drifted from root.
@@ -244,19 +273,20 @@ const versionDrifted = nextInner !== inner;
 // ── Test count ────────────────────────────────────────────────
 // Only measured when asked (--check or --sync-tests) — see the header for
 // why this doesn't run on every bare invocation.
-const testsRegex = /(\d+)(\s+tests\b)/;
 let testCountDrifted = false;
+let currentTestCount = null;
 let measuredCount = null;
 
 if (CHECK || SYNC_TESTS) {
-  if (!testsRegex.test(inner)) {
+  if (!TESTS_COUNT_REGEX.test(inner)) {
     console.error('[sync-version] version block does not contain an "N tests" figure to check/replace.');
     process.exit(2);
   }
   measuredCount = measureTestCount();
-  const withRealCount = nextInner.replace(testsRegex, (_m, _n, suffix) => `${measuredCount}${suffix}`);
-  testCountDrifted = withRealCount !== nextInner;
-  if (SYNC_TESTS) nextInner = withRealCount;
+  const synced = syncTestCountInBlock(nextInner, measuredCount);
+  currentTestCount = synced.currentCount;
+  testCountDrifted = synced.drifted;
+  if (SYNC_TESTS) nextInner = synced.nextBlock;
 }
 
 // ── Sub-package version consistency (read-only — --check only) ──
@@ -270,9 +300,8 @@ if (CHECK) {
     problems.push(`version token is stale — expected v${version}.`);
   }
   if (testCountDrifted) {
-    const [, currentCount] = inner.match(testsRegex) ?? [];
     problems.push(
-      `test count is stale — README says "${currentCount ?? '?'} tests", vitest reports ${measuredCount}.`
+      `test count is stale — README says "${currentTestCount ?? '?'} tests", vitest reports ${measuredCount}.`
     );
   }
   for (const m of subPackageMismatches) {
