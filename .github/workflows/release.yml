@@ -66,6 +66,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           ref: ${{ env.TAG }}
+          persist-credentials: false
 
       # F-be0bb5e9: on workflow_dispatch (and tag push), verify before any
       # build or publish step that TAG is strict semver and exists as a real
