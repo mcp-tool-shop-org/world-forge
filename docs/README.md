@@ -15,6 +15,12 @@ This `docs/` directory holds engineering design records, generated cross-package
 | [`docs/world-modeling-design.md`](./world-modeling-design.md) | **Shipped design spec (v4.5.0+)** | Research-grounded design rationale for vertical strata (`Stratum`, `StratumLink`), typed hazards (`HazardDefinition`), and party-gated zone entry (`ZoneEntryGate`). |
 | [`docs/world-modeling-polish.md`](./world-modeling-polish.md) | **Optional backlog** | Deferred, non-blocking UI and exporter enhancement ideas following the v4.5.0 world-modeling release. |
 
+## Current Product Audits
+
+| Path | Audit date | Scope |
+|------|------------|-------|
+| [`docs/audit/2026-12-25-fleet-product-audit.md`](./audit/2026-12-25-fleet-product-audit.md) | 2026-12-25 | Verified World Forge 5.3.0 baseline, data-safety and UX findings, agent/MCP contract gaps, runtime-conformance needs, fleet ownership, release-facing integration findings, and sequenced expansion roadmap. |
+
 ## Archived Point-in-Time Snapshots (Superseded)
 
 These files are preserved unchanged as historical engineering records. Do **not** read them as current repository state:

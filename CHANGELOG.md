@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Added explicit per-test ceilings for three real subprocess tests that exceeded Vitest's default five-second timeout only under coverage instrumentation; assertions and subprocess-level limits remain intact. Regenerated the Atlas map for the new CI smoke script.
+
+### Security
+
+- Remediated the root dependency audit: Vite `6.4.5 -> 6.4.6` closes the network-exposed development-server RCE advisory (GHSA-p4f5-76q4-ffq7); transitive `semver` and `hono` updates clear the remaining moderate/low findings. The root audit now reports zero vulnerabilities.
+- Updated the Astro/Starlight site dependency graph and pinned tested `css-select@7.0.0`, `css-what@8.1.0`, and `domutils@4.1.2` overrides through SVGO, clearing all site advisories. Added a CI smoke test that exercises selector parsing, style resolution, and SVG optimization through SVGO's public API.
+- Re-enabled bounded Dependabot update PRs (five per configured stream) and added a weekly Monday CI run so newly disclosed advisories are measured even when the repository is otherwise inactive.
+
 ## [5.3.0] - 2026-12-13
 
 **Minor release adding zero-disk-write `@mcptoolshop/tool-compass` (`v2.6.0+`) progressive semantic MCP gateway & client snippet generation to `@world-forge/mcp` (`world-forge-mcp compass`) while preserving M8ven Verified Grade A purity across all 7 workspace packages (`4,025` tests).**

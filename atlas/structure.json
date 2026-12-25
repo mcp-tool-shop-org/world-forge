@@ -36,11 +36,11 @@
           "path": ".github/actions/publish-if-missing/action.yml"
         },
         {
-          "hash": "1462a9734d8797be6081fbe6ae8da7455fa3f676b3ec1cbbe62a31d7c382039f",
+          "hash": "a90e998caed3fe3f832557e3aa21d3f64e778e99c130a2fa274680e0f112a448",
           "path": ".github/dependabot.yml"
         },
         {
-          "hash": "405fd6b8456ec5be635dde8075ffad55055931d59f34e030f4badbe62652139a",
+          "hash": "ebbf06a2f4ebfe3ea17d73b6081ae479d5a67edd22ea35d130aed13c29054922",
           "path": ".github/workflows/ci.yml"
         },
         {
@@ -32369,7 +32369,7 @@
           "path": "AUDIT_PASS_2026-04-30.md"
         },
         {
-          "hash": "3b53a1e206431f4458ccb428ddca0f6483bd08dd27f78fe6b6f201149a09ef2b",
+          "hash": "5240a80a3fce221b0e9de08d4a3af97c10c3cd99431f3ec02e18f11bbf89827b",
           "path": "CHANGELOG.md"
         },
         {
@@ -32437,7 +32437,7 @@
           "path": "multitask.md"
         },
         {
-          "hash": "84c62d80598ef1a137cbbf3134e62954a593e9b783c208a84eb7888aa054f465",
+          "hash": "c802a3b9dec9209441820ba007f8229a12d35a288f579360b5b1d9cfc66b65b6",
           "path": "package-lock.json"
         },
         {
@@ -34510,11 +34510,11 @@
           "path": "site/astro.config.mjs"
         },
         {
-          "hash": "3d2ff40f60cdcf2c7f7407056d113e4bcc29f9b2a5ac8b6e2ad0e2f55f4f5f82",
+          "hash": "ff0843007a1e29f3ce4de4e274b736caf7f12820e261593e86789324e89da267",
           "path": "site/package-lock.json"
         },
         {
-          "hash": "301bc5a06c71d2e08f08bdb847ccaeb66da9ba3520b99d4ef07fb11c383a92ef",
+          "hash": "848550d42e3fb67b02da7586f752a8cd255ec245585a7d9c92fcaac8b6b86138",
           "path": "site/package.json"
         },
         {
@@ -34540,6 +34540,44 @@
         {
           "hash": "61d5900a22536859bdc2893cf300d4d9301c45fba590d7da47ec758d7810ea6e",
           "path": "site/public/screenshots/editor-canvas.jpg"
+        },
+        {
+          "failurePaths": [
+            {
+              "kind": "throw",
+              "line": 13
+            },
+            {
+              "kind": "throw",
+              "line": 16
+            },
+            {
+              "kind": "throw",
+              "line": 19
+            }
+          ],
+          "hash": "3cfee8a6d4500848de3a0e53986932af1e27e36664f8ac483f262e6de90fa606",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 1,
+              "names": [
+                {
+                  "name": "optimize"
+                }
+              ],
+              "purl": "pkg:npm/svgo",
+              "specifier": "svgo",
+              "typeOnly": false
+            }
+          ],
+          "packages": [
+            {
+              "manifest": null,
+              "purl": "pkg:npm/svgo"
+            }
+          ],
+          "path": "site/scripts/smoke-svgo.mjs"
         },
         {
           "hash": "5dc2f2bf01367b961fa91d813e8276d8051088792bbb57c37d8e21fea341894f",
@@ -34813,7 +34851,14 @@
       "origin": "authored",
       "role": "docs",
       "testedBy": 0,
-      "unresolvedSites": 0
+      "unresolvedNamed": [
+        {
+          "path": "site/scripts/smoke-svgo.mjs",
+          "specifier": "svgo",
+          "why": "undeclared"
+        }
+      ],
+      "unresolvedSites": 1
     }
   ],
   "doors": [
@@ -34963,6 +35008,14 @@
             "npm"
           ],
           "step": "Dependency audit"
+        },
+        {
+          "dir": "site",
+          "job": "site-build",
+          "programs": [
+            "npm"
+          ],
+          "step": "Verify SVGO security overrides"
         },
         {
           "dir": "site",
@@ -35166,7 +35219,7 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 9
+          "files": 10
         },
         {
           "boundary": "root",
@@ -36029,6 +36082,11 @@
           "via": "astro build"
         },
         {
+          "job": "site-build",
+          "path": "site/scripts/smoke-svgo.mjs",
+          "runKind": "executes"
+        },
+        {
           "directory": true,
           "job": "site-build",
           "matched": true,
@@ -36037,7 +36095,7 @@
           "via": "astro build"
         }
       ],
-      "runsCount": 102,
+      "runsCount": 103,
       "secrets": [],
       "sends": {
         "deploysPages": false,
@@ -36090,6 +36148,10 @@
             "LICENSE",
             "docs/**"
           ]
+        },
+        {
+          "cron": "0 12 * * 1",
+          "event": "schedule"
         },
         {
           "event": "workflow_dispatch"
@@ -38466,8 +38528,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "653b3068001a54b1a53bba5e1946ea05dca16ff3",
-    "tracked": 729
+    "commit": "2a193d198a08189003e8c07a1aa472816c13d990",
+    "tracked": 730
   },
   "landings": [
     {
@@ -40936,7 +40998,7 @@
       "name": "vite",
       "purl": "pkg:npm/vite",
       "range": "^6.0.0",
-      "version": "6.4.5",
+      "version": "6.4.6",
       "versionFrom": "package-lock.json"
     },
     {
@@ -41134,7 +41196,7 @@
       "name": "@astrojs/starlight",
       "purl": "pkg:npm/%40astrojs/starlight",
       "range": "^0.41.9",
-      "version": "0.41.9",
+      "version": "0.41.11",
       "versionFrom": "site/package-lock.json"
     },
     {
@@ -41164,7 +41226,7 @@
       "name": "astro",
       "purl": "pkg:npm/astro",
       "range": "^7.4.7",
-      "version": "7.4.14",
+      "version": "7.5.3",
       "versionFrom": "site/package-lock.json"
     },
     {
