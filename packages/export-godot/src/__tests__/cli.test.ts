@@ -535,4 +535,90 @@ describe('CLI: world-forge-export-godot', () => {
         }
         await expect(access(join(outDir, 'assets', 'sprites', 'hero.png'))).rejects.toThrow();
     });
+
+    it('F-58f8c7a5: unwraps v1 ProjectBundle (.wfproject.json) and refuses .wfkit.json, bad bundleVersion, export packs, and foreign JSON', async () => {
+        const bundlePath = join(tmpDir, 'valid.wfproject.json');
+        await writeFile(bundlePath, JSON.stringify({ bundleVersion: 1, project: minimalProject }, null, 2));
+
+        // 1. One-shot export of .wfproject.json succeeds
+        const bundleOut = join(tmpDir, 'bundle-export-out');
+        const capExport = capture();
+        expect(await runGodotCli([bundlePath, '--out', bundleOut], capExport.io)).toBe(0);
+        const exportedPack = JSON.parse(await readFile(join(bundleOut, 'pack.json'), 'utf-8'));
+        expect(exportedPack.meta.name).toBe(minimalProject.name);
+
+        // 2. --validate-only on .wfproject.json succeeds
+        const capVal = capture();
+        expect(await runGodotCli([bundlePath, '--validate-only'], capVal.io)).toBe(0);
+        expect(capVal.stdout.join('\n')).toContain('Validation passed.');
+
+        // 3. --watch preflight accepts .wfproject.json and builds initial pack
+        const watchOut = join(tmpDir, 'bundle-watch-out');
+        const ac = new AbortController();
+        const capWatch = capture();
+        const watchPromise = runGodotCli([bundlePath, '--out', watchOut, '--watch'], capWatch.io, {
+            signal: ac.signal,
+            debounceMs: 50,
+        });
+        const deadline = Date.now() + 5000;
+        while (!capWatch.stdout.some((l) => l.includes('Watching ')) && Date.now() < deadline) {
+            await new Promise((r) => setTimeout(r, 25));
+        }
+        ac.abort();
+        expect(await watchPromise).toBe(0);
+        const watchedPack = JSON.parse(await readFile(join(watchOut, 'pack.json'), 'utf-8'));
+        expect(watchedPack.meta.name).toBe(minimalProject.name);
+
+        // 4. Reject .wfkit.json Starter Kit in one-shot and --watch preflight
+        const kitPath = join(tmpDir, 'starter.wfkit.json');
+        await writeFile(
+            kitPath,
+            JSON.stringify({ bundleVersion: 1, modes: ['dungeon'], kit: { id: 'k1' }, project: minimalProject }, null, 2),
+        );
+        const capKit = capture();
+        expect(await runGodotCli([kitPath, '--validate-only'], capKit.io)).toBe(1);
+        expect(capKit.stderr.join('\n')).toContain('.wfkit.json');
+        expect(capKit.stderr.join('\n')).toContain('Hint:');
+
+        const capKitWatch = capture();
+        expect(await runGodotCli([kitPath, '--out', join(tmpDir, 'kit-watch-out'), '--watch'], capKitWatch.io)).toBe(1);
+        expect(capKitWatch.stderr.join('\n')).toContain('.wfkit.json');
+
+        // 5. Reject unsupported bundleVersion values (2, 0, 1.5, '1')
+        for (const badVersion of [2, 0, 1.5, '1']) {
+            const p = join(tmpDir, `bad-ver-${String(badVersion)}.wfproject.json`);
+            await writeFile(p, JSON.stringify({ bundleVersion: badVersion, project: minimalProject }, null, 2));
+            const capBadVer = capture();
+            expect(await runGodotCli([p, '--validate-only'], capBadVer.io)).toBe(1);
+            expect(capBadVer.stderr.join('\n')).toMatch(/Unsupported ProjectBundle version/i);
+            expect(capBadVer.stderr.join('\n')).toContain('Hint:');
+        }
+
+        // 6. Reject non-object inner project & schema-invalid inner project
+        const nullProjPath = join(tmpDir, 'null-proj.wfproject.json');
+        await writeFile(nullProjPath, JSON.stringify({ bundleVersion: 1, project: null }, null, 2));
+        const capNullProj = capture();
+        expect(await runGodotCli([nullProjPath, '--validate-only'], capNullProj.io)).toBe(1);
+        expect(capNullProj.stderr.join('\n')).toMatch(/plain-object "project"|missing/i);
+
+        const invalidInnerPath = join(tmpDir, 'invalid-inner.wfproject.json');
+        await writeFile(invalidInnerPath, JSON.stringify({ bundleVersion: 1, project: invalidOrphanProject }, null, 2));
+        const capInvalidInner = capture();
+        expect(await runGodotCli([invalidInnerPath, '--validate-only'], capInvalidInner.io)).toBe(1);
+        expect(capInvalidInner.stderr.join('\n')).toMatch(/Godot export failed/);
+
+        // 7. Reject AI RPG pack envelope and foreign JSON ({} / package.json)
+        const aiRpgPath = join(tmpDir, 'ai-rpg-pack.json');
+        await writeFile(aiRpgPath, JSON.stringify({ packMeta: { id: 'p' }, manifest: {} }, null, 2));
+        const capAi = capture();
+        expect(await runGodotCli([aiRpgPath, '--validate-only'], capAi.io)).toBe(1);
+        expect(capAi.stderr.join('\n')).toMatch(/AI RPG/i);
+        expect(capAi.stderr.join('\n')).toContain('Hint:');
+
+        const emptyObjPath = join(tmpDir, 'empty-obj.json');
+        await writeFile(emptyObjPath, '{}');
+        const capEmpty = capture();
+        expect(await runGodotCli([emptyObjPath, '--validate-only'], capEmpty.io)).toBe(1);
+        expect(capEmpty.stderr.join('\n')).toContain('Hint:');
+    });
 });

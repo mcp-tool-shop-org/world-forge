@@ -44,6 +44,19 @@ export interface PackSignature {
  * is INCLUDED — signing a specific format version protects against pack
  * downgrade attacks.
  */
+/**
+ * Core identity and downgrade-protection fields that MUST be covered by every
+ * verified signature's `signedFields` list.
+ */
+const REQUIRED_SIGNED_FIELDS: ReadonlyArray<keyof UnrealPackMeta> = [
+  'FormatVersion',
+  'Id',
+  'SourceProjectId',
+  'TileSizeCm',
+];
+
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
+
 const DEFAULT_SIGNED_FIELDS: ReadonlyArray<keyof UnrealPackMeta> = [
   'Id',
   'Name',
@@ -427,8 +440,11 @@ export function verifyPackSignature(
   if (sig.algorithm !== 'sha256') {
     return { valid: false, reason: `Unsupported signature algorithm "${String(sig.algorithm)}".` };
   }
-  if (typeof sig.value !== 'string' || sig.value.length === 0) {
-    return { valid: false, reason: 'Signature value is empty or not a string.' };
+  if (typeof sig.value !== 'string' || !SHA256_HEX_RE.test(sig.value)) {
+    return {
+      valid: false,
+      reason: 'Signature value is malformed (expected a 64-character hex SHA-256 digest).',
+    };
   }
   if (
     !Array.isArray(sig.signedFields) ||
@@ -436,6 +452,29 @@ export function verifyPackSignature(
     !sig.signedFields.every((f): f is string => typeof f === 'string' && f.length > 0)
   ) {
     return { valid: false, reason: 'Signature.signedFields is empty or missing.' };
+  }
+  const seenFields = new Set<string>();
+  for (const field of sig.signedFields) {
+    if (field === 'Signature') {
+      return {
+        valid: false,
+        reason: 'Signature.signedFields must not include "Signature".',
+      };
+    }
+    if (seenFields.has(field)) {
+      return {
+        valid: false,
+        reason: `Signature.signedFields contains duplicate field "${field}".`,
+      };
+    }
+    seenFields.add(field);
+  }
+  const missingRequired = REQUIRED_SIGNED_FIELDS.filter((f) => !seenFields.has(f));
+  if (missingRequired.length > 0) {
+    return {
+      valid: false,
+      reason: `Signature.signedFields is missing required field(s): ${missingRequired.join(', ')}.`,
+    };
   }
 
   let validatedFiles: Record<string, string> | undefined;
@@ -458,7 +497,7 @@ export function verifyPackSignature(
   const hash = createHash(sig.algorithm);
   hash.update(canonical);
   const expected = hash.digest('hex');
-  if (expected !== sig.value) {
+  if (expected !== sig.value.toLowerCase()) {
     return {
       valid: false,
       reason: 'Signature mismatch — a signed field has been modified since export.',

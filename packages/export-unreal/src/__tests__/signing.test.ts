@@ -12,7 +12,9 @@ import {
   collectPackPayloadDigestsSync,
   verifyPackSignature,
   verifyPackPayloadOnDisk,
+  canonicalize,
 } from '../signing.js';
+import { createHash } from 'node:crypto';
 import type { UnrealPackMeta } from '../export.js';
 import { minimalProject } from '../../../schema/src/__tests__/fixtures/minimal.js';
 
@@ -245,5 +247,77 @@ describe('on-disk signing safety (F-385f9fbd, F-97058e91)', () => {
       expect(res.valid, `expected rejection for ${JSON.stringify(badPath)}`).toBe(false);
       expect(res.reason).toMatch(/malformed/i);
     }
+  });
+});
+
+describe('F-2b499885: verifyPackSignature downgrade and malformed-digest hardening', () => {
+  const hashFor = (meta: UnrealPackMeta, fields: string[]) =>
+    createHash('sha256').update(canonicalize(meta, fields)).digest('hex');
+
+  it('rejects duplicate field names in signedFields', () => {
+    const meta = baseMeta();
+    const fields = ['FormatVersion', 'Id', 'SourceProjectId', 'TileSizeCm', 'Id'];
+    const signed: UnrealPackMeta = {
+      ...meta,
+      Signature: { algorithm: 'sha256', value: hashFor(meta, fields), signedFields: fields },
+    };
+    const res = verifyPackSignature(signed);
+    expect(res.valid).toBe(false);
+    expect(res.reason).toMatch(/duplicate/i);
+  });
+
+  it('rejects "Signature" inside signedFields', () => {
+    const meta = baseMeta();
+    const fields = ['FormatVersion', 'Id', 'SourceProjectId', 'TileSizeCm', 'Signature'];
+    const signed: UnrealPackMeta = {
+      ...meta,
+      Signature: { algorithm: 'sha256', value: hashFor(meta, fields), signedFields: fields },
+    };
+    const res = verifyPackSignature(signed);
+    expect(res.valid).toBe(false);
+    expect(res.reason).toMatch(/Signature/);
+  });
+
+  it('rejects signedFields subsets omitting required downgrade-protection fields', () => {
+    const meta = baseMeta();
+    const cases: Array<[string, string[]]> = [
+      ['FormatVersion', ['Id', 'SourceProjectId', 'TileSizeCm']],
+      ['Id', ['FormatVersion', 'SourceProjectId', 'TileSizeCm']],
+      ['SourceProjectId', ['FormatVersion', 'Id', 'TileSizeCm']],
+      ['TileSizeCm', ['FormatVersion', 'Id', 'SourceProjectId']],
+      ['minimal Name-only', ['Name']],
+    ];
+    for (const [missing, fields] of cases) {
+      const signed: UnrealPackMeta = {
+        ...meta,
+        Signature: { algorithm: 'sha256', value: hashFor(meta, fields), signedFields: fields },
+      };
+      const res = verifyPackSignature(signed);
+      expect(res.valid, `expected rejection when omitting ${missing}`).toBe(false);
+      expect(res.reason).toMatch(/missing required field/i);
+    }
+  });
+
+  it('rejects non-hex or wrong-length Signature.value', () => {
+    const signed = composeSignedMeta(baseMeta());
+    for (const badValue of ['', 'deadbeef', 'z'.repeat(64), 'a'.repeat(63), 'a'.repeat(65)]) {
+      const tampered: UnrealPackMeta = {
+        ...signed,
+        Signature: { ...signed.Signature!, value: badValue },
+      };
+      const res = verifyPackSignature(tampered);
+      expect(res.valid, `expected rejection for value=${JSON.stringify(badValue)}`).toBe(false);
+      expect(res.reason).toMatch(/malformed|64-character hex/i);
+    }
+  });
+
+  it('accepts uppercase valid 64-character hex Signature.value', () => {
+    const signed = composeSignedMeta(baseMeta());
+    const upper: UnrealPackMeta = {
+      ...signed,
+      Signature: { ...signed.Signature!, value: signed.Signature!.value.toUpperCase() },
+    };
+    const res = verifyPackSignature(upper);
+    expect(res.valid).toBe(true);
   });
 });

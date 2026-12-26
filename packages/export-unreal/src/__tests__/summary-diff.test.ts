@@ -450,3 +450,186 @@ describe('in-memory diffPacks(prevPack, nextPack)', () => {
     expect(typeof (mixed as { error?: unknown }).error).toBe('string');
   });
 });
+
+describe('F-88fb7bee: v1.2+ diff coverage, null-prototype safety, undefined omission, and corrupt JSON warnings', () => {
+  it('diffs connections, strata (strata + links), tiles, props, hazards, and worldPartition in-memory and on disk', async () => {
+    const prev = await buildPack();
+    const next: UnrealContentPack = structuredClone(prev);
+
+    next.Connections = [
+      ...next.Connections,
+      {
+        FromZoneId: 'zone-entrance',
+        ToZoneId: 'zone-cellar',
+        Kind: 'stairs',
+        Bidirectional: true,
+        StreamMode: 'load',
+      },
+    ];
+    next.Strata = {
+      Strata: [
+        { Id: 'stratum-surface', Name: 'Surface', Order: 0, ZBand: 0, VisibleStrata: [], Tags: [] },
+      ],
+      Links: [
+        {
+          Id: 'slink-1',
+          FromStratumId: 'stratum-surface',
+          ToStratumId: 'stratum-deep',
+          Bidirectional: true,
+          LinkType: 'stairs',
+          LocationCm: { X: 0, Y: 0, Z: 0 },
+        },
+      ],
+    };
+    next.Tiles = {
+      Layers: [
+        { Id: 'layer-ground', Name: 'Ground', ZIndex: 0, Cells: [], CollisionBoxes: [], TileCount: 0, ImageBacked: false },
+      ],
+      CollisionBoxes: [],
+      HismClusters: [],
+      InstancingHints: [
+        {
+          BatchKey: 'z1:tile:stone',
+          ZoneId: 'z1',
+          AssetId: 'stone',
+          AssetKind: 'tile',
+          InstanceCount: 5,
+          InstanceTransforms: [],
+        },
+      ],
+    };
+    next.Props = {
+      Actors: [
+        {
+          Id: 'prop-inst-1',
+          PropId: 'crate',
+          DisplayName: 'Crate',
+          LocationCm: { X: 0, Y: 0, Z: 0 },
+          WidthTiles: 1,
+          HeightTiles: 1,
+          Walkable: false,
+          Interactable: false,
+          Tags: [],
+        },
+      ],
+      CollisionBoxes: [],
+    };
+    next.Hazards = {
+      Definitions: [
+        {
+          Id: 'haz-fire',
+          Name: 'Fire',
+          Effects: [{ Kind: 'instakill' }],
+          Trigger: 'on-enter',
+          MoveCostDelta: 0,
+          Passable: 'passable',
+          BlocksVision: false,
+          Tags: [],
+        },
+      ],
+      Volumes: [
+        {
+          Id: 'vol-fire-1',
+          HazardId: 'haz-fire',
+          ZoneId: 'zone-entrance',
+          OriginCm: { X: 0, Y: 0, Z: 0 },
+          ExtentCm: { WidthCm: 100, DepthCm: 100, HeightCm: 100 },
+          Trigger: 'on-enter',
+          MoveCostDelta: 0,
+          Passable: 'passable',
+          BlocksVision: false,
+          Effects: [{ Kind: 'instakill' }],
+        },
+      ],
+    };
+    next.WorldPartition = {
+      ...next.WorldPartition,
+      CellSizeCm: next.WorldPartition.CellSizeCm * 2,
+    };
+
+    // In-memory check
+    const memDiff = await diffPacks(prev, next);
+    if ('error' in memDiff) throw new Error(memDiff.error);
+    expect(memDiff.connections.added).toContain('zone-entrance->zone-cellar:stairs');
+    expect(memDiff.strata.strata.added).toEqual(['stratum-surface']);
+    expect(memDiff.strata.links.added).toEqual(['slink-1']);
+    expect(memDiff.tiles.added).toContain('layer-ground');
+    expect(memDiff.tiles.added).toContain('hint:z1:tile:stone');
+    expect(memDiff.props.added).toEqual(['prop-inst-1']);
+    expect(memDiff.hazards.added).toEqual(['def:haz-fire', 'vol:vol-fire-1']);
+    expect(memDiff.worldPartition).toEqual({ changed: true, changedFields: ['CellSizeCm'] });
+
+    // On-disk check (including strata.json and hazards.json)
+    const dirA = await writePack(root, 'v12-diff-a', prev);
+    const dirB = await writePack(root, 'v12-diff-b', next);
+    await writeFile(join(dirA, 'actors', 'strata.json'), JSON.stringify(prev.Strata, null, 2));
+    await writeFile(join(dirB, 'actors', 'strata.json'), JSON.stringify(next.Strata, null, 2));
+    await writeFile(join(dirA, 'actors', 'hazards.json'), JSON.stringify(prev.Hazards, null, 2));
+    await writeFile(join(dirB, 'actors', 'hazards.json'), JSON.stringify(next.Hazards, null, 2));
+
+    const diskDiff = await diffPacks(dirA, dirB);
+    if ('error' in diskDiff) throw new Error(diskDiff.error);
+    expect(diskDiff.warnings).toBeUndefined();
+    expect(diskDiff.connections.added).toContain('zone-entrance->zone-cellar:stairs');
+    expect(diskDiff.strata.strata.added).toEqual(['stratum-surface']);
+    expect(diskDiff.strata.links.added).toEqual(['slink-1']);
+    expect(diskDiff.tiles.added).toContain('layer-ground');
+    expect(diskDiff.props.added).toEqual(['prop-inst-1']);
+    expect(diskDiff.hazards.added).toEqual(['def:haz-fire', 'vol:vol-fire-1']);
+    expect(diskDiff.worldPartition).toEqual({ changed: true, changedFields: ['CellSizeCm'] });
+
+    const formatted = formatDiff(diskDiff, true);
+    expect(formatted).toContain('Connections:');
+    expect(formatted).toContain('Strata:');
+    expect(formatted).toContain('StratumLinks:');
+    expect(formatted).toContain('Tiles:');
+    expect(formatted).toContain('Props:');
+    expect(formatted).toContain('Hazards:');
+    expect(formatted).toContain('WorldPartition: changed (CellSizeCm)');
+    expect(formatted).toContain('  ~ CellSizeCm');
+  });
+
+  it('handles __proto__ and constructor IDs safely without polluting Object.prototype', async () => {
+    const prev = await buildPack();
+    const next = structuredClone(prev);
+    const protoZone = { ...structuredClone(prev.Zones[0]), Id: '__proto__', DisplayName: 'Proto Zone' };
+    const ctorZone = { ...structuredClone(prev.Zones[0]), Id: 'constructor', DisplayName: 'Ctor Zone' };
+    next.Zones = [...next.Zones, protoZone, ctorZone];
+
+    const res = await diffPacks(prev, next);
+    if ('error' in res) throw new Error(res.error);
+    expect(res.zones.added).toEqual(['__proto__', 'constructor']);
+    expect(({} as Record<string, unknown>).DisplayName).toBeUndefined();
+    expect(Object.getPrototypeOf({})).toBe(Object.prototype);
+  });
+
+  it('omits undefined-valued object keys in canonicalStringify to match signing.ts', async () => {
+    const prev = await buildPack();
+    const next = structuredClone(prev);
+    // Attach an explicit undefined property that JSON round-tripping would omit.
+    (next.Zones[0] as unknown as Record<string, unknown>).OptionalNote = undefined;
+
+    const res = await diffPacks(prev, next);
+    if ('error' in res) throw new Error(res.error);
+    expect(res.zones.changed).toEqual([]);
+  });
+
+  it('records corrupt JSON read failures in diff.warnings instead of silently dropping files', async () => {
+    const prev = await buildPack();
+    const dirA = await writePack(root, 'corrupt-diff-a', prev);
+    const dirB = await writePack(root, 'corrupt-diff-b', prev);
+    await writeFile(join(dirB, 'zones', `${prev.Zones[0].Id}.json`), '{ broken json');
+    await writeFile(join(dirB, 'actors', 'hazards.json'), 'not-json');
+
+    const res = await diffPacks(dirA, dirB);
+    if ('error' in res) throw new Error(res.error);
+    expect(res.warnings).toBeDefined();
+    expect(res.warnings!.length).toBeGreaterThanOrEqual(2);
+    expect(res.warnings!.some((w) => w.includes(`zones/${prev.Zones[0].Id}.json`))).toBe(true);
+    expect(res.warnings!.some((w) => w.includes('actors/hazards.json'))).toBe(true);
+
+    const formatted = formatDiff(res);
+    expect(formatted).toContain('Warnings:');
+    expect(formatted).toContain('actors/hazards.json');
+  });
+});

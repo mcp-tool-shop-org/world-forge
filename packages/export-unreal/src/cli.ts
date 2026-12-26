@@ -15,7 +15,7 @@ import type { FidelityEntry, FidelitySummary } from './fidelity.js';
 import { summarizePack, formatSummary } from './summary.js';
 import { diffPacks, formatDiff } from './diff.js';
 import { runWatchLoop, sleepMs, type WatchBuildOutcome } from './watch.js';
-import type { WorldProject } from '@world-forge/schema';
+import { unwrapWorldProjectEnvelope, type WorldProject } from '@world-forge/schema';
 
 // UE-A-003: help text is parametrized by UNREAL_PACK_FORMAT_VERSION so the
 // "pack format" line stays in sync with the exporter. New Meta fields may land
@@ -141,6 +141,39 @@ function detectExportedPackKind(parsed: unknown): string | null {
     return 'Godot pack.json';
   }
   return null;
+}
+
+type CliProjectUnwrapResult =
+  | { ok: true; project: WorldProject; warnings: string[] }
+  | { ok: false; message: string; hint: string };
+
+function unwrapCliProjectInput(
+  parsedJson: unknown,
+  projectPath: string,
+  projectAbs: string,
+): CliProjectUnwrapResult {
+  const exportedPackKind = detectExportedPackKind(parsedJson);
+  if (exportedPackKind) {
+    return {
+      ok: false,
+      message: `"${projectPath}" looks like an exported ${exportedPackKind}, not an authored WorldProject JSON file.`,
+      hint: `<project.json> expects an authored WorldProject document. To inspect an exported Unreal pack directory, use --summary "${dirname(projectPath)}" or --verify "${dirname(projectPath)}".`,
+    };
+  }
+
+  const unwrapped = unwrapWorldProjectEnvelope(parsedJson, {
+    normalize: false,
+    fileName: basename(projectAbs),
+  });
+  if (!unwrapped.ok) {
+    return {
+      ok: false,
+      message: `"${projectPath}": ${unwrapped.message}`,
+      hint: unwrapped.hint,
+    };
+  }
+
+  return { ok: true, project: unwrapped.project, warnings: unwrapped.warnings };
 }
 
 function formatFidelitySummaryLine(summary: FidelitySummary, indent = ''): string {
@@ -864,16 +897,14 @@ export async function runUnrealCli(
   const exportOptsArg = Object.keys(exportOptions).length > 0 ? exportOptions : undefined;
 
   if (watch) {
-    // Preflight: reject an already-exported pack.json passed as <project.json>.
+    // Preflight: reject exported packs, Starter Kits (.wfkit.json), and unsupported bundle envelopes.
     try {
       const initialRaw = stripUtf8Bom(await readFile(projectAbs, 'utf-8'));
       const initialParsed = JSON.parse(initialRaw) as unknown;
-      const exportedPackKind = detectExportedPackKind(initialParsed);
-      if (exportedPackKind) {
-        io.error(`Error: "${projectPath}" looks like an exported ${exportedPackKind}, not an authored WorldProject JSON file.`);
-        io.error(
-          `Hint: <project.json> expects an authored WorldProject document. To inspect an exported Unreal pack directory, use --summary "${dirname(projectPath)}" or --verify "${dirname(projectPath)}".`,
-        );
+      const initialUnwrap = unwrapCliProjectInput(initialParsed, projectPath, projectAbs);
+      if (!initialUnwrap.ok) {
+        io.error(`Error: ${initialUnwrap.message}`);
+        io.error(`Hint: ${initialUnwrap.hint}`);
         return 1;
       }
     } catch {
@@ -939,17 +970,18 @@ export async function runUnrealCli(
         };
       }
 
-      const exportedPackKind = detectExportedPackKind(parsedJson);
-      if (exportedPackKind) {
+      const unwrapped = unwrapCliProjectInput(parsedJson, projectPath, projectAbs);
+      if (!unwrapped.ok) {
         return {
           ok: false,
           diagnostics: [
-            `Error: "${projectPath}" looks like an exported ${exportedPackKind}, not an authored WorldProject JSON file — keeping last-known-good output.`,
+            `Error: ${unwrapped.message} — keeping last-known-good output.`,
+            `Hint: ${unwrapped.hint}`,
           ],
         };
       }
 
-      const result = exportToUnreal(parsedJson as WorldProject, exportOptsArg);
+      const result = exportToUnreal(unwrapped.project, exportOptsArg);
       if (!result.success) {
         return {
           ok: false,
@@ -1020,16 +1052,18 @@ export async function runUnrealCli(
     return 1;
   }
 
-  const exportedPackKind = detectExportedPackKind(parsedJson);
-  if (exportedPackKind) {
-    io.error(`Error: "${projectPath}" looks like an exported ${exportedPackKind}, not an authored WorldProject JSON file.`);
-    io.error(
-      `Hint: <project.json> expects an authored WorldProject document. To inspect an exported Unreal pack directory, use --summary "${dirname(projectPath)}" or --verify "${dirname(projectPath)}".`,
-    );
+  const unwrapped = unwrapCliProjectInput(parsedJson, projectPath, projectAbs);
+  if (!unwrapped.ok) {
+    io.error(`Error: ${unwrapped.message}`);
+    io.error(`Hint: ${unwrapped.hint}`);
     return 1;
   }
 
-  const project = parsedJson as WorldProject;
+  for (const w of unwrapped.warnings) {
+    io.error(`Warning: ${w}`);
+  }
+
+  const project = unwrapped.project;
   const result = exportToUnreal(project, exportOptsArg);
 
   if (!result.success) {

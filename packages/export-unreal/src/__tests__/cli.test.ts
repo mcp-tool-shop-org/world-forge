@@ -7,7 +7,7 @@ import { minimalProject } from '../../../schema/src/__tests__/fixtures/minimal.j
 import { invalidOrphanProject } from '../../../schema/src/__tests__/fixtures/invalid-orphan.js';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { assignUniqueFilenames } from '../cli.js';
+import { assignUniqueFilenames, runUnrealCli } from '../cli.js';
 import {
   convertSpawnPoints,
   importFromUnreal,
@@ -907,5 +907,90 @@ describe('CLI: world-forge-export-unreal', () => {
 
     const verifyRes = await runCli(['--verify', outDir]);
     expect(verifyRes.code).toBe(0);
+  });
+
+  it('F-58f8c7a5: unwraps v1 ProjectBundle (.wfproject.json) and refuses .wfkit.json, bad bundleVersion, export packs, and foreign JSON', async () => {
+    const bundlePath = join(tmpDir, 'valid.wfproject.json');
+    await writeFile(bundlePath, JSON.stringify({ bundleVersion: 1, project: minimalProject }, null, 2));
+
+    // 1. One-shot export of .wfproject.json succeeds via shipped dist/cli.js
+    const bundleOut = join(tmpDir, 'ue-bundle-out');
+    const expRes = await runCli([bundlePath, '--out', bundleOut]);
+    expect(expRes.code).toBe(0);
+    const meta = JSON.parse(await readFile(join(bundleOut, 'pack.json'), 'utf-8'));
+    expect(meta.Name).toBe(minimalProject.name);
+
+    // 2. --validate-only on .wfproject.json succeeds
+    const valRes = await runCli([bundlePath, '--validate-only']);
+    expect(valRes.code).toBe(0);
+    expect(valRes.stdout).toContain('Validation passed.');
+
+    // 3. --watch preflight accepts .wfproject.json and builds initial pack
+    const watchOut = join(tmpDir, 'ue-bundle-watch-out');
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    const ac = new AbortController();
+    const watchPromise = runUnrealCli(
+      [bundlePath, '--out', watchOut, '--watch'],
+      {
+        log: (l) => stdout.push(l),
+        error: (l) => stderr.push(l),
+        stderrWrite: (l) => stderr.push(l),
+      },
+      { signal: ac.signal, debounceMs: 50 },
+    );
+    const deadline = Date.now() + 5000;
+    while (!stdout.some((l) => l.includes('Watching ')) && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    ac.abort();
+    expect(await watchPromise).toBe(0);
+    const watchedMeta = JSON.parse(await readFile(join(watchOut, 'pack.json'), 'utf-8'));
+    expect(watchedMeta.Name).toBe(minimalProject.name);
+
+    // 4. Reject .wfkit.json Starter Kit in one-shot and --watch preflight
+    const kitPath = join(tmpDir, 'starter.wfkit.json');
+    await writeFile(
+      kitPath,
+      JSON.stringify({ bundleVersion: 1, modes: ['dungeon'], kit: { id: 'k1' }, project: minimalProject }, null, 2),
+    );
+    const kitRes = await runCli([kitPath, '--validate-only']);
+    expect(kitRes.code).toBe(1);
+    expect(kitRes.stderr).toContain('.wfkit.json');
+    expect(kitRes.stderr).toContain('Hint:');
+
+    const kitWatchRes = await runCli([kitPath, '--out', join(tmpDir, 'ue-kit-watch-out'), '--watch']);
+    expect(kitWatchRes.code).toBe(1);
+    expect(kitWatchRes.stderr).toContain('.wfkit.json');
+
+    // 5. Reject unsupported bundleVersion values (2, 0, 1.5, '1')
+    for (const badVersion of [2, 0, 1.5, '1']) {
+      const p = join(tmpDir, `ue-bad-ver-${String(badVersion)}.wfproject.json`);
+      await writeFile(p, JSON.stringify({ bundleVersion: badVersion, project: minimalProject }, null, 2));
+      const badVerRes = await runCli([p, '--validate-only']);
+      expect(badVerRes.code).toBe(1);
+      expect(badVerRes.stderr).toMatch(/Unsupported ProjectBundle version/i);
+      expect(badVerRes.stderr).toContain('Hint:');
+    }
+
+    // 6. Reject non-object inner project & schema-invalid inner project
+    const nullProjPath = join(tmpDir, 'ue-null-proj.wfproject.json');
+    await writeFile(nullProjPath, JSON.stringify({ bundleVersion: 1, project: null }, null, 2));
+    const nullProjRes = await runCli([nullProjPath, '--validate-only']);
+    expect(nullProjRes.code).toBe(1);
+    expect(nullProjRes.stderr).toMatch(/plain-object "project"|missing/i);
+
+    const invalidInnerPath = join(tmpDir, 'ue-invalid-inner.wfproject.json');
+    await writeFile(invalidInnerPath, JSON.stringify({ bundleVersion: 1, project: invalidOrphanProject }, null, 2));
+    const invalidInnerRes = await runCli([invalidInnerPath, '--validate-only']);
+    expect(invalidInnerRes.code).toBe(1);
+    expect(invalidInnerRes.stderr).toContain('Validation failed');
+
+    // 7. Reject wrapped foreign JSON ({} / package.json)
+    const emptyObjPath = join(tmpDir, 'ue-empty-obj.json');
+    await writeFile(emptyObjPath, '{}');
+    const emptyRes = await runCli([emptyObjPath, '--validate-only']);
+    expect(emptyRes.code).toBe(1);
+    expect(emptyRes.stderr).toContain('Hint:');
   });
 });

@@ -7,7 +7,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { exportToGodot, GODOT_PACK_FORMAT_VERSION, type GodotExportResult } from './export.js';
 import type { FidelityEntry, FidelitySummary } from './fidelity.js';
-import type { WorldProject } from '@world-forge/schema';
+import { unwrapWorldProjectEnvelope, type WorldProject } from '@world-forge/schema';
 import { buildProjectGodot } from './godot-project.js';
 import { nodeAssetFs, resourcePathToRel } from './copy-assets-node.js';
 import { runWatchLoop, sleepMs, type WatchBuildOutcome } from './watch.js';
@@ -116,7 +116,44 @@ function detectExportedPackKind(parsed: unknown): string | null {
     ) {
         return 'Godot pack.json';
     }
+    if (Object.hasOwn(rec, 'contentPack') || (Object.hasOwn(rec, 'packMeta') && Object.hasOwn(rec, 'manifest'))) {
+        return 'AI RPG pack';
+    }
     return null;
+}
+
+type CliProjectUnwrapResult =
+    | { ok: true; project: WorldProject; warnings: string[] }
+    | { ok: false; message: string; hint: string };
+
+function unwrapCliProjectInput(
+    parsedJson: unknown,
+    projectPath: string,
+    projectAbs: string,
+): CliProjectUnwrapResult {
+    const exportedPackKind = detectExportedPackKind(parsedJson);
+    // Let unwrapWorldProjectEnvelope classify wrapped Unreal/Godot contentPack envelopes accurately.
+    if (exportedPackKind && exportedPackKind !== 'AI RPG pack') {
+        return {
+            ok: false,
+            message: `"${projectPath}" looks like an exported ${exportedPackKind}, not an authored WorldProject JSON file.`,
+            hint: '<project.json> expects an authored WorldProject document, not an already-exported pack.json.',
+        };
+    }
+
+    const unwrapped = unwrapWorldProjectEnvelope(parsedJson, {
+        normalize: false,
+        fileName: basename(projectAbs),
+    });
+    if (!unwrapped.ok) {
+        return {
+            ok: false,
+            message: `"${projectPath}": ${unwrapped.message}`,
+            hint: unwrapped.hint,
+        };
+    }
+
+    return { ok: true, project: unwrapped.project, warnings: unwrapped.warnings };
 }
 
 function invokedAsCli(): boolean {
@@ -758,14 +795,14 @@ export async function runGodotCli(
     }
 
     if (watch) {
-        // Preflight: reject an already-exported pack.json passed as <project.json>.
+        // Preflight: reject exported packs, Starter Kits (.wfkit.json), and unsupported bundle envelopes.
         try {
             const initialRaw = stripUtf8Bom(await readFile(projectAbs, 'utf-8'));
             const initialParsed = JSON.parse(initialRaw) as unknown;
-            const exportedPackKind = detectExportedPackKind(initialParsed);
-            if (exportedPackKind) {
-                io.error(`Error: "${projectPath}" looks like an exported ${exportedPackKind}, not an authored WorldProject JSON file.`);
-                io.error('Hint: <project.json> expects an authored WorldProject document, not an already-exported pack.json.');
+            const initialUnwrap = unwrapCliProjectInput(initialParsed, projectPath, projectAbs);
+            if (!initialUnwrap.ok) {
+                io.error(`Error: ${initialUnwrap.message}`);
+                io.error(`Hint: ${initialUnwrap.hint}`);
                 return 1;
             }
         } catch {
@@ -829,17 +866,18 @@ export async function runGodotCli(
                 };
             }
 
-            const exportedPackKind = detectExportedPackKind(parsedJson);
-            if (exportedPackKind) {
+            const unwrapped = unwrapCliProjectInput(parsedJson, projectPath, projectAbs);
+            if (!unwrapped.ok) {
                 return {
                     ok: false,
                     diagnostics: [
-                        `Error: "${projectPath}" looks like an exported ${exportedPackKind}, not an authored WorldProject JSON file — keeping last-known-good output.`,
+                        `Error: ${unwrapped.message} — keeping last-known-good output.`,
+                        `Hint: ${unwrapped.hint}`,
                     ],
                 };
             }
 
-            const result = exportToGodot(parsedJson as WorldProject, {
+            const result = exportToGodot(unwrapped.project, {
                 includeWorldTscn,
                 assetBaseDir: dirname(projectAbs),
                 assetFs: nodeAssetFs,
@@ -913,14 +951,18 @@ export async function runGodotCli(
         return 1;
     }
 
-    const exportedPackKind = detectExportedPackKind(parsedJson);
-    if (exportedPackKind) {
-        io.error(`Error: "${projectPath}" looks like an exported ${exportedPackKind}, not an authored WorldProject JSON file.`);
-        io.error('Hint: <project.json> expects an authored WorldProject document, not an already-exported pack.json.');
+    const unwrapped = unwrapCliProjectInput(parsedJson, projectPath, projectAbs);
+    if (!unwrapped.ok) {
+        io.error(`Error: ${unwrapped.message}`);
+        io.error(`Hint: ${unwrapped.hint}`);
         return 1;
     }
 
-    const project = parsedJson as WorldProject;
+    for (const w of unwrapped.warnings) {
+        io.error(`Warning: ${w}`);
+    }
+
+    const project = unwrapped.project;
     const result = exportToGodot(project, {
         includeWorldTscn,
         assetBaseDir: dirname(projectAbs),
