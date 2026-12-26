@@ -308,4 +308,72 @@ describe('@world-forge/mcp Tool Compass (v2.6+) integration', () => {
       buildWorldForgeCompassClientConfig({ runner: 'docker', configPath: badColonPath }),
     ).toThrow(/cannot contain ":"/);
   });
+
+  it('F-f7ecced1: rejects empty or whitespace-only explicit configPath and serverName and trims valid values', () => {
+    for (const bad of ['', '   ', '\t\n']) {
+      expect(() => buildWorldForgeCompassClientConfig({ configPath: bad })).toThrow(
+        CompassOptionError,
+      );
+      expect(() => buildWorldForgeCompassClientConfig({ configPath: bad })).toThrow(
+        /--config-path/,
+      );
+      expect(() => buildWorldForgeCompassClientConfig({ serverName: bad })).toThrow(
+        CompassOptionError,
+      );
+      expect(() => buildWorldForgeCompassClientConfig({ serverName: bad })).toThrow(
+        /--server-name/,
+      );
+    }
+
+    const cliBlankConfig = parseCliArgs(['compass', '--client', 'claude', '--config-path', '   ']);
+    expect(cliBlankConfig.action).toBe('error');
+    expect(cliBlankConfig.exitCode).toBe(2);
+    expect(cliBlankConfig.message).toContain('--config-path');
+
+    const cliBlankName = parseCliArgs(['compass', '--client', 'claude', '--server-name', '']);
+    expect(cliBlankName.action).toBe('error');
+    expect(cliBlankName.exitCode).toBe(2);
+    expect(cliBlankName.message).toContain('--server-name');
+
+    const trimmed = buildWorldForgeCompassClientConfig({
+      client: 'claude',
+      runner: 'npx',
+      configPath: '  ./custom-compass.json  ',
+      serverName: '  my-compass  ',
+    });
+    const entry = (
+      trimmed.mcpServers as Record<string, { env: { TOOL_COMPASS_CONFIG: string } }>
+    )['my-compass'];
+    expect(entry).toBeDefined();
+    expect(entry.env.TOOL_COMPASS_CONFIG).toBe('./custom-compass.json');
+  });
+
+  it('F-2e87dd04 & F-7e32947f: COMPASS_HELP_TEXT aligns descriptions within 96 chars and clarifies --local and Docker paths', () => {
+    const lines = COMPASS_HELP_TEXT.split('\n');
+    for (const line of lines) {
+      expect(line.length, `Line exceeds 96 chars (${line.length}): ${line}`).toBeLessThanOrEqual(96);
+    }
+
+    // All description lines inside the Options section start at column 47
+    const optionsStart = lines.indexOf('Options:') + 1;
+    const optionLines = lines.slice(optionsStart).filter((l) => l.length > 0);
+    for (const line of optionLines) {
+      if (line.startsWith('  --') || line.startsWith('  -h')) {
+        const match = line.match(/^(  -\S+(?: <[^>]+>)?)( {2,})(\S)/);
+        if (match) {
+          expect(match[1].length + match[2].length, `Misaligned option: ${line}`).toBe(47);
+        } else {
+          // Flag wraps description onto the next line (e.g., --embedder)
+          expect(line.length).toBeGreaterThanOrEqual(47);
+        }
+      } else {
+        const leadingSpaces = line.match(/^ */)?.[0].length ?? 0;
+        expect(leadingSpaces, `Misaligned continuation: ${line}`).toBe(47);
+      }
+    }
+
+    expect(COMPASS_HELP_TEXT).toContain('installed @world-forge/mcp dist/cli.js');
+    expect(COMPASS_HELP_TEXT).toContain('--runner docker');
+    expect(COMPASS_HELP_TEXT).toContain('absolute host path');
+  });
 });
