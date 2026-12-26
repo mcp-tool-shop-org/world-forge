@@ -18,9 +18,9 @@ export const TOOL_PALETTE_TOOLS: { id: EditorTool; label: string; key: string; i
 export function ToolPalette() {
   const {
     activeTool, setTool, selection,
-    showGrid, showConnections, showEntities, showLandmarks, showSpawns, showBackgrounds, showTiles, showProps, showAmbient, showMinimap, showElevation,
+    showGrid, showConnections, showEntities, showLandmarks, showSpawns, showTown, showBackgrounds, showTiles, showProps, showAmbient, showMinimap, showElevation,
     snapToObjects, toggleSnapToObjects,
-    toggleGrid, toggleConnections, toggleEntities, toggleLandmarks, toggleSpawns, toggleBackgrounds, toggleTiles, toggleProps, toggleAmbient, toggleMinimap, toggleElevation,
+    toggleGrid, toggleConnections, toggleEntities, toggleLandmarks, toggleSpawns, toggleTown, toggleBackgrounds, toggleTiles, toggleProps, toggleAmbient, toggleMinimap, toggleElevation,
     viewport, setViewport, resetViewport,
     showPerfStats, togglePerfStats,
     showRendererDiagnostics, toggleRendererDiagnostics,
@@ -153,6 +153,7 @@ export function ToolPalette() {
       <LayerChip label="Entities" pressed={showEntities} onToggle={toggleEntities} />
       <LayerChip label="Landmarks" pressed={showLandmarks} onToggle={toggleLandmarks} />
       <LayerChip label="Spawns" pressed={showSpawns} onToggle={toggleSpawns} />
+      <LayerChip label="Town" pressed={showTown} onToggle={toggleTown} />
       <LayerChip label="Backgrounds" pressed={showBackgrounds} onToggle={toggleBackgrounds} />
       <LayerChip label="Tiles" pressed={showTiles} onToggle={toggleTiles} />
       <LayerChip label="Props" pressed={showProps} onToggle={toggleProps} />

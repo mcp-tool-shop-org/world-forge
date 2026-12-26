@@ -129,6 +129,27 @@ type MouseLike = { clientX: number; clientY: number; shiftKey: boolean; button?:
 /** FT-021: When selection exceeds this count, use simplified outline-only rendering */
 export const LARGE_SELECTION_THRESHOLD = 50;
 
+/** F-868cadf7: cap backing-store devicePixelRatio to keep HiDPI crisp without 9x+ fill-rate blowups. */
+export const MAX_CANVAS_DPR = 2;
+
+export function computeCanvasBackingSize(
+  cssWidth: number,
+  cssHeight: number,
+  devicePixelRatio?: number,
+): { cssWidth: number; cssHeight: number; dpr: number; backingWidth: number; backingHeight: number } {
+  const safeW = Number.isFinite(cssWidth) && cssWidth > 0 ? cssWidth : 0;
+  const safeH = Number.isFinite(cssHeight) && cssHeight > 0 ? cssHeight : 0;
+  const rawDpr = devicePixelRatio ?? (typeof window !== 'undefined' ? window.devicePixelRatio : 1);
+  const dpr = Math.min(Number.isFinite(rawDpr) && rawDpr > 0 ? rawDpr : 1, MAX_CANVAS_DPR);
+  return {
+    cssWidth: safeW,
+    cssHeight: safeH,
+    dpr,
+    backingWidth: Math.round(safeW * dpr),
+    backingHeight: Math.round(safeH * dpr),
+  };
+}
+
 /** Record a finished canvas duplicate or delete hotkey action in the Speed Panel session log. */
 export function recordCanvasHotkeySessionAction(action: string | undefined): void {
   if (action === 'duplicate' || action === 'delete') {
@@ -428,11 +449,25 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     // Perf: build zone lookup map once per frame — O(n) vs O(n²) per-entity/landmark/encounter
     const zoneMap = new Map(project.zones.map((z) => [z.id, z]));
 
-    canvas.width = canvas.offsetWidth;
-    canvas.height = canvas.offsetHeight;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // F-868cadf7: HiDPI backing store capped at MAX_CANVAS_DPR with logical CSS culling bounds.
+    const { cssWidth, cssHeight, dpr, backingWidth, backingHeight } = computeCanvasBackingSize(
+      canvas.offsetWidth,
+      canvas.offsetHeight,
+    );
+    if (canvas.width !== backingWidth) canvas.width = backingWidth;
+    if (canvas.height !== backingHeight) canvas.height = backingHeight;
+
+    const applyTransform = (a: number, b: number, c: number, d: number, e: number, f: number) => {
+      if (typeof ctx.setTransform === 'function') {
+        ctx.setTransform(a, b, c, d, e, f);
+      } else if (dpr !== 1 && typeof ctx.scale === 'function') {
+        ctx.scale(a, d);
+      }
+    };
+
+    applyTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = readCssVar('--wf-bg-app', '#0d1117');
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, backingWidth, backingHeight);
 
     const { panX, panY, zoom } = viewport;
     const palette = readCanvasPalette();
@@ -457,14 +492,14 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       ctx.fillText(text, tx, ty);
       ctx.restore();
     };
-    ctx.setTransform(zoom, 0, 0, zoom, -panX * zoom, -panY * zoom);
+    applyTransform(zoom * dpr, 0, 0, zoom * dpr, -panX * zoom * dpr, -panY * zoom * dpr);
 
-    // FT-010: Viewport culling bounds (world coordinates with margin)
+    // FT-010: Viewport culling bounds (logical CSS dimensions in world coordinates with margin)
     const cullMargin = 64; // px margin in world space
     const vpLeft = panX - cullMargin;
     const vpTop = panY - cullMargin;
-    const vpRight = panX + canvas.width / zoom + cullMargin;
-    const vpBottom = panY + canvas.height / zoom + cullMargin;
+    const vpRight = panX + cssWidth / zoom + cullMargin;
+    const vpBottom = panY + cssHeight / zoom + cullMargin;
 
     /** Returns true if a world-space AABB is within (or overlaps) the viewport. */
     const inViewport = (wx: number, wy: number, ww: number, wh: number) =>
@@ -1171,8 +1206,8 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       }
     }
 
-    // Reset transform for screen-space overlays
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // Reset transform for screen-space overlays (logical CSS pixels scaled by DPR)
+    applyTransform(dpr, 0, 0, dpr, 0, 0);
 
     // Box-select rectangle (screen-space)
     if (boxSelect.current) {
@@ -1267,6 +1302,11 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     draw();
     const handle = () => draw();
     window.addEventListener('resize', handle);
+    let resizeObs: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && canvasRef.current) {
+      resizeObs = new ResizeObserver(() => draw());
+      resizeObs.observe(canvasRef.current);
+    }
     let obs: MutationObserver | null = null;
     if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.documentElement) {
       obs = new MutationObserver(() => draw());
@@ -1274,6 +1314,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     }
     return () => {
       window.removeEventListener('resize', handle);
+      resizeObs?.disconnect();
       obs?.disconnect();
     };
   }, [draw]);

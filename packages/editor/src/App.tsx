@@ -22,7 +22,6 @@ import {
 } from './file-load.js';
 import { ScopedErrorBoundary } from './ErrorBoundary.js';
 import { validateProject } from '@world-forge/schema';
-import { buildFidelityReport } from '@world-forge/export-ai-rpg';
 import { prepareProjectImport } from './projects/index.js';
 import { useEditorStore, getSelectedZoneId, getSelectionCount, reconcileRightTab, type EditorTool, type RightTab } from './store/editor-store.js';
 import { notifySpeedPanelLoadWarnings } from './store/speed-panel-store.js';
@@ -60,7 +59,7 @@ import { SpeedPanel } from './panels/SpeedPanel.js';
 import { DependencyPanel, useDependencyCount } from './panels/DependencyPanel.js';
 import { ReviewPanel } from './panels/ReviewPanel.js';
 import { ModalLayer } from './panels/ModalLayer.js';
-import { requestTemplateManagerTab } from './panels/TemplateManager.js';
+import { requestTemplateManagerTab } from './panels/template-manager-tab.js';
 import { Canvas } from './Canvas.js';
 import { getModeProfile } from './mode-profiles.js';
 import { confirmDiscardIfDirty } from './modal-guards.js';
@@ -323,7 +322,7 @@ export function App() {
     reader.onloadstart = () => {
       if (activeReaderRef.current === reader) setFileLoading(`Reading ${file.name}\u2026`);
     };
-    reader.onload = () => {
+    reader.onload = async () => {
       if (activeReaderRef.current !== reader) return;
       activeReaderRef.current = null;
       clearLoading();
@@ -360,6 +359,7 @@ export function App() {
           }
           setRecoveryRescueAvailable(false);
           useEditorStore.getState().resetChecklist();
+          const { buildFidelityReport } = await import('./panels/ai-rpg-loader.js');
           useEditorStore.getState().setImportFidelity(buildFidelityReport([]), 'project-bundle');
           useEditorStore.getState().setImportSnapshot(structuredClone(bundleRes.project));
           useEditorStore.getState().setProjectBundleSource('imported');
@@ -917,7 +917,7 @@ export function App() {
           width: leftCollapsed ? 36 : 'var(--wf-sidebar-width)',
           background: 'var(--wf-bg-app)', borderRight: '1px solid var(--wf-border-default)',
           overflow: 'hidden', display: 'flex', flexDirection: 'column',
-          transition: 'width 0.15s ease',
+          transition: 'width var(--wf-transition-fast)',
           position: 'relative', zIndex: 1, flexShrink: 0,
         }}>
           <button
@@ -1007,7 +1007,7 @@ export function App() {
           width: rightCollapsed ? 36 : 'var(--wf-inspector-width)',
           background: 'var(--wf-bg-app)', borderLeft: '1px solid var(--wf-border-default)',
           display: 'flex', flexDirection: 'column', overflow: 'hidden',
-          transition: 'width 0.15s ease',
+          transition: 'width var(--wf-transition-fast)',
           position: 'relative', zIndex: 1, flexShrink: 0,
         }}>
           <button

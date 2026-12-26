@@ -222,6 +222,88 @@ export function VisibilityToggle({ id }: { id: string }) {
 
 // ── Focus Highlight Hook ───────────────────────────────────────
 
+/** F-87c905e1: true when the user has requested reduced motion via OS/browser settings. */
+export function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
+
+/** F-3e8c1dba: actionable inline notice for dangling asset references across inspectors. */
+export function MissingAssetNotice({
+  assetId,
+  onClear,
+  compact,
+}: {
+  assetId: string;
+  onClear?: () => void;
+  compact?: boolean;
+}) {
+  const setRightTab = useEditorStore((s) => s.setRightTab);
+  return (
+    <span
+      data-testid={`wf-missing-asset-${assetId}`}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 6,
+        color: 'var(--wf-danger-text)',
+        fontSize: compact ? 10 : 11,
+        marginTop: compact ? 0 : 2,
+      }}
+    >
+      <span>Missing asset: {assetId}</span>
+      {onClear && (
+        <button
+          type="button"
+          data-testid={`wf-missing-asset-clear-${assetId}`}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onClear();
+          }}
+          style={{
+            background: 'var(--wf-bg-control)',
+            color: 'var(--wf-text-primary)',
+            border: '1px solid var(--wf-border-default)',
+            borderRadius: 3,
+            padding: '0 5px',
+            fontSize: 10,
+            cursor: 'pointer',
+            lineHeight: 1.4,
+          }}
+        >
+          Clear
+        </button>
+      )}
+      <button
+        type="button"
+        data-testid={`wf-missing-asset-deps-${assetId}`}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setRightTab('deps');
+        }}
+        style={{
+          background: 'none',
+          border: 'none',
+          padding: 0,
+          color: 'var(--wf-accent-text)',
+          fontSize: 10,
+          cursor: 'pointer',
+          textDecoration: 'underline',
+        }}
+      >
+        Fix in Deps
+      </button>
+    </span>
+  );
+}
+
 /** Scrolls into view and pulses the border when focusTarget matches the given domain. */
 export function useFocusHighlight(domain: string) {
   const ref = useRef<HTMLDivElement>(null);
@@ -230,7 +312,7 @@ export function useFocusHighlight(domain: string) {
   useEffect(() => {
     if (!focusTarget || focusTarget.domain !== domain) return;
     // Scroll panel into view
-    ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    ref.current?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
     // Pulse highlight
     if (ref.current) {
       ref.current.style.outline = '2px solid var(--wf-accent)';

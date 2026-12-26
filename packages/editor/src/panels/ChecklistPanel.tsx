@@ -152,7 +152,7 @@ export function ChecklistPanel() {
 
       {/* Progress bar */}
       <div style={{ height: 4, background: 'var(--wf-bg-control)', borderRadius: 2, marginBottom: 12 }}>
-        <div style={{ height: 4, background: 'var(--wf-success)', borderRadius: 2, width: `${total > 0 ? (completed / total) * 100 : 0}%`, transition: 'width 0.3s' }} />
+        <div style={{ height: 4, background: 'var(--wf-success)', borderRadius: 2, width: `${total > 0 ? (completed / total) * 100 : 0}%`, transition: 'width var(--wf-transition-normal)' }} />
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>

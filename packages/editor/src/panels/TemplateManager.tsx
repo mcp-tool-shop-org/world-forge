@@ -27,17 +27,17 @@ import { ModalFrame } from '../ui/ModalFrame.js';
 import { buttonBase, badgePill, modalFooter } from '../ui/styles.js';
 import { EmptyState } from './shared.js';
 import { useModalStore } from '../store/modal-store.js';
+import {
+  consumePendingTemplateManagerTab,
+  requestTemplateManagerTab,
+  type TemplateManagerTab,
+} from './template-manager-tab.js';
+
+export { requestTemplateManagerTab };
 
 interface Props { onClose: () => void; initialTab?: Tab }
 
-type Tab = 'genres' | 'starters' | 'samples' | 'templates';
-
-/** Pending tab applied the next time TemplateManager mounts (Ctrl+K starter-kit). */
-let pendingTab: Tab | null = null;
-
-export function requestTemplateManagerTab(tab: Tab): void {
-  pendingTab = tab;
-}
+type Tab = TemplateManagerTab;
 
 export function countContent(p: WorldProject) {
   return {
@@ -66,8 +66,7 @@ export function TemplateManager({ onClose, initialTab }: Props) {
   const { kits, loadKits, duplicateKit: duplicateKitAction, deleteKit: deleteKitAction } = useKitStore();
 
   const [tab, setTab] = useState<Tab>(() => {
-    const next = pendingTab ?? initialTab ?? 'genres';
-    pendingTab = null;
+    const next = consumePendingTemplateManagerTab() ?? initialTab ?? 'genres';
     return next;
   });
 

@@ -270,3 +270,18 @@ textarea:focus-visible {
 [role="dialog"]:focus:not(:focus-visible) {
   outline: none;
 }
+
+/* ── Reduced motion (F-87c905e1) ──────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --wf-transition-fast: 0ms;
+    --wf-transition-normal: 0ms;
+  }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
