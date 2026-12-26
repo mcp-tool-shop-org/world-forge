@@ -216,6 +216,88 @@
           "path": "dogfood/WALKTHROUGH.md"
         },
         {
+          "hash": "7f51dc48da473f4c6cb667d2f1e23f2341d7f38809756430197457c2ba1fb0e2",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 21,
+              "names": [
+                {
+                  "name": "describe"
+                },
+                {
+                  "name": "it"
+                },
+                {
+                  "name": "expect"
+                }
+              ],
+              "purl": "pkg:npm/vitest",
+              "specifier": "vitest",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 22,
+              "names": [
+                {
+                  "name": "createTestEngine"
+                }
+              ],
+              "purl": "pkg:npm/%40ai-rpg-engine/core",
+              "specifier": "@ai-rpg-engine/core",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 23,
+              "names": [
+                {
+                  "name": "traversalCore"
+                },
+                {
+                  "name": "hazardBlocksEntry"
+                },
+                {
+                  "name": "registerTypedHazards"
+                },
+                {
+                  "name": "unregisterTypedHazards"
+                }
+              ],
+              "purl": "pkg:npm/%40ai-rpg-engine/modules",
+              "specifier": "@ai-rpg-engine/modules",
+              "typeOnly": false
+            }
+          ],
+          "importOrder": [
+            "packages/schema/src/index.ts",
+            "packages/export-ai-rpg/src/index.ts",
+            "packages/export-ai-rpg/src/conformance.ts"
+          ],
+          "importsFiles": [
+            "packages/export-ai-rpg/src/conformance.ts",
+            "packages/export-ai-rpg/src/index.ts",
+            "packages/schema/src/index.ts"
+          ],
+          "packages": [
+            {
+              "manifest": null,
+              "purl": "pkg:npm/%40ai-rpg-engine/core"
+            },
+            {
+              "manifest": null,
+              "purl": "pkg:npm/%40ai-rpg-engine/modules"
+            },
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/vitest"
+            }
+          ],
+          "path": "dogfood/__tests__/ai-rpg-semantic-conformance.test.ts",
+          "testFramework": "vitest"
+        },
+        {
           "hash": "8183182f3f1092c7e8c8bfa00c27c456cedf8009b7cfefce668ff0d2215e2347",
           "importNames": [
             {
@@ -330,7 +412,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "89d74083a88e0f98eb12dfb920ccfc75e2d11e2323fd20e52eb59d65756eed55",
+          "hash": "8303bd7167c1b82452001139402051ea24e192b2f5f15bc4d4528b908e55f367",
           "importNames": [
             {
               "form": "import",
@@ -460,11 +542,11 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "e48a85bdf770385cee5d197f07a8f8c9fde196079b0b3859b9bf0dabc58fb184",
+          "hash": "157051a031f5e3c9f5b6fc36b49007a48a7399ffd4015840bef70d7597e978d0",
           "importNames": [
             {
               "form": "import",
-              "line": 8,
+              "line": 10,
               "names": [
                 {
                   "name": "describe"
@@ -500,11 +582,11 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "857add74d8d71983f413f50094bca03bbbe61ec35ab2771a94562901e641931d",
+          "hash": "5193cd8126fd4416bcb23ded87da28899279d8c1bfe2c997b179f45ab75c0a3f",
           "importNames": [
             {
               "form": "import",
-              "line": 38,
+              "line": 5,
               "names": [
                 {
                   "name": "describe"
@@ -873,6 +955,55 @@
           "testFramework": "vitest"
         },
         {
+          "hash": "3361f9ce70ae4a4e6199342e79a1fac14d0254c0a2566c7b6a6148d7a468f4f6",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 19,
+              "names": [
+                {
+                  "name": "describe"
+                },
+                {
+                  "name": "it"
+                },
+                {
+                  "name": "expect"
+                }
+              ],
+              "purl": "pkg:npm/vitest",
+              "specifier": "vitest",
+              "typeOnly": false
+            }
+          ],
+          "importOrder": [
+            "packages/schema/src/index.ts",
+            "packages/export-ai-rpg/src/index.ts",
+            "packages/export-ai-rpg/src/conformance.ts",
+            "packages/export-godot/src/index.ts",
+            "packages/export-unreal/src/index.ts",
+            "dogfood/worlds/multi-target-proof.ts",
+            "dogfood/worlds/space-port.ts"
+          ],
+          "importsFiles": [
+            "dogfood/worlds/multi-target-proof.ts",
+            "dogfood/worlds/space-port.ts",
+            "packages/export-ai-rpg/src/conformance.ts",
+            "packages/export-ai-rpg/src/index.ts",
+            "packages/export-godot/src/index.ts",
+            "packages/export-unreal/src/index.ts",
+            "packages/schema/src/index.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/vitest"
+            }
+          ],
+          "path": "dogfood/__tests__/wire-envelope-conformance.test.ts",
+          "testFramework": "vitest"
+        },
+        {
           "hash": "c893cb30fb4a64d474a5d47a5d82001426b3bcdffd04f15c3b4ba1d5461a8e8b",
           "importNames": [
             {
@@ -1066,10 +1197,10 @@
             {
               "in": "loadContentSchemaValidator",
               "kind": "catch",
-              "line": 104
+              "line": 157
             }
           ],
-          "hash": "ed2358bcced24bc90d17380e4c65f4f5e80604763e4379f945c675ae29f99db1",
+          "hash": "f6f7cbccdff2db0d59cb3136ddb8f87d63122e0856808d9d7e3923419a0b1cca",
           "importNames": [
             {
               "form": "import",
@@ -1094,7 +1225,7 @@
             },
             {
               "form": "dynamic",
-              "line": 93,
+              "line": 135,
               "names": [
                 {
                   "name": "*"
@@ -1110,12 +1241,14 @@
             "dogfood/worlds/wilderness-trail.ts",
             "packages/schema/src/index.ts",
             "packages/export-ai-rpg/src/index.ts",
+            "packages/export-ai-rpg/src/conformance.ts",
             "packages/export-godot/src/index.ts",
             "packages/export-unreal/src/index.ts"
           ],
           "importsFiles": [
             "dogfood/worlds/space-port.ts",
             "dogfood/worlds/wilderness-trail.ts",
+            "packages/export-ai-rpg/src/conformance.ts",
             "packages/export-ai-rpg/src/index.ts",
             "packages/export-godot/src/index.ts",
             "packages/export-unreal/src/index.ts",
@@ -1133,10 +1266,10 @@
           "failurePaths": [
             {
               "kind": "throw",
-              "line": 149
+              "line": 190
             }
           ],
-          "hash": "854adc0b374f6adc18a33ea6b4b8c723bc3f1f0310cfb8510f2561b99c2ba7c9",
+          "hash": "5f3783c767c2504bdd814b30c0aed8e1d02739e3d8a16279ce1b21a7f373352a",
           "importOrder": [
             "dogfood/worlds/multi-target-proof.ts",
             "packages/schema/src/index.ts",
@@ -1158,35 +1291,35 @@
             {
               "in": "main",
               "kind": "catch",
-              "line": 213
+              "line": 279
             },
             {
               "in": "main",
               "kind": "catch",
-              "line": 237
+              "line": 304
             },
             {
               "in": "main",
               "kind": "catch",
-              "line": 290
+              "line": 386
             },
             {
               "in": "main",
               "kind": "catch",
-              "line": 335
+              "line": 455
             },
             {
               "in": "main",
               "kind": "catch",
-              "line": 355
+              "line": 473
             },
             {
               "in": "main",
               "kind": "catch",
-              "line": 377
+              "line": 525
             }
           ],
-          "hash": "933689a7047323b160a262955bc104144f12454e4a9402022a0b1ced605eed3b",
+          "hash": "594d9e4a689cd5718bccd7f3e76feb171c40d45cc107ac7e483badb9044fbc82",
           "importNames": [
             {
               "form": "import",
@@ -1252,8 +1385,29 @@
               "typeOnly": true
             },
             {
+              "form": "import",
+              "line": 48,
+              "names": [
+                {
+                  "name": "hazardBlocksEntry",
+                  "type": true
+                },
+                {
+                  "name": "registerTypedHazards",
+                  "type": true
+                },
+                {
+                  "name": "unregisterTypedHazards",
+                  "type": true
+                }
+              ],
+              "purl": "pkg:npm/%40ai-rpg-engine/modules",
+              "specifier": "@ai-rpg-engine/modules",
+              "typeOnly": true
+            },
+            {
               "form": "dynamic",
-              "line": 76,
+              "line": 112,
               "names": [
                 {
                   "name": "*"
@@ -1265,7 +1419,7 @@
             },
             {
               "form": "dynamic",
-              "line": 80,
+              "line": 117,
               "names": [
                 {
                   "name": "*"
@@ -1277,7 +1431,7 @@
             },
             {
               "form": "dynamic",
-              "line": 85,
+              "line": 122,
               "names": [
                 {
                   "name": "*"
@@ -1289,7 +1443,7 @@
             },
             {
               "form": "dynamic",
-              "line": 89,
+              "line": 126,
               "names": [
                 {
                   "name": "*"
@@ -1302,11 +1456,13 @@
           ],
           "importOrder": [
             "packages/export-ai-rpg/src/index.ts",
+            "packages/export-ai-rpg/src/conformance.ts",
             "packages/schema/src/index.ts",
             "dogfood/worlds/multi-target-proof.ts"
           ],
           "importsFiles": [
             "dogfood/worlds/multi-target-proof.ts",
+            "packages/export-ai-rpg/src/conformance.ts",
             "packages/export-ai-rpg/src/index.ts",
             "packages/schema/src/index.ts"
           ],
@@ -1452,37 +1608,38 @@
       "origin": "mixed",
       "outsidePlaces": [
         {
-          "reads": 3,
+          "reads": 11,
           "where": [
             "caller"
           ],
-          "writes": 0
+          "writes": 20
         }
       ],
-      "outsideReads": 3,
+      "outsideReads": 11,
+      "outsideWrites": 20,
       "role": "code",
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 4,
+      "testedBy": 5,
       "unresolvedNamed": [
+        {
+          "path": "dogfood/__tests__/ai-rpg-semantic-conformance.test.ts",
+          "specifier": "@ai-rpg-engine/core",
+          "why": "undeclared"
+        },
+        {
+          "path": "dogfood/__tests__/ai-rpg-semantic-conformance.test.ts",
+          "specifier": "@ai-rpg-engine/modules",
+          "why": "undeclared"
+        },
         {
           "path": "dogfood/__tests__/dogfood-runner-exit-codes.test.ts",
           "specifier": "@ai-rpg-engine/content-schema",
           "why": "optional"
-        },
-        {
-          "path": "dogfood/export-stage-fixture.ts",
-          "specifier": "@ai-rpg-engine/content-schema",
-          "why": "undeclared"
-        },
-        {
-          "path": "dogfood/godot-smoke/smoke_load_world.gd",
-          "specifier": "res://world.tscn",
-          "why": "other"
         }
       ],
-      "unresolvedSites": 12
+      "unresolvedSites": 15
     },
     {
       "dynamicReads": 1,
@@ -1492,6 +1649,35 @@
       "entryPoints": [],
       "externals": 0,
       "files": [
+        {
+          "hash": "a0b719a84ab0624b18832e10c38aa9283bab1a83fd55707680cb1cc6429d6c5f",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 13,
+              "names": [
+                {
+                  "name": "Page",
+                  "type": true
+                }
+              ],
+              "purl": "pkg:npm/%40playwright/test",
+              "specifier": "@playwright/test",
+              "typeOnly": true
+            }
+          ],
+          "importsFiles": [
+            "e2e/helpers.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/%40playwright/test"
+            }
+          ],
+          "path": "e2e/asset-drag-drop.spec.ts",
+          "testFramework": "playwright test"
+        },
         {
           "hash": "f57ed73ef30517fdcddacf8a193b577883ab8fbd15418574f5c0976a0779133b",
           "importsFiles": [
@@ -1553,11 +1739,40 @@
           "path": "e2e/helpers.ts"
         },
         {
-          "hash": "fd167576c2e459012dc05e4d17f5ee26c51a0c2cc16c2d3b2ac880699f151513",
+          "hash": "deffed5c68f9a4ce2ce7130dc63313844d739c076a540e7ae78d0dce7fc21ef1",
           "importsFiles": [
             "e2e/helpers.ts"
           ],
           "path": "e2e/import-roundtrip.spec.ts"
+        },
+        {
+          "hash": "08b63bc248c8241f3191948394d3ac76a1a250fb055e127bfdf90ad070833216",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 14,
+              "names": [
+                {
+                  "name": "Page",
+                  "type": true
+                }
+              ],
+              "purl": "pkg:npm/%40playwright/test",
+              "specifier": "@playwright/test",
+              "typeOnly": true
+            }
+          ],
+          "importsFiles": [
+            "e2e/helpers.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/%40playwright/test"
+            }
+          ],
+          "path": "e2e/keyboard-geometry-authoring.spec.ts",
+          "testFramework": "playwright test"
         },
         {
           "hash": "50fe35c79b0923ac45d10d9360e826217d530370d691165e8ae85dca53b62b53",
@@ -1567,7 +1782,7 @@
           "path": "e2e/navigation-and-subpath.spec.ts"
         },
         {
-          "hash": "e6c1bed6d4bfdc5dbdc06d37e8139cf6dc40ed28074548f3a6e171416d499f50",
+          "hash": "8cba251e5e517a26accae11c14ef089666b4ce6a475f9872172cbaacb3a310a4",
           "importsFiles": [
             "e2e/helpers.ts"
           ],
@@ -1632,7 +1847,7 @@
       "name": "e2e",
       "origin": "authored",
       "role": "code",
-      "testedBy": 7,
+      "testedBy": 9,
       "unresolvedSites": 0
     },
     {
@@ -1963,10 +2178,10 @@
             {
               "in": "Canvas",
               "kind": "catch",
-              "line": 906
+              "line": 922
             }
           ],
-          "hash": "1b1e93330e205f71c6863f5b55eb1801c03c0f6c579b165de9b56f7075de4276",
+          "hash": "ac4a030f0ddceded2d6b386b3588a73351641175163947d17b5fcaf0df8d2930",
           "importNames": [
             {
               "form": "import",
@@ -2052,9 +2267,11 @@
             "packages/editor/src/speed-panel-gesture.ts",
             "packages/editor/src/speed-panel-steps.ts",
             "packages/editor/src/panels/speed-panel-stores.ts",
-            "packages/editor/src/panels/ConnectionProperties.tsx"
+            "packages/editor/src/panels/ConnectionProperties.tsx",
+            "packages/editor/src/canvas-asset-drop.ts"
           ],
           "importsFiles": [
+            "packages/editor/src/canvas-asset-drop.ts",
             "packages/editor/src/canvas-placement.ts",
             "packages/editor/src/connection-lines.ts",
             "packages/editor/src/hit-testing.ts",
@@ -2277,44 +2494,12 @@
           "path": "packages/editor/src/LandmarkProperties.tsx"
         },
         {
-          "exports": [
-            "SpawnProperties"
-          ],
-          "hash": "e9954b66593c46780321258c72f296e590265430367f91b1a9327777d8287fa9",
-          "importNames": [
-            {
-              "form": "import",
-              "line": 1,
-              "names": [
-                {
-                  "name": "CSSProperties",
-                  "type": true
-                }
-              ],
-              "purl": "pkg:npm/react",
-              "specifier": "react",
-              "typeOnly": true
-            }
-          ],
-          "importOrder": [
-            "packages/editor/src/store/project-store.ts",
-            "packages/editor/src/store/editor-store.ts",
-            "packages/editor/src/panels/shared.tsx",
-            "packages/editor/src/ui/styles.ts"
-          ],
+          "hash": "f0650ed746db0a1087e58a8882dc055d92e9ca8f98ed4694289e209792538be0",
           "importsFiles": [
-            "packages/editor/src/panels/shared.tsx",
-            "packages/editor/src/store/editor-store.ts",
-            "packages/editor/src/store/project-store.ts",
-            "packages/editor/src/ui/styles.ts"
+            "packages/editor/src/panels/SpawnProperties.tsx"
           ],
-          "packages": [
-            {
-              "manifest": "packages/editor/package.json",
-              "purl": "pkg:npm/react"
-            }
-          ],
-          "path": "packages/editor/src/SpawnProperties.tsx"
+          "path": "packages/editor/src/SpawnProperties.tsx",
+          "reexportsOnly": true
         },
         {
           "hash": "f3e6c1a7626d8b9c9e6f0689a1294471078d85d6bc26cdefe546f1d55dfa982d",
@@ -2415,7 +2600,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "17ed8a8bb3193ffddb1f97567afa6333b0936df09ba47d574a9814c99bb4aa62",
+          "hash": "d827fce342325655766d7e7bdf26a08a28ab8fe321e1d8978e445ecd9e5a9b2f",
           "importNames": [
             {
               "form": "import",
@@ -6464,12 +6649,12 @@
           "path": "packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts"
         },
         {
-          "hash": "91b4e89eefdc5618f9b76dffe02da873ff90577a10326cd3cf444d4610d7fef6",
+          "hash": "7d2a1efe86fa8ec84f76afb91f67ab5ad53b028262e2b93a71d08546a54eaed4",
           "parseError": true,
           "path": "packages/editor/src/__tests__/speed-panel-c3-compat.test.ts"
         },
         {
-          "hash": "0a3eb9e5c46376d4438c3a519b687a68729d984c0bbd773e4db42a837b3c6838",
+          "hash": "623a8e3aeb723105372f00ef4b8e5501136cc22c91849e87bd89065daae56419",
           "parseError": true,
           "path": "packages/editor/src/__tests__/speed-panel-c3-layout-search.test.ts"
         },
@@ -6479,7 +6664,7 @@
           "path": "packages/editor/src/__tests__/speed-panel-c3-ui.test.ts"
         },
         {
-          "hash": "f8015c482735fd445e8661e3a25fe9eabeca10486081b210c7aea1914173e4c7",
+          "hash": "2945f66f2d4ac66f6921f15b125c7939e0251be4477be413c18613820483c32d",
           "parseError": true,
           "path": "packages/editor/src/__tests__/speed-panel-c4-compat.test.ts"
         },
@@ -7859,6 +8044,11 @@
           "path": "packages/editor/src/__tests__/wave-w11-editor-stage-d.test.ts"
         },
         {
+          "hash": "a9418e401ab0ab6946ab455dd4247aa9bbeb0f9e1a294b9464f216c09dc5b9c2",
+          "parseError": true,
+          "path": "packages/editor/src/__tests__/wave-w15-editor-features.test.ts"
+        },
+        {
           "hash": "ede2f0d9420d55de43e3b279a3b70a911823243c47b3ca0b34f265a221db5be4",
           "importNames": [
             {
@@ -8642,6 +8832,59 @@
         },
         {
           "exports": [
+            "commitCanvasAssetDrop",
+            "parseAssetDropPayload",
+            "resolveCanvasAssetDrop"
+          ],
+          "failurePaths": [
+            {
+              "in": "parseAssetDropPayload",
+              "kind": "catch",
+              "line": 106
+            }
+          ],
+          "hash": "af9ea3201d0967faacfab9cd5caf419bf1a3970200dff5db06a678432971ef5e",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 3,
+              "names": [
+                {
+                  "name": "AssetEntry",
+                  "type": true
+                },
+                {
+                  "name": "WorldProject",
+                  "type": true
+                }
+              ],
+              "purl": "pkg:npm/%40world-forge/schema",
+              "specifier": "@world-forge/schema",
+              "typeOnly": true
+            }
+          ],
+          "importOrder": [
+            "packages/schema/src/index.ts",
+            "packages/editor/src/viewport.ts",
+            "packages/editor/src/hit-testing.ts",
+            "packages/editor/src/store/editor-store.ts"
+          ],
+          "importsFiles": [
+            "packages/editor/src/hit-testing.ts",
+            "packages/editor/src/store/editor-store.ts",
+            "packages/editor/src/viewport.ts",
+            "packages/schema/src/index.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "packages/editor/package.json",
+              "purl": "pkg:npm/%40world-forge/schema"
+            }
+          ],
+          "path": "packages/editor/src/canvas-asset-drop.ts"
+        },
+        {
+          "exports": [
             "applyPlacementClick",
             "findZoneAtGrid",
             "makeDefaultItemPlacement",
@@ -8709,7 +8952,7 @@
             "getToolPaletteEntries",
             "runCommand"
           ],
-          "hash": "7f1bf590ee03a56ca8f9ba9a6f744fc23a5b08e6ff0d5ce36eeb954dd85354bf",
+          "hash": "2ad68ea9dde0fe06653693848cffa1a182e937bb2cdbea65f049302cf38308bd",
           "importNames": [
             {
               "form": "import",
@@ -8729,6 +8972,10 @@
                 },
                 {
                   "name": "Zone",
+                  "type": true
+                },
+                {
+                  "name": "SpawnPoint",
                   "type": true
                 },
                 {
@@ -8757,6 +9004,7 @@
             "packages/editor/src/hit-testing.ts",
             "packages/schema/src/index.ts",
             "packages/editor/src/viewport.ts",
+            "packages/editor/src/geometry-authoring.ts",
             "packages/editor/src/store/editor-store.ts",
             "packages/editor/src/store/modal-store.ts",
             "packages/editor/src/panels/ReviewPanel.tsx",
@@ -8765,6 +9013,7 @@
             "packages/editor/src/minimap.ts"
           ],
           "importsFiles": [
+            "packages/editor/src/geometry-authoring.ts",
             "packages/editor/src/hit-testing.ts",
             "packages/editor/src/minimap.ts",
             "packages/editor/src/panels/ReviewPanel.tsx",
@@ -9000,7 +9249,6 @@
             "checkInlineAssetPath",
             "classifyUploadedJsonEnvelope",
             "getLoadEnvelopeGuidanceError",
-            "hasWorldProjectEvidence",
             "readRawAutoSaveForRescue",
             "resetFileInput",
             "validateJsonUploadFile"
@@ -9009,10 +9257,43 @@
             {
               "in": "readRawAutoSaveForRescue",
               "kind": "catch",
-              "line": 230
+              "line": 108
             }
           ],
-          "hash": "cf2168556bbae9006842136c39c166de0215345b5953dec23c3eada19cb7152f",
+          "hash": "76746341efe5f6a9072c02408e696162448b3215c8dc6cb0d47c801e1e783838",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 4,
+              "names": [
+                {
+                  "name": "classifyWorldForgeEnvelope"
+                },
+                {
+                  "name": "getEnvelopeLoadGuidanceError"
+                },
+                {
+                  "name": "hasWorldProjectEvidence"
+                },
+                {
+                  "name": "WorldForgeEnvelopeKind",
+                  "type": true
+                }
+              ],
+              "purl": "pkg:npm/%40world-forge/schema",
+              "specifier": "@world-forge/schema",
+              "typeOnly": false
+            }
+          ],
+          "importsFiles": [
+            "packages/schema/src/index.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "packages/editor/package.json",
+              "purl": "pkg:npm/%40world-forge/schema"
+            }
+          ],
           "path": "packages/editor/src/file-load.ts"
         },
         {
@@ -9051,6 +9332,70 @@
             }
           ],
           "path": "packages/editor/src/frame-helpers.ts"
+        },
+        {
+          "exports": [
+            "computeNextNonOverlappingZoneRect",
+            "createDefaultZoneForProject",
+            "createSpawnInZoneForProject",
+            "parseClampedGridInt"
+          ],
+          "hash": "69331a326137aee1bd6edb3ebf7a998fbe691a280ccd67637d3bdf34b054d885",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 3,
+              "names": [
+                {
+                  "name": "SpawnPoint",
+                  "type": true
+                },
+                {
+                  "name": "WorldProject",
+                  "type": true
+                },
+                {
+                  "name": "Zone",
+                  "type": true
+                }
+              ],
+              "purl": "pkg:npm/%40world-forge/schema",
+              "specifier": "@world-forge/schema",
+              "typeOnly": true
+            },
+            {
+              "form": "import",
+              "line": 4,
+              "names": [
+                {
+                  "name": "DEFAULT_MODE"
+                },
+                {
+                  "name": "MAX_MAP_GRID_DIM"
+                }
+              ],
+              "purl": "pkg:npm/%40world-forge/schema",
+              "specifier": "@world-forge/schema",
+              "typeOnly": false
+            }
+          ],
+          "importOrder": [
+            "packages/schema/src/index.ts",
+            "packages/editor/src/ids.ts",
+            "packages/editor/src/mode-profiles.ts"
+          ],
+          "importsFiles": [
+            "packages/editor/src/ids.ts",
+            "packages/editor/src/mode-profiles.ts",
+            "packages/schema/src/index.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "packages/editor/package.json",
+              "purl": "pkg:npm/%40world-forge/schema"
+            }
+          ],
+          "path": "packages/editor/src/geometry-authoring.ts"
         },
         {
           "exports": [
@@ -9207,45 +9552,58 @@
           "exports": [
             "buildExportBundleForKit",
             "buildKitWithSpeedPanelPresets",
-            "kitFilename",
             "mergeKitSpeedPanelPresetsIfEnabled",
-            "migrateKitBundle",
             "parseKitBundle",
             "prepareKitImport",
             "sanitizeKitSpeedPanelPresets",
             "serializeKit"
           ],
-          "hash": "1546068bb0417ea84cec1a0d3f87eda69f082898f1d75313473604cca893b490",
+          "hash": "931d75442beb7262c1260d68839354f194d48aa0b49a30513dfc19a3f5f45f3c",
           "importNames": [
             {
               "form": "import",
-              "line": 4,
+              "line": 6,
               "names": [
                 {
-                  "name": "AuthoringMode",
-                  "type": true
+                  "name": "KIT_BUNDLE_VERSION"
                 },
                 {
-                  "name": "WorldProject",
+                  "name": "MIN_SUPPORTED_KIT_BUNDLE_VERSION"
+                },
+                {
+                  "name": "KIT_BUNDLE_FORMAT_TAG"
+                },
+                {
+                  "name": "migrateKitBundle"
+                },
+                {
+                  "name": "parseKitBundleCore"
+                },
+                {
+                  "name": "serializeKitCore"
+                },
+                {
+                  "name": "kitFilename"
+                },
+                {
+                  "name": "KitBundleCore",
                   "type": true
                 }
               ],
               "purl": "pkg:npm/%40world-forge/schema",
               "specifier": "@world-forge/schema",
-              "typeOnly": true
+              "typeOnly": false
             }
           ],
           "importOrder": [
             "packages/editor/src/kits/types.ts",
             "packages/schema/src/index.ts",
             "packages/editor/src/kits/validate-kit.ts",
-            "packages/editor/src/store/speed-panel-store.ts",
-            "packages/editor/src/store/project-store.ts"
+            "packages/editor/src/store/speed-panel-store.ts"
           ],
           "importsFiles": [
             "packages/editor/src/kits/types.ts",
             "packages/editor/src/kits/validate-kit.ts",
-            "packages/editor/src/store/project-store.ts",
             "packages/editor/src/store/speed-panel-store.ts",
             "packages/schema/src/index.ts"
           ],
@@ -9791,7 +10149,7 @@
             "AssetPanel",
             "isGenericAssetName"
           ],
-          "hash": "2f79be9828342c9cb2c15bbf6a1795eed72aa17a9f78b34c065b0da3c67c45c6",
+          "hash": "3ae7b1d002ca8e0288b6c79ace452241bd1f66ce566b6c24b084b5d1b00b0fc1",
           "importNames": [
             {
               "form": "import",
@@ -9807,7 +10165,7 @@
             },
             {
               "form": "import",
-              "line": 5,
+              "line": 6,
               "names": [
                 {
                   "name": "AssetKind",
@@ -9821,15 +10179,19 @@
           ],
           "importOrder": [
             "packages/editor/src/store/project-store.ts",
+            "packages/editor/src/store/editor-store.ts",
             "packages/schema/src/index.ts",
+            "packages/editor/src/canvas-asset-drop.ts",
             "packages/editor/src/ui/styles.ts",
             "packages/editor/src/ui/Toast.tsx",
             "packages/editor/src/file-load.ts",
             "packages/editor/src/panels/shared.tsx"
           ],
           "importsFiles": [
+            "packages/editor/src/canvas-asset-drop.ts",
             "packages/editor/src/file-load.ts",
             "packages/editor/src/panels/shared.tsx",
+            "packages/editor/src/store/editor-store.ts",
             "packages/editor/src/store/project-store.ts",
             "packages/editor/src/ui/Toast.tsx",
             "packages/editor/src/ui/styles.ts",
@@ -10174,11 +10536,12 @@
           "exports": [
             "DialoguePanel",
             "DialogueSpeakersInput",
+            "createDialogueFromTemplate",
             "createEmptyDialogue",
             "createStarterDialogue",
             "parseSpeakersInput"
           ],
-          "hash": "44744bcae6c5c651d051759ec08303a68e55eb136abda07335debb745657981e",
+          "hash": "d9a7e99414d3007b57463e57abdfe5d0076ff0ff929256d1ea0821263206e7d4",
           "importNames": [
             {
               "form": "import",
@@ -10225,11 +10588,13 @@
             "packages/editor/src/store/project-store.ts",
             "packages/editor/src/panels/shared.tsx",
             "packages/editor/src/ui/styles.ts",
-            "packages/schema/src/index.ts"
+            "packages/schema/src/index.ts",
+            "packages/editor/src/templates/dialogue-templates.ts"
           ],
           "importsFiles": [
             "packages/editor/src/panels/shared.tsx",
             "packages/editor/src/store/project-store.ts",
+            "packages/editor/src/templates/dialogue-templates.ts",
             "packages/editor/src/ui/styles.ts",
             "packages/schema/src/index.ts"
           ],
@@ -10580,7 +10945,7 @@
           "exports": [
             "EntityProperties"
           ],
-          "hash": "ec31b6b7c8a6d38200d2ff8eb88d454eacc032ae0e11ec6444daf6cf6c655055",
+          "hash": "c4f8bf53fac8f4681d1be46f44f9fed834a24b9beba16d30546f85d9e7892849",
           "importNames": [
             {
               "form": "import",
@@ -10621,6 +10986,7 @@
             "packages/schema/src/index.ts",
             "packages/editor/src/panels/shared.tsx",
             "packages/editor/src/ui/styles.ts",
+            "packages/editor/src/ui/Toast.tsx",
             "packages/editor/src/panels/entity-properties-helpers.ts"
           ],
           "importsFiles": [
@@ -10628,6 +10994,7 @@
             "packages/editor/src/panels/shared.tsx",
             "packages/editor/src/store/editor-store.ts",
             "packages/editor/src/store/project-store.ts",
+            "packages/editor/src/ui/Toast.tsx",
             "packages/editor/src/ui/styles.ts",
             "packages/schema/src/index.ts"
           ],
@@ -11460,7 +11827,7 @@
             "ObjectListPanel",
             "emptyStateMessage"
           ],
-          "hash": "74be8a2196dd28413a9cbf8f0167ff3632c806cbae87d04747578d42fc8c7911",
+          "hash": "7455a17783674b91a3092d9806f8cca419d9e3c265456a4ef1326bee8fb5e60e",
           "importNames": [
             {
               "form": "import",
@@ -11489,7 +11856,7 @@
             },
             {
               "form": "type-import",
-              "line": 15,
+              "line": 17,
               "names": [
                 {
                   "name": "AuthoringMode",
@@ -11511,14 +11878,18 @@
             "packages/editor/src/panels/shared.tsx",
             "packages/editor/src/orphans.ts",
             "packages/editor/src/ui/Toast.tsx",
+            "packages/editor/src/command-registry.ts",
+            "packages/editor/src/panels/speed-panel-stores.ts",
             "packages/schema/src/index.ts"
           ],
           "importsFiles": [
+            "packages/editor/src/command-registry.ts",
             "packages/editor/src/connection-lines.ts",
             "packages/editor/src/frame-helpers.ts",
             "packages/editor/src/mode-profiles.ts",
             "packages/editor/src/orphans.ts",
             "packages/editor/src/panels/shared.tsx",
+            "packages/editor/src/panels/speed-panel-stores.ts",
             "packages/editor/src/store/editor-store.ts",
             "packages/editor/src/store/project-store.ts",
             "packages/editor/src/ui/Toast.tsx",
@@ -11631,41 +12002,43 @@
         {
           "exports": [
             "PresetBrowser",
+            "appendLayoutTemplateToProject",
+            "buildProjectFromLayoutTemplate",
             "regionPresetApplyLabel"
           ],
           "failurePaths": [
             {
               "in": "handleSaveRegionFromCurrent",
               "kind": "catch",
-              "line": 94
+              "line": 196
             },
             {
               "in": "handleSaveEncounterFromCurrent",
               "kind": "catch",
-              "line": 107
+              "line": 209
             },
             {
               "in": "PresetBrowser",
               "kind": "catch",
-              "line": 221
+              "line": 345
             },
             {
               "in": "PresetBrowser",
               "kind": "catch",
-              "line": 229
+              "line": 353
             },
             {
               "in": "PresetBrowser",
               "kind": "catch",
-              "line": 257
+              "line": 381
             },
             {
               "in": "PresetBrowser",
               "kind": "catch",
-              "line": 263
+              "line": 387
             }
           ],
-          "hash": "13385bd73d1b59bb9d8d45384b6b3ca27e492d831a004f5659165124334c105e",
+          "hash": "66416b8f2bff462930663573d999b1f19917d2c5880b263969d3e79a87f2f2da",
           "importNames": [
             {
               "form": "import",
@@ -11684,9 +12057,23 @@
               "purl": "pkg:npm/react",
               "specifier": "react",
               "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 2,
+              "names": [
+                {
+                  "name": "WorldProject",
+                  "type": true
+                }
+              ],
+              "purl": "pkg:npm/%40world-forge/schema",
+              "specifier": "@world-forge/schema",
+              "typeOnly": true
             }
           ],
           "importOrder": [
+            "packages/schema/src/index.ts",
             "packages/editor/src/store/project-store.ts",
             "packages/editor/src/store/editor-store.ts",
             "packages/editor/src/presets/preset-store.ts",
@@ -11694,19 +12081,28 @@
             "packages/editor/src/presets/types.ts",
             "packages/editor/src/ui/styles.ts",
             "packages/editor/src/panels/shared.tsx",
+            "packages/editor/src/modal-guards.ts",
+            "packages/editor/src/templates/layout-templates.ts",
             "packages/editor/src/preset-actions.ts"
           ],
           "importsFiles": [
+            "packages/editor/src/modal-guards.ts",
             "packages/editor/src/panels/shared.tsx",
             "packages/editor/src/preset-actions.ts",
             "packages/editor/src/presets/preset-store.ts",
             "packages/editor/src/presets/types.ts",
             "packages/editor/src/store/editor-store.ts",
             "packages/editor/src/store/project-store.ts",
+            "packages/editor/src/templates/layout-templates.ts",
             "packages/editor/src/ui/Toast.tsx",
-            "packages/editor/src/ui/styles.ts"
+            "packages/editor/src/ui/styles.ts",
+            "packages/schema/src/index.ts"
           ],
           "packages": [
+            {
+              "manifest": "packages/editor/package.json",
+              "purl": "pkg:npm/%40world-forge/schema"
+            },
             {
               "manifest": "packages/editor/package.json",
               "purl": "pkg:npm/react"
@@ -12129,10 +12525,10 @@
             {
               "in": "ScenePreview",
               "kind": "catch",
-              "line": 35
+              "line": 171
             }
           ],
-          "hash": "5fcdbe45332bb057363870fe93d663cc6068c6232ec7e0803b33707348e91f12",
+          "hash": "e5abecce5bdf4d77a31f4e75be311026d850a13dcf60846b56420d6fd50faaea",
           "importNames": [
             {
               "form": "import",
@@ -12145,23 +12541,44 @@
               "purl": "pkg:npm/react",
               "specifier": "react",
               "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 4,
+              "names": [
+                {
+                  "name": "AssetEntry",
+                  "type": true
+                }
+              ],
+              "purl": "pkg:npm/%40world-forge/schema",
+              "specifier": "@world-forge/schema",
+              "typeOnly": true
             }
           ],
           "importOrder": [
+            "packages/schema/src/index.ts",
             "packages/editor/src/store/project-store.ts",
             "packages/editor/src/store/editor-store.ts",
             "packages/editor/src/panels/scene-preview-utils.ts",
             "packages/editor/src/panels/shared.tsx",
-            "packages/editor/src/ui/css-var.ts"
+            "packages/editor/src/ui/css-var.ts",
+            "packages/editor/src/ui/safe-css-url.ts"
           ],
           "importsFiles": [
             "packages/editor/src/panels/scene-preview-utils.ts",
             "packages/editor/src/panels/shared.tsx",
             "packages/editor/src/store/editor-store.ts",
             "packages/editor/src/store/project-store.ts",
-            "packages/editor/src/ui/css-var.ts"
+            "packages/editor/src/ui/css-var.ts",
+            "packages/editor/src/ui/safe-css-url.ts",
+            "packages/schema/src/index.ts"
           ],
           "packages": [
+            {
+              "manifest": "packages/editor/package.json",
+              "purl": "pkg:npm/%40world-forge/schema"
+            },
             {
               "manifest": "packages/editor/package.json",
               "purl": "pkg:npm/react"
@@ -12324,20 +12741,42 @@
           "exports": [
             "SpawnProperties"
           ],
-          "hash": "acf5997da08c9ab87238388ac67353e32b1d42584f26f64a0093e07712de3db3",
+          "hash": "e0a64a84983a8439b2dd86d3194a6e3dc495be341cdbb1dee76b5e8d197b3b59",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 1,
+              "names": [
+                {
+                  "name": "MAX_MAP_GRID_DIM"
+                }
+              ],
+              "purl": "pkg:npm/%40world-forge/schema",
+              "specifier": "@world-forge/schema",
+              "typeOnly": false
+            }
+          ],
           "importOrder": [
+            "packages/schema/src/index.ts",
             "packages/editor/src/store/project-store.ts",
             "packages/editor/src/store/editor-store.ts",
             "packages/editor/src/panels/shared.tsx",
             "packages/editor/src/ui/styles.ts",
-            "packages/editor/src/panels/landmark-spawn-helpers.ts"
+            "packages/editor/src/geometry-authoring.ts"
           ],
           "importsFiles": [
-            "packages/editor/src/panels/landmark-spawn-helpers.ts",
+            "packages/editor/src/geometry-authoring.ts",
             "packages/editor/src/panels/shared.tsx",
             "packages/editor/src/store/editor-store.ts",
             "packages/editor/src/store/project-store.ts",
-            "packages/editor/src/ui/styles.ts"
+            "packages/editor/src/ui/styles.ts",
+            "packages/schema/src/index.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "packages/editor/package.json",
+              "purl": "pkg:npm/%40world-forge/schema"
+            }
           ],
           "path": "packages/editor/src/panels/SpawnProperties.tsx"
         },
@@ -12679,10 +13118,10 @@
             {
               "in": "ToolPalette",
               "kind": "catch",
-              "line": 38
+              "line": 39
             }
           ],
-          "hash": "2097b580562425211092c1e59a7c6bfa8a364ada9f9453498198624e1019bf36",
+          "hash": "faf21ac5fa2d2ea37ceb5f4b31f0f6527f689da8f3f1af11cc19d8453fb5d876",
           "importNames": [
             {
               "form": "import",
@@ -12705,11 +13144,13 @@
             "packages/editor/src/panels/zone-2d5-helpers.ts",
             "packages/editor/src/panels/shared.tsx",
             "packages/editor/src/command-registry.ts",
+            "packages/editor/src/panels/speed-panel-stores.ts",
             "packages/editor/src/storage-safety.ts"
           ],
           "importsFiles": [
             "packages/editor/src/command-registry.ts",
             "packages/editor/src/panels/shared.tsx",
+            "packages/editor/src/panels/speed-panel-stores.ts",
             "packages/editor/src/panels/zone-2d5-helpers.ts",
             "packages/editor/src/storage-safety.ts",
             "packages/editor/src/store/editor-store.ts",
@@ -12916,7 +13357,7 @@
           "exports": [
             "ZoneProperties"
           ],
-          "hash": "34d075fe6f8060e8d36c834f4f263c07ea25bfe58acafad7acb1a886d4ac92e6",
+          "hash": "b5dc49776610e5d42050975fefcb91de8ece36e016fd1d350ef3ced04a994692",
           "importNames": [
             {
               "form": "import",
@@ -12955,6 +13396,9 @@
               "line": 11,
               "names": [
                 {
+                  "name": "MAX_MAP_GRID_DIM"
+                },
+                {
                   "name": "validateSpawnCondition"
                 }
               ],
@@ -12964,7 +13408,7 @@
             },
             {
               "form": "type-import",
-              "line": 599,
+              "line": 688,
               "names": [
                 {
                   "name": "*",
@@ -12977,7 +13421,7 @@
             },
             {
               "form": "type-import",
-              "line": 600,
+              "line": 689,
               "names": [
                 {
                   "name": "*",
@@ -12999,9 +13443,11 @@
             "packages/editor/src/ui/styles.ts",
             "packages/editor/src/ui/safe-css-url.ts",
             "packages/schema/src/index.ts",
+            "packages/editor/src/geometry-authoring.ts",
             "packages/editor/src/panels/zone-2d5-helpers.ts"
           ],
           "importsFiles": [
+            "packages/editor/src/geometry-authoring.ts",
             "packages/editor/src/mode-profiles.ts",
             "packages/editor/src/panels/ScenePreview.tsx",
             "packages/editor/src/panels/shared.tsx",
@@ -14416,7 +14862,7 @@
             "productionHotkeyContext",
             "productionStepStores"
           ],
-          "hash": "32e42203372f15c2d5e4db72258701c7bbdc0d356fec5bb9044fdf788acee180",
+          "hash": "b79d94011e9782fb61bf367cb66ffbcceec78b34c911308a465b162b8411d690",
           "importOrder": [
             "packages/editor/src/store/editor-store.ts",
             "packages/editor/src/store/project-store.ts",
@@ -14987,22 +15433,14 @@
           "path": "packages/editor/src/project-ops.ts"
         },
         {
-          "exports": [
-            "extractDependencies",
-            "migrateBundle",
-            "parseProjectBundle",
-            "prepareProjectImport",
-            "projectFilename",
-            "serializeProject"
-          ],
-          "hash": "dbd88ab2953b8a4b22998242f3b3e8cc6f49410ccc4d87e90a89d41a49737bae",
+          "hash": "055bcef57e13534f0440599d60593f995aad5c52733e0e1c80ebbad15ac20adc",
           "importNames": [
             {
               "form": "import",
-              "line": 3,
+              "line": 5,
               "names": [
                 {
-                  "name": "WorldProject",
+                  "name": "ProjectBundleDependencyReport",
                   "type": true
                 }
               ],
@@ -15011,27 +15449,81 @@
               "typeOnly": true
             },
             {
-              "form": "import",
-              "line": 4,
+              "form": "reexport",
+              "line": 7,
               "names": [
                 {
-                  "name": "validateProject"
+                  "name": "PROJECT_BUNDLE_VERSION"
                 },
                 {
-                  "name": "scanDependencies"
+                  "name": "PROJECT_BUNDLE_FORMAT_TAG"
+                },
+                {
+                  "name": "serializeProject"
+                },
+                {
+                  "name": "parseProjectBundle"
+                },
+                {
+                  "name": "migrateBundle"
+                },
+                {
+                  "name": "projectFilename"
+                },
+                {
+                  "name": "prepareProjectImport"
+                },
+                {
+                  "name": "extractDependencies"
                 }
               ],
               "purl": "pkg:npm/%40world-forge/schema",
               "specifier": "@world-forge/schema",
               "typeOnly": false
+            },
+            {
+              "form": "reexport",
+              "line": 18,
+              "names": [
+                {
+                  "name": "ProjectBundleSummary",
+                  "type": true
+                },
+                {
+                  "name": "ProjectBundleDependencies",
+                  "type": true
+                },
+                {
+                  "name": "ProjectBundle",
+                  "type": true
+                },
+                {
+                  "name": "SerializeProjectOptions",
+                  "type": true
+                },
+                {
+                  "name": "ParseProjectResult",
+                  "type": true
+                },
+                {
+                  "name": "ParseProjectError",
+                  "type": true
+                },
+                {
+                  "name": "ImportProjectResult",
+                  "type": true
+                },
+                {
+                  "name": "ProjectBundleDependencyReport",
+                  "type": true
+                }
+              ],
+              "purl": "pkg:npm/%40world-forge/schema",
+              "specifier": "@world-forge/schema",
+              "typeOnly": true
             }
           ],
-          "importOrder": [
-            "packages/schema/src/index.ts",
-            "packages/editor/src/store/project-store.ts"
-          ],
           "importsFiles": [
-            "packages/editor/src/store/project-store.ts",
             "packages/schema/src/index.ts"
           ],
           "packages": [
@@ -15043,7 +15535,7 @@
           "path": "packages/editor/src/projects/bundle.ts"
         },
         {
-          "hash": "276d51066e72e0596551f476e0385ed5f20e739309e1de441b1946c9d6544890",
+          "hash": "6717205537ebc14e5d20054ea116766dc6b0c8fd955dfb14771b21f70cf78eab",
           "importsFiles": [
             "packages/editor/src/projects/bundle.ts"
           ],
@@ -15949,28 +16441,28 @@
             {
               "in": "parseStoredHiddenIds",
               "kind": "catch",
-              "line": 33
+              "line": 34
             },
             {
               "kind": "catch",
-              "line": 424
+              "line": 429
             },
             {
               "kind": "catch",
-              "line": 598
+              "line": 603
             },
             {
               "in": "clearHiddenIds",
               "kind": "catch",
-              "line": 621
+              "line": 626
             },
             {
               "in": "resetWorkspaceForProjectSwitch",
               "kind": "catch",
-              "line": 654
+              "line": 659
             }
           ],
-          "hash": "3a3c4f3f1ec6e50034b2af3c14284bd6428037463041617e1206aeb1ccaa4860",
+          "hash": "8f9721510551525369231e21fd5b577819b82979b47cf472d4417e04dd8f79a8",
           "importNames": [
             {
               "form": "import",
@@ -16068,6 +16560,10 @@
                 {
                   "name": "PressureHotspot",
                   "type": true
+                },
+                {
+                  "name": "AssetKind",
+                  "type": true
                 }
               ],
               "purl": "pkg:npm/%40world-forge/schema",
@@ -16146,7 +16642,6 @@
             "getLastAutoSaveError",
             "getTabAutoSaveBackups",
             "hasAutoSaveRecovery",
-            "normalizeProjectShape",
             "pruneStaleTabAutoSaves",
             "recoverAutoSave",
             "recoverTabAutoSave",
@@ -16163,140 +16658,140 @@
             {
               "in": "removeOwnTabAutoSave",
               "kind": "catch",
-              "line": 875
+              "line": 422
             },
             {
               "in": "listTabAutoSaveKeys",
               "kind": "catch",
-              "line": 888
+              "line": 435
             },
             {
               "in": "getTabAutoSaveBackups",
               "kind": "catch",
-              "line": 901
+              "line": 448
             },
             {
               "in": "recoverTabAutoSave",
               "kind": "catch",
-              "line": 932
+              "line": 479
             },
             {
               "in": "pruneStaleTabAutoSaves",
               "kind": "catch",
-              "line": 954
+              "line": 501
             },
             {
               "in": "pruneStaleTabAutoSaves",
               "kind": "catch",
-              "line": 963
+              "line": 510
             },
             {
               "in": "emitAutoSaveState",
               "kind": "catch",
-              "line": 998
+              "line": 545
             },
             {
               "in": "broadcastAutoSaveEvent",
               "kind": "catch",
-              "line": 1054
+              "line": 601
             },
             {
               "in": "startCrossTabAutoSaveSync",
               "kind": "catch",
-              "line": 1093
+              "line": 640
             },
             {
               "in": "stopCrossTabAutoSaveSync",
               "kind": "catch",
-              "line": 1104
+              "line": 651
             },
             {
               "in": "parseAutoSaveEntry",
               "kind": "catch",
-              "line": 1173
+              "line": 720
             },
             {
               "in": "readRawAutoSave",
               "kind": "catch",
-              "line": 1181
+              "line": 728
             },
             {
               "in": "getAutoSaveHistory",
               "kind": "catch",
-              "line": 1195
+              "line": 742
             },
             {
               "in": "getAutoSaveHistory",
               "kind": "catch",
-              "line": 1225
+              "line": 772
             },
             {
               "in": "readOwnTabAutoSave",
               "kind": "catch",
-              "line": 1250
+              "line": 797
             },
             {
               "in": "clearAutoSave",
               "kind": "catch",
-              "line": 1306
+              "line": 853
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 1378
+              "line": 925
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 1409
+              "line": 956
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 1426
+              "line": 973
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 1433
+              "line": 980
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 1449
+              "line": 996
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 1456
+              "line": 1003
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 1485
+              "line": 1032
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 1499
+              "line": 1046
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 1507
+              "line": 1054
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 1517
+              "line": 1064
             },
             {
               "in": "loadProject",
               "kind": "catch",
-              "line": 1644
+              "line": 1191
             }
           ],
-          "hash": "7d1fa3466a0e7b5abf9a6697f298946fd56e44da8c11182171255e04af21cbeb",
+          "hash": "ca0c7621b5628d3c836ee377c28f82ac6897ed554fccfa4d6713c4d8c1c9f7fb",
           "importNames": [
             {
               "form": "import",
@@ -16491,7 +16986,17 @@
                   "name": "DEFAULT_MODE"
                 },
                 {
-                  "name": "isValidMode"
+                  "name": "MAX_MAP_GRID_DIM"
+                },
+                {
+                  "name": "MAX_MAP_TILE_SIZE"
+                },
+                {
+                  "name": "normalizeProjectShape"
+                },
+                {
+                  "name": "NormalizeProjectOptions",
+                  "type": true
                 },
                 {
                   "name": "validateProject"
@@ -16516,12 +17021,10 @@
             "packages/editor/src/zone-attached.ts",
             "packages/editor/src/save-project.ts",
             "packages/editor/src/hit-testing.ts",
-            "packages/editor/src/file-load.ts",
             "packages/editor/src/storage-safety.ts"
           ],
           "importsFiles": [
             "packages/editor/src/duplicate.ts",
-            "packages/editor/src/file-load.ts",
             "packages/editor/src/hit-testing.ts",
             "packages/editor/src/ids.ts",
             "packages/editor/src/layout.ts",
@@ -17565,9 +18068,10 @@
         },
         {
           "exports": [
-            "toSafeCssImageUrl"
+            "toSafeCssImageUrl",
+            "toSafeImageSrc"
           ],
-          "hash": "f601fa08af6701e13067427c9b9678b2ef80bf7e7c011a3c5fc61229eb1c812f",
+          "hash": "b025798abc39aaed8109927ffcb8e5155189cc8ab7699a0db6bb26cdb20a7c06",
           "path": "packages/editor/src/ui/safe-css-url.ts"
         },
         {
@@ -17787,14 +18291,14 @@
       "origin": "authored",
       "outsidePlaces": [
         {
-          "reads": 39,
+          "reads": 45,
           "where": [
             "caller"
           ],
           "writes": 0
         }
       ],
-      "outsideReads": 39,
+      "outsideReads": 45,
       "role": "code",
       "testRunners": [
         "vitest"
@@ -24542,7 +25046,7 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 78,
+      "testedBy": 80,
       "unresolvedSites": 0
     },
     {
@@ -24607,7 +25111,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "ba8591c1b7f78cb57744bef8c76e9f9d82d05026e76c4ba64bb48a3d23fdd16f",
+          "hash": "0b8e5ea9881c4bedf8d4db87ab42694b9013852e8d0954496f22ec50c4ab27ee",
           "importNames": [
             {
               "form": "import",
@@ -26384,152 +26888,142 @@
             {
               "in": "invokedAsCli",
               "kind": "catch",
-              "line": 129
+              "line": 166
             },
             {
               "in": "assertNotSymlink",
               "kind": "throw",
-              "line": 259
+              "line": 296
             },
             {
               "in": "assertNotSymlink",
               "kind": "catch",
-              "line": 261
+              "line": 298
             },
             {
               "in": "assertNotSymlink",
               "kind": "throw",
-              "line": 263
+              "line": 300
             },
             {
               "in": "ensureContainedDir",
-              "kind": "throw",
-              "line": 270
-            },
-            {
-              "in": "ensureContainedDir",
-              "kind": "throw",
-              "line": 280
-            },
-            {
-              "in": "ensureContainedDir",
-              "kind": "throw",
-              "line": 283
-            },
-            {
-              "in": "ensureContainedDir",
-              "kind": "catch",
-              "line": 285
-            },
-            {
-              "in": "ensureContainedDir",
-              "kind": "throw",
-              "line": 289
-            },
-            {
-              "in": "ensureContainedDir",
-              "kind": "throw",
-              "line": 295
-            },
-            {
-              "in": "ensureContainedDestination",
               "kind": "throw",
               "line": 307
             },
             {
-              "in": "ensureContainedDestination",
+              "in": "ensureContainedDir",
               "kind": "throw",
-              "line": 313
+              "line": 317
             },
             {
-              "in": "pruneUnreferencedFiles",
+              "in": "ensureContainedDir",
               "kind": "throw",
-              "line": 327
+              "line": 320
             },
             {
-              "in": "pruneUnreferencedFiles",
+              "in": "ensureContainedDir",
+              "kind": "catch",
+              "line": 322
+            },
+            {
+              "in": "ensureContainedDir",
+              "kind": "throw",
+              "line": 326
+            },
+            {
+              "in": "ensureContainedDir",
               "kind": "throw",
               "line": 332
             },
             {
-              "in": "pruneUnreferencedFiles",
+              "in": "ensureContainedDestination",
               "kind": "throw",
-              "line": 335
+              "line": 344
             },
             {
-              "in": "pruneUnreferencedFiles",
-              "kind": "catch",
-              "line": 337
-            },
-            {
-              "in": "pruneUnreferencedFiles",
-              "kind": "throw",
-              "line": 339
-            },
-            {
-              "in": "pruneUnreferencedFiles",
-              "kind": "throw",
-              "line": 343
-            },
-            {
-              "in": "pruneUnreferencedFiles",
-              "kind": "catch",
-              "line": 348
-            },
-            {
-              "in": "pruneUnreferencedFiles",
+              "in": "ensureContainedDestination",
               "kind": "throw",
               "line": 350
             },
             {
               "in": "pruneUnreferencedFiles",
               "kind": "throw",
-              "line": 357
+              "line": 364
             },
             {
               "in": "pruneUnreferencedFiles",
               "kind": "throw",
-              "line": 370
+              "line": 369
+            },
+            {
+              "in": "pruneUnreferencedFiles",
+              "kind": "throw",
+              "line": 372
+            },
+            {
+              "in": "pruneUnreferencedFiles",
+              "kind": "catch",
+              "line": 374
+            },
+            {
+              "in": "pruneUnreferencedFiles",
+              "kind": "throw",
+              "line": 376
+            },
+            {
+              "in": "pruneUnreferencedFiles",
+              "kind": "throw",
+              "line": 380
+            },
+            {
+              "in": "pruneUnreferencedFiles",
+              "kind": "catch",
+              "line": 385
+            },
+            {
+              "in": "pruneUnreferencedFiles",
+              "kind": "throw",
+              "line": 387
+            },
+            {
+              "in": "pruneUnreferencedFiles",
+              "kind": "throw",
+              "line": 394
+            },
+            {
+              "in": "pruneUnreferencedFiles",
+              "kind": "throw",
+              "line": 407
             },
             {
               "in": "copyContainedAsset",
               "kind": "throw",
-              "line": 386
+              "line": 423
             },
             {
               "in": "copyContainedAsset",
               "kind": "throw",
-              "line": 389
+              "line": 426
             },
             {
               "in": "copyContainedAsset",
               "kind": "throw",
-              "line": 393
+              "line": 430
             },
             {
               "in": "copyContainedAsset",
               "kind": "throw",
-              "line": 402
+              "line": 439
             },
             {
               "in": "writeGodotPackToDisk",
               "kind": "catch",
-              "line": 529
+              "line": 566
             },
             {
               "in": "runGodotCli",
               "kind": "catch",
-              "line": 700
-            },
-            {
-              "in": "runGodotCli",
-              "kind": "catch",
-              "line": 734
-            },
-            {
-              "in": "runGodotCli",
-              "kind": "catch",
-              "line": 747
+              "line": 737
             },
             {
               "in": "runGodotCli",
@@ -26539,39 +27033,52 @@
             {
               "in": "runGodotCli",
               "kind": "catch",
-              "line": 777
-            },
-            {
-              "in": "buildOnce",
-              "kind": "catch",
-              "line": 794
-            },
-            {
-              "in": "buildOnce",
-              "kind": "catch",
-              "line": 822
+              "line": 784
             },
             {
               "in": "runGodotCli",
               "kind": "catch",
-              "line": 901
+              "line": 808
             },
             {
               "in": "runGodotCli",
               "kind": "catch",
-              "line": 910
+              "line": 814
+            },
+            {
+              "in": "buildOnce",
+              "kind": "catch",
+              "line": 831
+            },
+            {
+              "in": "buildOnce",
+              "kind": "catch",
+              "line": 859
+            },
+            {
+              "in": "runGodotCli",
+              "kind": "catch",
+              "line": 939
+            },
+            {
+              "in": "runGodotCli",
+              "kind": "catch",
+              "line": 948
             },
             {
               "kind": "throw",
-              "line": 978
+              "line": 1020
             }
           ],
-          "hash": "60cc7758c80b4bb3947648d7574e3ba16d9d74dcbc7522586b08b439c1336960",
+          "hash": "a6cfd99e4eafa9efc51a56e410e16369c64ed2a612f27d1111bbfa4d09c10db0",
           "importNames": [
             {
               "form": "import",
               "line": 10,
               "names": [
+                {
+                  "name": "unwrapWorldProjectEnvelope"
+                },
                 {
                   "name": "WorldProject",
                   "type": true
@@ -26579,7 +27086,7 @@
               ],
               "purl": "pkg:npm/%40world-forge/schema",
               "specifier": "@world-forge/schema",
-              "typeOnly": true
+              "typeOnly": false
             }
           ],
           "importsFiles": [
@@ -26614,26 +27121,41 @@
             {
               "calls": [
                 {
-                  "line": 435,
+                  "line": 144,
+                  "name": "unwrapWorldProjectEnvelope",
+                  "target": {
+                    "file": "packages/schema/src/index.ts"
+                  }
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "unwrapCliProjectInput"
+            },
+            {
+              "calls": [
+                {
+                  "line": 472,
                   "name": "stderrWrite",
                   "target": null
                 },
                 {
-                  "line": 444,
+                  "line": 481,
                   "name": "resourcePathToRel",
                   "target": {
                     "file": "packages/export-godot/src/copy-assets-node.ts"
                   }
                 },
                 {
-                  "line": 460,
+                  "line": 497,
                   "name": "buildProjectGodot",
                   "target": {
                     "file": "packages/export-godot/src/godot-project.ts"
                   }
                 },
                 {
-                  "line": 475,
+                  "line": 512,
                   "name": "resourcePathToRel",
                   "target": {
                     "file": "packages/export-godot/src/copy-assets-node.ts"
@@ -26653,6 +27175,15 @@
                   "name": "charCodeAt",
                   "target": null,
                   "via": "stripUtf8Bom"
+                },
+                {
+                  "branch": "watch",
+                  "line": 144,
+                  "name": "unwrapWorldProjectEnvelope",
+                  "target": {
+                    "file": "packages/schema/src/index.ts"
+                  },
+                  "via": "unwrapCliProjectInput"
                 },
                 {
                   "branch": "watch",
@@ -26686,7 +27217,7 @@
                       "target": null
                     }
                   ],
-                  "line": 886,
+                  "line": 924,
                   "name": "runWatchLoop",
                   "target": {
                     "file": "packages/export-godot/src/watch.ts"
@@ -26780,20 +27311,20 @@
                     }
                   ],
                   "innerTruncated": true,
-                  "line": 924,
+                  "line": 966,
                   "name": "exportToGodot",
                   "target": {
                     "file": "packages/export-godot/src/export.ts"
                   }
                 },
                 {
-                  "line": 435,
+                  "line": 472,
                   "name": "stderrWrite",
                   "target": null,
                   "via": "writeGodotPackToDisk"
                 },
                 {
-                  "line": 444,
+                  "line": 481,
                   "name": "resourcePathToRel",
                   "target": {
                     "file": "packages/export-godot/src/copy-assets-node.ts"
@@ -26801,7 +27332,7 @@
                   "via": "writeGodotPackToDisk"
                 },
                 {
-                  "line": 460,
+                  "line": 497,
                   "name": "buildProjectGodot",
                   "target": {
                     "file": "packages/export-godot/src/godot-project.ts"
@@ -26809,7 +27340,7 @@
                   "via": "writeGodotPackToDisk"
                 },
                 {
-                  "line": 475,
+                  "line": 512,
                   "name": "resourcePathToRel",
                   "target": {
                     "file": "packages/export-godot/src/copy-assets-node.ts"
@@ -28408,7 +28939,7 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 54,
+      "testedBy": 55,
       "unresolvedSites": 0
     },
     {
@@ -28439,7 +28970,7 @@
           "path": "packages/export-unreal/package.json"
         },
         {
-          "hash": "6fc54abd3f24bc38167bc866bddb7608e6388e4a51d3f0f8c5c0435e8c67e3d3",
+          "hash": "1238c492b94c54f05769240c7a0581df28d65016ed4a33484509cf63acef5fa1",
           "importNames": [
             {
               "form": "import",
@@ -28988,7 +29519,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "835095c58009b5fb4f5fac6157192050ec9aebb0235e3996d6780bd449b128bd",
+          "hash": "d839815d1780860c9115f47cdda3a7fcb4c5f4ad67812bdb46fffc47009b6d54",
           "importNames": [
             {
               "form": "import",
@@ -29175,7 +29706,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "366871ade28284fbea3d0716504f85bc33044b3ca5bd8befa66dd0bb280a5430",
+          "hash": "ee720665f82fd16ce737008aa0d0db5c7305106f94d24cdf3d06475921797bb8",
           "importNames": [
             {
               "form": "import",
@@ -29294,179 +29825,182 @@
             {
               "in": "assertNotSymlink",
               "kind": "throw",
-              "line": 246
+              "line": 279
             },
             {
               "in": "assertNotSymlink",
               "kind": "catch",
-              "line": 248
+              "line": 281
             },
             {
               "in": "assertNotSymlink",
               "kind": "throw",
-              "line": 250
+              "line": 283
             },
             {
               "in": "ensureContainedDir",
               "kind": "throw",
-              "line": 257
+              "line": 290
             },
             {
               "in": "ensureContainedDir",
-              "kind": "throw",
-              "line": 267
-            },
-            {
-              "in": "ensureContainedDir",
-              "kind": "throw",
-              "line": 270
-            },
-            {
-              "in": "ensureContainedDir",
-              "kind": "catch",
-              "line": 272
-            },
-            {
-              "in": "ensureContainedDir",
-              "kind": "throw",
-              "line": 276
-            },
-            {
-              "in": "ensureContainedDir",
-              "kind": "throw",
-              "line": 282
-            },
-            {
-              "in": "ensureContainedDestination",
-              "kind": "throw",
-              "line": 294
-            },
-            {
-              "in": "ensureContainedDestination",
               "kind": "throw",
               "line": 300
             },
             {
+              "in": "ensureContainedDir",
+              "kind": "throw",
+              "line": 303
+            },
+            {
+              "in": "ensureContainedDir",
+              "kind": "catch",
+              "line": 305
+            },
+            {
+              "in": "ensureContainedDir",
+              "kind": "throw",
+              "line": 309
+            },
+            {
+              "in": "ensureContainedDir",
+              "kind": "throw",
+              "line": 315
+            },
+            {
+              "in": "ensureContainedDestination",
+              "kind": "throw",
+              "line": 327
+            },
+            {
+              "in": "ensureContainedDestination",
+              "kind": "throw",
+              "line": 333
+            },
+            {
               "in": "writeUnrealPackToDisk",
               "kind": "catch",
-              "line": 444
+              "line": 477
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 792
+              "line": 825
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 832
+              "line": 865
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 847
+              "line": 880
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 879
+              "line": 910
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 885
+              "line": 916
             },
             {
               "in": "buildOnce",
               "kind": "catch",
-              "line": 904
+              "line": 935
             },
             {
               "in": "buildOnce",
               "kind": "catch",
-              "line": 932
+              "line": 963
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 1006
+              "line": 1038
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 1015
+              "line": 1047
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 1063
+              "line": 1097
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
-              "line": 1114
+              "line": 1148
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
-              "line": 1119
+              "line": 1153
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
-              "line": 1122
+              "line": 1156
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "catch",
-              "line": 1124
+              "line": 1158
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
-              "line": 1126
+              "line": 1160
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
-              "line": 1130
+              "line": 1164
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "catch",
-              "line": 1135
+              "line": 1169
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
-              "line": 1137
+              "line": 1171
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
-              "line": 1147
+              "line": 1181
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
-              "line": 1155
+              "line": 1189
             },
             {
               "in": "invokedAsCli",
               "kind": "catch",
-              "line": 1275
+              "line": 1309
             },
             {
               "kind": "throw",
-              "line": 1283
+              "line": 1317
             }
           ],
-          "hash": "32c0566e0a03d00009e1d41b2378187f17686fd2de78d83c9831de714c647694",
+          "hash": "bac2d28d9b0516f3908dd09264a2099cedb425f664e396987c6269b863bde5eb",
           "importNames": [
             {
               "form": "import",
               "line": 18,
               "names": [
+                {
+                  "name": "unwrapWorldProjectEnvelope"
+                },
                 {
                   "name": "WorldProject",
                   "type": true
@@ -29474,7 +30008,7 @@
               ],
               "purl": "pkg:npm/%40world-forge/schema",
               "specifier": "@world-forge/schema",
-              "typeOnly": true
+              "typeOnly": false
             }
           ],
           "importsFiles": [
@@ -29509,12 +30043,27 @@
             {
               "calls": [
                 {
-                  "line": 338,
+                  "line": 164,
+                  "name": "unwrapWorldProjectEnvelope",
+                  "target": {
+                    "file": "packages/schema/src/index.ts"
+                  }
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "unwrapCliProjectInput"
+            },
+            {
+              "calls": [
+                {
+                  "line": 371,
                   "name": "stderrWrite",
                   "target": null
                 },
                 {
-                  "line": 430,
+                  "line": 463,
                   "name": "applyPackSigning",
                   "target": {
                     "file": "packages/export-unreal/src/export.ts"
@@ -29561,7 +30110,7 @@
                       }
                     }
                   ],
-                  "line": 671,
+                  "line": 704,
                   "name": "summarizePack",
                   "target": {
                     "file": "packages/export-unreal/src/summary.ts"
@@ -29569,7 +30118,7 @@
                 },
                 {
                   "branch": "summaryDir !== undefined",
-                  "line": 677,
+                  "line": 710,
                   "name": "formatSummary",
                   "target": {
                     "file": "packages/export-unreal/src/summary.ts"
@@ -29608,7 +30157,7 @@
                       }
                     }
                   ],
-                  "line": 697,
+                  "line": 730,
                   "name": "summarizePack",
                   "target": {
                     "file": "packages/export-unreal/src/summary.ts"
@@ -29619,7 +30168,7 @@
                   "inner": [
                     {
                       "branch": "typeof prev !== 'string' || typeof next !== 'string'",
-                      "line": 442,
+                      "line": 727,
                       "name": "parseSemVer",
                       "target": {
                         "file": "packages/export-unreal/src/migrations.ts"
@@ -29628,7 +30177,7 @@
                     },
                     {
                       "branch": "typeof prev !== 'string' || typeof next !== 'string'",
-                      "line": 445,
+                      "line": 730,
                       "name": "migrateUnrealPack",
                       "target": {
                         "file": "packages/export-unreal/src/migrations.ts"
@@ -29637,7 +30186,7 @@
                     },
                     {
                       "branch": "typeof prev !== 'string' || typeof next !== 'string'",
-                      "line": 445,
+                      "line": 730,
                       "name": "UNREAL_PACK_FORMAT_VERSION",
                       "passed": true,
                       "target": {
@@ -29647,7 +30196,7 @@
                     },
                     {
                       "branch": "typeof prev !== 'string' || typeof next !== 'string'",
-                      "line": 446,
+                      "line": 731,
                       "name": "migrateUnrealPack",
                       "target": {
                         "file": "packages/export-unreal/src/migrations.ts"
@@ -29656,7 +30205,7 @@
                     },
                     {
                       "branch": "typeof prev !== 'string' || typeof next !== 'string'",
-                      "line": 446,
+                      "line": 731,
                       "name": "UNREAL_PACK_FORMAT_VERSION",
                       "passed": true,
                       "target": {
@@ -29666,7 +30215,7 @@
                     },
                     {
                       "branch": "typeof prev !== 'string' || typeof next !== 'string'",
-                      "line": 447,
+                      "line": 732,
                       "name": "isMigrationError",
                       "target": {
                         "file": "packages/export-unreal/src/migrations.ts"
@@ -29675,7 +30224,7 @@
                     },
                     {
                       "branch": "typeof prev !== 'string' || typeof next !== 'string'",
-                      "line": 461,
+                      "line": 746,
                       "name": "compareSemVer",
                       "target": {
                         "file": "packages/export-unreal/src/migrations.ts"
@@ -29684,7 +30233,7 @@
                     },
                     {
                       "branch": "typeof prev !== 'string' || typeof next !== 'string'",
-                      "line": 491,
+                      "line": 776,
                       "name": "migrateUnrealPack",
                       "target": {
                         "file": "packages/export-unreal/src/migrations.ts"
@@ -29693,7 +30242,7 @@
                     },
                     {
                       "branch": "typeof prev !== 'string' || typeof next !== 'string'",
-                      "line": 492,
+                      "line": 777,
                       "name": "isMigrationError",
                       "target": {
                         "file": "packages/export-unreal/src/migrations.ts"
@@ -29701,13 +30250,13 @@
                       "via": "evaluateFormatCompatibility"
                     },
                     {
-                      "line": 55,
+                      "line": 72,
                       "name": "charCodeAt",
                       "target": null,
                       "via": "stripUtf8Bom"
                     }
                   ],
-                  "line": 737,
+                  "line": 770,
                   "name": "diffPacks",
                   "target": {
                     "file": "packages/export-unreal/src/diff.ts"
@@ -29715,7 +30264,7 @@
                 },
                 {
                   "branch": "diffDirs !== undefined",
-                  "line": 743,
+                  "line": 776,
                   "name": "formatDiff",
                   "target": {
                     "file": "packages/export-unreal/src/diff.ts"
@@ -29727,6 +30276,15 @@
                   "name": "charCodeAt",
                   "target": null,
                   "via": "stripUtf8Bom"
+                },
+                {
+                  "branch": "watch",
+                  "line": 164,
+                  "name": "unwrapWorldProjectEnvelope",
+                  "target": {
+                    "file": "packages/schema/src/index.ts"
+                  },
+                  "via": "unwrapCliProjectInput"
                 },
                 {
                   "branch": "watch",
@@ -29760,7 +30318,7 @@
                       "target": null
                     }
                   ],
-                  "line": 991,
+                  "line": 1023,
                   "name": "runWatchLoop",
                   "target": {
                     "file": "packages/export-unreal/src/watch.ts"
@@ -29858,14 +30416,14 @@
                     }
                   ],
                   "innerTruncated": true,
-                  "line": 1033,
+                  "line": 1067,
                   "name": "exportToUnreal",
                   "target": {
                     "file": "packages/export-unreal/src/export.ts"
                   }
                 },
                 {
-                  "line": 338,
+                  "line": 371,
                   "name": "stderrWrite",
                   "target": null,
                   "via": "writeUnrealPackToDisk"
@@ -29888,7 +30446,7 @@
                       }
                     }
                   ],
-                  "line": 430,
+                  "line": 463,
                   "name": "applyPackSigning",
                   "target": {
                     "file": "packages/export-unreal/src/export.ts"
@@ -30478,45 +31036,75 @@
             {
               "in": "readDirSafe",
               "kind": "catch",
-              "line": 79
+              "line": 115
             },
             {
               "in": "readDirSafe",
               "kind": "catch",
-              "line": 83
+              "line": 120
             },
             {
               "in": "collectActors",
               "kind": "catch",
-              "line": 141
+              "line": 194
             },
             {
               "in": "collectParallax",
               "kind": "catch",
-              "line": 166
+              "line": 223
             },
             {
               "in": "collectTransitions",
               "kind": "catch",
-              "line": 185
+              "line": 233
             },
             {
               "in": "collectSpawns",
               "kind": "catch",
-              "line": 204
+              "line": 243
+            },
+            {
+              "in": "collectConnections",
+              "kind": "catch",
+              "line": 283
+            },
+            {
+              "in": "collectStrata",
+              "kind": "catch",
+              "line": 311
+            },
+            {
+              "in": "collectTiles",
+              "kind": "catch",
+              "line": 363
+            },
+            {
+              "in": "collectProps",
+              "kind": "catch",
+              "line": 401
+            },
+            {
+              "in": "collectHazards",
+              "kind": "catch",
+              "line": 432
+            },
+            {
+              "in": "collectWorldPartition",
+              "kind": "catch",
+              "line": 441
             },
             {
               "in": "diffPacks",
               "kind": "catch",
-              "line": 341
+              "line": 591
             },
             {
               "in": "diffPacks",
               "kind": "catch",
-              "line": 355
+              "line": 605
             }
           ],
-          "hash": "efcdeec5799f11dbdc1846e7097122264dab0ffd034ad2e27db4af6f8f28bb35",
+          "hash": "f6c71f42fae9496fc1d76ef9972f1068e203b01383569f8379acc512e8baf291",
           "importsFiles": [
             "packages/export-unreal/src/export.ts",
             "packages/export-unreal/src/migrations.ts"
@@ -30526,7 +31114,7 @@
             {
               "calls": [
                 {
-                  "line": 55,
+                  "line": 72,
                   "name": "charCodeAt",
                   "target": null
                 }
@@ -30539,7 +31127,7 @@
             {
               "calls": [
                 {
-                  "line": 55,
+                  "line": 72,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "stripUtf8Bom"
@@ -30553,7 +31141,7 @@
             {
               "calls": [
                 {
-                  "line": 55,
+                  "line": 72,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "stripUtf8Bom"
@@ -30567,7 +31155,7 @@
             {
               "calls": [
                 {
-                  "line": 442,
+                  "line": 727,
                   "name": "parseSemVer",
                   "target": {
                     "file": "packages/export-unreal/src/migrations.ts"
@@ -30575,7 +31163,7 @@
                   "via": "evaluateFormatCompatibility"
                 },
                 {
-                  "line": 445,
+                  "line": 730,
                   "name": "migrateUnrealPack",
                   "target": {
                     "file": "packages/export-unreal/src/migrations.ts"
@@ -30583,7 +31171,7 @@
                   "via": "evaluateFormatCompatibility"
                 },
                 {
-                  "line": 445,
+                  "line": 730,
                   "name": "UNREAL_PACK_FORMAT_VERSION",
                   "passed": true,
                   "target": {
@@ -30592,7 +31180,7 @@
                   "via": "evaluateFormatCompatibility"
                 },
                 {
-                  "line": 446,
+                  "line": 731,
                   "name": "migrateUnrealPack",
                   "target": {
                     "file": "packages/export-unreal/src/migrations.ts"
@@ -30600,7 +31188,7 @@
                   "via": "evaluateFormatCompatibility"
                 },
                 {
-                  "line": 446,
+                  "line": 731,
                   "name": "UNREAL_PACK_FORMAT_VERSION",
                   "passed": true,
                   "target": {
@@ -30609,7 +31197,7 @@
                   "via": "evaluateFormatCompatibility"
                 },
                 {
-                  "line": 447,
+                  "line": 732,
                   "name": "isMigrationError",
                   "target": {
                     "file": "packages/export-unreal/src/migrations.ts"
@@ -30617,7 +31205,7 @@
                   "via": "evaluateFormatCompatibility"
                 },
                 {
-                  "line": 461,
+                  "line": 746,
                   "name": "compareSemVer",
                   "target": {
                     "file": "packages/export-unreal/src/migrations.ts"
@@ -30626,7 +31214,7 @@
                 },
                 {
                   "branch": "cmp.cmp < 0",
-                  "line": 491,
+                  "line": 776,
                   "name": "migrateUnrealPack",
                   "target": {
                     "file": "packages/export-unreal/src/migrations.ts"
@@ -30635,7 +31223,7 @@
                 },
                 {
                   "branch": "cmp.cmp < 0",
-                  "line": 492,
+                  "line": 777,
                   "name": "isMigrationError",
                   "target": {
                     "file": "packages/export-unreal/src/migrations.ts"
@@ -30652,7 +31240,7 @@
               "calls": [
                 {
                   "branch": "typeof prev !== 'string' || typeof next !== 'string'",
-                  "line": 442,
+                  "line": 727,
                   "name": "parseSemVer",
                   "target": {
                     "file": "packages/export-unreal/src/migrations.ts"
@@ -30661,7 +31249,7 @@
                 },
                 {
                   "branch": "typeof prev !== 'string' || typeof next !== 'string'",
-                  "line": 445,
+                  "line": 730,
                   "name": "migrateUnrealPack",
                   "target": {
                     "file": "packages/export-unreal/src/migrations.ts"
@@ -30670,7 +31258,7 @@
                 },
                 {
                   "branch": "typeof prev !== 'string' || typeof next !== 'string'",
-                  "line": 445,
+                  "line": 730,
                   "name": "UNREAL_PACK_FORMAT_VERSION",
                   "passed": true,
                   "target": {
@@ -30680,7 +31268,7 @@
                 },
                 {
                   "branch": "typeof prev !== 'string' || typeof next !== 'string'",
-                  "line": 446,
+                  "line": 731,
                   "name": "migrateUnrealPack",
                   "target": {
                     "file": "packages/export-unreal/src/migrations.ts"
@@ -30689,7 +31277,7 @@
                 },
                 {
                   "branch": "typeof prev !== 'string' || typeof next !== 'string'",
-                  "line": 446,
+                  "line": 731,
                   "name": "UNREAL_PACK_FORMAT_VERSION",
                   "passed": true,
                   "target": {
@@ -30699,7 +31287,7 @@
                 },
                 {
                   "branch": "typeof prev !== 'string' || typeof next !== 'string'",
-                  "line": 447,
+                  "line": 732,
                   "name": "isMigrationError",
                   "target": {
                     "file": "packages/export-unreal/src/migrations.ts"
@@ -30708,7 +31296,7 @@
                 },
                 {
                   "branch": "typeof prev !== 'string' || typeof next !== 'string'",
-                  "line": 461,
+                  "line": 746,
                   "name": "compareSemVer",
                   "target": {
                     "file": "packages/export-unreal/src/migrations.ts"
@@ -30717,7 +31305,7 @@
                 },
                 {
                   "branch": "typeof prev !== 'string' || typeof next !== 'string'",
-                  "line": 491,
+                  "line": 776,
                   "name": "migrateUnrealPack",
                   "target": {
                     "file": "packages/export-unreal/src/migrations.ts"
@@ -30726,7 +31314,7 @@
                 },
                 {
                   "branch": "typeof prev !== 'string' || typeof next !== 'string'",
-                  "line": 492,
+                  "line": 777,
                   "name": "isMigrationError",
                   "target": {
                     "file": "packages/export-unreal/src/migrations.ts"
@@ -30734,7 +31322,7 @@
                   "via": "evaluateFormatCompatibility"
                 },
                 {
-                  "line": 55,
+                  "line": 72,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "stripUtf8Bom"
@@ -30748,21 +31336,21 @@
             {
               "calls": [
                 {
-                  "line": 442,
+                  "line": 727,
                   "name": "parseSemVer",
                   "target": {
                     "file": "packages/export-unreal/src/migrations.ts"
                   }
                 },
                 {
-                  "line": 445,
+                  "line": 730,
                   "name": "migrateUnrealPack",
                   "target": {
                     "file": "packages/export-unreal/src/migrations.ts"
                   }
                 },
                 {
-                  "line": 445,
+                  "line": 730,
                   "name": "UNREAL_PACK_FORMAT_VERSION",
                   "passed": true,
                   "target": {
@@ -30770,14 +31358,14 @@
                   }
                 },
                 {
-                  "line": 446,
+                  "line": 731,
                   "name": "migrateUnrealPack",
                   "target": {
                     "file": "packages/export-unreal/src/migrations.ts"
                   }
                 },
                 {
-                  "line": 446,
+                  "line": 731,
                   "name": "UNREAL_PACK_FORMAT_VERSION",
                   "passed": true,
                   "target": {
@@ -30785,14 +31373,14 @@
                   }
                 },
                 {
-                  "line": 447,
+                  "line": 732,
                   "name": "isMigrationError",
                   "target": {
                     "file": "packages/export-unreal/src/migrations.ts"
                   }
                 },
                 {
-                  "line": 461,
+                  "line": 746,
                   "name": "compareSemVer",
                   "target": {
                     "file": "packages/export-unreal/src/migrations.ts"
@@ -30800,7 +31388,7 @@
                 },
                 {
                   "branch": "cmp.cmp < 0",
-                  "line": 491,
+                  "line": 776,
                   "name": "migrateUnrealPack",
                   "target": {
                     "file": "packages/export-unreal/src/migrations.ts"
@@ -30808,7 +31396,7 @@
                 },
                 {
                   "branch": "cmp.cmp < 0",
-                  "line": 492,
+                  "line": 777,
                   "name": "isMigrationError",
                   "target": {
                     "file": "packages/export-unreal/src/migrations.ts"
@@ -31417,22 +32005,12 @@
             {
               "in": "walkSubdirAsync",
               "kind": "catch",
-              "line": 186
+              "line": 199
             },
             {
               "in": "walkSubdirAsync",
               "kind": "throw",
-              "line": 188
-            },
-            {
-              "in": "walkSubdirAsync",
-              "kind": "throw",
-              "line": 191
-            },
-            {
-              "in": "walkSubdirAsync",
-              "kind": "throw",
-              "line": 196
+              "line": 201
             },
             {
               "in": "walkSubdirAsync",
@@ -31442,110 +32020,120 @@
             {
               "in": "walkSubdirAsync",
               "kind": "throw",
-              "line": 211
+              "line": 209
+            },
+            {
+              "in": "walkSubdirAsync",
+              "kind": "throw",
+              "line": 217
+            },
+            {
+              "in": "walkSubdirAsync",
+              "kind": "throw",
+              "line": 224
             },
             {
               "in": "walkSubdirSync",
               "kind": "catch",
-              "line": 228
+              "line": 241
             },
             {
               "in": "walkSubdirSync",
               "kind": "throw",
-              "line": 230
+              "line": 243
             },
             {
               "in": "walkSubdirSync",
               "kind": "throw",
-              "line": 233
+              "line": 246
             },
             {
               "in": "walkSubdirSync",
               "kind": "throw",
-              "line": 238
+              "line": 251
             },
             {
               "in": "walkSubdirSync",
               "kind": "throw",
-              "line": 245
+              "line": 258
             },
             {
               "in": "walkSubdirSync",
               "kind": "throw",
-              "line": 252
+              "line": 265
             },
             {
               "in": "collectPackPayloadDigests",
               "kind": "throw",
-              "line": 271
+              "line": 284
             },
             {
               "in": "collectPackPayloadDigests",
               "kind": "throw",
-              "line": 274
+              "line": 287
             },
             {
               "in": "collectPackPayloadDigests",
               "kind": "throw",
-              "line": 283
+              "line": 296
             },
             {
               "in": "collectPackPayloadDigests",
               "kind": "throw",
-              "line": 288
+              "line": 301
             },
             {
               "in": "collectPackPayloadDigests",
               "kind": "catch",
-              "line": 292
+              "line": 305
             },
             {
               "in": "collectPackPayloadDigests",
               "kind": "throw",
-              "line": 293
+              "line": 306
             },
             {
               "in": "collectPackPayloadDigestsSync",
               "kind": "throw",
-              "line": 308
+              "line": 321
             },
             {
               "in": "collectPackPayloadDigestsSync",
               "kind": "throw",
-              "line": 311
+              "line": 324
             },
             {
               "in": "collectPackPayloadDigestsSync",
               "kind": "catch",
-              "line": 320
+              "line": 333
             },
             {
               "in": "collectPackPayloadDigestsSync",
               "kind": "throw",
-              "line": 322
+              "line": 335
             },
             {
               "in": "collectPackPayloadDigestsSync",
               "kind": "throw",
-              "line": 325
+              "line": 338
             },
             {
               "in": "collectPackPayloadDigestsSync",
               "kind": "throw",
-              "line": 330
+              "line": 343
             },
             {
               "in": "verifyPackSignature",
               "kind": "catch",
-              "line": 496
+              "line": 535
             },
             {
               "in": "verifyPackPayloadOnDisk",
               "kind": "catch",
-              "line": 545
+              "line": 584
             }
           ],
-          "hash": "018e500ebcf3250e57a97abadfbc8934c64344c3e8046b4f4de1994dc476e378",
+          "hash": "3eaa482adc27cb72a55abc8d0d85a818decdc0947dc23bf2bb982e888164cd46",
           "importsFiles": [
             "packages/export-unreal/src/export.ts"
           ],
@@ -31819,11 +32407,11 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 44,
+      "testedBy": 45,
       "unresolvedSites": 0
     },
     {
-      "dynamicReads": 0,
+      "dynamicReads": 1,
       "dynamicSpawns": 0,
       "dynamicSpawnsInTests": 0,
       "dynamicWrites": 0,
@@ -31846,7 +32434,7 @@
           "path": "packages/mcp/package.json"
         },
         {
-          "hash": "43f5833729320211c4091350b61b3a2d39ec047206162b87174e15db926dc12e",
+          "hash": "4732dea8623c92d20400fa4128762632f9d6358614568fd90d4086ade74704a4",
           "importNames": [
             {
               "form": "import",
@@ -31889,7 +32477,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "5ea4b655ec9884d11a40c289184a0d16e573fe9afe949a612564345b85ffb747",
+          "hash": "15e2463fa3f626cc846310f9971583e8a6e3b1ae480eda8428af69c80d38a43c",
           "importNames": [
             {
               "form": "import",
@@ -32005,6 +32593,11 @@
             "packages/mcp/src/server.ts",
             "packages/schema/src/index.ts"
           ],
+          "names": [
+            "packages/mcp/src/output-schemas.ts",
+            "packages/mcp/src/workspace-store.ts",
+            "packages/mcp/src/workspace-tools.ts"
+          ],
           "packages": [
             {
               "manifest": "packages/mcp/package.json",
@@ -32038,36 +32631,37 @@
           "entryRule": 1,
           "exports": [
             "parseCliArgs",
-            "runCli"
+            "runCli",
+            "startWorldForgeMcpServer"
           ],
           "failurePaths": [
             {
               "in": "handleStreamError",
               "kind": "throw",
-              "line": 83
+              "line": 111
             },
             {
               "in": "closeServer",
               "kind": "catch",
-              "line": 139
+              "line": 163
             },
             {
-              "in": "runCli",
+              "in": "startWorldForgeMcpServer",
               "kind": "catch",
-              "line": 162
+              "line": 186
             },
             {
-              "in": "runCli",
+              "in": "startWorldForgeMcpServer",
               "kind": "throw",
-              "line": 164
+              "line": 188
             },
             {
               "in": "isExecutedDirectly",
               "kind": "catch",
-              "line": 174
+              "line": 221
             }
           ],
-          "hash": "074b73cc34a18a0d268f083a02596d97faed4dc64e9045a0c72709764ad08968",
+          "hash": "c6164f3868f9782191a279fa43721d880fbb87b2c1d4a990ab1a61b22d4049e0",
           "importNames": [
             {
               "form": "import",
@@ -32097,7 +32691,8 @@
           ],
           "importsFiles": [
             "packages/mcp/src/compass.ts",
-            "packages/mcp/src/server.ts"
+            "packages/mcp/src/server.ts",
+            "packages/mcp/src/workspace-tools.ts"
           ],
           "packages": [
             {
@@ -32111,7 +32706,7 @@
               "calls": [
                 {
                   "branch": "argv[0] === 'compass'",
-                  "line": 50,
+                  "line": 67,
                   "name": "runCompassCliArgs",
                   "target": {
                     "file": "packages/mcp/src/compass.ts"
@@ -32126,7 +32721,7 @@
             {
               "calls": [
                 {
-                  "line": 91,
+                  "line": 119,
                   "name": "on",
                   "target": null
                 }
@@ -32139,14 +32734,35 @@
             {
               "calls": [
                 {
-                  "line": 91,
+                  "line": 119,
+                  "name": "on",
+                  "target": null,
+                  "via": "attachStdioErrorHandlers"
+                },
+                {
+                  "line": 132,
+                  "name": "createWorldForgeMcpServer",
+                  "target": {
+                    "file": "packages/mcp/src/server.ts"
+                  }
+                }
+              ],
+              "exported": true,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "startWorldForgeMcpServer"
+            },
+            {
+              "calls": [
+                {
+                  "line": 119,
                   "name": "on",
                   "target": null,
                   "via": "attachStdioErrorHandlers"
                 },
                 {
                   "branch": "argv[0] === 'compass'",
-                  "line": 50,
+                  "line": 67,
                   "name": "runCompassCliArgs",
                   "target": {
                     "file": "packages/mcp/src/compass.ts"
@@ -32156,7 +32772,7 @@
                 {
                   "inner": [
                     {
-                      "line": 1416,
+                      "line": 1698,
                       "name": "STARTER_MODE_INPUTS",
                       "passed": true,
                       "target": {
@@ -32164,18 +32780,26 @@
                       }
                     },
                     {
-                      "line": 1425,
+                      "line": 1707,
                       "name": "join",
                       "target": {
                         "file": "packages/schema/src/index.ts"
                       }
+                    },
+                    {
+                      "line": 1748,
+                      "name": "registerWorkspaceTools",
+                      "target": {
+                        "file": "packages/mcp/src/workspace-tools.ts"
+                      }
                     }
                   ],
-                  "line": 115,
+                  "line": 132,
                   "name": "createWorldForgeMcpServer",
                   "target": {
                     "file": "packages/mcp/src/server.ts"
-                  }
+                  },
+                  "via": "startWorldForgeMcpServer"
                 }
               ],
               "exported": true,
@@ -32195,42 +32819,37 @@
             {
               "in": "buildBackendCatalog",
               "kind": "throw",
-              "line": 169
+              "line": 174
             },
             {
               "in": "buildWorldForgeCompassConfig",
               "kind": "throw",
-              "line": 266
+              "line": 274
             },
             {
               "in": "buildWorldForgeCompassConfig",
               "kind": "throw",
-              "line": 273
+              "line": 281
             },
             {
               "in": "buildWorldForgeCompassConfig",
               "kind": "throw",
-              "line": 280
+              "line": 288
             },
             {
               "in": "buildWorldForgeCompassConfig",
               "kind": "throw",
-              "line": 289
+              "line": 297
             },
             {
               "in": "buildWorldForgeCompassConfig",
               "kind": "throw",
-              "line": 296
+              "line": 304
             },
             {
               "in": "buildWorldForgeCompassClientConfig",
               "kind": "throw",
-              "line": 377
-            },
-            {
-              "in": "buildWorldForgeCompassClientConfig",
-              "kind": "throw",
-              "line": 384
+              "line": 386
             },
             {
               "in": "buildWorldForgeCompassClientConfig",
@@ -32240,46 +32859,54 @@
             {
               "in": "buildWorldForgeCompassClientConfig",
               "kind": "throw",
-              "line": 404
+              "line": 402
             },
             {
               "in": "buildWorldForgeCompassClientConfig",
               "kind": "throw",
-              "line": 437
+              "line": 413
+            },
+            {
+              "in": "buildWorldForgeCompassClientConfig",
+              "kind": "throw",
+              "line": 447
             },
             {
               "in": "takeValue",
               "kind": "throw",
-              "line": 517
+              "line": 530
             },
             {
               "in": "runCompassCliArgs",
               "kind": "throw",
-              "line": 554
+              "line": 569
             },
             {
               "in": "runCompassCliArgs",
               "kind": "throw",
-              "line": 572
+              "line": 587
             },
             {
               "in": "runCompassCliArgs",
               "kind": "catch",
-              "line": 604
+              "line": 621
             },
             {
               "in": "runCompassCliArgs",
               "kind": "throw",
-              "line": 612
+              "line": 629
             }
           ],
-          "hash": "c09cec18c59318545723e052ad39af06f3d0cef7f54f46bc7629fda9707a6153",
+          "hash": "e09c3f47a3d335ef1583022c785bbe575ddeb64f138bcbfab7fa1a8cf75a4585",
           "path": "packages/mcp/src/compass.ts"
         },
         {
-          "hash": "db2d6d55c9f47c35382969c2159a9700c2acef4a27fc5b5cb941d8b6be2fbfae",
+          "hash": "0323d055a8a79dc4606a3a5f15e1d53a54ef521cfe18f95eda31b29b3af4b679",
           "importOrder": [
             "packages/mcp/src/server.ts",
+            "packages/mcp/src/workspace-store.ts",
+            "packages/mcp/src/workspace-tools.ts",
+            "packages/mcp/src/output-schemas.ts",
             "packages/mcp/src/starter-world.ts",
             "packages/mcp/src/cli.ts",
             "packages/mcp/src/compass.ts"
@@ -32287,11 +32914,38 @@
           "importsFiles": [
             "packages/mcp/src/cli.ts",
             "packages/mcp/src/compass.ts",
+            "packages/mcp/src/output-schemas.ts",
             "packages/mcp/src/server.ts",
-            "packages/mcp/src/starter-world.ts"
+            "packages/mcp/src/starter-world.ts",
+            "packages/mcp/src/workspace-store.ts",
+            "packages/mcp/src/workspace-tools.ts"
           ],
           "path": "packages/mcp/src/index.ts",
           "reexportsOnly": true
+        },
+        {
+          "hash": "3aa7d8ee2c17f3dd332707257d8fc04fdc729a7871875f80d2401b246a508e7a",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 7,
+              "names": [
+                {
+                  "name": "z"
+                }
+              ],
+              "purl": "pkg:npm/zod",
+              "specifier": "zod",
+              "typeOnly": false
+            }
+          ],
+          "packages": [
+            {
+              "manifest": "packages/mcp/package.json",
+              "purl": "pkg:npm/zod"
+            }
+          ],
+          "path": "packages/mcp/src/output-schemas.ts"
         },
         {
           "entry": "inspectWorldProject",
@@ -32311,10 +32965,10 @@
             {
               "in": "runToolSafely",
               "kind": "catch",
-              "line": 698
+              "line": 765
             }
           ],
-          "hash": "24b958408cbb260f81b25d0c403375e2565b7e260d1150f8f5937a09d8cdc41f",
+          "hash": "9df488accbff4600b3ed4d7c6b391d77e53fd4abc9aa6c3abc842d61f7573054",
           "importNames": [
             {
               "form": "import",
@@ -32354,6 +33008,15 @@
                   "name": "buildReviewSnapshot"
                 },
                 {
+                  "name": "canonicalizeJsonValue"
+                },
+                {
+                  "name": "classifyWorldForgeEnvelope"
+                },
+                {
+                  "name": "encodeUtf8Bytes"
+                },
+                {
                   "name": "isValidGenre"
                 },
                 {
@@ -32363,7 +33026,13 @@
                   "name": "SCHEMA_VERSION"
                 },
                 {
+                  "name": "sha256Hex"
+                },
+                {
                   "name": "stampProjectSchemaVersion"
+                },
+                {
+                  "name": "unwrapWorldProjectEnvelope"
                 },
                 {
                   "name": "VALID_GENRES"
@@ -32382,7 +33051,7 @@
             },
             {
               "form": "import",
-              "line": 17,
+              "line": 22,
               "names": [
                 {
                   "name": "checkAiRpgExportReadiness"
@@ -32391,7 +33060,20 @@
                   "name": "exportToEngine"
                 },
                 {
+                  "name": "SEMANTIC_MAPPING_IDS"
+                },
+                {
+                  "name": "SEMANTIC_POLICY_PRESETS"
+                },
+                {
+                  "name": "SEMANTIC_POLICY_TIERS"
+                },
+                {
                   "name": "ExportResult",
+                  "type": true
+                },
+                {
+                  "name": "SemanticPolicyInput",
                   "type": true
                 }
               ],
@@ -32401,7 +33083,7 @@
             },
             {
               "form": "import",
-              "line": 22,
+              "line": 31,
               "names": [
                 {
                   "name": "buildProjectGodot"
@@ -32429,7 +33111,7 @@
             },
             {
               "form": "import",
-              "line": 30,
+              "line": 39,
               "names": [
                 {
                   "name": "exportToUnreal"
@@ -32458,7 +33140,7 @@
             },
             {
               "form": "import",
-              "line": 38,
+              "line": 47,
               "names": [
                 {
                   "name": "diffPacks"
@@ -32477,7 +33159,10 @@
             "packages/export-godot/src/index.ts",
             "packages/export-unreal/src/diff.ts",
             "packages/export-unreal/src/index.ts",
+            "packages/mcp/src/output-schemas.ts",
             "packages/mcp/src/starter-world.ts",
+            "packages/mcp/src/workspace-store.ts",
+            "packages/mcp/src/workspace-tools.ts",
             "packages/schema/src/index.ts"
           ],
           "packages": [
@@ -32511,7 +33196,7 @@
             {
               "calls": [
                 {
-                  "line": 205,
+                  "line": 329,
                   "name": "buildProjectGodot",
                   "target": {
                     "file": "packages/export-godot/src/index.ts"
@@ -32526,7 +33211,7 @@
             {
               "calls": [
                 {
-                  "line": 330,
+                  "line": 454,
                   "name": "charCodeAt",
                   "target": null
                 }
@@ -32540,7 +33225,7 @@
               "calls": [
                 {
                   "branch": "typeof value === 'string'",
-                  "line": 330,
+                  "line": 454,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "estimateJsonStringBytes"
@@ -32554,7 +33239,7 @@
             {
               "calls": [
                 {
-                  "line": 330,
+                  "line": 454,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "estimateJsonStringBytes"
@@ -32568,28 +33253,50 @@
             {
               "calls": [
                 {
-                  "line": 818,
+                  "line": 711,
+                  "name": "classifyWorldForgeEnvelope",
+                  "target": {
+                    "file": "packages/schema/src/index.ts"
+                  }
+                },
+                {
+                  "line": 723,
+                  "name": "unwrapWorldProjectEnvelope",
+                  "target": {
+                    "file": "packages/schema/src/index.ts"
+                  }
+                }
+              ],
+              "exported": true,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "unwrapProjectInput"
+            },
+            {
+              "calls": [
+                {
+                  "line": 885,
                   "name": "buildReviewSnapshot",
                   "target": {
                     "file": "packages/schema/src/index.ts"
                   }
                 },
                 {
-                  "line": 819,
+                  "line": 886,
                   "name": "checkAiRpgExportReadiness",
                   "target": {
                     "file": "packages/export-ai-rpg/src/index.ts"
                   }
                 },
                 {
-                  "line": 820,
+                  "line": 887,
                   "name": "exportToGodot",
                   "target": {
                     "file": "packages/export-godot/src/index.ts"
                   }
                 },
                 {
-                  "line": 821,
+                  "line": 888,
                   "name": "exportToUnreal",
                   "target": {
                     "file": "packages/export-unreal/src/index.ts"
@@ -32604,7 +33311,117 @@
             {
               "calls": [
                 {
-                  "line": 1416,
+                  "line": 1027,
+                  "name": "encodeUtf8Bytes",
+                  "target": {
+                    "file": "packages/schema/src/index.ts"
+                  }
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "buildFileManifest"
+            },
+            {
+              "calls": [
+                {
+                  "branch": "target === 'ai-rpg'",
+                  "line": 1086,
+                  "name": "exportToEngine",
+                  "target": {
+                    "file": "packages/export-ai-rpg/src/index.ts"
+                  }
+                },
+                {
+                  "branch": "target === 'ai-rpg'",
+                  "line": 1027,
+                  "name": "encodeUtf8Bytes",
+                  "target": {
+                    "file": "packages/schema/src/index.ts"
+                  },
+                  "via": "buildFileManifest"
+                },
+                {
+                  "branch": "target === 'ai-rpg'",
+                  "line": 1111,
+                  "name": "canonicalizeJsonValue",
+                  "target": {
+                    "file": "packages/schema/src/index.ts"
+                  }
+                },
+                {
+                  "branch": "target === 'ai-rpg'",
+                  "line": 1111,
+                  "name": "sha256Hex",
+                  "target": {
+                    "file": "packages/schema/src/index.ts"
+                  }
+                },
+                {
+                  "branch": "target === 'godot'",
+                  "line": 1147,
+                  "name": "exportToGodot",
+                  "target": {
+                    "file": "packages/export-godot/src/index.ts"
+                  }
+                },
+                {
+                  "branch": "target === 'godot'",
+                  "line": 329,
+                  "name": "buildProjectGodot",
+                  "target": {
+                    "file": "packages/export-godot/src/index.ts"
+                  },
+                  "via": "buildGodotFileMap"
+                },
+                {
+                  "branch": "target === 'godot'",
+                  "line": 1167,
+                  "name": "canonicalizeJsonValue",
+                  "target": {
+                    "file": "packages/schema/src/index.ts"
+                  }
+                },
+                {
+                  "branch": "target === 'godot'",
+                  "line": 1167,
+                  "name": "sha256Hex",
+                  "target": {
+                    "file": "packages/schema/src/index.ts"
+                  }
+                },
+                {
+                  "line": 1201,
+                  "name": "exportToUnreal",
+                  "target": {
+                    "file": "packages/export-unreal/src/index.ts"
+                  }
+                },
+                {
+                  "line": 1219,
+                  "name": "canonicalizeJsonValue",
+                  "target": {
+                    "file": "packages/schema/src/index.ts"
+                  }
+                },
+                {
+                  "line": 1219,
+                  "name": "sha256Hex",
+                  "target": {
+                    "file": "packages/schema/src/index.ts"
+                  }
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "compileWorldExport"
+            },
+            {
+              "calls": [
+                {
+                  "line": 1698,
                   "name": "STARTER_MODE_INPUTS",
                   "passed": true,
                   "target": {
@@ -32612,10 +33429,17 @@
                   }
                 },
                 {
-                  "line": 1425,
+                  "line": 1707,
                   "name": "join",
                   "target": {
                     "file": "packages/schema/src/index.ts"
+                  }
+                },
+                {
+                  "line": 1748,
+                  "name": "registerWorkspaceTools",
+                  "target": {
+                    "file": "packages/mcp/src/workspace-tools.ts"
                   }
                 }
               ],
@@ -32690,6 +33514,150 @@
           "path": "packages/mcp/src/starter-world.ts"
         },
         {
+          "hash": "164a16dd63e9c29b9ab4191c7101779c4b1f2775f4eea2a1a524efb392cc3164",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 9,
+              "names": [
+                {
+                  "name": "WorldProject",
+                  "type": true
+                }
+              ],
+              "purl": "pkg:npm/%40world-forge/schema",
+              "specifier": "@world-forge/schema",
+              "typeOnly": true
+            },
+            {
+              "form": "import",
+              "line": 10,
+              "names": [
+                {
+                  "name": "computeWorldRevision"
+                }
+              ],
+              "purl": "pkg:npm/%40world-forge/schema",
+              "specifier": "@world-forge/schema",
+              "typeOnly": false
+            }
+          ],
+          "importsFiles": [
+            "packages/schema/src/index.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "packages/mcp/package.json",
+              "purl": "pkg:npm/%40world-forge/schema"
+            }
+          ],
+          "path": "packages/mcp/src/workspace-store.ts"
+        },
+        {
+          "exports": [
+            "registerWorkspaceTools"
+          ],
+          "hash": "e92aacbc6960628f4bb606939dd1957522f0ec6bf6759d8939f22d4221b4028b",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 8,
+              "names": [
+                {
+                  "name": "McpServer",
+                  "type": true
+                }
+              ],
+              "purl": "pkg:npm/%40modelcontextprotocol/sdk",
+              "specifier": "@modelcontextprotocol/sdk/server/mcp.js",
+              "typeOnly": true
+            },
+            {
+              "form": "import",
+              "line": 9,
+              "names": [
+                {
+                  "name": "z"
+                }
+              ],
+              "purl": "pkg:npm/zod",
+              "specifier": "zod",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 10,
+              "names": [
+                {
+                  "name": "applyWorldOperations"
+                },
+                {
+                  "name": "buildReviewSnapshot"
+                },
+                {
+                  "name": "diffWorldProjects"
+                },
+                {
+                  "name": "getWorldSlice"
+                },
+                {
+                  "name": "isValidGenre"
+                },
+                {
+                  "name": "stampProjectSchemaVersion"
+                },
+                {
+                  "name": "unwrapWorldProjectEnvelope"
+                },
+                {
+                  "name": "VALID_GENRES"
+                },
+                {
+                  "name": "validateProject"
+                },
+                {
+                  "name": "WorldOperation",
+                  "type": true
+                },
+                {
+                  "name": "WorldProject",
+                  "type": true
+                }
+              ],
+              "purl": "pkg:npm/%40world-forge/schema",
+              "specifier": "@world-forge/schema",
+              "typeOnly": false
+            }
+          ],
+          "importOrder": [
+            "packages/schema/src/index.ts",
+            "packages/mcp/src/starter-world.ts",
+            "packages/mcp/src/output-schemas.ts",
+            "packages/mcp/src/workspace-store.ts"
+          ],
+          "importsFiles": [
+            "packages/mcp/src/output-schemas.ts",
+            "packages/mcp/src/starter-world.ts",
+            "packages/mcp/src/workspace-store.ts",
+            "packages/schema/src/index.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "packages/mcp/package.json",
+              "purl": "pkg:npm/%40modelcontextprotocol/sdk"
+            },
+            {
+              "manifest": "packages/mcp/package.json",
+              "purl": "pkg:npm/%40world-forge/schema"
+            },
+            {
+              "manifest": "packages/mcp/package.json",
+              "purl": "pkg:npm/zod"
+            }
+          ],
+          "path": "packages/mcp/src/workspace-tools.ts"
+        },
+        {
           "hash": "04e99c82d3f3e7f8bf3746ee90eacf248a51c6809bfab8f1b0ecd24ea31798fa",
           "path": "packages/mcp/tsconfig.json"
         }
@@ -32703,6 +33671,16 @@
       "importConfidence": "full",
       "name": "mcp",
       "origin": "authored",
+      "outsidePlaces": [
+        {
+          "reads": 10,
+          "where": [
+            "caller"
+          ],
+          "writes": 0
+        }
+      ],
+      "outsideReads": 10,
       "role": "code",
       "testRunners": [
         "vitest"
@@ -36416,7 +37394,7 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 237,
+      "testedBy": 239,
       "unresolvedSites": 0
     },
     {
@@ -37334,17 +38312,17 @@
         {
           "boundary": "dogfood",
           "depth": 0,
-          "files": 32
+          "files": 34
         },
         {
           "boundary": "e2e",
           "depth": 0,
-          "files": 9
+          "files": 11
         },
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 297
+          "files": 300
         },
         {
           "boundary": "export-ai-rpg",
@@ -37364,7 +38342,7 @@
         {
           "boundary": "mcp",
           "depth": 0,
-          "files": 7
+          "files": 10
         },
         {
           "boundary": "renderer-2d",
@@ -37460,6 +38438,13 @@
           "path": "dogfood/__tests__/",
           "runKind": "checks",
           "via": "tsc tsconfig.dogfood.json"
+        },
+        {
+          "job": "build-and-test",
+          "matched": true,
+          "path": "dogfood/__tests__/ai-rpg-semantic-conformance.test.ts",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
         },
         {
           "job": "build-and-test",
@@ -37570,6 +38555,13 @@
           "job": "build-and-test",
           "matched": true,
           "path": "dogfood/__tests__/vitest-include-floor.test.ts",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
+        },
+        {
+          "job": "build-and-test",
+          "matched": true,
+          "path": "dogfood/__tests__/wire-envelope-conformance.test.ts",
           "runKind": "executes",
           "via": "vitest vitest.config.ts"
         },
@@ -38413,7 +39405,7 @@
           "via": "astro build"
         }
       ],
-      "runsCount": 117,
+      "runsCount": 119,
       "secrets": [],
       "sends": {
         "deploysPages": false,
@@ -38429,7 +39421,7 @@
       "tests": [
         {
           "config": "vitest.config.ts",
-          "files": 289,
+          "files": 292,
           "job": "build-and-test",
           "runner": "vitest",
           "step": "6",
@@ -38440,7 +39432,7 @@
         {
           "config": "vitest.config.ts",
           "coverage": true,
-          "files": 289,
+          "files": 292,
           "job": "build-and-test",
           "junit": true,
           "runner": "vitest",
@@ -38644,7 +39636,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 297
+          "files": 300
         },
         {
           "boundary": "export-ai-rpg",
@@ -38664,7 +39656,7 @@
         {
           "boundary": "mcp",
           "depth": 0,
-          "files": 7
+          "files": 10
         },
         {
           "boundary": "renderer-2d",
@@ -39232,17 +40224,17 @@
         {
           "boundary": "dogfood",
           "depth": 0,
-          "files": 32
+          "files": 34
         },
         {
           "boundary": "e2e",
           "depth": 0,
-          "files": 9
+          "files": 11
         },
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 297
+          "files": 300
         },
         {
           "boundary": "export-ai-rpg",
@@ -39262,7 +40254,7 @@
         {
           "boundary": "mcp",
           "depth": 0,
-          "files": 7
+          "files": 10
         },
         {
           "boundary": "renderer-2d",
@@ -39353,6 +40345,13 @@
           "path": "dogfood/__tests__/",
           "runKind": "checks",
           "via": "tsc tsconfig.dogfood.json"
+        },
+        {
+          "job": "publish",
+          "matched": true,
+          "path": "dogfood/__tests__/ai-rpg-semantic-conformance.test.ts",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
         },
         {
           "job": "publish",
@@ -39463,6 +40462,13 @@
           "job": "publish",
           "matched": true,
           "path": "dogfood/__tests__/vitest-include-floor.test.ts",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
+        },
+        {
+          "job": "publish",
+          "matched": true,
+          "path": "dogfood/__tests__/wire-envelope-conformance.test.ts",
           "runKind": "executes",
           "via": "vitest vitest.config.ts"
         },
@@ -40155,7 +41161,7 @@
           "runKind": "executes"
         }
       ],
-      "runsCount": 114,
+      "runsCount": 116,
       "secrets": [],
       "sends": {
         "deploysPages": false,
@@ -40210,7 +41216,7 @@
       "tests": [
         {
           "config": "vitest.config.ts",
-          "files": 289,
+          "files": 292,
           "job": "publish",
           "runner": "vitest",
           "step": "Test",
@@ -40702,7 +41708,7 @@
         {
           "boundary": "mcp",
           "depth": 0,
-          "files": 5
+          "files": 8
         },
         {
           "boundary": "export-ai-rpg",
@@ -40780,7 +41786,7 @@
         {
           "boundary": "mcp",
           "depth": 0,
-          "files": 4
+          "files": 7
         },
         {
           "boundary": "export-ai-rpg",
@@ -41034,8 +42040,8 @@
   ],
   "engine": "1.29.0",
   "generatedFrom": {
-    "commit": "2da99dd8296f4464b58ba4b775e4a055043ae4f3",
-    "tracked": 767
+    "commit": "00e080dd85b4a4a931ccc9c2cffad9a6741a439f",
+    "tracked": 777
   },
   "landings": [
     {
@@ -41472,7 +42478,18 @@
       "writers": []
     },
     {
-      "readers": [],
+      "readers": [
+        {
+          "by": "dogfood/multi-mode-export-proof.ts",
+          "call": "existsSync",
+          "confidence": "ast"
+        },
+        {
+          "by": "dogfood/multi-mode-export-proof.ts",
+          "call": "statSync",
+          "confidence": "ast"
+        }
+      ],
       "target": "dogfood/output",
       "tracked": false,
       "writers": [
@@ -41506,7 +42523,18 @@
       ]
     },
     {
-      "readers": [],
+      "readers": [
+        {
+          "by": "dogfood/run-ai-rpg-smoke.ts",
+          "call": "existsSync",
+          "confidence": "ast"
+        },
+        {
+          "by": "dogfood/run-ai-rpg-smoke.ts",
+          "call": "statSync",
+          "confidence": "ast"
+        }
+      ],
       "target": "dogfood/output/ai-rpg-smoke",
       "tracked": false,
       "writers": [
@@ -41977,6 +43005,28 @@
     },
     {
       "readers": [],
+      "target": "dogfood/output/worlds",
+      "tracked": false,
+      "writers": [
+        {
+          "by": "dogfood/multi-target-export-proof.ts",
+          "confidence": "ast"
+        }
+      ]
+    },
+    {
+      "readers": [],
+      "target": "dogfood/output/worlds/multi-target-proof.worldforge.json",
+      "tracked": false,
+      "writers": [
+        {
+          "by": "dogfood/multi-target-export-proof.ts",
+          "confidence": "ast"
+        }
+      ]
+    },
+    {
+      "readers": [],
       "target": "dogfood/output/zones.json",
       "tracked": false,
       "writers": [
@@ -42129,6 +43179,24 @@
         {
           "by": ".github/workflows/release.yml",
           "confidence": "config"
+        },
+        {
+          "by": "dogfood/__tests__/wire-envelope-conformance.test.ts",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
+          "by": "dogfood/__tests__/wire-envelope-conformance.test.ts",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
+          "by": "e2e/persistence-recovery.spec.ts",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
         },
         {
           "by": "packages/editor/src/__tests__/wave-2-editor-amend.test.ts",
@@ -43073,6 +44141,54 @@
     {
       "readers": [
         {
+          "by": "packages/mcp/src/__tests__/mcp-server.test.ts",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "packages/mcp/src/output-schemas.ts",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "packages/mcp/src/__tests__/mcp-server.test.ts",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "packages/mcp/src/server.ts",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "packages/mcp/src/__tests__/mcp-server.test.ts",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "packages/mcp/src/workspace-store.ts",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "packages/mcp/src/__tests__/mcp-server.test.ts",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "packages/mcp/src/workspace-tools.ts",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
           "by": "package-lock.json",
           "call": "literal",
           "confidence": "text"
@@ -43961,7 +45077,7 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 307,
+  "testFiles": 312,
   "unassigned": [],
   "workspaces": [
     "packages/editor",
