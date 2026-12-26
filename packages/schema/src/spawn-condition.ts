@@ -53,6 +53,40 @@ function parseStrictNumber(raw: string, pattern: RegExp): number | null {
 }
 
 /**
+ * Format a finite number as a plain decimal string without JS scientific
+ * notation (e.g. `1e-7` -> `"0.0000001"`, `1e+21` -> `"1000000000000000000000"`).
+ * Returns null for non-finite values.
+ */
+function formatPlainDecimal(value: number): string | null {
+  if (!Number.isFinite(value)) return null;
+  if (value === 0) return '0';
+  const raw = String(value);
+  if (!raw.includes('e') && !raw.includes('E')) return raw;
+
+  const negative = raw.startsWith('-');
+  const unsigned = negative ? raw.slice(1) : raw;
+  const match = /^(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/.exec(unsigned);
+  if (!match) return null;
+
+  const intPart = match[1];
+  const fracPart = match[2] ?? '';
+  const exponent = Number(match[3]);
+  if (!Number.isInteger(exponent)) return null;
+
+  const digits = intPart + fracPart;
+  const decimalPos = intPart.length + exponent;
+  let plain: string;
+  if (decimalPos <= 0) {
+    plain = `0.${'0'.repeat(-decimalPos)}${digits}`;
+  } else if (decimalPos >= digits.length) {
+    plain = `${digits}${'0'.repeat(decimalPos - digits.length)}`;
+  } else {
+    plain = `${digits.slice(0, decimalPos)}.${digits.slice(decimalPos)}`;
+  }
+  return negative ? `-${plain}` : plain;
+}
+
+/**
  * Extract a leading comparator (`>=`, `<=`, `==`, `>`, `<`) from a string
  * and return `{ op, rest }`. Two-char operators are tested first so `>=` is
  * not mistaken for `>` with a stray `=`. Returns null if nothing matches.
@@ -235,7 +269,8 @@ export function formatSpawnCondition(node: SpawnConditionNode | null | undefined
     if (typeof op !== 'string' || !COMPARATORS.has(op)) return null;
     if (typeof value !== 'number' || !Number.isFinite(value)) return null;
     if (requireNonNegInt && (!Number.isInteger(value) || value < 0)) return null;
-    return `${op}${value}`;
+    const formatted = formatPlainDecimal(value);
+    return formatted !== null ? `${op}${formatted}` : null;
   };
 
   switch (node.type) {
@@ -246,7 +281,8 @@ export function formatSpawnCondition(node: SpawnConditionNode | null | undefined
     case 'random-probability': {
       const v = p.p;
       if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 1) return null;
-      return `random:${v}`;
+      const formatted = formatPlainDecimal(v);
+      return formatted !== null ? `random:${formatted}` : null;
     }
     case 'time-of-day': {
       const when = str('when');

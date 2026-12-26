@@ -251,3 +251,51 @@ describe('F-3dc4a241: strict decimal numeric parsing and integer domains', () =>
     expect(formatSpawnCondition({ type: 'party-size', params: { op: '>=', value: 2.5 } })).toBeNull();
   });
 });
+
+describe('F-47696760: formatSpawnCondition emits plain decimals without scientific notation', () => {
+  it('round-trips extreme small probabilities and large magnitudes losslessly', () => {
+    const cases = [
+      { src: 'random:0.0000001', formatted: 'random:0.0000001' },
+      { src: 'random:0.000000123', formatted: 'random:0.000000123' },
+      { src: 'faction:g:>=1000000000000000000000', formatted: 'faction:g:>=1000000000000000000000' },
+      { src: 'faction:g:<=-1500000000000000000000', formatted: 'faction:g:<=-1500000000000000000000' },
+      { src: 'faction:g:>0.0000001', formatted: 'faction:g:>0.0000001' },
+      { src: 'level:>=1000000000000000000000', formatted: 'level:>=1000000000000000000000' },
+      { src: 'party-level:>=1000000000000000000000', formatted: 'party-level:>=1000000000000000000000' },
+      { src: 'party-size:>=1000000000000000000000', formatted: 'party-size:>=1000000000000000000000' },
+    ];
+    for (const { src, formatted } of cases) {
+      const parsed = parseSpawnCondition(src);
+      expect(parsed, src).not.toBeNull();
+      const out = formatSpawnCondition(parsed);
+      expect(out, src).toBe(formatted);
+      expect(out, src).not.toMatch(/\d[eE][+-]?\d/);
+      expect(validateSpawnCondition(out), `${src} -> ${out}`).toBeNull();
+      expect(parseSpawnCondition(out!), `${src} -> ${out}`).toEqual(parsed);
+    }
+  });
+
+  it('normalizes -0 to 0 and refuses non-finite values', () => {
+    expect(formatSpawnCondition({ type: 'random-probability', params: { p: -0 } })).toBe('random:0');
+    expect(formatSpawnCondition({ type: 'faction-rep', params: { id: 'g', op: '>=', value: -0 } })).toBe('faction:g:>=0');
+    expect(formatSpawnCondition({ type: 'random-probability', params: { p: Number.POSITIVE_INFINITY } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'random-probability', params: { p: Number.NaN } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'faction-rep', params: { id: 'g', op: '>=', value: Number.POSITIVE_INFINITY } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'faction-rep', params: { id: 'g', op: '>=', value: Number.NEGATIVE_INFINITY } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'faction-rep', params: { id: 'g', op: '>=', value: Number.NaN } })).toBeNull();
+  });
+
+  it('round-trips IEEE 754 Number.MIN_VALUE and Number.MAX_VALUE without exponent', () => {
+    const minNode = { type: 'random-probability' as const, params: { p: Number.MIN_VALUE } };
+    const minStr = formatSpawnCondition(minNode);
+    expect(minStr).not.toBeNull();
+    expect(minStr).not.toMatch(/[eE]/);
+    expect(parseSpawnCondition(minStr!)).toEqual(minNode);
+
+    const maxNode = { type: 'faction-rep' as const, params: { id: 'g', op: '<=', value: Number.MAX_VALUE } };
+    const maxStr = formatSpawnCondition(maxNode);
+    expect(maxStr).not.toBeNull();
+    expect(maxStr).not.toMatch(/[eE]/);
+    expect(parseSpawnCondition(maxStr!)).toEqual(maxNode);
+  });
+});
