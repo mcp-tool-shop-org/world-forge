@@ -227,11 +227,11 @@ describe('F-b20c03d8: scanDependencies() and advisoryValidation() ID fallbacks a
       ],
     });
     const adv = advisoryValidation(proj);
-    const blankHit = adv.items.find((i) => i.path === 'assets[portrait-raw-1].label');
+    const blankHit = adv.items.find((i) => i.path === 'assets.portrait-raw-1.label');
     expect(blankHit).toBeDefined();
     expect(blankHit!.message).toContain('portrait-raw-1');
 
-    const untitledHit = adv.items.find((i) => i.path === 'assets[portrait-untitled].label');
+    const untitledHit = adv.items.find((i) => i.path === 'assets.portrait-untitled.label');
     expect(untitledHit).toBeDefined();
     expect(untitledHit!.message).toContain("Asset 'Untitled' has a generic name");
     expect(untitledHit!.message).toContain('portrait-untitled');

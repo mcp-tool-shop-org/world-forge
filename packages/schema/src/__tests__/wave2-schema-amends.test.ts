@@ -199,7 +199,7 @@ describe('F-b0e17f73: advisoryValidation never throws on hostile asset.id, encou
     });
 
     const result = advisoryValidation(bad);
-    expect(result.items.some((i) => i.path.includes('assets[{"toString":1}].label'))).toBe(true);
+    expect(result.items.some((i) => i.path.includes('assets.{"toString":1}.label'))).toBe(true);
     expect(result.items.some((i) => i.path.includes('encounterAnchors.{"toString":1}.encounterType'))).toBe(true);
     expect(result.items.some((i) => i.path.includes('zones.{"toString":1}.physicsMode'))).toBe(true);
   });
