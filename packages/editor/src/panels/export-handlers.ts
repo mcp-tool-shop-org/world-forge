@@ -398,7 +398,7 @@ export async function runEngineExport(
   // so a chunk-load failure becomes setStatus('invalid') instead of an
   // unhandled rejection. This function never rejects.
   try {
-    const { exportToEngine } = await import('@world-forge/export-ai-rpg');
+    const { exportToEngine } = await import('./ai-rpg-loader.js');
     if (cb.isCancelled?.()) return;
     const result = exportToEngine(project);
     if (!result.success) {

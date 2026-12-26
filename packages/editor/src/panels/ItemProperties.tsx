@@ -3,7 +3,7 @@ import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, getSelectedZoneId, getSelectionCount } from '../store/editor-store.js';
 import { nextId } from '../ids.js';
 import type { ItemRarity, ItemSlot } from '@world-forge/schema';
-import { DraftRecordInput, PanelHeader, EmptyState, useFocusHighlight } from './shared.js';
+import { DraftRecordInput, MissingAssetNotice, PanelHeader, EmptyState, useFocusHighlight } from './shared.js';
 import { buttonBase } from '../ui/styles.js';
 import {
   ITEM_SLOTS, ITEM_RARITIES, defaultItemPlacement,
@@ -174,6 +174,12 @@ export function ItemProperties() {
                 <option key={a.id} value={a.id}>{a.label}</option>
               ))}
             </select>
+            {it.iconId && !project.assets.some((a) => a.id === it.iconId) && (
+              <MissingAssetNotice
+                assetId={it.iconId}
+                onClear={() => patch(it.itemId, { iconId: undefined })}
+              />
+            )}
           </label>
         </div>
       ))}

@@ -4,10 +4,9 @@ import { assignZonesToDistrictInProject } from '../zone-attached.js';
 import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
 import { ScenePreview } from './ScenePreview.js';
 import { getModeProfile } from '../mode-profiles.js';
-import { PanelHeader } from './shared.js';
+import { MissingAssetNotice, PanelHeader, VisibilityToggle, prefersReducedMotion } from './shared.js';
 import { labelText, inputCompact, buttonDangerFull as deleteBtnStyle } from '../ui/styles.js';
 import { toSafeCssImageUrl } from '../ui/safe-css-url.js';
-import { VisibilityToggle } from './shared.js';
 import type { ParallaxLayer, Zone } from '@world-forge/schema';
 import { validateSpawnCondition } from '@world-forge/schema';
 import {
@@ -224,7 +223,10 @@ export function ZoneProperties() {
           ))}
         </select>
         {zone.backgroundId && !project.assets.some((a) => a.id === zone.backgroundId) && (
-          <span style={{ color: 'var(--wf-danger-text)', fontSize: 11 }}>Missing asset: {zone.backgroundId}</span>
+          <MissingAssetNotice
+            assetId={zone.backgroundId}
+            onClear={() => updateZone(zone.id, { backgroundId: undefined })}
+          />
         )}
       </label>
       <label style={labelStyle}>Tileset
@@ -236,7 +238,10 @@ export function ZoneProperties() {
           ))}
         </select>
         {zone.tilesetId && !project.assets.some((a) => a.id === zone.tilesetId) && (
-          <span style={{ color: 'var(--wf-danger-text)', fontSize: 11 }}>Missing asset: {zone.tilesetId}</span>
+          <MissingAssetNotice
+            assetId={zone.tilesetId}
+            onClear={() => updateZone(zone.id, { tilesetId: undefined })}
+          />
         )}
       </label>
       {/* ED-FT-001: full edit surface for the 2.5D fields. */}
@@ -324,7 +329,7 @@ function Advanced25DSection({ zone }: { zone: Zone }) {
   const focusLayerRow = (id: string) => {
     const el = rowRefs.current[id];
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
       const firstInput = el.querySelector('input, select') as HTMLElement | null;
       firstInput?.focus();
     }
@@ -570,7 +575,10 @@ function Advanced25DSection({ zone }: { zone: Zone }) {
             ))}
           </select>
           {zone.skylineRef && !project.assets.some((a) => a.id === zone.skylineRef) && (
-            <span style={{ color: 'var(--wf-danger-text)', fontSize: 11 }}>Missing asset: {zone.skylineRef}</span>
+            <MissingAssetNotice
+              assetId={zone.skylineRef}
+              onClear={() => updateZone(zone.id, { skylineRef: undefined })}
+            />
           )}
         </label>
       </div>

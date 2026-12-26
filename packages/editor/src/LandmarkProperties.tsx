@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useProjectStore } from './store/project-store.js';
 import { useEditorStore } from './store/editor-store.js';
-import { PanelHeader, VisibilityToggle } from './panels/shared.js';
+import { MissingAssetNotice, PanelHeader, VisibilityToggle } from './panels/shared.js';
 import { labelText, inputCompact, buttonDangerFull as deleteBtnStyle } from './ui/styles.js';
 
 const INTERACTION_TYPES = ['inspect', 'use', 'enter', 'talk', 'none'] as const;
@@ -50,6 +50,12 @@ export function LandmarkProperties() {
           <option value="">— none —</option>
           {icons.map((a) => <option key={a.id} value={a.id}>{a.label || a.id}</option>)}
         </select>
+        {lm.iconId && !project.assets.some((a) => a.id === lm.iconId) && (
+          <MissingAssetNotice
+            assetId={lm.iconId}
+            onClear={() => updateLandmark(lm.id, { iconId: undefined })}
+          />
+        )}
       </label>
       <button style={deleteBtnStyle} onClick={() => { removeLandmark(lm.id); clearSelection(); }}>
         Delete Landmark

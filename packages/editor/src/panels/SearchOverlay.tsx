@@ -12,7 +12,7 @@ import { connectionLabel } from '../connection-lines.js';
 import { useKitStore } from '../kits/index.js';
 import { pushToast } from '../ui/Toast.js';
 import { useModalStore } from '../store/modal-store.js';
-import { requestTemplateManagerTab } from './TemplateManager.js';
+import { requestTemplateManagerTab } from './template-manager-tab.js';
 import { reviewSnapshotToMarkdown, summaryFilename } from '../review/export-summary.js';
 import { defaultDownloadViaAnchor } from '../save-project.js';
 

@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
 import type { EntityPlacement, EntityRole } from '@world-forge/schema';
-import { DraftRecordInput, PanelHeader, VisibilityToggle } from './shared.js';
+import { DraftRecordInput, MissingAssetNotice, PanelHeader, VisibilityToggle } from './shared.js';
 import { labelText, inputCompact, buttonDangerFull as deleteBtnStyle } from '../ui/styles.js';
 import {
   ALL_ROLES, parseCsv, formatCsv, parseNamedNumbers, formatNamedNumbers,
@@ -116,6 +116,12 @@ function EntityInspector({ entity, onDelete }: { entity: EntityPlacement; onDele
             <option key={a.id} value={a.id}>{a.label}</option>
           ))}
         </select>
+        {entity.portraitId && !project.assets.some((a) => a.id === entity.portraitId) && (
+          <MissingAssetNotice
+            assetId={entity.portraitId}
+            onClear={() => patch({ portraitId: undefined })}
+          />
+        )}
       </label>
       <label style={labelStyle}>Sprite
         <select style={inputStyle} value={entity.spriteId ?? ''}
@@ -125,6 +131,12 @@ function EntityInspector({ entity, onDelete }: { entity: EntityPlacement; onDele
             <option key={a.id} value={a.id}>{a.label}</option>
           ))}
         </select>
+        {entity.spriteId && !project.assets.some((a) => a.id === entity.spriteId) && (
+          <MissingAssetNotice
+            assetId={entity.spriteId}
+            onClear={() => patch({ spriteId: undefined })}
+          />
+        )}
       </label>
       <button style={deleteBtnStyle} onClick={onDelete}>Delete Entity</button>
     </div>

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
 import { assembleSceneData } from './scene-preview-utils.js';
-import { EmptyState, ROLE_TOKEN } from './shared.js';
+import { EmptyState, MissingAssetNotice, ROLE_TOKEN } from './shared.js';
 import { colorToRgba } from '../ui/css-var.js';
 
 const roleColors: Record<string, string> = ROLE_TOKEN;
@@ -24,14 +24,8 @@ function KindBadge({ kind }: { kind: string }) {
   );
 }
 
-function MissingLabel({ id }: { id: string }) {
-  return (
-    <span style={{ color: 'var(--wf-danger-text)', fontSize: 10 }}>Missing: {id}</span>
-  );
-}
-
 export function ScenePreview({ zoneId }: { zoneId: string }) {
-  const { project } = useProjectStore();
+  const { project, updateZone, updateEntity, updateLandmark, updateProject } = useProjectStore();
   const { showBackgrounds, showEntities, showLandmarks, showSpawns, showAmbient } = useEditorStore();
   const [collapsed, setCollapsed] = useState(false);
 
@@ -96,7 +90,11 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
               border: data.background.missing ? '1px solid var(--wf-danger-text)' : '1px solid var(--wf-border-default)',
             }}>
               {data.background.missing ? (
-                <MissingLabel id={data.background.id} />
+                <MissingAssetNotice
+                  assetId={data.background.id}
+                  compact
+                  onClear={() => updateZone(zoneId, { backgroundId: undefined })}
+                />
               ) : (
                 <span style={{ fontSize: 11, color: 'var(--wf-text-primary)' }}>
                   {data.background.asset.label}<KindBadge kind="background" />
@@ -113,7 +111,11 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
               border: data.tileset.missing ? '1px solid var(--wf-danger-text)' : '1px solid var(--wf-border-default)',
             }}>
               {data.tileset.missing ? (
-                <MissingLabel id={data.tileset.id} />
+                <MissingAssetNotice
+                  assetId={data.tileset.id}
+                  compact
+                  onClear={() => updateZone(zoneId, { tilesetId: undefined })}
+                />
               ) : (
                 <span style={{ fontSize: 11, color: 'var(--wf-text-primary)' }}>
                   {data.tileset.asset.label}<KindBadge kind="tileset" />
@@ -153,9 +155,21 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
                   </span>
                   <span style={{ fontSize: 9, color: 'var(--wf-text-muted)' }}>{e.placement.role}</span>
                   {e.portrait && <KindBadge kind="portrait" />}
-                  {e.missingPortrait && <MissingLabel id={e.placement.portraitId!} />}
+                  {e.missingPortrait && (
+                    <MissingAssetNotice
+                      assetId={e.placement.portraitId!}
+                      compact
+                      onClear={() => updateEntity(e.placement.entityId, { portraitId: undefined })}
+                    />
+                  )}
                   {e.sprite && <KindBadge kind="sprite" />}
-                  {e.missingSprite && <MissingLabel id={e.placement.spriteId!} />}
+                  {e.missingSprite && (
+                    <MissingAssetNotice
+                      assetId={e.placement.spriteId!}
+                      compact
+                      onClear={() => updateEntity(e.placement.entityId, { spriteId: undefined })}
+                    />
+                  )}
                 </div>
               ))}
             </div>
@@ -175,7 +189,13 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
                   }} />
                   <span style={{ color: 'var(--wf-warning-text)' }}>{l.landmark.name}</span>
                   {l.icon && <KindBadge kind="icon" />}
-                  {l.missingIcon && <MissingLabel id={l.landmark.iconId!} />}
+                  {l.missingIcon && (
+                    <MissingAssetNotice
+                      assetId={l.landmark.iconId!}
+                      compact
+                      onClear={() => updateLandmark(l.landmark.id, { iconId: undefined })}
+                    />
+                  )}
                 </div>
               ))}
             </div>
@@ -201,7 +221,23 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
                     <span style={{ fontSize: 9, color: 'var(--wf-text-muted)' }}>{i.item.slot}</span>
                   )}
                   {i.icon && <KindBadge kind="icon" />}
-                  {i.missingIcon && <MissingLabel id={i.item.iconId!} />}
+                  {i.missingIcon && (
+                    <MissingAssetNotice
+                      assetId={i.item.iconId!}
+                      compact
+                      onClear={() =>
+                        updateProject(
+                          (p) => ({
+                            ...p,
+                            itemPlacements: p.itemPlacements.map((it) =>
+                              it.itemId === i.item.itemId ? { ...it, iconId: undefined } : it,
+                            ),
+                          }),
+                          'Clear missing item icon',
+                        )
+                      }
+                    />
+                  )}
                 </div>
               ))}
             </div>

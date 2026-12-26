@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, type BuildsSubTab } from '../store/editor-store.js';
 import { DraftRecordInput, EmptyState, onEnter, useFocusHighlight } from './shared.js';
+import { isDangerousObjectKey } from '../storage-safety.js';
 import { sectionHeader as sectionTitle, labelText as labelStyle, inputBase as inputStyle, buttonFullWidth as addBtnStyle, buttonCompact as smallBtnStyle, buttonRemove as xBtnStyle, cardItem as itemStyle, hintText as hintStyle, activeTabBg as ACTIVE_TAB_BG } from '../ui/styles.js';
 import type { BuildCatalogDefinition, ArchetypeDefinition, BackgroundDefinition, TraitDefinition, DisciplineDefinition, TraitEffect } from '@world-forge/schema';
 
@@ -602,9 +603,11 @@ export function parseRecordNumbers(text: string): Record<string, number> {
     if (colon <= 0) continue;
     const key = trimmed.slice(0, colon).trim();
     const rawVal = trimmed.slice(colon + 1).trim();
-    if (!key || rawVal === '') continue;
+    if (!key || rawVal === '' || isDangerousObjectKey(key)) continue;
     const n = Number(rawVal);
-    if (Number.isFinite(n)) next[key] = n;
+    if (Number.isFinite(n)) {
+      Object.defineProperty(next, key, { value: n, enumerable: true, writable: true, configurable: true });
+    }
   }
   return next;
 }

@@ -8,6 +8,45 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const normalized = id.replace(/\\/g, '/');
+          if (
+            normalized.includes('/node_modules/react/') ||
+            normalized.includes('/node_modules/react-dom/') ||
+            normalized.includes('/node_modules/scheduler/') ||
+            normalized.includes('/node_modules/zustand/')
+          ) {
+            return 'vendor-react';
+          }
+          if (normalized.includes('/packages/schema/')) {
+            return 'world-forge-schema';
+          }
+          if (
+            normalized.includes('/packages/export-ai-rpg/') ||
+            normalized.includes('/node_modules/@ai-rpg-engine/')
+          ) {
+            return 'export-ai-rpg';
+          }
+          if (
+            normalized.includes('/packages/editor/src/panels/ObjectListPanel') ||
+            normalized.includes('/packages/editor/src/panels/BuildCatalogPanel') ||
+            normalized.includes('/packages/editor/src/panels/DialoguePanel') ||
+            normalized.includes('/packages/editor/src/panels/ProgressionPanel') ||
+            normalized.includes('/packages/editor/src/panels/PlayerTemplatePanel') ||
+            normalized.includes('/packages/editor/src/panels/AssetPanel') ||
+            normalized.includes('/packages/editor/src/panels/ReviewPanel') ||
+            normalized.includes('/packages/editor/src/panels/ChecklistPanel') ||
+            normalized.includes('/packages/editor/src/panels/DiffPanel') ||
+            normalized.includes('/packages/editor/src/panels/ImportSummaryPanel')
+          ) {
+            return 'editor-panels';
+          }
+          return undefined;
+        },
+      },
+    },
   },
   resolve: {
     alias: {

@@ -2,6 +2,7 @@
 
 import type { EntityRole } from '@world-forge/schema';
 import { validateSpawnCondition } from '@world-forge/schema';
+import { isDangerousObjectKey } from '../storage-safety.js';
 
 export const ALL_ROLES: EntityRole[] = ['npc', 'enemy', 'merchant', 'quest-giver', 'companion', 'boss'];
 
@@ -23,9 +24,11 @@ export function parseNamedNumbers(s: string): Record<string, number> {
     if (colon <= 0) continue;
     const key = trimmed.slice(0, colon).trim();
     const rawVal = trimmed.slice(colon + 1).trim();
-    if (!key || rawVal === '') continue;
+    if (!key || rawVal === '' || isDangerousObjectKey(key)) continue;
     const n = Number(rawVal);
-    if (Number.isFinite(n)) out[key] = n;
+    if (Number.isFinite(n)) {
+      Object.defineProperty(out, key, { value: n, enumerable: true, writable: true, configurable: true });
+    }
   }
   return out;
 }
