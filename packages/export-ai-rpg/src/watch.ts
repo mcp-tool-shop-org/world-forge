@@ -144,6 +144,14 @@ export function isConverterFailure(errors: Array<{ path: string; message: string
   );
 }
 
+export function formatFidelitySummary(fidelity: FidelityReport): string {
+  const { summary } = fidelity;
+  if (!summary.observed || summary.losslessPercent === null) {
+    return 'unmeasured';
+  }
+  return `${summary.losslessPercent}% lossless (${summary.lossless} lossless, ${summary.approximated} approximated, ${summary.dropped} dropped of ${summary.total})`;
+}
+
 export function printWarningsAndFidelityList(
   warnings: string[],
   fidelity: FidelityReport,
@@ -164,9 +172,12 @@ export function printWarningsAndFidelityList(
   }
   if (fidelity.entries.length > 0) {
     log('Fidelity:');
+    log(`  Summary: ${formatFidelitySummary(fidelity)}`);
     for (const e of fidelity.entries) {
-      log(`  [${e.level}/${e.domain}] ${e.reason}: ${e.message}`);
+      printFidelityLine(e, '  ', log);
     }
+  } else {
+    log(`Fidelity: ${formatFidelitySummary(fidelity)}`);
   }
 }
 
@@ -175,7 +186,14 @@ export function printFidelityLine(
   indent = '  ',
   log: (...args: unknown[]) => void = (...args) => console.log(...args),
 ): void {
-  log(`${indent}[${e.level}/${e.domain}] ${e.reason}: ${e.message}`);
+  const lines = e.message.split(/\r?\n/);
+  log(`${indent}[${e.level}/${e.domain}] ${e.reason}: ${lines[0]}`);
+  for (let i = 1; i < lines.length; i++) {
+    const trimmed = lines[i].trimStart();
+    if (trimmed.length > 0) {
+      log(`${indent}  ${trimmed}`);
+    }
+  }
 }
 
 export function printVerboseSuccess(
@@ -429,13 +447,13 @@ export async function watchProjectExport(
         }
         if (verbose) {
           error('\n--- Verbose Diagnostics ---');
+          error(`  Input: ${resolvedInput}`);
+          error(`  Profile: ${profile}`);
+          error(`  Error count: ${schemaOrConverterErrors.length + blockerCount}`);
           if (converter) {
             error('  This is a converter crash, not a project-schema error. Report this as a bug.');
           } else {
             error(`  Export did not succeed (${schemaOrConverterErrors.length} error(s) listed above).`);
-          }
-          for (const e of schemaOrConverterErrors) {
-            error(`  [${e.path}] ${e.message}`);
           }
         }
       } else {

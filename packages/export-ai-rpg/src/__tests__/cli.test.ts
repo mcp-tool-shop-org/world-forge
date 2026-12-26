@@ -919,5 +919,64 @@ describe('CLI: world-forge-export', () => {
     expect(termExit.code).toBe(0);
     expect(termStdout).toContain('Watch stopped.');
   });
+
+  it('F-e9283019: --dry-run separates domain counts from the planned output table with a blank line and header', async () => {
+    const exportDry = await runCli([aiRpgValidJsonPath, '--dry-run']);
+    expect(exportDry.code).toBe(0);
+    const exportLines = exportDry.stdout.split(/\r?\n/);
+    const exportHeaderIdx = exportLines.indexOf('Planned output:');
+    expect(exportHeaderIdx).toBeGreaterThan(1);
+    expect(exportLines[exportHeaderIdx - 1]).toBe('');
+    expect(exportLines[exportHeaderIdx - 2]).toMatch(/^  Spawn Points: \d+$/);
+    expect(exportLines[exportHeaderIdx + 1]).toMatch(/^  content-pack\.json\s+\d+ bytes$/);
+
+    const importDry = await runCli(['--import', aiRpgValidJsonPath, '--dry-run']);
+    expect(importDry.code).toBe(0);
+    const importLines = importDry.stdout.split(/\r?\n/);
+    const importHeaderIdx = importLines.indexOf('Planned output:');
+    expect(importHeaderIdx).toBeGreaterThan(1);
+    expect(importLines[importHeaderIdx - 1]).toBe('');
+    expect(importLines[importHeaderIdx + 1]).toMatch(/^  world-project\.json\s+\d+ bytes$/);
+  });
+
+  it('F-0b18fb03: --help clarifies --out default scope and cleanly wraps --from-pack', async () => {
+    const { code, stdout } = await runCli(['--help']);
+    expect(code).toBe(0);
+    expect(stdout).toContain('default: ./export\n                            for export; omit with --import/--from-pack to write to stdout');
+    expect(stdout).toContain('Also reads optional sidecars: assets.json,\n                            asset-bindings.json, and asset-packs.json when present.');
+  });
+
+  it('F-c20f2acc: --verbose failure diagnostics summarize context without duplicating error lines', async () => {
+    const expFail = await runCli([invalidJsonPath, '--verbose', '--profile', 'debug']);
+    expect(expFail.code).toBe(1);
+    const [expBefore, expAfter] = expFail.stderr.split('--- Verbose Diagnostics ---');
+    expect(expAfter).toBeDefined();
+    const expErrLines = expBefore.split(/\r?\n/).filter((line) => /^  \[.+\]\s+/.test(line));
+    expect(expErrLines.length).toBeGreaterThan(0);
+    for (const errLine of expErrLines) {
+      expect(expAfter).not.toContain(errLine.trim());
+    }
+    expect(expAfter).toContain(`Input: ${invalidJsonPath}`);
+    expect(expAfter).toContain('Profile: debug');
+    expect(expAfter).toContain(`Error count: ${expErrLines.length}`);
+
+    const invalidImportPath = join(tmpDir, 'invalid-import-dedup.json');
+    await writeFile(
+      invalidImportPath,
+      JSON.stringify({ map: { id: '', name: '', gridWidth: 0, gridHeight: 0, tileSize: 0 }, zones: [], entityPlacements: [] }),
+    );
+    const impFail = await runCli(['--import', invalidImportPath, '--verbose']);
+    expect(impFail.code).toBe(1);
+    const [impBefore, impAfter] = impFail.stderr.split('--- Verbose Diagnostics ---');
+    expect(impAfter).toBeDefined();
+    const impErrLines = impBefore.split(/\r?\n/).filter((line) => /^  \[.+\]\s+/.test(line));
+    expect(impErrLines.length).toBeGreaterThan(0);
+    for (const errLine of impErrLines) {
+      expect(impAfter).not.toContain(errLine.trim());
+    }
+    expect(impAfter).toContain(`Input: ${invalidImportPath}`);
+    expect(impAfter).toContain('Mode: import');
+    expect(impAfter).toContain(`Error count: ${impErrLines.length}`);
+  });
 });
 
