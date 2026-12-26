@@ -96,7 +96,9 @@ export function convertConnections(project: WorldProject): ConvertConnectionsRes
             bidirectional: c.bidirectional,
             label: c.label,
             condition: c.condition,
-            transitionMode: KIND_TO_TRANSITION[kind] ?? 'walk',
+            transitionMode: Object.prototype.hasOwnProperty.call(KIND_TO_TRANSITION, kind)
+                ? KIND_TO_TRANSITION[kind]
+                : 'walk',
             startPosition,
             endPosition,
         });

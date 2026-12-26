@@ -104,7 +104,7 @@ export const config: SiteConfig = {
         },
         {
           title: '2. Standalone Export CLIs & MCP Server',
-          code: `# Pure in-memory MCP stdio server (7 read-only tools: scaffold, validate, inspect, export, migrate, diff)\nnpx @world-forge/mcp\n\n# Godot 4 playable project (.tscn + project.godot)\nnpx --package=@world-forge/export-godot world-forge-export-godot my-world.json --out ./GodotPack\n\n# AI RPG Engine 4.x ContentPack\nnpx --package=@world-forge/export-ai-rpg world-forge-export my-world.json --out ./pack\n\n# Unreal Engine 5 2.5D JSON pack (FormatVersion 1.4.0)\nnpx --package=@world-forge/export-unreal world-forge-export-unreal my-world.json --out ./UnrealPack --sign`,
+          code: `# Pure in-memory MCP stdio server (7 stateless tools; add --workspace for 6 session tools)\nnpx @world-forge/mcp\nnpx @world-forge/mcp --workspace\n\n# Godot 4 playable project (.tscn + project.godot)\nnpx --package=@world-forge/export-godot world-forge-export-godot my-world.json --out ./GodotPack\n\n# AI RPG Engine 4.x ContentPack + pre-boot conformance check\nnpx --package=@world-forge/export-ai-rpg world-forge-export my-world.json --out ./pack --conformance\n\n# Unreal Engine 5 2.5D JSON pack (FormatVersion 1.4.0)\nnpx --package=@world-forge/export-unreal world-forge-export-unreal my-world.json --out ./UnrealPack --sign`,
         },
         {
           title: '3. Monorepo Contributor Setup',
@@ -161,6 +161,10 @@ export const config: SiteConfig = {
         ['Minimap click-to-select & Shift+Click multi-select, [ / ] keyboard zone cycling', 'Shipped (v5.1.0)'],
         ['Unreal pack FormatVersion 1.4.0 (migrateUnrealPack, prop + tile HISM InstancingHints) & --watch across all 3 exporter CLIs', 'Shipped (v5.1.0)'],
         ['Pure in-memory MCP stdio server (@world-forge/mcp, 7 read-only annotated tools + MCP Registry server.json) & in-memory Unreal diffPacks', 'Shipped (v5.2.0)'],
+        ['Tool Compass v2.6+ progressive semantic MCP gateway & client snippet generator (world-forge-mcp compass)', 'Shipped (v5.3.0)'],
+        ['Zero-dep wire envelopes, synchronous SHA-256 revisions, transactional applyWorldOperations & getWorldSlice (@world-forge/schema)', 'Shipped (v5.4.0)'],
+        ['Opt-in pure in-memory MCP workspace sessions (--workspace, 13 tools + typed structuredContent) & AI RPG 4-tier semanticPolicy / --conformance', 'Shipped (v5.4.0)'],
+        ['Studio AssetPanel -> Canvas drag-and-drop, keyboard numeric geometry, layout/dialogue templates, batch entity placement & -65.9% Vite bundle split', 'Shipped (v5.4.0)'],
         ['UE5 C++ / Blueprint loader plugin (external — bring your own JSON loader in UE5; see Handbook loader contract)', 'Not bundled (external)'],
         ['Quest authoring system, lore/canon validation hooks, and inter-faction relationship graphs', 'Planned'],
       ],

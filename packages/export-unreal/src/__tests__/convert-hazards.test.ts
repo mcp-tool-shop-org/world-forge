@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { convertHazards } from '../convert-hazards.js';
+import { convertHazards, encodeHazardEffect } from '../convert-hazards.js';
 import { convertZones } from '../convert-zones.js';
 import type { WorldProject, HazardDefinition, Zone, ZoneEntryGate } from '@world-forge/schema';
 
@@ -72,6 +72,33 @@ describe('convertHazards', () => {
     const dropped = fidelity.find((f) => f.level === 'dropped' && f.fieldPath === 'zones.hazardRefs');
     expect(dropped).toBeDefined();
     expect(dropped!.message).toContain('ghost');
+  });
+
+  it('F-88a88644: drops unknown HazardEffect.kind with a dropped/warning fidelity entry instead of coercing to instakill', () => {
+    const unknownEffect = { kind: 'teleport-future' } as unknown as HazardDefinition['effects'][number];
+    expect(encodeHazardEffect(unknownEffect)).toBeUndefined();
+
+    const { manifest, fidelity } = convertHazards(proj(
+      [zone('z1', 0, 0, 2, 2, { hazardRefs: ['mystery'] })],
+      [hazard('mystery', {
+        effects: [
+          { kind: 'damage', amount: 4, tickOn: 'turn-end' },
+          unknownEffect,
+        ],
+      })],
+    ));
+
+    expect(manifest.Definitions[0].Effects).toEqual([
+      { Kind: 'damage', Amount: 4, TickOn: 'turn-end' },
+    ]);
+    expect(manifest.Volumes[0].Effects).toEqual([
+      { Kind: 'damage', Amount: 4, TickOn: 'turn-end' },
+    ]);
+    const dropped = fidelity.find(
+      (f) => f.level === 'dropped' && f.severity === 'warning' && f.fieldPath === 'hazardDefinitions.mystery.effects',
+    );
+    expect(dropped).toBeDefined();
+    expect(dropped!.message).toContain('teleport-future');
   });
 });
 

@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useMemo, useCallback, Fragment } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
+import { safePersistLocalStorage } from '../storage-safety.js';
 import { usePresetStore } from '../presets/preset-store.js';
 import { computeFrameViewport, getCanvasSize } from '../frame-helpers.js';
 import { frameBounds } from '../viewport.js';
@@ -11,7 +12,7 @@ import { connectionLabel } from '../connection-lines.js';
 import { useKitStore } from '../kits/index.js';
 import { pushToast } from '../ui/Toast.js';
 import { useModalStore } from '../store/modal-store.js';
-import { requestTemplateManagerTab } from './TemplateManager.js';
+import { requestTemplateManagerTab } from './template-manager-tab.js';
 import { reviewSnapshotToMarkdown, summaryFilename } from '../review/export-summary.js';
 import { defaultDownloadViaAnchor } from '../save-project.js';
 
@@ -184,11 +185,12 @@ function saveRecentSearch(query: string): void {
   if (!q) return;
   const recent = loadRecentSearches().filter((s) => s !== q);
   recent.unshift(q);
-  // F-5c35446e: ED-B-006 quota guard was on prune/click but not this write.
-  // QuotaExceededError here used to abort handleSelect before navigation.
-  try {
-    localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(recent.slice(0, MAX_RECENT)));
-  } catch { /* ignore quota / private-mode — caller still navigates */ }
+  // F-5c35446e / F-2a538feb: guard quota / private-mode and surface a one-time warning without aborting navigation.
+  safePersistLocalStorage(RECENT_SEARCHES_KEY, JSON.stringify(recent.slice(0, MAX_RECENT)), {
+    contextLabel: 'recent searches',
+    warnOnceKey: RECENT_SEARCHES_KEY,
+    onWarning: (msg) => useEditorStore.getState().setStorageWarning(msg),
+  });
 }
 
 /**
@@ -199,7 +201,11 @@ function saveRecentSearch(query: string): void {
 export function pruneRecentSearches(index: SearchResult[], recent: string[]): string[] {
   const pruned = recent.filter((term) => filterResults(index, term).length > 0);
   if (pruned.length !== recent.length) {
-    try { localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(pruned)); } catch { /* ignore */ }
+    safePersistLocalStorage(RECENT_SEARCHES_KEY, JSON.stringify(pruned), {
+      contextLabel: 'recent searches',
+      warnOnceKey: RECENT_SEARCHES_KEY,
+      onWarning: (msg) => useEditorStore.getState().setStorageWarning(msg),
+    });
   }
   return pruned;
 }
@@ -418,7 +424,11 @@ export function SearchOverlay() {
       if (hits.length === 0) {
         pushToast(`'${item.term}' no longer matches any object.`, 'warning', 3000);
         const pruned = recentSearches.filter((s) => s !== item.term);
-        try { localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(pruned)); } catch { /* ignore */ }
+        safePersistLocalStorage(RECENT_SEARCHES_KEY, JSON.stringify(pruned), {
+          contextLabel: 'recent searches',
+          warnOnceKey: RECENT_SEARCHES_KEY,
+          onWarning: (msg) => useEditorStore.getState().setStorageWarning(msg),
+        });
         setRecentSearches(pruned);
         return;
       }

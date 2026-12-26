@@ -7,6 +7,8 @@ import { buttonBase } from '../ui/styles.js';
 import { defaultShowElevation } from './zone-2d5-helpers.js';
 import { LayerChip } from './shared.js';
 import { getToolPaletteEntries, runCommand, type ToolPaletteEntry } from '../command-registry.js';
+import { productionExecuteStores } from './speed-panel-stores.js';
+import { safePersistLocalStorage } from '../storage-safety.js';
 
 const toolEntries: ToolPaletteEntry[] = getToolPaletteEntries();
 
@@ -17,9 +19,9 @@ export const TOOL_PALETTE_TOOLS: { id: EditorTool; label: string; key: string; i
 export function ToolPalette() {
   const {
     activeTool, setTool, selection,
-    showGrid, showConnections, showEntities, showLandmarks, showSpawns, showBackgrounds, showTiles, showProps, showAmbient, showMinimap, showElevation,
+    showGrid, showConnections, showEntities, showLandmarks, showSpawns, showTown, showBackgrounds, showTiles, showProps, showAmbient, showMinimap, showElevation,
     snapToObjects, toggleSnapToObjects,
-    toggleGrid, toggleConnections, toggleEntities, toggleLandmarks, toggleSpawns, toggleBackgrounds, toggleTiles, toggleProps, toggleAmbient, toggleMinimap, toggleElevation,
+    toggleGrid, toggleConnections, toggleEntities, toggleLandmarks, toggleSpawns, toggleTown, toggleBackgrounds, toggleTiles, toggleProps, toggleAmbient, toggleMinimap, toggleElevation,
     viewport, setViewport, resetViewport,
     showPerfStats, togglePerfStats,
     showRendererDiagnostics, toggleRendererDiagnostics,
@@ -34,12 +36,16 @@ export function ToolPalette() {
   useEffect(() => {
     try {
       if (localStorage.getItem('wf-show-elevation') != null) return;
-      const next = defaultShowElevation(project.mode);
-      if (next !== useEditorStore.getState().showElevation) {
-        useEditorStore.setState({ showElevation: next });
-      }
-      localStorage.setItem('wf-show-elevation', String(next));
-    } catch { /* private mode / quota — keep in-memory default */ }
+    } catch { return; }
+    const next = defaultShowElevation(project.mode);
+    if (next !== useEditorStore.getState().showElevation) {
+      useEditorStore.setState({ showElevation: next });
+    }
+    safePersistLocalStorage('wf-show-elevation', String(next), {
+      contextLabel: 'elevation overlay preference',
+      warnOnceKey: 'wf-show-elevation',
+      onWarning: (msg) => useEditorStore.getState().setStorageWarning(msg),
+    });
   }, [project.mode]);
 
   const getCanvasSize = () => {
@@ -130,6 +136,52 @@ export function ToolPalette() {
         </button>
       ))}
 
+      <div style={{ marginTop: 10, fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 4 }}>Quick Create</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <button
+          type="button"
+          data-testid="wf-create-zone-btn"
+          onClick={() => {
+            const size = getCanvasSize();
+            const stores = productionExecuteStores();
+            runCommand('create-zone', {
+              stores: size ? { ...stores, canvasSize: { w: size.cw, h: size.ch } } : stores,
+            });
+          }}
+          style={{
+            ...btnStyle,
+            width: '100%',
+            padding: '4px 8px',
+            textAlign: 'left',
+            fontSize: 11,
+          }}
+        >
+          + New Zone
+        </button>
+        <button
+          type="button"
+          data-testid="wf-create-spawn-btn"
+          disabled={project.zones.length === 0}
+          title={project.zones.length === 0 ? 'Create a zone first' : 'Place a spawn point in the selected or first zone'}
+          onClick={() => {
+            runCommand('create-spawn', {
+              stores: productionExecuteStores(),
+              selection,
+            });
+          }}
+          style={{
+            ...btnStyle,
+            width: '100%',
+            padding: '4px 8px',
+            textAlign: 'left',
+            fontSize: 11,
+            opacity: project.zones.length === 0 ? 0.45 : 1,
+          }}
+        >
+          + New Spawn
+        </button>
+      </div>
+
       <div style={{ marginTop: 12, fontSize: 11, color: 'var(--wf-text-muted)' }}>Viewport</div>
       <div style={{ display: 'flex', gap: 4, marginBottom: 4, alignItems: 'center' }}>
         <button type="button" aria-label="Zoom in" title="Zoom in" style={btnStyle} onClick={() => setViewport({ zoom: Math.min(MAX_ZOOM, viewport.zoom + 0.1) })}>+</button>
@@ -148,6 +200,7 @@ export function ToolPalette() {
       <LayerChip label="Entities" pressed={showEntities} onToggle={toggleEntities} />
       <LayerChip label="Landmarks" pressed={showLandmarks} onToggle={toggleLandmarks} />
       <LayerChip label="Spawns" pressed={showSpawns} onToggle={toggleSpawns} />
+      <LayerChip label="Town" pressed={showTown} onToggle={toggleTown} />
       <LayerChip label="Backgrounds" pressed={showBackgrounds} onToggle={toggleBackgrounds} />
       <LayerChip label="Tiles" pressed={showTiles} onToggle={toggleTiles} />
       <LayerChip label="Props" pressed={showProps} onToggle={toggleProps} />

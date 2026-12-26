@@ -124,6 +124,8 @@ describe('Speed Panel C3 compatibility contracts (unchanged)', () => {
       'tool-encounter',
       'tool-item',
       'create-macro-from-recent',
+      'create-zone',
+      'create-spawn',
     ]);
 
     expect(SPEED_PANEL_ACTIONS.map((a) => [a.id, a.label])).toEqual([

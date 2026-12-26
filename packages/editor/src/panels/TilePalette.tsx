@@ -3,17 +3,19 @@ import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
 import { fallbackTileColor } from '../tile-render.js';
 import { buttonBase } from '../ui/styles.js';
+import { toSafeCssImageUrl } from '../ui/safe-css-url.js';
 import type { Tileset, TileDefinition } from '@world-forge/schema';
 import { EmptyState } from './shared.js';
 
 /** Swatch background for a tile — the sliced sheet image when available, else its fallback color. */
-function tileSwatchStyle(tileset: Tileset, def: TileDefinition, size: number): CSSProperties {
-  if (tileset.imagePath) {
+export function tileSwatchStyle(tileset: Tileset, def: TileDefinition, size: number): CSSProperties {
+  const safeUrl = toSafeCssImageUrl(tileset.imagePath);
+  if (safeUrl) {
     const sheetW = (tileset.imageWidth ?? tileset.tileWidth) * (size / tileset.tileWidth);
     const sheetH = (tileset.imageHeight ?? tileset.tileHeight) * (size / tileset.tileHeight);
     return {
       width: size, height: size,
-      backgroundImage: `url("${tileset.imagePath}")`,
+      backgroundImage: safeUrl,
       backgroundRepeat: 'no-repeat',
       backgroundPosition: `-${def.col * size}px -${def.row * size}px`,
       backgroundSize: `${sheetW}px ${sheetH}px`,

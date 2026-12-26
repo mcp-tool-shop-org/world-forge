@@ -99,26 +99,41 @@
     "fileCounts": {
       "added": 0,
       "assigned": 0,
-      "changed": 0,
+      "changed": 8,
       "moved": 0,
-      "parts": 0,
+      "parts": 2,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-12-25; no file changed.",
+        "sentence": "Nothing structural changed since 2026-12-26; 8 files changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "de5858f01ddc9129912760cf112f26a10bd36431",
-      "generatedAt": "2026-12-25T21:59:25.619Z"
+      "commit": "6e1cf64d370c175da3e6dbbccd4adf52a204335a",
+      "generatedAt": "2026-12-26T02:01:51.927Z"
     },
     "unchanged": true
   },
   "changesTogether": [
+    {
+      "a": "packages/mcp/src/__tests__/mcp-server.test.ts",
+      "b": "packages/mcp/src/server.ts",
+      "either": 8,
+      "partLabels": [
+        "mcp",
+        "mcp"
+      ],
+      "parts": [
+        "mcp",
+        "mcp"
+      ],
+      "relation": "inside",
+      "shared": 7
+    },
     {
       "a": "e2e/speed-panel-multi-step.spec.ts",
       "b": "packages/editor/src/speed-panel-ui.ts",
@@ -135,24 +150,39 @@
       "shared": 4
     },
     {
-      "a": "packages/editor/src/speed-panel-ui.ts",
-      "b": "packages/editor/src/store/speed-panel-store.ts",
-      "either": 6,
+      "a": "packages/export-godot/src/convert-tile-layers.ts",
+      "b": "packages/export-godot/src/export.ts",
+      "either": 8,
       "partLabels": [
-        "editor",
-        "editor"
+        "export-godot",
+        "export-godot"
       ],
       "parts": [
-        "editor",
-        "editor"
+        "export-godot",
+        "export-godot"
+      ],
+      "relation": "inside",
+      "shared": 5
+    },
+    {
+      "a": "packages/schema/src/dependencies.ts",
+      "b": "packages/schema/src/review.ts",
+      "either": 7,
+      "partLabels": [
+        "schema",
+        "schema"
+      ],
+      "parts": [
+        "schema",
+        "schema"
       ],
       "relation": "inside",
       "shared": 4
     },
     {
-      "a": "packages/editor/src/panels/ExportModal.tsx",
-      "b": "packages/editor/src/panels/TemplateManager.tsx",
-      "either": 8,
+      "a": "packages/editor/src/panels/SpeedPanel.tsx",
+      "b": "packages/editor/src/speed-panel-ui.ts",
+      "either": 9,
       "partLabels": [
         "editor",
         "editor"
@@ -163,47 +193,17 @@
       ],
       "relation": "inside",
       "shared": 5
-    },
-    {
-      "a": "packages/export-ai-rpg/src/cli.ts",
-      "b": "packages/export-ai-rpg/src/export.ts",
-      "either": 10,
-      "partLabels": [
-        "export-ai-rpg",
-        "export-ai-rpg"
-      ],
-      "parts": [
-        "export-ai-rpg",
-        "export-ai-rpg"
-      ],
-      "relation": "inside",
-      "shared": 6
-    },
-    {
-      "a": "packages/editor/src/command-registry.ts",
-      "b": "packages/editor/src/speed-panel-ui.ts",
-      "either": 7,
-      "partLabels": [
-        "editor",
-        "editor"
-      ],
-      "parts": [
-        "editor",
-        "editor"
-      ],
-      "relation": "inside",
-      "shared": 4
     }
   ],
   "changesTogetherNote": [
-    "3 files changed together with their own tests, as expected.",
+    "6 files changed together with their own tests, as expected.",
     "Confidence is low: fewer than 25 source files reach 10 revisions in the window.",
-    "Window: 180 days; a pair counts from 3 shared commits, since 4 source files reach 10 revisions; the floor rises to 10 when 25 do."
+    "Window: 180 days; a pair counts from 3 shared commits, since 9 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
-  "changesTogetherWithTests": 3,
-  "commit": "c2a84ffaf373808054e7d7a6a8cbd408e21f8bb1",
+  "changesTogetherWithTests": 6,
+  "commit": "1bb7c7b09593ec051335beeee527f1ad0337f71f",
   "defaultBranch": "main",
-  "derived": "17 parts, mostly TypeScript (588 files), JavaScript (7), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
+  "derived": "17 parts, mostly TypeScript (633 files), JavaScript (7), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
     {
       "checks": [
@@ -227,10 +227,11 @@
         "packages/schema/src/"
       ],
       "checksCount": 18,
-      "checksMore": 278,
+      "checksMore": 306,
       "file": ".github/workflows/ci.yml",
       "id": ".github/workflows/ci.yml",
       "landings": [
+        "README.md",
         "docs/c0-alignment/export-table.json",
         "docs/c0-alignment/export-table.md",
         "docs/c0-alignment/fixture-manifest.json",
@@ -242,37 +243,37 @@
         {
           "boundary": "dogfood",
           "depth": 0,
-          "files": 29
+          "files": 34
         },
         {
           "boundary": "e2e",
           "depth": 0,
-          "files": 9
+          "files": 11
         },
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 288
+          "files": 300
         },
         {
           "boundary": "export-ai-rpg",
           "depth": 0,
-          "files": 69
+          "files": 75
         },
         {
           "boundary": "export-godot",
           "depth": 0,
-          "files": 61
+          "files": 63
         },
         {
           "boundary": "export-unreal",
           "depth": 0,
-          "files": 38
+          "files": 39
         },
         {
           "boundary": "mcp",
           "depth": 0,
-          "files": 7
+          "files": 10
         },
         {
           "boundary": "renderer-2d",
@@ -282,7 +283,7 @@
         {
           "boundary": "schema",
           "depth": 0,
-          "files": 60
+          "files": 74
         },
         {
           "boundary": "scripts",
@@ -304,20 +305,25 @@
         "scripts/check-pack.mjs",
         "scripts/sync-version.mjs",
         "site/scripts/smoke-svgo.mjs",
+        "dogfood/__tests__/ai-rpg-semantic-conformance.test.ts",
         "dogfood/__tests__/chapel-threshold-gap-gate.test.ts",
         "dogfood/__tests__/chapel-threshold-unreal-25d-gate.test.ts",
+        "dogfood/__tests__/check-pack.test.ts",
         "dogfood/__tests__/dogfood-runner-exit-codes.test.ts",
         "dogfood/__tests__/export-stage-fixture-presentation.test.ts",
         "dogfood/__tests__/godot-smoke-verdict.test.ts",
         "dogfood/__tests__/multi-mode-proof.test.ts",
         "dogfood/__tests__/multi-target-export-proof-exit-code.test.ts",
         "dogfood/__tests__/playwright-reporter.test.ts",
+        "dogfood/__tests__/run-proofs.test.ts",
         "dogfood/__tests__/salt-road-presentation.test.ts",
         "dogfood/__tests__/salt-road-proof.test.ts",
         "dogfood/__tests__/sandbox-scale.test.ts",
         "dogfood/__tests__/sync-version.test.ts",
         "dogfood/__tests__/unreal-smoke-transitions.test.ts",
         "dogfood/__tests__/vitest-include-floor.test.ts",
+        "dogfood/__tests__/wire-envelope-conformance.test.ts",
+        "dogfood/__tests__/workflow-guards.test.ts",
         "packages/editor/src/",
         "packages/editor/vite.config.ts",
         "packages/export-ai-rpg/src/__tests__/c0-export-table.test.ts",
@@ -325,6 +331,7 @@
         "packages/export-ai-rpg/src/__tests__/c1-manifest-truth.test.ts",
         "packages/export-ai-rpg/src/__tests__/c3-condition-roundtrip.test.ts",
         "packages/export-ai-rpg/src/__tests__/cli.test.ts",
+        "packages/export-ai-rpg/src/__tests__/conformance.test.ts",
         "packages/export-ai-rpg/src/__tests__/encounter-mapping.test.ts",
         "packages/export-ai-rpg/src/__tests__/engine-contract.test.ts",
         "packages/export-ai-rpg/src/__tests__/engine-deps-3x.test.ts",
@@ -338,6 +345,7 @@
         "packages/export-ai-rpg/src/__tests__/leftover-pack.test.ts",
         "packages/export-ai-rpg/src/__tests__/map-drift.test.ts",
         "packages/export-ai-rpg/src/__tests__/profiles.test.ts",
+        "packages/export-ai-rpg/src/__tests__/semantic-policy.test.ts",
         "packages/export-ai-rpg/src/__tests__/stage-c-amends.test.ts",
         "packages/export-ai-rpg/src/__tests__/swarm-fixes.test.ts",
         "packages/export-ai-rpg/src/__tests__/swarm-wave18-amends.test.ts",
@@ -347,7 +355,9 @@
         "packages/export-ai-rpg/src/__tests__/swarm-wave9-amends.test.ts",
         "packages/export-ai-rpg/src/__tests__/watch.test.ts",
         "packages/export-ai-rpg/src/__tests__/wave12-stage-c-amends.test.ts",
+        "packages/export-ai-rpg/src/__tests__/wave2-stage-a-amends.test.ts",
         "packages/export-ai-rpg/src/__tests__/wave4-stage-a-amends.test.ts",
+        "packages/export-ai-rpg/src/__tests__/wave7-stage-c-amends.test.ts",
         "packages/export-ai-rpg/src/__tests__/wave9-stage-b-amends.test.ts",
         "packages/export-godot/src/__tests__/",
         "packages/export-unreal/src/__tests__/",
@@ -360,9 +370,11 @@
         "packages/schema/src/__tests__/entry-gate-validation.test.ts",
         "packages/schema/src/__tests__/flavor.test.ts",
         "packages/schema/src/__tests__/hazards-validation.test.ts",
+        "packages/schema/src/__tests__/kit-bundle.test.ts",
         "packages/schema/src/__tests__/nested-array-guards.test.ts",
         "packages/schema/src/__tests__/optional-world-arrays-validation.test.ts",
         "packages/schema/src/__tests__/presentation.test.ts",
+        "packages/schema/src/__tests__/project-bundle.test.ts",
         "packages/schema/src/__tests__/project-metadata.test.ts",
         "packages/schema/src/__tests__/project-shape.test.ts",
         "packages/schema/src/__tests__/review.test.ts",
@@ -380,22 +392,27 @@
         "packages/schema/src/__tests__/wave15-scripts-polish.test.ts",
         "packages/schema/src/__tests__/wave18-pack-and-proofs.test.ts",
         "packages/schema/src/__tests__/wave18-schema-humanization.test.ts",
+        "packages/schema/src/__tests__/wave2-schema-amends.test.ts",
         "packages/schema/src/__tests__/wave9-schema-amends.test.ts",
         "packages/schema/src/__tests__/wave9-stage-b-robustness.test.ts",
+        "packages/schema/src/__tests__/wire-envelope.test.ts",
         "packages/schema/src/__tests__/world-array-fields-validation.test.ts",
+        "packages/schema/src/__tests__/world-operations.test.ts",
+        "packages/schema/src/__tests__/world-revision.test.ts",
+        "packages/schema/src/__tests__/world-slice.test.ts",
         "packages/schema/src/__tests__/zone-exits-validation.test.ts",
         "site/astro.config.mjs",
         "site/src/"
       ],
-      "runsCount": 85,
-      "runsMore": 420,
+      "runsCount": 101,
+      "runsMore": 451,
       "sends": [
         "uploads coverage to Codecov"
       ],
       "stages": [],
       "triggers": [
         "on a pull request",
-        "on a push except when only **/*.md, LICENSE or docs/** change",
+        "on a push to main except when only **/*.md, LICENSE or docs/** change",
         "on a schedule (`0 12 * * 1`), Monday at 12:00 UTC",
         "or by hand"
       ]
@@ -422,10 +439,11 @@
         "packages/schema/src/"
       ],
       "checksCount": 18,
-      "checksMore": 278,
+      "checksMore": 306,
       "file": ".github/workflows/release.yml",
       "id": ".github/workflows/release.yml",
       "landings": [
+        "README.md",
         "docs/c0-alignment/export-table.json",
         "docs/c0-alignment/export-table.md",
         "docs/c0-alignment/fixture-manifest.json",
@@ -437,37 +455,37 @@
         {
           "boundary": "dogfood",
           "depth": 0,
-          "files": 29
+          "files": 34
         },
         {
           "boundary": "e2e",
           "depth": 0,
-          "files": 9
+          "files": 11
         },
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 288
+          "files": 300
         },
         {
           "boundary": "export-ai-rpg",
           "depth": 0,
-          "files": 69
+          "files": 75
         },
         {
           "boundary": "export-godot",
           "depth": 0,
-          "files": 61
+          "files": 63
         },
         {
           "boundary": "export-unreal",
           "depth": 0,
-          "files": 38
+          "files": 39
         },
         {
           "boundary": "mcp",
           "depth": 0,
-          "files": 7
+          "files": 10
         },
         {
           "boundary": "renderer-2d",
@@ -477,7 +495,7 @@
         {
           "boundary": "schema",
           "depth": 0,
-          "files": 60
+          "files": 74
         },
         {
           "boundary": "scripts",
@@ -493,20 +511,25 @@
       "runs": [
         "scripts/check-pack.mjs",
         "scripts/sync-version.mjs",
+        "dogfood/__tests__/ai-rpg-semantic-conformance.test.ts",
         "dogfood/__tests__/chapel-threshold-gap-gate.test.ts",
         "dogfood/__tests__/chapel-threshold-unreal-25d-gate.test.ts",
+        "dogfood/__tests__/check-pack.test.ts",
         "dogfood/__tests__/dogfood-runner-exit-codes.test.ts",
         "dogfood/__tests__/export-stage-fixture-presentation.test.ts",
         "dogfood/__tests__/godot-smoke-verdict.test.ts",
         "dogfood/__tests__/multi-mode-proof.test.ts",
         "dogfood/__tests__/multi-target-export-proof-exit-code.test.ts",
         "dogfood/__tests__/playwright-reporter.test.ts",
+        "dogfood/__tests__/run-proofs.test.ts",
         "dogfood/__tests__/salt-road-presentation.test.ts",
         "dogfood/__tests__/salt-road-proof.test.ts",
         "dogfood/__tests__/sandbox-scale.test.ts",
         "dogfood/__tests__/sync-version.test.ts",
         "dogfood/__tests__/unreal-smoke-transitions.test.ts",
         "dogfood/__tests__/vitest-include-floor.test.ts",
+        "dogfood/__tests__/wire-envelope-conformance.test.ts",
+        "dogfood/__tests__/workflow-guards.test.ts",
         "packages/editor/src/",
         "packages/editor/vite.config.ts",
         "packages/export-ai-rpg/src/__tests__/c0-export-table.test.ts",
@@ -514,6 +537,7 @@
         "packages/export-ai-rpg/src/__tests__/c1-manifest-truth.test.ts",
         "packages/export-ai-rpg/src/__tests__/c3-condition-roundtrip.test.ts",
         "packages/export-ai-rpg/src/__tests__/cli.test.ts",
+        "packages/export-ai-rpg/src/__tests__/conformance.test.ts",
         "packages/export-ai-rpg/src/__tests__/encounter-mapping.test.ts",
         "packages/export-ai-rpg/src/__tests__/engine-contract.test.ts",
         "packages/export-ai-rpg/src/__tests__/engine-deps-3x.test.ts",
@@ -527,6 +551,7 @@
         "packages/export-ai-rpg/src/__tests__/leftover-pack.test.ts",
         "packages/export-ai-rpg/src/__tests__/map-drift.test.ts",
         "packages/export-ai-rpg/src/__tests__/profiles.test.ts",
+        "packages/export-ai-rpg/src/__tests__/semantic-policy.test.ts",
         "packages/export-ai-rpg/src/__tests__/stage-c-amends.test.ts",
         "packages/export-ai-rpg/src/__tests__/swarm-fixes.test.ts",
         "packages/export-ai-rpg/src/__tests__/swarm-wave18-amends.test.ts",
@@ -536,7 +561,9 @@
         "packages/export-ai-rpg/src/__tests__/swarm-wave9-amends.test.ts",
         "packages/export-ai-rpg/src/__tests__/watch.test.ts",
         "packages/export-ai-rpg/src/__tests__/wave12-stage-c-amends.test.ts",
+        "packages/export-ai-rpg/src/__tests__/wave2-stage-a-amends.test.ts",
         "packages/export-ai-rpg/src/__tests__/wave4-stage-a-amends.test.ts",
+        "packages/export-ai-rpg/src/__tests__/wave7-stage-c-amends.test.ts",
         "packages/export-ai-rpg/src/__tests__/wave9-stage-b-amends.test.ts",
         "packages/export-godot/src/__tests__/",
         "packages/export-unreal/src/__tests__/",
@@ -549,9 +576,11 @@
         "packages/schema/src/__tests__/entry-gate-validation.test.ts",
         "packages/schema/src/__tests__/flavor.test.ts",
         "packages/schema/src/__tests__/hazards-validation.test.ts",
+        "packages/schema/src/__tests__/kit-bundle.test.ts",
         "packages/schema/src/__tests__/nested-array-guards.test.ts",
         "packages/schema/src/__tests__/optional-world-arrays-validation.test.ts",
         "packages/schema/src/__tests__/presentation.test.ts",
+        "packages/schema/src/__tests__/project-bundle.test.ts",
         "packages/schema/src/__tests__/project-metadata.test.ts",
         "packages/schema/src/__tests__/project-shape.test.ts",
         "packages/schema/src/__tests__/review.test.ts",
@@ -569,13 +598,18 @@
         "packages/schema/src/__tests__/wave15-scripts-polish.test.ts",
         "packages/schema/src/__tests__/wave18-pack-and-proofs.test.ts",
         "packages/schema/src/__tests__/wave18-schema-humanization.test.ts",
+        "packages/schema/src/__tests__/wave2-schema-amends.test.ts",
         "packages/schema/src/__tests__/wave9-schema-amends.test.ts",
         "packages/schema/src/__tests__/wave9-stage-b-robustness.test.ts",
+        "packages/schema/src/__tests__/wire-envelope.test.ts",
         "packages/schema/src/__tests__/world-array-fields-validation.test.ts",
+        "packages/schema/src/__tests__/world-operations.test.ts",
+        "packages/schema/src/__tests__/world-revision.test.ts",
+        "packages/schema/src/__tests__/world-slice.test.ts",
         "packages/schema/src/__tests__/zone-exits-validation.test.ts"
       ],
-      "runsCount": 82,
-      "runsMore": 416,
+      "runsCount": 98,
+      "runsMore": 447,
       "sends": [
         "publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm",
         "creates a GitHub release"
@@ -601,15 +635,16 @@
             "packages/renderer-2d/src/",
             "packages/schema/src/"
           ],
-          "checksMore": 89,
+          "checksMore": 106,
           "lead": "on main",
           "runs": [
+            "site/scripts/smoke-svgo.mjs",
             "packages/editor/src/",
             "packages/editor/vite.config.ts",
             "site/astro.config.mjs",
             "site/src/"
           ],
-          "runsMore": 2,
+          "runsMore": 3,
           "when": "on main"
         }
       ],
@@ -621,27 +656,27 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 288
+          "files": 300
         },
         {
           "boundary": "export-ai-rpg",
           "depth": 0,
-          "files": 69
+          "files": 75
         },
         {
           "boundary": "export-godot",
           "depth": 0,
-          "files": 61
+          "files": 63
         },
         {
           "boundary": "export-unreal",
           "depth": 0,
-          "files": 38
+          "files": 39
         },
         {
           "boundary": "mcp",
           "depth": 0,
-          "files": 7
+          "files": 10
         },
         {
           "boundary": "renderer-2d",
@@ -651,12 +686,12 @@
         {
           "boundary": "schema",
           "depth": 0,
-          "files": 60
+          "files": 74
         },
         {
           "boundary": "site",
           "depth": 0,
-          "files": 9
+          "files": 10
         }
       ],
       "runs": [],
@@ -708,12 +743,12 @@
         {
           "boundary": "mcp",
           "depth": 0,
-          "files": 5
+          "files": 8
         },
         {
           "boundary": "export-ai-rpg",
           "depth": 2,
-          "files": 33
+          "files": 34
         },
         {
           "boundary": "export-godot",
@@ -728,7 +763,7 @@
         {
           "boundary": "schema",
           "depth": 2,
-          "files": 25
+          "files": 32
         }
       ],
       "runs": [
@@ -754,12 +789,12 @@
         {
           "boundary": "mcp",
           "depth": 0,
-          "files": 4
+          "files": 7
         },
         {
           "boundary": "export-ai-rpg",
           "depth": 2,
-          "files": 33
+          "files": 34
         },
         {
           "boundary": "export-godot",
@@ -774,7 +809,7 @@
         {
           "boundary": "schema",
           "depth": 2,
-          "files": 25
+          "files": 32
         }
       ],
       "runs": [
@@ -800,18 +835,19 @@
         {
           "boundary": "export-ai-rpg",
           "depth": 0,
-          "files": 33
+          "files": 35
         },
         {
           "boundary": "schema",
           "depth": 2,
-          "files": 25
+          "files": 32
         }
       ],
       "runs": [
-        "packages/export-ai-rpg/src/index.ts"
+        "packages/export-ai-rpg/src/index.ts",
+        "packages/export-ai-rpg/src/conformance.ts"
       ],
-      "runsCount": 1,
+      "runsCount": 2,
       "runsMore": 0,
       "sends": [],
       "stages": [],
@@ -836,7 +872,7 @@
         {
           "boundary": "schema",
           "depth": 1,
-          "files": 25
+          "files": 32
         }
       ],
       "runs": [
@@ -868,7 +904,7 @@
         {
           "boundary": "schema",
           "depth": 2,
-          "files": 25
+          "files": 32
         }
       ],
       "runs": [
@@ -902,7 +938,7 @@
         {
           "boundary": "schema",
           "depth": 2,
-          "files": 25
+          "files": 32
         }
       ],
       "runs": [
@@ -928,12 +964,12 @@
         {
           "boundary": "export-ai-rpg",
           "depth": 0,
-          "files": 34
+          "files": 36
         },
         {
           "boundary": "schema",
           "depth": 1,
-          "files": 25
+          "files": 32
         }
       ],
       "runs": [
@@ -964,7 +1000,7 @@
         {
           "boundary": "schema",
           "depth": 1,
-          "files": 25
+          "files": 32
         }
       ],
       "runs": [
@@ -995,7 +1031,7 @@
         {
           "boundary": "schema",
           "depth": 1,
-          "files": 25
+          "files": 32
         }
       ],
       "runs": [
@@ -1021,7 +1057,7 @@
         {
           "boundary": "schema",
           "depth": 0,
-          "files": 25
+          "files": 32
         }
       ],
       "runs": [
@@ -1211,13 +1247,13 @@
       "to": "schema"
     }
   ],
-  "engine": "1.28.0",
+  "engine": "1.29.0",
   "generated": [
     {
       "block": true,
       "place": "README.md",
       "writers": [
-        "scripts/sync-version.mjs when run outside CI"
+        "scripts/sync-version.mjs"
       ]
     },
     {
@@ -1258,16 +1294,16 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-25T22:00:43.322Z",
+  "generatedAt": "2026-12-26T02:31:16.072Z",
   "limits": [
-    "13 imports could not be resolved: `dogfood/__tests__/dogfood-runner-exit-codes.test.ts` loads `@ai-rpg-engine/content-schema` when it is installed, which is not declared; `dogfood/export-stage-fixture.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/godot-smoke/smoke_load_world.gd` imports `res://world.tscn`; and 10 more.",
-    "20 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 17 more), so what they import is not known.",
-    "9 writes and 16 reads use paths built at run time and are not named here.",
-    "46 writes go to places this repository does not track, so they are not listed as generated.",
-    "9 writes and 88 reads go to a path their caller passes, not to this repository.",
-    "9 writes and 1 read go to the directory the command is run in (GodotPack/ and export/) or a path their caller passes, not to this repository.",
-    "2 reads go to the directory the command is run in, not to this repository.",
-    "21 commands are built at run time and not followed, 13 of them in tests.",
+    "16 imports could not be resolved: `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/core`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/modules`, which is not declared; `dogfood/__tests__/dogfood-runner-exit-codes.test.ts` loads `@ai-rpg-engine/content-schema` when it is installed, which is not declared; and 13 more.",
+    "23 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 20 more), so what they import is not known.",
+    "14 writes and 25 reads use paths built at run time and are not named here.",
+    "48 writes go to places this repository does not track, so they are not listed as generated.",
+    "27 writes and 104 reads go to a path their caller passes, not to this repository.",
+    "4 writes go to the directory the command is run in (GodotPack/ and export/) or a path their caller passes, not to this repository.",
+    "3 reads go to the directory the command is run in, not to this repository.",
+    "26 commands are built at run time and not followed, 18 of them in tests.",
     "Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window."
   ],
   "mainDoor": ".github/workflows/ci.yml",
@@ -1293,6 +1329,13 @@
   "parts": 17,
   "readers": [
     {
+      "readers": [
+        "scripts/check-pack.mjs"
+      ],
+      "target": "README.md",
+      "tests": 6
+    },
+    {
       "readers": [],
       "target": "docs/c0-alignment/"
     }
@@ -1310,21 +1353,21 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 286,
+  "testFiles": 312,
   "testedBy": {
-    "dogfood": 4,
-    "e2e": 7,
-    "editor": 116,
-    "export-ai-rpg": 77,
-    "export-godot": 52,
-    "export-unreal": 43,
+    "dogfood": 5,
+    "e2e": 9,
+    "editor": 118,
+    "export-ai-rpg": 80,
+    "export-godot": 55,
+    "export-unreal": 45,
     "mcp": 5,
     "renderer-2d": 12,
-    "schema": 222,
-    "scripts": 4
+    "schema": 239,
+    "scripts": 6
   },
   "testedCodeParts": 10,
-  "unnamedWrites": 9,
+  "unnamedWrites": 14,
   "unread": [
     {
       "place": "docs/c0-alignment/export-table.json",
@@ -1364,7 +1407,7 @@
       ]
     }
   ],
-  "unreadFiles": 20,
+  "unreadFiles": 23,
   "unreadNote": [],
   "untested": [],
   "untestedNote": [],

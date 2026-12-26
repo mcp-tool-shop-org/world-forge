@@ -1,10 +1,11 @@
 // command-registry.ts — single declarative command registry for the editor
 
 import { tileHitId, type HitResult } from './hit-testing.js';
-import type { AuthoringMode, WorldProject, ZoneConnection, Zone, ConnectionKind } from '@world-forge/schema';
+import type { AuthoringMode, WorldProject, ZoneConnection, Zone, SpawnPoint, ConnectionKind } from '@world-forge/schema';
 import { buildReviewSnapshot } from '@world-forge/schema';
 import type { ViewportState } from './viewport.js';
-import { frameBounds } from './viewport.js';
+import { centerOnZone, frameBounds } from './viewport.js';
+import { createDefaultZoneForProject, createSpawnInZoneForProject } from './geometry-authoring.js';
 import {
   emptySelection,
   getSelectionCount,
@@ -92,6 +93,8 @@ export interface ExecuteStores {
   removeConnection: (fromId: string, toId: string) => void;
   addConnection: (conn: ZoneConnection) => void;
   swapConnection?: (fromId: string, toId: string) => void;
+  addZone?: (zone: Zone) => void;
+  addSpawnPoint?: (spawn: SpawnPoint) => void;
   updateZone?: (zoneId: string, updates: Partial<Zone>) => void;
   promptFn?: (message: string) => string | null;
   mergeZones?: (zoneIds: string[]) => string | null;
@@ -172,7 +175,7 @@ export type CommandCategory =
   | 'selection'
   | 'tools';
 
-export type CommandSurface = 'speed-panel' | 'context-menu' | 'hotkey' | 'tool-palette';
+export type CommandSurface = 'speed-panel' | 'context-menu' | 'hotkey' | 'tool-palette' | 'quick-create';
 
 export interface CommandContext {
   hit?: HitResult | null;
@@ -1256,6 +1259,68 @@ export const COMMAND_REGISTRY: readonly EditorCommand[] = [
     when: () => true,
     disabledReason: () => null,
     run: () => ({ executed: true }),
+  },
+
+  // -- Pointer-Free Keyboard Geometry Creation (F-0eca65a5) --
+  {
+    id: 'create-zone',
+    title: 'Create Zone',
+    label: 'Create Zone',
+    category: 'author',
+    surfaces: ['quick-create'],
+    keywords: ['insert zone', 'keyboard zone', 'add zone', 'czo'],
+    uiPath: 'Tool Palette \u2192 + New Zone',
+    icon: SPEED_PANEL_ICON_GLYPH.plus,
+    iconId: 'plus',
+    description: 'Create a non-overlapping default zone without pointer dragging',
+    when: () => true,
+    disabledReason: () => null,
+    run: ({ stores }) => {
+      if (!stores || !stores.addZone) return fail('addZone unavailable');
+      const zone = createDefaultZoneForProject(stores.project);
+      stores.addZone(zone);
+      stores.selectZone(zone.id, false);
+      stores.setRightTab('map');
+      stores.setRightCollapsed?.(false);
+      if (stores.canvasSize) {
+        stores.setViewport(centerOnZone(zone, stores.project.map.tileSize, stores.canvasSize.w, stores.canvasSize.h));
+      }
+      return { executed: true, handled: true, action: 'create-zone' };
+    },
+  },
+  {
+    id: 'create-spawn',
+    title: 'Create Spawn',
+    label: 'Create Spawn',
+    category: 'author',
+    surfaces: ['quick-create'],
+    keywords: ['insert spawn', 'keyboard spawn', 'add spawn', 'csp'],
+    uiPath: 'Tool Palette \u2192 + New Spawn',
+    icon: SPEED_PANEL_ICON_GLYPH.plus,
+    iconId: 'plus',
+    description: 'Create a spawn point inside the selected or first zone without pointer dragging',
+    when: (ctx) => {
+      const project = ctx.project ?? ctx.stores?.project ?? ctx.hotkeyCtx?.project;
+      if (!project) return true;
+      return project.zones.length > 0;
+    },
+    disabledReason: (ctx) => {
+      const project = ctx.project ?? ctx.stores?.project ?? ctx.hotkeyCtx?.project;
+      if (project && project.zones.length === 0) return 'Create a zone before adding a spawn point';
+      return null;
+    },
+    run: ({ stores, selection }) => {
+      if (!stores || !stores.addSpawnPoint) return fail('addSpawnPoint unavailable');
+      const sel = selection ?? stores.selection;
+      const preferredZoneId = sel && sel.zones.length === 1 ? sel.zones[0] : null;
+      const sp = createSpawnInZoneForProject(stores.project, preferredZoneId);
+      if (!sp) return fail('no zones available');
+      stores.addSpawnPoint(sp);
+      stores.selectSpawn(sp.id, false);
+      stores.setRightTab('map');
+      stores.setRightCollapsed?.(false);
+      return { executed: true, handled: true, action: 'create-spawn' };
+    },
   },
 ];
 

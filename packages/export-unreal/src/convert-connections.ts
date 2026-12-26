@@ -65,7 +65,9 @@ export function convertConnections(project: WorldProject): ConvertConnectionsRes
       Bidirectional: c.bidirectional,
       Label: c.label,
       Condition: c.condition,
-      StreamMode: KIND_TO_STREAM_MODE[kind] ?? DEFAULT_STREAM_MODE,
+      StreamMode: Object.prototype.hasOwnProperty.call(KIND_TO_STREAM_MODE, kind)
+        ? KIND_TO_STREAM_MODE[kind]
+        : DEFAULT_STREAM_MODE,
     });
   }
 

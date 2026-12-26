@@ -255,7 +255,9 @@ export function buildWorldScene(input: SceneBuildInput): string {
         const ids = subResources.idsByZone.get(zone.id);
         const { w, h } = zoneExtent(zone);
 
-        const gate = input.zoneGates?.[zone.id];
+        const gate = input.zoneGates && Object.prototype.hasOwnProperty.call(input.zoneGates, zone.id)
+            ? input.zoneGates[zone.id]
+            : undefined;
         const zoneGroupAttr = gate ? ' groups=["wf_gated_zones"]' : '';
         lines.push(`[node name="${zone.nodeName}" type="Node2D" parent="."${zoneGroupAttr}]`);
         lines.push(`position = Vector2(${zone.position.x}, ${zone.position.y})`);
@@ -263,7 +265,9 @@ export function buildWorldScene(input: SceneBuildInput): string {
         // z_index: a stratum (if any) sets the coarse absolute band so cross-level
         // draw order is correct; elevation refines within the band. Without a
         // stratum we keep the legacy elevation-only behaviour untouched.
-        const zoneStratum = input.zoneStrata?.[zone.id];
+        const zoneStratum = input.zoneStrata && Object.prototype.hasOwnProperty.call(input.zoneStrata, zone.id)
+            ? input.zoneStrata[zone.id]
+            : undefined;
         const elevZ = zone.elevation !== undefined ? Math.round(zone.elevation) : 0;
         if (zoneStratum) {
             lines.push(`z_index = ${clampZ(zoneStratum.zBand + elevZ)}`);
@@ -325,7 +329,9 @@ export function buildWorldScene(input: SceneBuildInput): string {
         }
 
         // Entities container
-        const zoneEntities = input.entities.byZone[zone.id] ?? [];
+        const zoneEntities = Object.prototype.hasOwnProperty.call(input.entities.byZone, zone.id)
+            ? input.entities.byZone[zone.id]
+            : [];
         if (zoneEntities.length > 0) {
             lines.push(`[node name="Entities" type="Node2D" parent="${zone.nodeName}"]`);
             lines.push('');
@@ -663,6 +669,9 @@ export function buildWorldScene(input: SceneBuildInput): string {
  * cannot tokenize as further ` key="value"` attributes followed by `]`.
  */
 const NODE_HEADER_RE = /^\[node(?: [A-Za-z_][A-Za-z0-9_]*=(?:"(?:[^"\\]|\\.)*"|[A-Za-z_][A-Za-z0-9_]*\([^()]*\)|\[(?:"(?:[^"\\]|\\.)*"(?:,\s*"(?:[^"\\]|\\.)*")*)?\]))+\]$/;
+const GD_SCENE_HEADER_RE = /^\[gd_scene(?: [A-Za-z_][A-Za-z0-9_]*=(?:"(?:[^"\\]|\\.)*"|\d+))+\]$/;
+const EXT_RESOURCE_HEADER_RE = /^\[ext_resource(?: [A-Za-z_][A-Za-z0-9_]*=(?:"(?:[^"\\]|\\.)*"|\d+))+\]$/;
+const SUB_RESOURCE_HEADER_RE = /^\[sub_resource(?: [A-Za-z_][A-Za-z0-9_]*=(?:"(?:[^"\\]|\\.)*"|\d+))+\]$/;
 
 /**
  * Matches one `key="value"` attribute inside a `[node ...]` header line. Used
@@ -750,6 +759,7 @@ function hasBareJsValueToken(line: string): boolean {
 function assertParseable(scene: string): string {
     const bareTokenOffenders: string[] = [];
     const malformedHeaderOffenders: string[] = [];
+    const malformedTagHeaderOffenders: string[] = [];
     const emptyAttrOffenders: string[] = [];
     const malformedQuotedOffenders: string[] = [];
     const lines = scene.split('\n');
@@ -765,6 +775,24 @@ function assertParseable(scene: string): string {
         // well-formed Godot string literal (escapes allowed; raw " is not).
         if (/^[A-Za-z_][\w/]*\s*=\s*"/.test(line) && !/^[A-Za-z_][\w/]*\s*=\s*"(?:[^"\\]|\\.)*"\s*$/.test(line)) {
             malformedQuotedOffenders.push(`line ${i + 1}: ${line}`);
+            continue;
+        }
+        if (line.startsWith('[gd_scene ')) {
+            if (!GD_SCENE_HEADER_RE.test(line)) {
+                malformedTagHeaderOffenders.push(`line ${i + 1}: [gd_scene ...] — ${line}`);
+            }
+            continue;
+        }
+        if (line.startsWith('[ext_resource ')) {
+            if (!EXT_RESOURCE_HEADER_RE.test(line)) {
+                malformedTagHeaderOffenders.push(`line ${i + 1}: [ext_resource ...] — ${line}`);
+            }
+            continue;
+        }
+        if (line.startsWith('[sub_resource ')) {
+            if (!SUB_RESOURCE_HEADER_RE.test(line)) {
+                malformedTagHeaderOffenders.push(`line ${i + 1}: [sub_resource ...] — ${line}`);
+            }
             continue;
         }
         if (line.startsWith('[node ')) {
@@ -793,6 +821,16 @@ function assertParseable(scene: string): string {
             + `refusal to load the scene.\n  ${bareTokenOffenders.join('\n  ')}\n`
             + '  Fix: author the missing field, or omit the metadata line entirely — '
             + 'a scene missing a key loads fine, a scene containing `undefined` does not.',
+        );
+    }
+    if (malformedTagHeaderOffenders.length > 0) {
+        throw new Error(
+            `refusing to emit an unparseable scene: ${malformedTagHeaderOffenders.length} `
+            + `resource/scene header${malformedTagHeaderOffenders.length === 1 ? '' : 's'} ([gd_scene]/[ext_resource]/[sub_resource]) `
+            + `would not parse as a well-formed tag — almost always an unescaped '"' or injected whitespace/newline `
+            + `inside a header attribute.\n  ${malformedTagHeaderOffenders.join('\n  ')}\n`
+            + '  Fix: sanitize header attributes via sanitizeNodeName() (node-naming.ts) or quoted() before they '
+            + 'reach buildWorldScene.',
         );
     }
     if (malformedHeaderOffenders.length > 0) {
@@ -1334,7 +1372,9 @@ function emitEntityPlaceholder(
     displayName: string | undefined,
     tileSize: number,
 ): void {
-    const hex = ENTITY_ROLE_COLOR[role] ?? ENTITY_ROLE_COLOR.npc;
+    const hex = Object.prototype.hasOwnProperty.call(ENTITY_ROLE_COLOR, role)
+        ? ENTITY_ROLE_COLOR[role]
+        : ENTITY_ROLE_COLOR.npc;
     const size = Number.isFinite(tileSize) && tileSize > 0 ? tileSize : DEFAULT_TILE_SIZE_PX;
     lines.push(`[node name="Placeholder" type="ColorRect" parent="${parentPath}"]`);
     lines.push(`offset_right = ${size}`);
@@ -1359,7 +1399,16 @@ function emitEntityPlaceholder(
 }
 
 function escapeGodot(s: string): string {
-    return s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r/g, '\\r').replace(/\n/g, '\\n');
+    return s
+        .replace(/\\/g, '\\\\')
+        .replace(/"/g, '\\"')
+        .replace(/\r/g, '\\r')
+        .replace(/\n/g, '\\n')
+        .replace(/\t/g, '\\t')
+        // eslint-disable-next-line no-control-regex
+        .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, (ch) =>
+            `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`,
+        );
 }
 
 /** Quoted Godot string literal; every property interpolation must go through this. */
@@ -1370,7 +1419,8 @@ function quoted(s: string): string {
 function sceneUidAttribute(projectId: string | undefined, prefix: string | undefined): string {
     const id = (projectId ?? '').trim();
     if (!id) return '';
-    const token = `${prefix || 'wf'}_${sanitizeNodeName(id).toLowerCase()}`;
+    const safePrefix = sanitizeNodeName((prefix ?? '').trim()).toLowerCase() || 'wf';
+    const token = `${safePrefix}_${sanitizeNodeName(id).toLowerCase()}`;
     return ` uid="uid://${token}"`;
 }
 

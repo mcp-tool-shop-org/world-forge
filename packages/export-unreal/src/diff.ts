@@ -32,6 +32,16 @@ export interface FormatCompatibility {
   warning?: string;
 }
 
+export interface StrataDiff {
+  strata: CategoryDiff;
+  links: CategoryDiff;
+}
+
+export interface WorldPartitionDiff {
+  changed: boolean;
+  changedFields: string[];
+}
+
 export interface PackDiff {
   prevDir: string;
   newDir: string;
@@ -41,9 +51,16 @@ export interface PackDiff {
   parallax: CategoryDiff;
   transitions: CategoryDiff;
   spawns: CategoryDiff;
+  connections: CategoryDiff;
+  strata: StrataDiff;
+  tiles: CategoryDiff;
+  props: CategoryDiff;
+  hazards: CategoryDiff;
+  worldPartition: WorldPartitionDiff;
   formatVersion: { prev: string; next: string; changed: boolean };
   formatCompatibility: FormatCompatibility;
   signature: { prev: boolean; next: boolean; changed: boolean };
+  warnings?: string[];
 }
 
 export interface DiffError {
@@ -60,8 +77,27 @@ async function readJson<T>(path: string): Promise<T> {
   return JSON.parse(stripUtf8Bom(raw)) as T;
 }
 
-async function readDirSafe(dir: string): Promise<Record<string, string>> {
-  const out: Record<string, string> = {};
+function nullProtoRecord(): Record<string, string> {
+  return Object.create(null) as Record<string, string>;
+}
+
+function isEnoent(err: unknown): boolean {
+  return err !== null && typeof err === 'object' && (err as NodeJS.ErrnoException).code === 'ENOENT';
+}
+
+function recordReadWarning(warnings: string[], side: string, relPath: string, err: unknown): void {
+  if (isEnoent(err)) return;
+  const message = err instanceof Error ? err.message : String(err);
+  warnings.push(`${side}: failed to read ${relPath}: ${message}`);
+}
+
+async function readDirSafe(
+  dir: string,
+  side: string,
+  category: string,
+  warnings: string[],
+): Promise<Record<string, string>> {
+  const out = nullProtoRecord();
   try {
     const entries = await readdir(dir, { withFileTypes: true });
     for (const entry of entries) {
@@ -76,27 +112,33 @@ async function readDirSafe(dir: string): Promise<Record<string, string>> {
             : entry.name.replace(/\.json$/, '');
         // Canonicalize for change-detection: sorted-key JSON.
         out[id] = canonicalStringify(parsed);
-      } catch {
-        // Unreadable file → skip; ids not in both sides will show as added/removed.
+      } catch (err) {
+        // Distinguish ENOENT (raced deletion) from corrupt JSON/read failures.
+        recordReadWarning(warnings, side, `${category}/${entry.name}`, err);
       }
     }
-  } catch {
-    // Missing directory → empty map; the category diff will report the shape.
+  } catch (err) {
+    // Missing directory is expected on minimal/legacy packs; surface other errors.
+    recordReadWarning(warnings, side, category, err);
   }
   return out;
 }
 
 /**
- * Stable stringify with sorted keys at every depth. Used for change-detection
- * only; not a canonical form suitable for signing (that lives in signing.ts).
+ * Stable stringify with sorted keys at every depth. Omits `undefined`-valued
+ * object properties to match signing.ts canonicalValue(). Used for
+ * change-detection only; not a canonical form suitable for signing.
  */
 function canonicalStringify(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (value === undefined || value === null) return 'null';
+  if (typeof value !== 'object') return JSON.stringify(value);
   if (Array.isArray(value)) {
     return '[' + value.map(canonicalStringify).join(',') + ']';
   }
   const record = value as Record<string, unknown>;
-  const keys = Object.keys(record).sort();
+  const keys = Object.keys(record)
+    .filter((k) => record[k] !== undefined)
+    .sort();
   return (
     '{' +
     keys
@@ -113,8 +155,15 @@ function categoryDiff(prev: Record<string, string>, next: Record<string, string>
   const removed: string[] = [];
   const changed: string[] = [];
   for (const id of nextIds) {
-    if (!prevIds.has(id)) added.push(id);
-    else if (prev[id] !== next[id]) changed.push(id);
+    if (!prevIds.has(id)) {
+      added.push(id);
+    } else if (
+      Object.hasOwn(prev, id) &&
+      Object.hasOwn(next, id) &&
+      prev[id] !== next[id]
+    ) {
+      changed.push(id);
+    }
   }
   for (const id of prevIds) {
     if (!nextIds.has(id)) removed.push(id);
@@ -125,102 +174,10 @@ function categoryDiff(prev: Record<string, string>, next: Record<string, string>
   return { added, removed, changed };
 }
 
-async function collectActors(dir: string): Promise<Record<string, string>> {
-  const out: Record<string, string> = {};
-  try {
-    const manifest = await readJson<{ All?: unknown[] } | null>(
-      join(dir, 'actors', 'manifest.json'),
-    );
-    if (manifest && typeof manifest === 'object' && Array.isArray(manifest.All)) {
-      for (const actor of manifest.All) {
-        if (actor !== null && typeof actor === 'object' && typeof (actor as { ActorId?: unknown }).ActorId === 'string') {
-          out[(actor as { ActorId: string }).ActorId] = canonicalStringify(actor);
-        }
-      }
-    }
-  } catch {
-    // Missing actors/manifest.json → no actor diff entries.
-  }
-  return out;
-}
-
-async function collectParallax(dir: string): Promise<Record<string, string>> {
-  const out: Record<string, string> = {};
-  try {
-    const manifest = await readJson<{ Actors?: unknown[] } | null>(
-      join(dir, 'actors', 'parallax-manifest.json'),
-    );
-    if (manifest && typeof manifest === 'object' && Array.isArray(manifest.Actors)) {
-      for (const actor of manifest.Actors) {
-        if (
-          actor !== null &&
-          typeof actor === 'object' &&
-          typeof (actor as { ZoneId?: unknown }).ZoneId === 'string' &&
-          typeof (actor as { LayerId?: unknown }).LayerId === 'string'
-        ) {
-          const rec = actor as { ZoneId: string; LayerId: string };
-          out[`${rec.ZoneId}+${rec.LayerId}`] = canonicalStringify(actor);
-        }
-      }
-    }
-  } catch {
-    // Missing actors/parallax-manifest.json → no parallax diff entries.
-  }
-  return out;
-}
-
-async function collectTransitions(dir: string): Promise<Record<string, string>> {
-  const out: Record<string, string> = {};
-  try {
-    const list = await readJson<unknown[]>(
-      join(dir, 'actors', 'transitions.json'),
-    );
-    if (Array.isArray(list)) {
-      for (const t of list) {
-        if (t !== null && typeof t === 'object' && typeof (t as { Id?: unknown }).Id === 'string') {
-          out[(t as { Id: string }).Id] = canonicalStringify(t);
-        }
-      }
-    }
-  } catch {
-    // Missing actors/transitions.json → no transition diff entries.
-  }
-  return out;
-}
-
-async function collectSpawns(dir: string): Promise<Record<string, string>> {
-  const out: Record<string, string> = {};
-  try {
-    const list = await readJson<unknown[]>(
-      join(dir, 'actors', 'spawns.json'),
-    );
-    if (Array.isArray(list)) {
-      for (const s of list) {
-        if (s !== null && typeof s === 'object' && typeof (s as { Id?: unknown }).Id === 'string') {
-          out[(s as { Id: string }).Id] = canonicalStringify(s);
-        }
-      }
-    }
-  } catch {
-    // Missing actors/spawns.json (pre-1.3 pack) → no spawn diff entries.
-  }
-  return out;
-}
-
-function collectIdArray(items: unknown): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (!Array.isArray(items)) return out;
-  for (const item of items) {
-    if (item !== null && typeof item === 'object' && typeof (item as { Id?: unknown }).Id === 'string') {
-      out[(item as { Id: string }).Id] = canonicalStringify(item);
-    }
-  }
-  return out;
-}
-
-function collectActorsFromPack(pack: UnrealContentPack): Record<string, string> {
-  const out: Record<string, string> = {};
-  const list = pack.Actors && typeof pack.Actors === 'object' ? pack.Actors.All : undefined;
+function collectActorsFromManifest(manifest: unknown): Record<string, string> {
+  const out = nullProtoRecord();
+  if (manifest === null || typeof manifest !== 'object' || Array.isArray(manifest)) return out;
+  const list = (manifest as { All?: unknown[] }).All;
   if (!Array.isArray(list)) return out;
   for (const actor of list) {
     if (actor !== null && typeof actor === 'object' && typeof (actor as { ActorId?: unknown }).ActorId === 'string') {
@@ -230,9 +187,20 @@ function collectActorsFromPack(pack: UnrealContentPack): Record<string, string> 
   return out;
 }
 
-function collectParallaxFromPack(pack: UnrealContentPack): Record<string, string> {
-  const out: Record<string, string> = {};
-  const list = pack.Parallax && typeof pack.Parallax === 'object' ? pack.Parallax.Actors : undefined;
+async function collectActors(dir: string, side: string, warnings: string[]): Promise<Record<string, string>> {
+  try {
+    const manifest = await readJson<{ All?: unknown[] } | null>(join(dir, 'actors', 'manifest.json'));
+    return collectActorsFromManifest(manifest);
+  } catch (err) {
+    recordReadWarning(warnings, side, 'actors/manifest.json', err);
+    return nullProtoRecord();
+  }
+}
+
+function collectParallaxFromManifest(manifest: unknown): Record<string, string> {
+  const out = nullProtoRecord();
+  if (manifest === null || typeof manifest !== 'object' || Array.isArray(manifest)) return out;
+  const list = (manifest as { Actors?: unknown[] }).Actors;
   if (!Array.isArray(list)) return out;
   for (const actor of list) {
     if (
@@ -246,6 +214,273 @@ function collectParallaxFromPack(pack: UnrealContentPack): Record<string, string
     }
   }
   return out;
+}
+
+async function collectParallax(dir: string, side: string, warnings: string[]): Promise<Record<string, string>> {
+  try {
+    const manifest = await readJson<{ Actors?: unknown[] } | null>(join(dir, 'actors', 'parallax-manifest.json'));
+    return collectParallaxFromManifest(manifest);
+  } catch (err) {
+    recordReadWarning(warnings, side, 'actors/parallax-manifest.json', err);
+    return nullProtoRecord();
+  }
+}
+
+async function collectTransitions(dir: string, side: string, warnings: string[]): Promise<Record<string, string>> {
+  try {
+    const list = await readJson<unknown[]>(join(dir, 'actors', 'transitions.json'));
+    return collectIdArray(list);
+  } catch (err) {
+    recordReadWarning(warnings, side, 'actors/transitions.json', err);
+    return nullProtoRecord();
+  }
+}
+
+async function collectSpawns(dir: string, side: string, warnings: string[]): Promise<Record<string, string>> {
+  try {
+    const list = await readJson<unknown[]>(join(dir, 'actors', 'spawns.json'));
+    return collectIdArray(list);
+  } catch (err) {
+    recordReadWarning(warnings, side, 'actors/spawns.json', err);
+    return nullProtoRecord();
+  }
+}
+
+function collectIdArray(items: unknown): Record<string, string> {
+  const out = nullProtoRecord();
+  if (!Array.isArray(items)) return out;
+  for (const item of items) {
+    if (item !== null && typeof item === 'object' && typeof (item as { Id?: unknown }).Id === 'string') {
+      out[(item as { Id: string }).Id] = canonicalStringify(item);
+    }
+  }
+  return out;
+}
+
+function collectConnectionsFromValue(items: unknown): Record<string, string> {
+  const out = nullProtoRecord();
+  if (!Array.isArray(items)) return out;
+  const counts = Object.create(null) as Record<string, number>;
+  for (const item of items) {
+    if (item === null || typeof item !== 'object') continue;
+    const rec = item as { FromZoneId?: unknown; ToZoneId?: unknown; Kind?: unknown };
+    const from = typeof rec.FromZoneId === 'string' ? rec.FromZoneId : '';
+    const to = typeof rec.ToZoneId === 'string' ? rec.ToZoneId : '';
+    const kind = typeof rec.Kind === 'string' ? rec.Kind : '';
+    const base = `${from}->${to}:${kind}`;
+    const seen = (Object.hasOwn(counts, base) ? counts[base] : 0) + 1;
+    counts[base] = seen;
+    const key = seen === 1 ? base : `${base}#${seen}`;
+    out[key] = canonicalStringify(item);
+  }
+  return out;
+}
+
+async function collectConnections(dir: string, side: string, warnings: string[]): Promise<Record<string, string>> {
+  try {
+    const list = await readJson<unknown[]>(join(dir, 'connections.json'));
+    return collectConnectionsFromValue(list);
+  } catch (err) {
+    recordReadWarning(warnings, side, 'connections.json', err);
+    return nullProtoRecord();
+  }
+}
+
+function collectStrataFromManifest(manifest: unknown): {
+  strata: Record<string, string>;
+  links: Record<string, string>;
+} {
+  if (manifest === null || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    return { strata: nullProtoRecord(), links: nullProtoRecord() };
+  }
+  const rec = manifest as { Strata?: unknown; Links?: unknown };
+  return {
+    strata: collectIdArray(rec.Strata),
+    links: collectIdArray(rec.Links),
+  };
+}
+
+async function collectStrata(
+  dir: string,
+  side: string,
+  warnings: string[],
+): Promise<{ strata: Record<string, string>; links: Record<string, string> }> {
+  try {
+    const manifest = await readJson<unknown>(join(dir, 'actors', 'strata.json'));
+    return collectStrataFromManifest(manifest);
+  } catch (err) {
+    recordReadWarning(warnings, side, 'actors/strata.json', err);
+    return { strata: nullProtoRecord(), links: nullProtoRecord() };
+  }
+}
+
+function collectTilesFromManifest(manifest: unknown): Record<string, string> {
+  const out = nullProtoRecord();
+  if (manifest === null || typeof manifest !== 'object' || Array.isArray(manifest)) return out;
+  const rec = manifest as {
+    Layers?: unknown;
+    HismClusters?: unknown;
+    InstancingHints?: unknown;
+    CollisionBoxes?: unknown;
+  };
+  if (Array.isArray(rec.Layers)) {
+    for (const layer of rec.Layers) {
+      if (layer !== null && typeof layer === 'object' && typeof (layer as { Id?: unknown }).Id === 'string') {
+        out[(layer as { Id: string }).Id] = canonicalStringify(layer);
+      }
+    }
+  }
+  if (Array.isArray(rec.HismClusters)) {
+    for (const cluster of rec.HismClusters) {
+      if (
+        cluster !== null &&
+        typeof cluster === 'object' &&
+        typeof (cluster as { ZoneId?: unknown }).ZoneId === 'string' &&
+        typeof (cluster as { TileId?: unknown }).TileId === 'string'
+      ) {
+        const c = cluster as { ZoneId: string; TileId: string };
+        out[`hism:${c.ZoneId}+${c.TileId}`] = canonicalStringify(cluster);
+      }
+    }
+  }
+  if (Array.isArray(rec.InstancingHints)) {
+    for (const hint of rec.InstancingHints) {
+      if (hint !== null && typeof hint === 'object' && typeof (hint as { BatchKey?: unknown }).BatchKey === 'string') {
+        out[`hint:${(hint as { BatchKey: string }).BatchKey}`] = canonicalStringify(hint);
+      }
+    }
+  }
+  if (Array.isArray(rec.CollisionBoxes) && rec.CollisionBoxes.length > 0) {
+    out['collisionBoxes'] = canonicalStringify(rec.CollisionBoxes);
+  }
+  return out;
+}
+
+async function collectTiles(dir: string, side: string, warnings: string[]): Promise<Record<string, string>> {
+  try {
+    const manifest = await readJson<unknown>(join(dir, 'actors', 'tiles.json'));
+    return collectTilesFromManifest(manifest);
+  } catch (err) {
+    recordReadWarning(warnings, side, 'actors/tiles.json', err);
+    return nullProtoRecord();
+  }
+}
+
+function collectPropsFromManifest(manifest: unknown): Record<string, string> {
+  const out = nullProtoRecord();
+  if (manifest === null || typeof manifest !== 'object' || Array.isArray(manifest)) return out;
+  const rec = manifest as {
+    Actors?: unknown;
+    InstancingHints?: unknown;
+    CollisionBoxes?: unknown;
+  };
+  if (Array.isArray(rec.Actors)) {
+    for (const actor of rec.Actors) {
+      if (actor !== null && typeof actor === 'object' && typeof (actor as { Id?: unknown }).Id === 'string') {
+        out[(actor as { Id: string }).Id] = canonicalStringify(actor);
+      }
+    }
+  }
+  if (Array.isArray(rec.InstancingHints)) {
+    for (const hint of rec.InstancingHints) {
+      if (hint !== null && typeof hint === 'object' && typeof (hint as { BatchKey?: unknown }).BatchKey === 'string') {
+        out[`hint:${(hint as { BatchKey: string }).BatchKey}`] = canonicalStringify(hint);
+      }
+    }
+  }
+  if (Array.isArray(rec.CollisionBoxes) && rec.CollisionBoxes.length > 0) {
+    out['collisionBoxes'] = canonicalStringify(rec.CollisionBoxes);
+  }
+  return out;
+}
+
+async function collectProps(dir: string, side: string, warnings: string[]): Promise<Record<string, string>> {
+  try {
+    const manifest = await readJson<unknown>(join(dir, 'actors', 'props.json'));
+    return collectPropsFromManifest(manifest);
+  } catch (err) {
+    recordReadWarning(warnings, side, 'actors/props.json', err);
+    return nullProtoRecord();
+  }
+}
+
+function collectHazardsFromManifest(manifest: unknown): Record<string, string> {
+  const out = nullProtoRecord();
+  if (manifest === null || typeof manifest !== 'object' || Array.isArray(manifest)) return out;
+  const rec = manifest as { Definitions?: unknown; Volumes?: unknown };
+  if (Array.isArray(rec.Definitions)) {
+    for (const def of rec.Definitions) {
+      if (def !== null && typeof def === 'object' && typeof (def as { Id?: unknown }).Id === 'string') {
+        out[`def:${(def as { Id: string }).Id}`] = canonicalStringify(def);
+      }
+    }
+  }
+  if (Array.isArray(rec.Volumes)) {
+    for (const vol of rec.Volumes) {
+      if (vol !== null && typeof vol === 'object' && typeof (vol as { Id?: unknown }).Id === 'string') {
+        out[`vol:${(vol as { Id: string }).Id}`] = canonicalStringify(vol);
+      }
+    }
+  }
+  return out;
+}
+
+async function collectHazards(dir: string, side: string, warnings: string[]): Promise<Record<string, string>> {
+  try {
+    const manifest = await readJson<unknown>(join(dir, 'actors', 'hazards.json'));
+    return collectHazardsFromManifest(manifest);
+  } catch (err) {
+    recordReadWarning(warnings, side, 'actors/hazards.json', err);
+    return nullProtoRecord();
+  }
+}
+
+async function collectWorldPartition(dir: string, side: string, warnings: string[]): Promise<unknown> {
+  try {
+    return await readJson<unknown>(join(dir, 'world-partition.json'));
+  } catch (err) {
+    recordReadWarning(warnings, side, 'world-partition.json', err);
+    return null;
+  }
+}
+
+function diffWorldPartition(prev: unknown, next: unknown): WorldPartitionDiff {
+  const prevObj = prev !== null && typeof prev === 'object' && !Array.isArray(prev)
+    ? (prev as Record<string, unknown>)
+    : null;
+  const nextObj = next !== null && typeof next === 'object' && !Array.isArray(next)
+    ? (next as Record<string, unknown>)
+    : null;
+  if (!prevObj && !nextObj) return { changed: false, changedFields: [] };
+  if (!prevObj || !nextObj) {
+    const present = prevObj ?? nextObj!;
+    const fields = Object.keys(present)
+      .filter((k) => present[k] !== undefined)
+      .sort();
+    return { changed: true, changedFields: fields };
+  }
+  const keys = new Set<string>([
+    ...Object.keys(prevObj).filter((k) => prevObj[k] !== undefined),
+    ...Object.keys(nextObj).filter((k) => nextObj[k] !== undefined),
+  ]);
+  const changedFields: string[] = [];
+  for (const key of keys) {
+    const pv = Object.hasOwn(prevObj, key) ? prevObj[key] : undefined;
+    const nv = Object.hasOwn(nextObj, key) ? nextObj[key] : undefined;
+    if (canonicalStringify(pv) !== canonicalStringify(nv)) {
+      changedFields.push(key);
+    }
+  }
+  changedFields.sort();
+  return { changed: changedFields.length > 0, changedFields };
+}
+
+function collectActorsFromPack(pack: UnrealContentPack): Record<string, string> {
+  return collectActorsFromManifest(pack.Actors);
+}
+
+function collectParallaxFromPack(pack: UnrealContentPack): Record<string, string> {
+  return collectParallaxFromManifest(pack.Parallax);
 }
 
 /**
@@ -297,6 +532,9 @@ export function diffPackObjects(
     labels?.nextLabel ??
     (typeof nextMeta.Id === 'string' && nextMeta.Id.length > 0 ? `pack:${nextMeta.Id}` : '<in-memory:next>');
 
+  const prevStrata = collectStrataFromManifest(prevPack.Strata);
+  const nextStrata = collectStrataFromManifest(nextPack.Strata);
+
   return {
     prevDir,
     newDir,
@@ -306,6 +544,18 @@ export function diffPackObjects(
     parallax: categoryDiff(collectParallaxFromPack(prevPack), collectParallaxFromPack(nextPack)),
     transitions: categoryDiff(collectIdArray(prevPack.Transitions), collectIdArray(nextPack.Transitions)),
     spawns: categoryDiff(collectIdArray(prevPack.Spawns), collectIdArray(nextPack.Spawns)),
+    connections: categoryDiff(
+      collectConnectionsFromValue(prevPack.Connections),
+      collectConnectionsFromValue(nextPack.Connections),
+    ),
+    strata: {
+      strata: categoryDiff(prevStrata.strata, nextStrata.strata),
+      links: categoryDiff(prevStrata.links, nextStrata.links),
+    },
+    tiles: categoryDiff(collectTilesFromManifest(prevPack.Tiles), collectTilesFromManifest(nextPack.Tiles)),
+    props: categoryDiff(collectPropsFromManifest(prevPack.Props), collectPropsFromManifest(nextPack.Props)),
+    hazards: categoryDiff(collectHazardsFromManifest(prevPack.Hazards), collectHazardsFromManifest(nextPack.Hazards)),
+    worldPartition: diffWorldPartition(prevPack.WorldPartition, nextPack.WorldPartition),
     formatVersion: { prev: prevFmt, next: nextFmt, changed: prevFmt !== nextFmt },
     formatCompatibility,
     signature: { prev: prevSigned, next: nextSigned, changed: prevSigned !== nextSigned },
@@ -365,29 +615,54 @@ export async function diffPacks(
     };
   }
 
+  const warnings: string[] = [];
   const [prevZones, nextZones] = await Promise.all([
-    readDirSafe(join(prevDir, 'zones')),
-    readDirSafe(join(newDir, 'zones')),
+    readDirSafe(join(prevDir, 'zones'), 'prev', 'zones', warnings),
+    readDirSafe(join(newDir, 'zones'), 'next', 'zones', warnings),
   ]);
   const [prevDistricts, nextDistricts] = await Promise.all([
-    readDirSafe(join(prevDir, 'districts')),
-    readDirSafe(join(newDir, 'districts')),
+    readDirSafe(join(prevDir, 'districts'), 'prev', 'districts', warnings),
+    readDirSafe(join(newDir, 'districts'), 'next', 'districts', warnings),
   ]);
   const [prevActors, nextActors] = await Promise.all([
-    collectActors(prevDir),
-    collectActors(newDir),
+    collectActors(prevDir, 'prev', warnings),
+    collectActors(newDir, 'next', warnings),
   ]);
   const [prevParallax, nextParallax] = await Promise.all([
-    collectParallax(prevDir),
-    collectParallax(newDir),
+    collectParallax(prevDir, 'prev', warnings),
+    collectParallax(newDir, 'next', warnings),
   ]);
   const [prevTransitions, nextTransitions] = await Promise.all([
-    collectTransitions(prevDir),
-    collectTransitions(newDir),
+    collectTransitions(prevDir, 'prev', warnings),
+    collectTransitions(newDir, 'next', warnings),
   ]);
   const [prevSpawns, nextSpawns] = await Promise.all([
-    collectSpawns(prevDir),
-    collectSpawns(newDir),
+    collectSpawns(prevDir, 'prev', warnings),
+    collectSpawns(newDir, 'next', warnings),
+  ]);
+  const [prevConnections, nextConnections] = await Promise.all([
+    collectConnections(prevDir, 'prev', warnings),
+    collectConnections(newDir, 'next', warnings),
+  ]);
+  const [prevStrata, nextStrata] = await Promise.all([
+    collectStrata(prevDir, 'prev', warnings),
+    collectStrata(newDir, 'next', warnings),
+  ]);
+  const [prevTiles, nextTiles] = await Promise.all([
+    collectTiles(prevDir, 'prev', warnings),
+    collectTiles(newDir, 'next', warnings),
+  ]);
+  const [prevProps, nextProps] = await Promise.all([
+    collectProps(prevDir, 'prev', warnings),
+    collectProps(newDir, 'next', warnings),
+  ]);
+  const [prevHazards, nextHazards] = await Promise.all([
+    collectHazards(prevDir, 'prev', warnings),
+    collectHazards(newDir, 'next', warnings),
+  ]);
+  const [prevWorldPartition, nextWorldPartition] = await Promise.all([
+    collectWorldPartition(prevDir, 'prev', warnings),
+    collectWorldPartition(newDir, 'next', warnings),
   ]);
 
   const prevFmt = prevMeta.FormatVersion;
@@ -405,9 +680,19 @@ export async function diffPacks(
     parallax: categoryDiff(prevParallax, nextParallax),
     transitions: categoryDiff(prevTransitions, nextTransitions),
     spawns: categoryDiff(prevSpawns, nextSpawns),
+    connections: categoryDiff(prevConnections, nextConnections),
+    strata: {
+      strata: categoryDiff(prevStrata.strata, nextStrata.strata),
+      links: categoryDiff(prevStrata.links, nextStrata.links),
+    },
+    tiles: categoryDiff(prevTiles, nextTiles),
+    props: categoryDiff(prevProps, nextProps),
+    hazards: categoryDiff(prevHazards, nextHazards),
+    worldPartition: diffWorldPartition(prevWorldPartition, nextWorldPartition),
     formatVersion: { prev: prevFmt, next: nextFmt, changed: prevFmt !== nextFmt },
     formatCompatibility,
     signature: { prev: prevSigned, next: nextSigned, changed: prevSigned !== nextSigned },
+    ...(warnings.length > 0 ? { warnings } : {}),
   };
 }
 
@@ -520,7 +805,7 @@ function evaluateFormatCompatibility(prevMeta: UnrealPackMeta, nextMeta: UnrealP
 export function formatDiff(diff: PackDiff, detailed = false): string {
   const lines: string[] = [];
   const categoryLine = (label: string, cat: CategoryDiff): string =>
-    `${label.padEnd(12)} ${cat.added.length} added, ${cat.removed.length} removed, ${cat.changed.length} changed`;
+    `${label.padEnd(14)} ${cat.added.length} added, ${cat.removed.length} removed, ${cat.changed.length} changed`;
 
   lines.push(`Diff: ${diff.prevDir} -> ${diff.newDir}`);
   lines.push(categoryLine('Zones:', diff.zones));
@@ -535,6 +820,28 @@ export function formatDiff(diff: PackDiff, detailed = false): string {
   if (detailed) lines.push(...detailLines(diff.transitions));
   lines.push(categoryLine('Spawns:', diff.spawns));
   if (detailed) lines.push(...detailLines(diff.spawns));
+  lines.push(categoryLine('Connections:', diff.connections));
+  if (detailed) lines.push(...detailLines(diff.connections));
+  lines.push(categoryLine('Strata:', diff.strata.strata));
+  if (detailed) lines.push(...detailLines(diff.strata.strata));
+  lines.push(categoryLine('StratumLinks:', diff.strata.links));
+  if (detailed) lines.push(...detailLines(diff.strata.links));
+  lines.push(categoryLine('Tiles:', diff.tiles));
+  if (detailed) lines.push(...detailLines(diff.tiles));
+  lines.push(categoryLine('Props:', diff.props));
+  if (detailed) lines.push(...detailLines(diff.props));
+  lines.push(categoryLine('Hazards:', diff.hazards));
+  if (detailed) lines.push(...detailLines(diff.hazards));
+  if (diff.worldPartition.changed) {
+    lines.push(`WorldPartition: changed (${diff.worldPartition.changedFields.join(', ')})`);
+    if (detailed) {
+      for (const field of diff.worldPartition.changedFields) {
+        lines.push(`  ~ ${field}`);
+      }
+    }
+  } else {
+    lines.push('WorldPartition: unchanged');
+  }
 
   if (diff.formatVersion.changed) {
     lines.push(`FormatVersion: ${diff.formatVersion.prev} -> ${diff.formatVersion.next}`);
@@ -557,6 +864,13 @@ export function formatDiff(diff: PackDiff, detailed = false): string {
     lines.push(`Signature: ${verb}`);
   } else if (diff.signature.next) {
     lines.push(`Signature: present (unchanged)`);
+  }
+
+  if (diff.warnings && diff.warnings.length > 0) {
+    lines.push(`Warnings: ${diff.warnings.length}`);
+    for (const warning of diff.warnings) {
+      lines.push(`  ! ${warning}`);
+    }
   }
 
   return lines.join('\n');

@@ -31,7 +31,7 @@ import {
 } from './tile-render.js';
 import { nextId, generateZoneId } from './ids.js';
 import { pushToast } from './ui/Toast.js';
-import { readCssVar, resolveCssColor, colorToRgba } from './ui/css-var.js';
+import { readCssVar, resolveCssColor, colorToRgba, normalizeHexColor, withHexAlpha } from './ui/css-var.js';
 import { applyPlacementClick } from './canvas-placement.js';
 import { collectTownMarkers, TOWN_MARKER_FALLBACKS } from './town-markers.js';
 import { applyPresetFromSelection, savePresetFromSelection } from './preset-actions.js';
@@ -64,8 +64,55 @@ import { productionStepStores } from './panels/speed-panel-stores.js';
 import { KIND_LABELS } from './panels/ConnectionProperties.js';
 import type { SpeedPanelPickSession } from './store/editor-store.js';
 import type { WorldProject } from '@world-forge/schema';
+import {
+  WF_ASSET_MIME,
+  resolveCanvasAssetDrop,
+  commitCanvasAssetDrop,
+  parseAssetDropPayload,
+  type CanvasAssetDropResolution,
+} from './canvas-asset-drop.js';
 
-export { generateZoneId };
+export { generateZoneId, resolveCanvasAssetDrop, parseAssetDropPayload };
+
+/**
+ * F-f238aaf3: resolve a zone's base 6-digit `#rrggbb` color and paint its rect
+ * onto a Canvas2D context with valid 8-digit `#rrggbbaa` fill/stroke values.
+ * Exported so unit tests exercise the exact Canvas rendering path directly.
+ */
+export function resolveZoneBaseHex(
+  parentDistrictId: string | undefined,
+  districts: readonly { id: string }[],
+  paletteColors: readonly string[],
+): string {
+  const distIdx = districts.findIndex((d) => d.id === parentDistrictId);
+  return normalizeHexColor(
+    distIdx >= 0 && paletteColors.length > 0 ? paletteColors[distIdx % paletteColors.length] : undefined,
+    '#888888',
+  );
+}
+
+export function paintZoneBox(
+  ctx: Pick<CanvasRenderingContext2D, 'fillStyle' | 'strokeStyle' | 'lineWidth' | 'fillRect' | 'strokeRect'>,
+  color: string,
+  rect: { x: number; y: number; w: number; h: number },
+  opts: { selected: boolean; hovered: boolean; simplifiedSelection: boolean; tokenAccent: string; zoom: number },
+): void {
+  const { x, y, w, h } = rect;
+  const { selected, hovered, simplifiedSelection, tokenAccent, zoom } = opts;
+  if (selected && simplifiedSelection) {
+    ctx.fillStyle = withHexAlpha(color, '10');
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = tokenAccent;
+    ctx.lineWidth = 2 / zoom;
+    ctx.strokeRect(x, y, w, h);
+  } else {
+    ctx.fillStyle = withHexAlpha(color, selected ? '50' : hovered ? '30' : '10');
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = withHexAlpha(color, selected ? 'ff' : hovered ? 'cc' : '80');
+    ctx.lineWidth = (selected ? 3 : hovered ? 2 : 1) / zoom;
+    ctx.strokeRect(x, y, w, h);
+  }
+}
 
 /** F-fa0b8bf5: one-line fix-its for placement tools that fail closed. */
 export const CANVAS_PLACEMENT_HINTS = {
@@ -88,6 +135,27 @@ type MouseLike = { clientX: number; clientY: number; shiftKey: boolean; button?:
 
 /** FT-021: When selection exceeds this count, use simplified outline-only rendering */
 export const LARGE_SELECTION_THRESHOLD = 50;
+
+/** F-868cadf7: cap backing-store devicePixelRatio to keep HiDPI crisp without 9x+ fill-rate blowups. */
+export const MAX_CANVAS_DPR = 2;
+
+export function computeCanvasBackingSize(
+  cssWidth: number,
+  cssHeight: number,
+  devicePixelRatio?: number,
+): { cssWidth: number; cssHeight: number; dpr: number; backingWidth: number; backingHeight: number } {
+  const safeW = Number.isFinite(cssWidth) && cssWidth > 0 ? cssWidth : 0;
+  const safeH = Number.isFinite(cssHeight) && cssHeight > 0 ? cssHeight : 0;
+  const rawDpr = devicePixelRatio ?? (typeof window !== 'undefined' ? window.devicePixelRatio : 1);
+  const dpr = Math.min(Number.isFinite(rawDpr) && rawDpr > 0 ? rawDpr : 1, MAX_CANVAS_DPR);
+  return {
+    cssWidth: safeW,
+    cssHeight: safeH,
+    dpr,
+    backingWidth: Math.round(safeW * dpr),
+    backingHeight: Math.round(safeH * dpr),
+  };
+}
 
 /** Record a finished canvas duplicate or delete hotkey action in the Speed Panel session log. */
 export function recordCanvasHotkeySessionAction(action: string | undefined): void {
@@ -149,7 +217,12 @@ export function readCanvasPalette() {
 
 export function Canvas({ onSave }: { onSave?: () => void } = {}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { project, loadGeneration, addZone, addConnection, removeConnection, addEntity, addEncounter, addSpawnPoint, addLandmark, addItemPlacement, moveSelected, resizeZone, removeSelected, duplicateSelected } = useProjectStore();
+  const {
+    project, loadGeneration, addZone, addConnection, removeConnection,
+    addEntity, addEncounter, addSpawnPoint, addLandmark, addItemPlacement,
+    updateZone, updateEntity, updateItemPlacement, updateLandmark,
+    moveSelected, resizeZone, removeSelected, duplicateSelected,
+  } = useProjectStore();
   const {
     activeTool, showGrid, selection, hoveredZoneId,
     showConnections, showEntities, showLandmarks, showSpawns, showTown, showTiles, showProps, showAmbient, snapToObjects,
@@ -160,8 +233,26 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     viewport, setViewport, setShowSearch, setRightTab, setRightCollapsed,
     openSpeedPanel, showSpeedPanel, speedPanelContext, closeSpeedPanel,
     speedPanelPick, setSpeedPanelPick,
-    hiddenIds, showPerfStats, showElevation, setTool,
+    hiddenIds, showPerfStats, showRendererDiagnostics, showElevation, setTool,
+    draggingAsset, setDraggingAsset,
   } = useEditorStore();
+
+  // F-dd30045a / F-c4b79755: hover feedback during AssetPanel -> Canvas drag-and-drop.
+  const [assetDropPreview, setAssetDropPreview] = useState<Extract<CanvasAssetDropResolution, { ok: true }> | null>(null);
+
+  // F-bd86ec1b: Live Canvas2D diagnostics metrics updated on draw() when showRendererDiagnostics is enabled.
+  const [diagMetrics, setDiagMetrics] = useState<{
+    visibleZones: number;
+    totalZones: number;
+    visibleEntities: number;
+    totalEntities: number;
+    visibleTiles: number;
+    totalTiles: number;
+    backingWidth: number;
+    backingHeight: number;
+    tileCacheSize: number;
+    lastDrawMs: number;
+  } | null>(null);
 
   const tileSize = project.map.tileSize;
   const zonePaintStart = useRef<{ x: number; y: number } | null>(null);
@@ -374,11 +465,25 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     // Perf: build zone lookup map once per frame — O(n) vs O(n²) per-entity/landmark/encounter
     const zoneMap = new Map(project.zones.map((z) => [z.id, z]));
 
-    canvas.width = canvas.offsetWidth;
-    canvas.height = canvas.offsetHeight;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // F-868cadf7: HiDPI backing store capped at MAX_CANVAS_DPR with logical CSS culling bounds.
+    const { cssWidth, cssHeight, dpr, backingWidth, backingHeight } = computeCanvasBackingSize(
+      canvas.offsetWidth,
+      canvas.offsetHeight,
+    );
+    if (canvas.width !== backingWidth) canvas.width = backingWidth;
+    if (canvas.height !== backingHeight) canvas.height = backingHeight;
+
+    const applyTransform = (a: number, b: number, c: number, d: number, e: number, f: number) => {
+      if (typeof ctx.setTransform === 'function') {
+        ctx.setTransform(a, b, c, d, e, f);
+      } else if (dpr !== 1 && typeof ctx.scale === 'function') {
+        ctx.scale(a, d);
+      }
+    };
+
+    applyTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = readCssVar('--wf-bg-app', '#0d1117');
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, backingWidth, backingHeight);
 
     const { panX, panY, zoom } = viewport;
     const palette = readCanvasPalette();
@@ -403,14 +508,14 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       ctx.fillText(text, tx, ty);
       ctx.restore();
     };
-    ctx.setTransform(zoom, 0, 0, zoom, -panX * zoom, -panY * zoom);
+    applyTransform(zoom * dpr, 0, 0, zoom * dpr, -panX * zoom * dpr, -panY * zoom * dpr);
 
-    // FT-010: Viewport culling bounds (world coordinates with margin)
+    // FT-010: Viewport culling bounds (logical CSS dimensions in world coordinates with margin)
     const cullMargin = 64; // px margin in world space
     const vpLeft = panX - cullMargin;
     const vpTop = panY - cullMargin;
-    const vpRight = panX + canvas.width / zoom + cullMargin;
-    const vpBottom = panY + canvas.height / zoom + cullMargin;
+    const vpRight = panX + cssWidth / zoom + cullMargin;
+    const vpBottom = panY + cssHeight / zoom + cullMargin;
 
     /** Returns true if a world-space AABB is within (or overlaps) the viewport. */
     const inViewport = (wx: number, wy: number, ww: number, wh: number) =>
@@ -422,6 +527,12 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
 
     let visibleCount = 0;
     let totalCount = 0;
+    let visibleZones = 0;
+    let totalZones = 0;
+    let visibleEntities = 0;
+    let totalEntities = 0;
+    let visibleTiles = 0;
+    let totalTiles = 0;
 
     // Drag preview offset (grid cells → world pixels)
     const isDragging = dragMove.current?.active ?? false;
@@ -501,6 +612,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
           if (stroke?.erasing && stroke.layerId === layer.id && stroke.cells.has(`${placement.gridX},${placement.gridY}`)) continue;
           const tid = tileHitId(layer.id, placement);
           totalCount++;
+          totalTiles++;
           if (hiddenIds.has(tid)) continue;
           const tileSelected = tileMatchesSelection(layer.id, placement, selectedTileSet);
           const gx = placement.gridX + (tileSelected && isDragging ? dragDX : 0);
@@ -509,6 +621,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
           const dy = gy * tileSize + elevationDrawOffset(zoneElevationAt(project.zones, gx, gy));
           if (!inViewport(dx, dy, tileSize, tileSize)) continue;
           visibleCount++;
+          visibleTiles++;
           drawTileCell(entry.def, entry.tileset, dx, dy);
           if (tileSelected) {
             ctx.strokeStyle = tokenAccent;
@@ -544,6 +657,8 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       }
 
       ctx.imageSmoothingEnabled = prevSmoothing;
+    } else if ((project.tileLayers?.length ?? 0) > 0) {
+      totalTiles = (project.tileLayers ?? []).reduce((sum, l) => sum + l.tiles.length, 0);
     }
 
     // Connections (edge-anchored with visual states)
@@ -635,6 +750,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     const colors = palette.zoneColors;
     for (const zone of project.zones) {
       totalCount++;
+      totalZones++;
       // FT-009: skip hidden zones
       if (hiddenIds.has(zone.id)) continue;
       const selected = selection.zones.includes(zone.id);
@@ -653,26 +769,14 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       // FT-010: viewport culling
       if (!inViewport(x, y, w, h)) continue;
       visibleCount++;
+      visibleZones++;
 
-      const distIdx = project.districts.findIndex((d) => d.id === zone.parentDistrictId);
-      const color = colors[distIdx % colors.length] ?? '#888';
+      const color = resolveZoneBaseHex(zone.parentDistrictId, project.districts, colors);
 
       const hovered = zone.id === hoveredZoneId || zone.id === speedPanelPick?.hoveredZoneId;
 
-      // FT-021: simplified selection rendering for large selections
-      if (selected && simplifiedSelection) {
-        ctx.fillStyle = color + '10';
-        ctx.fillRect(x, y, w, h);
-        ctx.strokeStyle = tokenAccent;
-        ctx.lineWidth = 2 / zoom;
-        ctx.strokeRect(x, y, w, h);
-      } else {
-        ctx.fillStyle = selected ? color + '50' : hovered ? color + '30' : color + '10';
-        ctx.fillRect(x, y, w, h);
-        ctx.strokeStyle = color + (selected ? 'ff' : hovered ? 'cc' : '80');
-        ctx.lineWidth = (selected ? 3 : hovered ? 2 : 1) / zoom;
-        ctx.strokeRect(x, y, w, h);
-      }
+      // FT-021 / F-f238aaf3: paint zone fill & stroke with normalized 8-digit hex alpha
+      paintZoneBox(ctx, color, { x, y, w, h }, { selected, hovered, simplifiedSelection, tokenAccent, zoom });
 
       // Zone label on elevated pill (F-407b7c74: leftover of F-ce49d7e0)
       const fontSize = Math.max(9, Math.min(14, 11 / zoom));
@@ -833,12 +937,15 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         }
       }
       ctx.imageSmoothingEnabled = prevSmoothing;
+    } else if ((project.tileLayers?.length ?? 0) > 0) {
+      totalTiles = (project.tileLayers ?? []).reduce((sum, l) => sum + l.tiles.length, 0);
     }
 
     // Entities
     if (showEntities) {
       for (const ep of project.entityPlacements) {
         totalCount++;
+        totalEntities++;
         if (hiddenIds.has(ep.entityId)) continue;
         const zone = zoneMap.get(ep.zoneId);
         if (!zone) continue;
@@ -848,6 +955,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         const y = ((ep.gridY ?? zone.gridY + 2) + (canDrag ? dragDY : 0)) * tileSize;
         if (!pointInViewport(x, y)) continue;
         visibleCount++;
+        visibleEntities++;
         ctx.fillStyle = palette.roleColors[ep.role] ?? tokenTextMuted;
         ctx.beginPath();
         const radius = (ep.role === 'boss' ? 8 : 5) / zoom;
@@ -874,6 +982,8 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         ctx.font = `${9 / zoom}px monospace`;
         fillLabelPill(ep.entityId, x + 10 / zoom, y + 3 / zoom, tokenTextMuted);
       }
+    } else {
+      totalEntities = project.entityPlacements.length;
     }
 
     // Landmarks
@@ -1112,8 +1222,36 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       }
     }
 
-    // Reset transform for screen-space overlays
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // F-dd30045a / F-c4b79755: Asset drag-and-drop target highlight ring + pill
+    if (assetDropPreview) {
+      const hl = assetDropPreview.highlight;
+      ctx.save();
+      ctx.strokeStyle = tokenAccent;
+      ctx.lineWidth = 3 / zoom;
+      ctx.setLineDash([6 / zoom, 3 / zoom]);
+      if (hl.shape === 'rect') {
+        ctx.fillStyle = colorToRgba(tokenAccent, 0.16, '#58a6ff');
+        ctx.fillRect(hl.x, hl.y, hl.w, hl.h);
+        ctx.strokeRect(hl.x, hl.y, hl.w, hl.h);
+        ctx.setLineDash([]);
+        ctx.font = `${11 / zoom}px monospace`;
+        fillLabelPill(assetDropPreview.summary, hl.x + 6 / zoom, hl.y - 6 / zoom, tokenAccentText);
+      } else {
+        const ringR = 12 / zoom;
+        ctx.beginPath();
+        ctx.arc(hl.x, hl.y, ringR, 0, Math.PI * 2);
+        ctx.fillStyle = colorToRgba(tokenAccent, 0.2, '#58a6ff');
+        ctx.fill();
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = `${11 / zoom}px monospace`;
+        fillLabelPill(assetDropPreview.summary, hl.x + 14 / zoom, hl.y - 8 / zoom, tokenAccentText);
+      }
+      ctx.restore();
+    }
+
+    // Reset transform for screen-space overlays (logical CSS pixels scaled by DPR)
+    applyTransform(dpr, 0, 0, dpr, 0, 0);
 
     // Box-select rectangle (screen-space)
     if (boxSelect.current) {
@@ -1145,8 +1283,9 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     }
 
     // FT-010: Performance stats overlay
+    const frameElapsedMs = Math.max(0, performance.now() - renderStart);
     if (showPerfStats) {
-      const renderMs = (performance.now() - renderStart).toFixed(1);
+      const renderMs = frameElapsedMs.toFixed(1);
       const lines = [
         `Visible: ${visibleCount} / ${totalCount}`,
         `Render: ${renderMs}ms`,
@@ -1166,16 +1305,52 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         ctx.fillText(lines[i], 14, statsY + 14 + i * lineH);
       }
     }
+
+    // F-bd86ec1b: Capture truthful Canvas2D diagnostics for the live HUD when enabled.
+    if (showRendererDiagnostics) {
+      const nextDiag = {
+        visibleZones,
+        totalZones,
+        visibleEntities,
+        totalEntities,
+        visibleTiles,
+        totalTiles,
+        backingWidth: canvas.width,
+        backingHeight: canvas.height,
+        tileCacheSize: tileImages.current.size,
+        lastDrawMs: Number(frameElapsedMs.toFixed(1)),
+      };
+      setDiagMetrics((prev) => (
+        prev &&
+        prev.visibleZones === nextDiag.visibleZones &&
+        prev.totalZones === nextDiag.totalZones &&
+        prev.visibleEntities === nextDiag.visibleEntities &&
+        prev.totalEntities === nextDiag.totalEntities &&
+        prev.visibleTiles === nextDiag.visibleTiles &&
+        prev.totalTiles === nextDiag.totalTiles &&
+        prev.backingWidth === nextDiag.backingWidth &&
+        prev.backingHeight === nextDiag.backingHeight &&
+        prev.tileCacheSize === nextDiag.tileCacheSize &&
+        prev.lastDrawMs === nextDiag.lastDrawMs
+          ? prev
+          : nextDiag
+      ));
+    }
     void tokenOverlay;
   // EU-007: All deps are reactive store slices or props that affect rendering.
   // project = zone/entity/connection data; show* = layer toggles; selection/hoveredZoneId = highlight state;
   // tileSize = grid scale; viewport = pan/zoom transform. All are necessary to redraw correctly.
-  }, [project, showGrid, showConnections, showEntities, showLandmarks, showSpawns, showTown, showTiles, showProps, showAmbient, selection, selectedConnection, hoveredZoneId, tileSize, viewport, activeTool, connectionStart, showSpeedPanel, speedPanelContext, speedPanelPick, hiddenIds, showPerfStats, showElevation, getTileImage, tileImageTick, tilePaintTick]);
+  }, [project, showGrid, showConnections, showEntities, showLandmarks, showSpawns, showTown, showTiles, showProps, showAmbient, selection, selectedConnection, hoveredZoneId, tileSize, viewport, activeTool, connectionStart, showSpeedPanel, speedPanelContext, speedPanelPick, hiddenIds, showPerfStats, showRendererDiagnostics, showElevation, getTileImage, tileImageTick, tilePaintTick, assetDropPreview]);
 
   useEffect(() => {
     draw();
     const handle = () => draw();
     window.addEventListener('resize', handle);
+    let resizeObs: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && canvasRef.current) {
+      resizeObs = new ResizeObserver(() => draw());
+      resizeObs.observe(canvasRef.current);
+    }
     let obs: MutationObserver | null = null;
     if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.documentElement) {
       obs = new MutationObserver(() => draw());
@@ -1183,6 +1358,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     }
     return () => {
       window.removeEventListener('resize', handle);
+      resizeObs?.disconnect();
       obs?.disconnect();
     };
   }, [draw]);
@@ -2120,8 +2296,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       >
         {project.zones.map((z) => {
           if (hiddenIds.has(z.id)) return null;
-          const distIdx = project.districts.findIndex((d) => d.id === z.parentDistrictId);
-          const color = distColors[distIdx % distColors.length] ?? '#888';
+          const color = resolveZoneBaseHex(z.parentDistrictId, project.districts, distColors);
           const isSelected = selection.zones.includes(z.id);
           return (
             <div
@@ -2135,8 +2310,8 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
                 width: z.gridWidth * scale,
                 height: z.gridHeight * scale,
                 boxSizing: 'border-box',
-                background: isSelected ? 'color-mix(in srgb, var(--wf-accent) 28%, transparent)' : color + '40',
-                border: isSelected ? '2px solid var(--wf-accent)' : `1px solid ${color}80`,
+                background: isSelected ? 'color-mix(in srgb, var(--wf-accent) 28%, transparent)' : withHexAlpha(color, '40'),
+                border: isSelected ? '2px solid var(--wf-accent)' : `1px solid ${withHexAlpha(color, '80')}`,
               }}
             />
           );
@@ -2161,6 +2336,75 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     : null;
   const scopeHighlightBox = scopeHighlight ? scopeHighlightToScreenBox(scopeHighlight, viewport) : null;
 
+  // F-dd30045a / F-c4b79755: AssetPanel -> Canvas drag-and-drop handlers
+  const handleAssetDragOver = (e: React.DragEvent<HTMLCanvasElement>) => {
+    const types = Array.from(e.dataTransfer?.types ?? []);
+    const isAssetDrag =
+      Boolean(draggingAsset) ||
+      types.includes(WF_ASSET_MIME) ||
+      types.includes('text/plain');
+    if (!isAssetDrag) return;
+    e.preventDefault();
+    if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = 'copy';
+    }
+    const rawPayload =
+      draggingAsset ??
+      e.dataTransfer?.getData(WF_ASSET_MIME) ??
+      e.dataTransfer?.getData('text/plain');
+    if (!rawPayload) return;
+    const { sx, sy } = getScreenXY(e);
+    const { worldX, worldY } = screenToWorld(sx, sy);
+    const selectedEntityId = selection.entities.length === 1 ? selection.entities[0] : null;
+    const resolution = resolveCanvasAssetDrop(project, viewport, tileSize, worldX, worldY, rawPayload, {
+      hiddenIds,
+      visibility,
+      selectedEntityId,
+    });
+    setAssetDropPreview(resolution.ok ? resolution : null);
+  };
+
+  const handleAssetDragLeave = () => {
+    setAssetDropPreview(null);
+  };
+
+  const handleAssetDrop = (e: React.DragEvent<HTMLCanvasElement>) => {
+    const rawFromMime = e.dataTransfer?.getData(WF_ASSET_MIME) || '';
+    const rawFromPlain = e.dataTransfer?.getData('text/plain') || '';
+    const rawPayload = rawFromMime || rawFromPlain || draggingAsset;
+    if (!rawPayload) {
+      setAssetDropPreview(null);
+      return;
+    }
+    e.preventDefault();
+    setAssetDropPreview(null);
+    setDraggingAsset(null);
+
+    const { sx, sy } = getScreenXY(e);
+    const { worldX, worldY } = screenToWorld(sx, sy);
+    const selectedEntityId = selection.entities.length === 1 ? selection.entities[0] : null;
+    const resolution = resolveCanvasAssetDrop(project, viewport, tileSize, worldX, worldY, rawPayload, {
+      hiddenIds,
+      visibility,
+      selectedEntityId,
+    });
+    if (resolution.ok) {
+      commitCanvasAssetDrop(resolution, {
+        updateZone,
+        updateEntity,
+        updateItemPlacement,
+        updateLandmark,
+        selectZone,
+        selectEntity,
+        selectLandmark,
+        selectKind,
+      });
+      pushToast(`Assigned ${resolution.asset.kind} "${resolution.asset.label}" to ${resolution.targetLabel}.`, 'success', 3000);
+    } else {
+      pushToast(resolution.message, 'info', 3000);
+    }
+  };
+
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
       <canvas
@@ -2170,6 +2414,9 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         tabIndex={0}
         style={{ width: '100%', height: '100%', cursor, background: 'var(--wf-bg-app)' }}
         onDoubleClick={handleDoubleClick}
+        onDragOver={handleAssetDragOver}
+        onDragLeave={handleAssetDragLeave}
+        onDrop={handleAssetDrop}
         onPointerDown={(e) => {
           pointerOverCanvasRef.current = true;
           lastPointerRegionRef.current = 'canvas';
@@ -2338,6 +2585,55 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
 
       {/* FT-014: Minimap overlay */}
       {renderMinimap()}
+
+      {/* F-bd86ec1b: Live Canvas2D renderer diagnostics HUD */}
+      {showRendererDiagnostics && (() => {
+        const dpr = typeof window !== 'undefined' && typeof window.devicePixelRatio === 'number'
+          ? window.devicePixelRatio
+          : 1;
+        const fallbackTotalTiles = (project.tileLayers ?? []).reduce((sum, l) => sum + l.tiles.length, 0);
+        const visibleZonesCount = diagMetrics?.visibleZones ?? project.zones.filter((z) => !hiddenIds.has(z.id)).length;
+        const totalZonesCount = diagMetrics?.totalZones ?? project.zones.length;
+        const visibleEntitiesCount = diagMetrics?.visibleEntities ?? (showEntities ? project.entityPlacements.filter((e) => !hiddenIds.has(e.entityId)).length : 0);
+        const totalEntitiesCount = diagMetrics?.totalEntities ?? project.entityPlacements.length;
+        const visibleTilesCount = diagMetrics?.visibleTiles ?? (showTiles ? fallbackTotalTiles : 0);
+        const totalTilesCount = diagMetrics?.totalTiles ?? fallbackTotalTiles;
+        const backingW = diagMetrics?.backingWidth ?? (canvasRef.current?.width ?? 0);
+        const backingH = diagMetrics?.backingHeight ?? (canvasRef.current?.height ?? 0);
+        const cacheCount = diagMetrics?.tileCacheSize ?? tileImages.current.size;
+        const drawMs = diagMetrics?.lastDrawMs ?? 0;
+
+        return (
+          <div
+            data-testid="wf-renderer-diagnostics"
+            role="status"
+            aria-label="Renderer diagnostics"
+            style={{
+              position: 'absolute',
+              top: 8,
+              right: 8,
+              pointerEvents: 'none',
+              zIndex: 50,
+              background: 'var(--wf-bg-elevated)',
+              color: 'var(--wf-text-primary)',
+              border: '1px solid var(--wf-border-default)',
+              borderRadius: 4,
+              padding: '6px 8px',
+              fontFamily: 'monospace',
+              fontSize: 10,
+              lineHeight: 1.45,
+              boxShadow: 'var(--wf-shadow-panel)',
+            }}
+          >
+            <div style={{ fontWeight: 600, color: 'var(--wf-accent-text)' }}>Renderer: Canvas2D</div>
+            <div>Zoom: {Math.round(viewport.zoom * 100)}% · Pan: ({Math.round(viewport.panX)}, {Math.round(viewport.panY)})</div>
+            <div>DPR: {dpr.toFixed(2)} · Backing: {backingW}×{backingH}</div>
+            <div>Zones: {visibleZonesCount} / {totalZonesCount} · Entities: {visibleEntitiesCount} / {totalEntitiesCount}</div>
+            <div>Tiles: {visibleTilesCount} / {totalTilesCount} · Cache: {cacheCount}</div>
+            <div>Last draw: {drawMs.toFixed(1)} ms</div>
+          </div>
+        );
+      })()}
 
       {/* Speed Panel active scope target highlight overlay */}
       {scopeHighlightBox && speedPanelContext && (

@@ -67,8 +67,9 @@ export function applyRegionPresetToProject(
   const isMerge = mode === 'merge';
   const updatedDistrict = { ...district };
 
+  const existingTags = Array.isArray(district.tags) ? district.tags : [];
   if (isMerge) {
-    updatedDistrict.tags = [...new Set([...district.tags, ...preset.regionTags])];
+    updatedDistrict.tags = [...new Set([...existingTags, ...preset.regionTags])];
   } else {
     updatedDistrict.tags = [...preset.regionTags];
   }
@@ -77,28 +78,55 @@ export function applyRegionPresetToProject(
     updatedDistrict.controllingFaction = preset.controllingFaction;
   }
 
-  const dm = district.baseMetrics;
+  const rawMetrics = district.baseMetrics && typeof district.baseMetrics === 'object'
+    ? district.baseMetrics
+    : undefined;
+  const dm = {
+    commerce: typeof rawMetrics?.commerce === 'number' && Number.isFinite(rawMetrics.commerce) ? rawMetrics.commerce : 50,
+    morale: typeof rawMetrics?.morale === 'number' && Number.isFinite(rawMetrics.morale) ? rawMetrics.morale : 50,
+    safety: typeof rawMetrics?.safety === 'number' && Number.isFinite(rawMetrics.safety) ? rawMetrics.safety : 50,
+    stability: typeof rawMetrics?.stability === 'number' && Number.isFinite(rawMetrics.stability) ? rawMetrics.stability : 50,
+  };
+  const presetMetrics = preset.baseMetrics && typeof preset.baseMetrics === 'object'
+    ? preset.baseMetrics
+    : {};
   updatedDistrict.baseMetrics = {
-    commerce: (!isMerge || dm.commerce === 0) && preset.baseMetrics.commerce != null ? preset.baseMetrics.commerce : dm.commerce,
-    morale: (!isMerge || dm.morale === 0) && preset.baseMetrics.morale != null ? preset.baseMetrics.morale : dm.morale,
-    safety: (!isMerge || dm.safety === 0) && preset.baseMetrics.safety != null ? preset.baseMetrics.safety : dm.safety,
-    stability: (!isMerge || dm.stability === 0) && preset.baseMetrics.stability != null ? preset.baseMetrics.stability : dm.stability,
+    commerce: (!isMerge || dm.commerce === 0) && presetMetrics.commerce != null ? presetMetrics.commerce : dm.commerce,
+    morale: (!isMerge || dm.morale === 0) && presetMetrics.morale != null ? presetMetrics.morale : dm.morale,
+    safety: (!isMerge || dm.safety === 0) && presetMetrics.safety != null ? presetMetrics.safety : dm.safety,
+    stability: (!isMerge || dm.stability === 0) && presetMetrics.stability != null ? presetMetrics.stability : dm.stability,
   };
 
   if (preset.economyProfile) {
-    const existing = district.economyProfile;
+    const rawEcon = district.economyProfile && typeof district.economyProfile === 'object' && !Array.isArray(district.economyProfile)
+      ? district.economyProfile
+      : undefined;
+    const existing = {
+      supplyCategories: Array.isArray(rawEcon?.supplyCategories) ? rawEcon.supplyCategories : [],
+      scarcityDefaults:
+        rawEcon?.scarcityDefaults && typeof rawEcon.scarcityDefaults === 'object' && !Array.isArray(rawEcon.scarcityDefaults)
+          ? rawEcon.scarcityDefaults
+          : {},
+    };
+    const presetSupply = Array.isArray(preset.economyProfile.supplyCategories)
+      ? preset.economyProfile.supplyCategories
+      : undefined;
+    const presetScarcity =
+      preset.economyProfile.scarcityDefaults && typeof preset.economyProfile.scarcityDefaults === 'object' && !Array.isArray(preset.economyProfile.scarcityDefaults)
+        ? preset.economyProfile.scarcityDefaults
+        : undefined;
     if (!isMerge) {
       updatedDistrict.economyProfile = {
-        supplyCategories: preset.economyProfile.supplyCategories ?? existing.supplyCategories,
-        scarcityDefaults: preset.economyProfile.scarcityDefaults ?? existing.scarcityDefaults,
+        supplyCategories: presetSupply ?? existing.supplyCategories,
+        scarcityDefaults: presetScarcity ?? existing.scarcityDefaults,
       };
     } else {
       updatedDistrict.economyProfile = {
-        supplyCategories: existing.supplyCategories.length === 0 && preset.economyProfile.supplyCategories
-          ? preset.economyProfile.supplyCategories
+        supplyCategories: existing.supplyCategories.length === 0 && presetSupply
+          ? presetSupply
           : existing.supplyCategories,
-        scarcityDefaults: Object.keys(existing.scarcityDefaults).length === 0 && preset.economyProfile.scarcityDefaults
-          ? preset.economyProfile.scarcityDefaults
+        scarcityDefaults: Object.keys(existing.scarcityDefaults).length === 0 && presetScarcity
+          ? presetScarcity
           : existing.scarcityDefaults,
       };
     }

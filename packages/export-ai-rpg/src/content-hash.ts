@@ -8,12 +8,13 @@
 // ⚠ THIS IS A DELIBERATE DUPLICATE, and duplication across repos is
 // defended by a live cross-repo equivalence check rather than trust:
 //
-//   1. Why it stays duplicated after 3.12.1 published `@ai-rpg-engine/content-schema`'s
-//      `computeContentHash` (`gate.ts`): the engine's `gate.ts` imports
-//      `createHash` from `'node:crypto'`, whereas `exportToEngine` (and
-//      `computeContentHash` here) is the AIR-FT-005 browser-safe path
+//   1. Why it stays duplicated: `@ai-rpg-engine/content-schema@4.0.0`'s
+//      `gate.ts` (which publishes `computeContentHash`) imported `node:crypto`
+//      (`createHash`), whereas `4.1.1+` is browser-pure. While this package is
+//      pinned to `^4.0.0`, `exportToEngine` (and `computeContentHash` here)
+//      remains the AIR-FT-005 browser-safe path
 //      (`f-1d037344-browser-safe-hash.test.ts` asserts `node:crypto` is never
-//      imported). So world-forge keeps its own sync FIPS 180-4 implementation.
+//      imported), so world-forge keeps its own sync FIPS 180-4 implementation.
 //   2. It is CHECKED, not trusted. `__tests__/engine-deps-3x.test.ts` (Node)
 //      asserts that this implementation produces the identical digest as
 //      `@ai-rpg-engine/content-schema`'s `computeContentHash` across the empty

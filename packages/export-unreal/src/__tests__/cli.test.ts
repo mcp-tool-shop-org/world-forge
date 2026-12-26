@@ -7,7 +7,7 @@ import { minimalProject } from '../../../schema/src/__tests__/fixtures/minimal.j
 import { invalidOrphanProject } from '../../../schema/src/__tests__/fixtures/invalid-orphan.js';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { assignUniqueFilenames } from '../cli.js';
+import { assignUniqueFilenames, runUnrealCli } from '../cli.js';
 import {
   convertSpawnPoints,
   importFromUnreal,
@@ -792,5 +792,205 @@ describe('CLI: world-forge-export-unreal', () => {
     expect(badVerify.code).toBe(1);
     expect(badVerify.stderr).toContain('malformed');
     expect(badVerify.stderr).toContain('Hint:');
+  });
+
+  it('F-97058e91: --verify exits 1 on a Meta-only signed pack without Signature.files', async () => {
+    const outDir = join(tmpDir, 'verify-meta-only-out');
+    const exp = await runCli([validJsonPath, '--out', outDir]);
+    expect(exp.code).toBe(0);
+
+    const { composeSignedMeta } = await import('../signing.js');
+    const packPath = join(outDir, 'pack.json');
+    const meta = JSON.parse(await readFile(packPath, 'utf-8'));
+    await writeFile(packPath, JSON.stringify(composeSignedMeta(meta), null, 2));
+
+    const verifyRes = await runCli(['--verify', outDir]);
+    expect(verifyRes.code).toBe(1);
+    expect(verifyRes.stderr).toMatch(/Meta-only|Signature\.files/i);
+  });
+
+  it('F-28eba4bf: refuses symlinked zones/ or districts/ directories without deleting or writing outside --out', async () => {
+    const { mkdir, readdir, symlink } = await import('node:fs/promises');
+    const outDir = join(tmpDir, 'ue-symlink-out');
+    const outsideDir = join(tmpDir, 'ue-outside-zones');
+    const sentinelFile = join(outsideDir, 'keep-me.json');
+    await mkdir(outDir, { recursive: true });
+    await mkdir(outsideDir, { recursive: true });
+    await writeFile(sentinelFile, '{"safe":true}');
+
+    const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+    try {
+      await symlink(outsideDir, join(outDir, 'zones'), linkType);
+    } catch {
+      return;
+    }
+
+    const res = await runCli([validJsonPath, '--out', outDir]);
+    expect(res.code).toBe(1);
+    expect(res.stderr).toMatch(/symlink/i);
+    expect(await readFile(sentinelFile, 'utf-8')).toBe('{"safe":true}');
+    // Must not have written any exported zone json files into outsideDir.
+    expect(await readdir(outsideDir)).toEqual(['keep-me.json']);
+  });
+
+  it('F-0167c1f5: rejects whitespace-only --out/--summary/--verify/--diff and refuses --out matching or containing project.json', async () => {
+    for (const args of [
+      [validJsonPath, '--out', '   '],
+      [validJsonPath, '--out=   '],
+      ['--summary', '   '],
+      ['--verify', '   '],
+      ['--diff', '   ', tmpDir],
+    ]) {
+      const res = await runCli(args);
+      expect(res.code).toBe(1);
+    }
+
+    const { mkdir } = await import('node:fs/promises');
+    const sameDir = join(tmpDir, 'ue-same-dir');
+    await mkdir(sameDir, { recursive: true });
+    const sameProj = join(sameDir, 'project.json');
+    await writeFile(sameProj, JSON.stringify(minimalProject, null, 2));
+    const sameRes = await runCli([sameProj, '--out', sameDir]);
+    expect(sameRes.code).toBe(1);
+    expect(sameRes.stderr).toMatch(/cannot match or contain/i);
+    expect(await readFile(sameProj, 'utf-8')).toContain(minimalProject.id);
+
+    const ancestorDir = join(tmpDir, 'ue-ancestor-out');
+    const nestedZonesDir = join(ancestorDir, 'zones');
+    await mkdir(nestedZonesDir, { recursive: true });
+    const nestedProj = join(nestedZonesDir, 'project.json');
+    await writeFile(nestedProj, JSON.stringify(minimalProject, null, 2));
+    const nestedRes = await runCli([nestedProj, '--out', ancestorDir]);
+    expect(nestedRes.code).toBe(1);
+    expect(nestedRes.stderr).toMatch(/cannot match or contain/i);
+    expect(await readFile(nestedProj, 'utf-8')).toContain(minimalProject.id);
+  });
+
+  it('F-86befc72: assignUniqueFilenames and signed CLI export handle case-colliding zone IDs without overwriting', async () => {
+    expect(assignUniqueFilenames(['Cave', 'cave', 'CAVE_2'])).toEqual(['Cave', 'cave_2', 'CAVE_2_2']);
+
+    const caseProject = {
+      ...minimalProject,
+      zones: [
+        ...minimalProject.zones,
+        {
+          ...minimalProject.zones[0],
+          id: 'Cave',
+          name: 'Upper Cave',
+          gridX: 10,
+          gridY: 0,
+          neighbors: ['cave'],
+          exits: [{ targetZoneId: 'cave', label: 'down' }],
+          parentDistrictId: undefined,
+        },
+        {
+          ...minimalProject.zones[1],
+          id: 'cave',
+          name: 'Lower Cave',
+          gridX: 10,
+          gridY: 10,
+          neighbors: ['Cave'],
+          exits: [{ targetZoneId: 'Cave', label: 'up' }],
+          parentDistrictId: undefined,
+        },
+      ],
+    };
+    const caseProjPath = join(tmpDir, 'ue-case-zones.json');
+    await writeFile(caseProjPath, JSON.stringify(caseProject, null, 2));
+    const outDir = join(tmpDir, 'ue-case-zones-out');
+
+    const expRes = await runCli([caseProjPath, '--out', outDir, '--sign']);
+    expect(expRes.code).toBe(0);
+    const zoneFiles = (await readdir(join(outDir, 'zones'))).map((f) => f.toLowerCase());
+    expect(zoneFiles).toContain('cave.json');
+    expect(zoneFiles).toContain('cave_2.json');
+
+    const verifyRes = await runCli(['--verify', outDir]);
+    expect(verifyRes.code).toBe(0);
+  });
+
+  it('F-58f8c7a5: unwraps v1 ProjectBundle (.wfproject.json) and refuses .wfkit.json, bad bundleVersion, export packs, and foreign JSON', async () => {
+    const bundlePath = join(tmpDir, 'valid.wfproject.json');
+    await writeFile(bundlePath, JSON.stringify({ bundleVersion: 1, project: minimalProject }, null, 2));
+
+    // 1. One-shot export of .wfproject.json succeeds via shipped dist/cli.js
+    const bundleOut = join(tmpDir, 'ue-bundle-out');
+    const expRes = await runCli([bundlePath, '--out', bundleOut]);
+    expect(expRes.code).toBe(0);
+    const meta = JSON.parse(await readFile(join(bundleOut, 'pack.json'), 'utf-8'));
+    expect(meta.Name).toBe(minimalProject.name);
+
+    // 2. --validate-only on .wfproject.json succeeds
+    const valRes = await runCli([bundlePath, '--validate-only']);
+    expect(valRes.code).toBe(0);
+    expect(valRes.stdout).toContain('Validation passed.');
+
+    // 3. --watch preflight accepts .wfproject.json and builds initial pack
+    const watchOut = join(tmpDir, 'ue-bundle-watch-out');
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    const ac = new AbortController();
+    const watchPromise = runUnrealCli(
+      [bundlePath, '--out', watchOut, '--watch'],
+      {
+        log: (l) => stdout.push(l),
+        error: (l) => stderr.push(l),
+        stderrWrite: (l) => stderr.push(l),
+      },
+      { signal: ac.signal, debounceMs: 50 },
+    );
+    const deadline = Date.now() + 5000;
+    while (!stdout.some((l) => l.includes('Watching ')) && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    ac.abort();
+    expect(await watchPromise).toBe(0);
+    const watchedMeta = JSON.parse(await readFile(join(watchOut, 'pack.json'), 'utf-8'));
+    expect(watchedMeta.Name).toBe(minimalProject.name);
+
+    // 4. Reject .wfkit.json Starter Kit in one-shot and --watch preflight
+    const kitPath = join(tmpDir, 'starter.wfkit.json');
+    await writeFile(
+      kitPath,
+      JSON.stringify({ bundleVersion: 1, modes: ['dungeon'], kit: { id: 'k1' }, project: minimalProject }, null, 2),
+    );
+    const kitRes = await runCli([kitPath, '--validate-only']);
+    expect(kitRes.code).toBe(1);
+    expect(kitRes.stderr).toContain('.wfkit.json');
+    expect(kitRes.stderr).toContain('Hint:');
+
+    const kitWatchRes = await runCli([kitPath, '--out', join(tmpDir, 'ue-kit-watch-out'), '--watch']);
+    expect(kitWatchRes.code).toBe(1);
+    expect(kitWatchRes.stderr).toContain('.wfkit.json');
+
+    // 5. Reject unsupported bundleVersion values (2, 0, 1.5, '1')
+    for (const badVersion of [2, 0, 1.5, '1']) {
+      const p = join(tmpDir, `ue-bad-ver-${String(badVersion)}.wfproject.json`);
+      await writeFile(p, JSON.stringify({ bundleVersion: badVersion, project: minimalProject }, null, 2));
+      const badVerRes = await runCli([p, '--validate-only']);
+      expect(badVerRes.code).toBe(1);
+      expect(badVerRes.stderr).toMatch(/Unsupported ProjectBundle version/i);
+      expect(badVerRes.stderr).toContain('Hint:');
+    }
+
+    // 6. Reject non-object inner project & schema-invalid inner project
+    const nullProjPath = join(tmpDir, 'ue-null-proj.wfproject.json');
+    await writeFile(nullProjPath, JSON.stringify({ bundleVersion: 1, project: null }, null, 2));
+    const nullProjRes = await runCli([nullProjPath, '--validate-only']);
+    expect(nullProjRes.code).toBe(1);
+    expect(nullProjRes.stderr).toMatch(/plain-object "project"|missing/i);
+
+    const invalidInnerPath = join(tmpDir, 'ue-invalid-inner.wfproject.json');
+    await writeFile(invalidInnerPath, JSON.stringify({ bundleVersion: 1, project: invalidOrphanProject }, null, 2));
+    const invalidInnerRes = await runCli([invalidInnerPath, '--validate-only']);
+    expect(invalidInnerRes.code).toBe(1);
+    expect(invalidInnerRes.stderr).toContain('Validation failed');
+
+    // 7. Reject wrapped foreign JSON ({} / package.json)
+    const emptyObjPath = join(tmpDir, 'ue-empty-obj.json');
+    await writeFile(emptyObjPath, '{}');
+    const emptyRes = await runCli([emptyObjPath, '--validate-only']);
+    expect(emptyRes.code).toBe(1);
+    expect(emptyRes.stderr).toContain('Hint:');
   });
 });

@@ -8,14 +8,15 @@ name: CI
 # running it on every PR is cheaper than another glob-list hole. Spec-only PRs
 # (e2e/**) still start this workflow (F-2ed74a5c).
 #
-# push uses paths-ignore (a denylist, NOT an allowlist) purely for CI-minute
-# discipline on direct pushes: an all-docs push skips the run, but any push
-# touching a non-ignored file still runs in full, so it cannot create the
-# allowlist "glob hole" the paragraph above exists to avoid. Required checks
-# are evaluated on pull_request (filter-free above), never on push, so this
-# denylist can never gate a PR.
+# push is restricted to main (with paths-ignore as a denylist for all-docs
+# direct pushes) so feature/PR branches run solely via pull_request instead of
+# firing a second concurrent push run under a different concurrency group
+# (F-0551764b: push evaluated github.head_ref as empty, doubling CI minutes on
+# every PR push — ~3 min wall / 4 jobs per push). Required checks are evaluated
+# on pull_request (filter-free above), never on push, so this cannot gate a PR.
 on:
   push:
+    branches: [main]
     paths-ignore:
       - '**/*.md'
       - 'docs/**'
@@ -57,6 +58,8 @@ jobs:
       COVERAGE_LEG: ${{ matrix.node-version == 22 && (github.event_name == 'pull_request' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
           node-version: ${{ matrix.node-version }}
@@ -225,6 +228,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
           node-version: 24
@@ -273,6 +278,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
           node-version: 24

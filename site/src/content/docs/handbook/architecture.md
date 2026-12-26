@@ -15,7 +15,7 @@ packages/
   export-ai-rpg/   @world-forge/export-ai-rpg  — AI RPG Engine export pipeline + CLI
   export-unreal/   @world-forge/export-unreal  — Unreal Engine 5 export pipeline + CLI (2.5D aware)
   export-godot/    @world-forge/export-godot   — Godot 4 export pipeline + .tscn scene generation
-  mcp/             @world-forge/mcp            — pure in-memory MCP stdio server (7 read-only tools)
+  mcp/             @world-forge/mcp            — pure in-memory MCP stdio server (7 stateless + 6 opt-in --workspace tools)
   renderer-2d/     @world-forge/renderer-2d    — PixiJS 2D canvas renderer
   editor/          @world-forge/editor         — React web authoring app
 ```
@@ -46,7 +46,8 @@ The type authority. Defines every structure in a `WorldProject`:
 - **Dialogue types** — `DialogueDefinition`, `DialogueNode`, `DialogueChoice`, `DialogueCondition`, `DialogueEffect`
 - **Asset types** — `AssetEntry`, `AssetKind`, `AssetProvenance`
 - **Visual types** — `Tileset`, `TileLayer`, `PropDefinition`, `AmbientLayer`
-- **Container** — `WorldProject` interface that holds everything
+- **Container & envelopes** — `WorldProject` interface plus zero-dependency `.wfproject.json` (`ProjectBundle`), `.wfkit.json` (`KitBundleCore`), and `classifyWorldForgeEnvelope()` / `unwrapWorldProjectEnvelope()` / `hasWorldProjectEvidence()` codecs
+- **Revisions, diffs, patches & slices** — synchronous pure-TypeScript UTF-8 SHA-256 `computeWorldRevision()`, semantic `diffWorldProjects()`, transactional `applyWorldOperations()` (with optional `expectedRevision` optimistic concurrency), and `getWorldSlice()`
 - **Validation** — `validateProject()` with 89 structural checks (Map-based O(n) lookups, `warningCount`); `advisoryValidation()` for mode-specific suggestions plus metadata completeness and asset naming checks
 
 ## @world-forge/export-unreal
@@ -73,7 +74,7 @@ verified against the real Godot 4.7 engine via a headless dogfood smoke. See the
 
 Bidirectional conversion between `WorldProject` and ai-rpg-engine's `ContentPack` format.
 
-**Export** — 9 converters transform WorldProject domains into engine types. `exportToEngine()` orchestrates validation, conversion, manifest generation, and warning collection. A CLI tool (`world-forge-export`, supporting `--watch` via `watchProjectExport`) wraps the pipeline.
+**Export** — 9 converters transform WorldProject domains into engine types. `exportToEngine()` orchestrates validation, conversion, manifest generation, 4-tier `SemanticMappingPolicy` evaluation (`legacy` default and `strict` fail-closed preset across 7 `SEMANTIC_MAPPING_IDS`), and warning collection. The Node-only `@world-forge/export-ai-rpg/conformance` entrypoint (`checkContentPackConformance`, CLI `--conformance`) verifies emitted packs against `@ai-rpg-engine/content-schema` (`validateGameContent`, `loadContent`, `computeContentHash` parity, and `ALLOWED_PACK_KEYS`). A CLI tool (`world-forge-export`, supporting `--watch` via `watchProjectExport`) wraps the pipeline.
 
 **Import** — 10 reverse converters reconstruct a WorldProject from exported JSON. `importProject()` auto-detects the format (`WorldProject`, `ExportResult`, `ContentPack`, or `ProjectBundle`) and orchestrates all converters. `inferMode()` recovers the authoring mode from connection kinds and grid area when importing pre-mode projects.
 
@@ -83,15 +84,17 @@ Bidirectional conversion between `WorldProject` and ai-rpg-engine's `ContentPack
 
 ## @world-forge/mcp
 
-Pure in-memory [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) stdio server (`world-forge-mcp` / `npx @world-forge/mcp`) exposing 7 read-only, idempotent, closed-world tools (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`) with zero filesystem writes, zero shell execution, and zero network access:
+Pure in-memory [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) stdio server (`world-forge-mcp` / `npx @world-forge/mcp`) declaring Zod v4 `outputSchema` and typed `structuredContent` across every tool, with zero filesystem writes, zero shell execution, and zero network access. By default, exposes 7 stateless read-only tools (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`):
 
-- `create_starter_world` — scaffolds a schema-valid starter `WorldProject` JSON for any authoring mode (`dungeon`, `overworld`/`world`, `space`, `wilderness`, `ocean`, `district`, `interior`)
-- `validate_world` — validates a `WorldProject` JSON via `validateProject()` with advisory/presentation warnings and health summary
-- `inspect_world` — returns `schemaVersion`, `mode`, counts & IDs across zones/districts/connections/entities/encounters/dialogues/regions, and per-target readiness
+- `create_starter_world` — scaffolds a schema-valid starter `WorldProject` JSON (with SHA-256 `revision`) for any authoring mode (`dungeon`, `overworld`/`world`, `space`, `wilderness`, `ocean`, `district`, `interior`)
+- `validate_world` — validates a `WorldProject` (or `ProjectBundle`) JSON via `validateProject()` with advisory/presentation warnings and health summary
+- `inspect_world` — returns `schemaVersion`, `revision`, `mode`, counts & IDs across zones/districts/connections/entities/encounters/dialogues/regions, and per-target readiness
 - `list_export_targets` — lists `ai-rpg`, `godot`, and `unreal` capabilities, versions, and artifacts
-- `export_world` — compiles a `WorldProject` in-memory to `ai-rpg`, `godot`, or `unreal`, returning generated file maps, pack JSON, warnings, and fidelity diagnostics
+- `export_world` — compiles a `WorldProject` in-memory to `ai-rpg`, `godot`, or `unreal` (supporting `responseMode`: `full | files | pack | summary` and AI RPG `semanticPolicy`)
 - `migrate_unreal_pack` — migrates an `UnrealContentPack` JSON forward to `1.4.0` via `migrateUnrealPack()`
 - `diff_unreal_packs` — computes a structural in-memory diff between two `UnrealContentPack` JSON objects via `diffPacks()`
+
+Passing `--workspace` (`createWorldForgeMcpServer({ workspace: true })`, or `world-forge-mcp compass --workspace`) enables 6 bounded in-memory session tools (`open_world`, `get_world_slice`, `apply_world_operations`, `diff_workspace`, `export_workspace`, `close_workspace`; up to 16 LRU workspaces in process memory).
 
 For multi-server agent workspaces, `world-forge-mcp compass` (and the exported `buildWorldForgeCompassConfig` / `buildWorldForgeCompassClientConfig` helpers) emits [`@mcptoolshop/tool-compass`](https://github.com/mcp-tool-shop-org/tool-compass) (`v2.6.0+`) progressive semantic gateway manifests (`creative-worlds`, `solo`, `full-creative`, plus an Intel AI Boost NPU `127.0.0.1:11491` profile) directly to `stdout` without touching disk.
 
@@ -126,7 +129,8 @@ Key editor modules:
 - **resize-handles.ts** — pure math for zone resize handles (8 handles per zone, axis-aware resizing, min-size clamping, screen-space hit detection)
 - **connection-lines.ts** — pure math for connection routing, edge anchoring (ray-rect intersection), line-segment hit-testing, kind-based visual styles (all 12 connection kinds with distinct colors and dash patterns), and display labels
 - **hotkeys.ts** — centralized keyboard shortcut registry with 29 bindings, `matchHotkey()` and `dispatchHotkey()` with input-field safety guard
-- **PresetBrowser** — preset library UI with Region/Encounter sub-tabs, merge/overwrite mode, save-from-current, built-in protection
+- **PresetBrowser** — preset library UI with Region, Encounter, and Layout (`LAYOUT_TEMPLATES`) sub-tabs, merge/overwrite mode, save-from-current, built-in protection
+- **canvas-asset-drop.ts** — HTML5 `AssetPanel -> Canvas` drag-and-drop handler (`application/x-wf-asset`) binding `background` assets onto hit zones with single-step `Ctrl+Z` undo
 - **mode-profiles.ts** — `ModeProfile` interface and `MODE_PROFILES` record with grid defaults, connection kinds, zone tag suggestions, guide overrides (district, zone, spawn, player, npc), encounter types, default entity role, zone name pattern, and mode tip per authoring mode; `getModeProfile(mode)` with dungeon fallback; `getDefaultConnectionKind(mode)` returns the mode's primary connection kind
 - **presets/** — preset type definitions (`RegionPreset`, `EncounterPreset` with `modes?: AuthoringMode[]`), built-in presets (9 region, 10 encounter: 3 universal + 7 mode-specific), `filterPresetsByMode()`, Zustand + localStorage preset store
 - **kits/** — `StarterKit` type with multi-mode support, preset refs, guide hints, tags; 7 built-in kits wrapping mode starters; `useKitStore` (Zustand + localStorage CRUD with built-in protection); `filterKitsByMode()`; `validateKit()` with errors + warnings; barrel export via `index.ts`

@@ -97,6 +97,7 @@ test.describe('Minimap selection, keyboard zone cycling, and boot assets (F-0557
       }
     });
 
+    await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/');
 
     const welcome = page.getByTestId('wf-first-run-welcome');
@@ -107,7 +108,7 @@ test.describe('Minimap selection, keyboard zone cycling, and boot assets (F-0557
     const openSample = welcome.getByTestId('wf-open-sample');
     await expect(openSample).toBeVisible();
 
-    // Verify mark.svg rendered cleanly without broken image / 404
+    // Verify mark.svg rendered cleanly without broken image / 404 or distortion
     const markImg = welcome.locator('img');
     await expect(markImg).toBeVisible();
     await expect.poll(async () => {
@@ -116,6 +117,38 @@ test.describe('Minimap selection, keyboard zone cycling, and boot assets (F-0557
         return img.complete && img.naturalWidth > 0;
       });
     }).toBe(true);
+
+    const markMetrics = await markImg.evaluate((el) => {
+      const img = el as HTMLImageElement;
+      const rect = img.getBoundingClientRect();
+      return {
+        naturalWidth: img.naturalWidth,
+        naturalHeight: img.naturalHeight,
+        width: rect.width,
+        height: rect.height,
+      };
+    });
+    expect(markMetrics.naturalWidth).toBeGreaterThan(0);
+    expect(markMetrics.naturalHeight).toBeGreaterThan(0);
+    expect(markMetrics.width).toBeGreaterThan(0);
+    expect(markMetrics.height).toBeGreaterThan(0);
+    const naturalAspect = markMetrics.naturalWidth / markMetrics.naturalHeight;
+    const renderedAspect = markMetrics.width / markMetrics.height;
+    expect(Math.abs(renderedAspect - naturalAspect)).toBeLessThanOrEqual(0.05);
+
+    const welcomeCard = welcome.locator(':scope > div').first();
+    const cardBox = await welcomeCard.boundingBox();
+    expect(cardBox).not.toBeNull();
+    expect(cardBox!.x).toBeGreaterThanOrEqual(0);
+    expect(cardBox!.y).toBeGreaterThanOrEqual(0);
+    expect(cardBox!.x + cardBox!.width).toBeLessThanOrEqual(1280);
+    expect(cardBox!.y + cardBox!.height).toBeLessThanOrEqual(720);
+
+    const overflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
 
     // Verify favicon.svg resolves with HTTP < 400
     const iconHref = await page.locator('link[rel="icon"]').getAttribute('href');

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // cli.ts — world-forge-export-godot CLI
 
-import { readFileSync, realpathSync } from 'node:fs';
-import { copyFile, readFile, readdir, rename, rm, stat, unlink, writeFile, mkdir } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import { constants as fsConstants, readFileSync, realpathSync } from 'node:fs';
+import { lstat, open, readFile, readdir, realpath, rename, rm, stat, unlink, writeFile, mkdir } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { exportToGodot, GODOT_PACK_FORMAT_VERSION, type GodotExportResult } from './export.js';
 import type { FidelityEntry, FidelitySummary } from './fidelity.js';
-import type { WorldProject } from '@world-forge/schema';
+import { unwrapWorldProjectEnvelope, type WorldProject } from '@world-forge/schema';
 import { buildProjectGodot } from './godot-project.js';
 import { nodeAssetFs, resourcePathToRel } from './copy-assets-node.js';
 import { runWatchLoop, sleepMs, type WatchBuildOutcome } from './watch.js';
@@ -116,7 +116,44 @@ function detectExportedPackKind(parsed: unknown): string | null {
     ) {
         return 'Godot pack.json';
     }
+    if (Object.hasOwn(rec, 'contentPack') || (Object.hasOwn(rec, 'packMeta') && Object.hasOwn(rec, 'manifest'))) {
+        return 'AI RPG pack';
+    }
     return null;
+}
+
+type CliProjectUnwrapResult =
+    | { ok: true; project: WorldProject; warnings: string[] }
+    | { ok: false; message: string; hint: string };
+
+function unwrapCliProjectInput(
+    parsedJson: unknown,
+    projectPath: string,
+    projectAbs: string,
+): CliProjectUnwrapResult {
+    const exportedPackKind = detectExportedPackKind(parsedJson);
+    // Let unwrapWorldProjectEnvelope classify wrapped Unreal/Godot contentPack envelopes accurately.
+    if (exportedPackKind && exportedPackKind !== 'AI RPG pack') {
+        return {
+            ok: false,
+            message: `"${projectPath}" looks like an exported ${exportedPackKind}, not an authored WorldProject JSON file.`,
+            hint: '<project.json> expects an authored WorldProject document, not an already-exported pack.json.',
+        };
+    }
+
+    const unwrapped = unwrapWorldProjectEnvelope(parsedJson, {
+        normalize: false,
+        fileName: basename(projectAbs),
+    });
+    if (!unwrapped.ok) {
+        return {
+            ok: false,
+            message: `"${projectPath}": ${unwrapped.message}`,
+            hint: unwrapped.hint,
+        };
+    }
+
+    return { ok: true, project: unwrapped.project, warnings: unwrapped.warnings };
 }
 
 function invokedAsCli(): boolean {
@@ -238,43 +275,187 @@ function checkStrictExitCode(summary: FidelitySummary, strict: boolean, io: CliI
     return 0;
 }
 
-async function pruneUnreferencedFiles(dir: string, keep: Set<string>): Promise<boolean> {
+function isPathContained(baseDir: string, targetPath: string): boolean {
+    const rel = relative(baseDir, targetPath);
+    if (
+        rel === '..'
+        || rel.startsWith('..' + sep)
+        || rel.startsWith('../')
+        || rel.startsWith('..\\')
+        || isAbsolute(rel)
+    ) {
+        return false;
+    }
+    return true;
+}
+
+async function assertNotSymlink(targetPath: string, label: string): Promise<void> {
+    try {
+        const st = await lstat(targetPath);
+        if (st.isSymbolicLink()) {
+            throw new Error(`refusing to traverse symlink at ${label} ("${targetPath}")`);
+        }
+    } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
+        throw err;
+    }
+}
+
+async function ensureContainedDir(realOut: string, targetDir: string, label: string): Promise<string> {
+    const resolvedTarget = resolve(targetDir);
+    if (!isPathContained(realOut, resolvedTarget)) {
+        throw new Error(`target directory "${label}" escapes output root ("${realOut}")`);
+    }
+    const rel = relative(realOut, resolvedTarget);
+    const parts = rel ? rel.split(/[\\/]+/).filter(Boolean) : [];
+    let current = realOut;
+    for (const part of parts) {
+        current = join(current, part);
+        try {
+            const st = await lstat(current);
+            if (st.isSymbolicLink()) {
+                throw new Error(`refusing to traverse symlink at "${current}" (inside ${label})`);
+            }
+            if (!st.isDirectory()) {
+                throw new Error(`path "${current}" exists and is not a directory`);
+            }
+        } catch (err) {
+            if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+                await mkdir(current);
+            } else {
+                throw err;
+            }
+        }
+    }
+    const realTarget = await realpath(current);
+    if (!isPathContained(realOut, realTarget)) {
+        throw new Error(`resolved directory "${current}" escapes output root ("${realOut}")`);
+    }
+    return realTarget;
+}
+
+async function ensureContainedDestination(
+    realOut: string,
+    destPath: string,
+    label: string,
+): Promise<string> {
+    const resolvedDest = resolve(destPath);
+    if (!isPathContained(realOut, resolvedDest)) {
+        throw new Error(`destination "${label}" escapes output root ("${realOut}")`);
+    }
+    await ensureContainedDir(realOut, dirname(resolvedDest), label);
+    await assertNotSymlink(resolvedDest, label);
+    const realParent = await realpath(dirname(resolvedDest));
+    if (!isPathContained(realOut, realParent)) {
+        throw new Error(`destination parent for "${label}" escapes output root ("${realOut}")`);
+    }
+    return join(realParent, basename(resolvedDest));
+}
+
+async function pruneUnreferencedFiles(
+    dir: string,
+    keep: Set<string>,
+    realOut: string,
+    normalizedKeep?: Set<string>,
+): Promise<boolean> {
+    const keepLower = normalizedKeep ?? new Set(Array.from(keep, (p) => resolve(p).toLowerCase()));
+    const resolvedDir = resolve(dir);
+    if (!isPathContained(realOut, resolvedDir)) {
+        throw new Error(`refusing to prune directory "${dir}" outside output root ("${realOut}")`);
+    }
+    try {
+        const dirStat = await lstat(resolvedDir);
+        if (dirStat.isSymbolicLink()) {
+            throw new Error(`refusing to traverse symlink directory "${resolvedDir}" during pruning`);
+        }
+        if (!dirStat.isDirectory()) {
+            throw new Error(`refusing to prune non-directory path "${resolvedDir}"`);
+        }
+    } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') return true;
+        throw err;
+    }
+    const realDir = await realpath(resolvedDir);
+    if (!isPathContained(realOut, realDir)) {
+        throw new Error(`refusing to prune directory "${dir}" whose realpath escapes output root ("${realOut}")`);
+    }
     let entries;
     try {
-        entries = await readdir(dir, { withFileTypes: true });
+        entries = await readdir(realDir, { withFileTypes: true });
     } catch (err) {
         if ((err as NodeJS.ErrnoException).code === 'ENOENT') return true;
         throw err;
     }
     let remaining = 0;
     for (const entry of entries) {
-        const full = resolve(dir, entry.name);
-        if (entry.isDirectory()) {
-            const empty = await pruneUnreferencedFiles(full, keep);
+        const full = join(realDir, entry.name);
+        const st = await lstat(full);
+        if (st.isSymbolicLink()) {
+            throw new Error(`refusing to traverse or delete symlink "${full}" during pruning`);
+        }
+        if (st.isDirectory()) {
+            const empty = await pruneUnreferencedFiles(full, keep, realOut, keepLower);
             if (empty) {
                 await rm(full, { recursive: true, force: true });
             } else {
                 remaining++;
             }
-        } else if (keep.has(full)) {
+        } else if (keepLower.has(resolve(full).toLowerCase())) {
             remaining++;
         } else {
+            if (!isPathContained(realOut, full)) {
+                throw new Error(`refusing to delete "${full}" outside output root ("${realOut}")`);
+            }
             await unlink(full);
         }
     }
     return remaining === 0;
 }
 
+async function copyContainedAsset(
+    sourceAbs: string,
+    tmpPath: string,
+    realBaseDir: string | undefined,
+    label: string,
+): Promise<void> {
+    const srcStat = await lstat(sourceAbs);
+    if (srcStat.isSymbolicLink()) {
+        throw new Error(`refusing to copy symlink asset "${label}" ("${sourceAbs}")`);
+    }
+    if (!srcStat.isFile()) {
+        throw new Error(`refusing to copy non-file asset "${label}" ("${sourceAbs}")`);
+    }
+    const realSource = await realpath(sourceAbs);
+    if (realBaseDir !== undefined && !isPathContained(realBaseDir, realSource)) {
+        throw new Error(
+            `refusing to copy asset "${label}": resolved source "${realSource}" escapes base directory "${realBaseDir}"`,
+        );
+    }
+    const openFlags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0);
+    const fh = await open(realSource, openFlags);
+    try {
+        const fdStat = await fh.stat();
+        if (!fdStat.isFile()) {
+            throw new Error(`refusing to copy non-file asset "${label}" ("${sourceAbs}")`);
+        }
+        const data = await fh.readFile();
+        await writeFile(tmpPath, data);
+    } finally {
+        await fh.close();
+    }
+}
+
 function stagePathFor(finalPath: string, nonce: string): string {
     return join(dirname(finalPath), `.${basename(finalPath)}${nonce}`);
 }
 
-async function writeGodotPackToDisk(
+export async function writeGodotPackToDisk(
     resolvedOut: string,
     result: GodotExportResult,
     includeWorldTscn: boolean,
     io: CliIo,
     emitProgress: boolean,
+    assetBaseDir?: string,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
     const packForJson = { ...result.contentPack, worldSceneTscn: '' };
     const nonce = `.wf-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.tmp`;
@@ -282,7 +463,11 @@ async function writeGodotPackToDisk(
     const stagedCommitLast: Array<{ tmpPath: string; finalPath: string }> = [];
 
     try {
+        await assertNotSymlink(resolvedOut, '--out');
         await mkdir(resolvedOut, { recursive: true });
+        await assertNotSymlink(resolvedOut, '--out');
+        const realOut = await realpath(resolvedOut);
+
         if (emitProgress) {
             io.stderrWrite(
                 `Converting Godot pack: ${result.contentPack.zones.length} zones, ${Object.keys(result.contentPack.files).length} files — writing to disk...\n`,
@@ -290,7 +475,7 @@ async function writeGodotPackToDisk(
         }
 
         const writtenManagedFiles = new Set<string>();
-        const payloadStrings: Array<[string, string]> = [];
+        const payloadStrings: Array<[string, string, string]> = [];
 
         for (const [resourcePath, body] of Object.entries(result.contentPack.files)) {
             const rel = resourcePathToRel(resourcePath);
@@ -300,13 +485,13 @@ async function writeGodotPackToDisk(
                     message: `cannot write file for resourcePath "${resourcePath}": empty relative path`,
                 };
             }
-            const dest = join(resolvedOut, rel);
-            payloadStrings.push([dest, body]);
+            const dest = await ensureContainedDestination(realOut, join(realOut, rel), resourcePath);
+            payloadStrings.push([dest, body, resourcePath]);
             writtenManagedFiles.add(resolve(dest));
         }
 
-        const fidelityDest = join(resolvedOut, 'fidelity.json');
-        payloadStrings.push([fidelityDest, JSON.stringify(result.fidelity, null, 2)]);
+        const fidelityDest = await ensureContainedDestination(realOut, join(realOut, 'fidelity.json'), 'fidelity.json');
+        payloadStrings.push([fidelityDest, JSON.stringify(result.fidelity, null, 2), 'fidelity.json']);
 
         const packJsonBody = JSON.stringify(packForJson, null, 2);
         const projectGodotBody = buildProjectGodot({
@@ -316,47 +501,62 @@ async function writeGodotPackToDisk(
 
         // Stage all payload .tres / .gd / fidelity / asset copies to temp files first.
         for (const [dest, body] of payloadStrings) {
-            await mkdir(dirname(dest), { recursive: true });
             const tmpPath = stagePathFor(dest, nonce);
             stagedPayload.push({ tmpPath, finalPath: dest });
             await writeFile(tmpPath, body);
         }
+        const realBaseDir = assetBaseDir !== undefined && result.assetCopies.length > 0
+            ? await realpath(assetBaseDir)
+            : undefined;
         for (const copy of result.assetCopies) {
-            const dest = join(resolvedOut, copy.destRel);
-            await mkdir(dirname(dest), { recursive: true });
+            const rel = resourcePathToRel(copy.destRel);
+            if (!rel) {
+                return {
+                    ok: false,
+                    message: `cannot copy asset "${copy.destRel}": empty relative path`,
+                };
+            }
+            const dest = await ensureContainedDestination(realOut, join(realOut, rel), copy.destRel);
             const tmpPath = stagePathFor(dest, nonce);
             stagedPayload.push({ tmpPath, finalPath: dest });
-            await copyFile(copy.sourceAbs, tmpPath);
+            await copyContainedAsset(copy.sourceAbs, tmpPath, realBaseDir, copy.destRel);
             writtenManagedFiles.add(resolve(dest));
         }
 
         // Stage top-level entry files (world.tscn, project.godot, pack.json) last.
         if (includeWorldTscn && result.contentPack.worldSceneTscn) {
-            const worldDest = join(resolvedOut, 'world.tscn');
+            const worldDest = await ensureContainedDestination(realOut, join(realOut, 'world.tscn'), 'world.tscn');
             const worldTmp = stagePathFor(worldDest, nonce);
             stagedCommitLast.push({ tmpPath: worldTmp, finalPath: worldDest });
             await writeFile(worldTmp, result.contentPack.worldSceneTscn);
         }
 
-        const projDest = join(resolvedOut, 'project.godot');
+        const projDest = await ensureContainedDestination(realOut, join(realOut, 'project.godot'), 'project.godot');
         const projTmp = stagePathFor(projDest, nonce);
         stagedCommitLast.push({ tmpPath: projTmp, finalPath: projDest });
         await writeFile(projTmp, projectGodotBody);
 
-        const packDest = join(resolvedOut, 'pack.json');
+        const packDest = await ensureContainedDestination(realOut, join(realOut, 'pack.json'), 'pack.json');
         const packTmp = stagePathFor(packDest, nonce);
         stagedCommitLast.push({ tmpPath: packTmp, finalPath: packDest });
         await writeFile(packTmp, packJsonBody);
+
+        // Verify managed dirs before committing/pruning so a symlinked world_data/ or assets/ aborts cleanly.
+        for (const managed of ['world_data', 'assets']) {
+            await assertNotSymlink(join(realOut, managed), `${managed}/`);
+        }
 
         // Commit payload files, prune stale managed dirs, then commit world.tscn / project.godot / pack.json.
         for (const s of stagedPayload) {
             await rename(s.tmpPath, s.finalPath);
         }
-        await pruneUnreferencedFiles(join(resolvedOut, 'world_data'), writtenManagedFiles);
-        await pruneUnreferencedFiles(join(resolvedOut, 'assets'), writtenManagedFiles);
+        await pruneUnreferencedFiles(join(realOut, 'world_data'), writtenManagedFiles, realOut);
+        await pruneUnreferencedFiles(join(realOut, 'assets'), writtenManagedFiles, realOut);
 
         if (!(includeWorldTscn && result.contentPack.worldSceneTscn)) {
-            await rm(join(resolvedOut, 'world.tscn'), { force: true });
+            const worldPath = join(realOut, 'world.tscn');
+            await assertNotSymlink(worldPath, 'world.tscn');
+            await rm(worldPath, { force: true });
         }
         for (const s of stagedCommitLast) {
             await rename(s.tmpPath, s.finalPath);
@@ -372,6 +572,20 @@ async function writeGodotPackToDisk(
             ...stagedCommitLast.map((s) => rm(s.tmpPath, { force: true }).catch(() => {})),
         ]);
     }
+}
+
+function requirePathArg(flag: string, value: string | undefined, example: string, io: CliIo): string | null {
+    if (!value || value.trim().length === 0 || value.startsWith('-')) {
+        const got = value ?? '(missing)';
+        const extra = value?.startsWith('-')
+            ? ` — '${value}' looks like a swallowed flag, not a directory`
+            : ` (e.g., ${flag} ${example})`;
+        io.error(
+            `Error: ${flag} requires a path value that does not start with '-' (got '${got}')${extra}`,
+        );
+        return null;
+    }
+    return value;
 }
 
 export async function runGodotCli(
@@ -463,16 +677,9 @@ export async function runGodotCli(
             seenOut = true;
             seenNonStandaloneArg = true;
             const outVal = inlineVal !== undefined ? inlineVal : args[i + 1];
-            if (!outVal || outVal.startsWith('-')) {
-                io.error(
-                    `Error: --out requires a path value that does not start with '-' (got '${outVal ?? '(missing)'}')` +
-                        (outVal?.startsWith('-')
-                            ? ` — '${outVal}' looks like a swallowed flag, not a directory`
-                            : ' (e.g., --out ./GodotPack)'),
-                );
-                return 1;
-            }
-            outDir = outVal;
+            const parsedOut = requirePathArg('--out', outVal, './GodotPack', io);
+            if (parsedOut === null) return 1;
+            outDir = parsedOut;
             if (inlineVal === undefined) {
                 i += 1;
             }
@@ -550,7 +757,12 @@ export async function runGodotCli(
     const resolvedOut = resolve(outDir);
     if (!validateOnly) {
         try {
-            const existing = await stat(resolvedOut);
+            const existing = await lstat(resolvedOut);
+            if (existing.isSymbolicLink()) {
+                io.error(`Error: --out path "${resolvedOut}" is a symlink; refusing to write through a symlink.`);
+                io.error('Hint: pass a real writable directory path to --out and retry.');
+                return 1;
+            }
             if (!existing.isDirectory()) {
                 io.error(`Error: --out path "${resolvedOut}" already exists and is not a directory.`);
                 io.error(`Hint: pass a writable directory path to --out (or remove the existing file at ${resolvedOut}) and retry.`);
@@ -564,17 +776,33 @@ export async function runGodotCli(
                 return 1;
             }
         }
+
+        const realProjectAbs = await realpath(projectAbs).catch(() => projectAbs);
+        let realOutForCheck = resolvedOut;
+        try {
+            realOutForCheck = await realpath(resolvedOut);
+        } catch {
+            // --out does not exist yet; lexical resolvedOut check applies.
+        }
+        if (
+            isPathContained(resolvedOut, projectAbs)
+            || isPathContained(realOutForCheck, realProjectAbs)
+        ) {
+            io.error(`Error: --out path "${resolvedOut}" cannot match or contain the input project "${projectAbs}".`);
+            io.error('Hint: pass a dedicated output subdirectory to --out (e.g., --out ./GodotPack) so source files cannot be overwritten or pruned.');
+            return 1;
+        }
     }
 
     if (watch) {
-        // Preflight: reject an already-exported pack.json passed as <project.json>.
+        // Preflight: reject exported packs, Starter Kits (.wfkit.json), and unsupported bundle envelopes.
         try {
             const initialRaw = stripUtf8Bom(await readFile(projectAbs, 'utf-8'));
             const initialParsed = JSON.parse(initialRaw) as unknown;
-            const exportedPackKind = detectExportedPackKind(initialParsed);
-            if (exportedPackKind) {
-                io.error(`Error: "${projectPath}" looks like an exported ${exportedPackKind}, not an authored WorldProject JSON file.`);
-                io.error('Hint: <project.json> expects an authored WorldProject document, not an already-exported pack.json.');
+            const initialUnwrap = unwrapCliProjectInput(initialParsed, projectPath, projectAbs);
+            if (!initialUnwrap.ok) {
+                io.error(`Error: ${initialUnwrap.message}`);
+                io.error(`Hint: ${initialUnwrap.hint}`);
                 return 1;
             }
         } catch {
@@ -638,17 +866,18 @@ export async function runGodotCli(
                 };
             }
 
-            const exportedPackKind = detectExportedPackKind(parsedJson);
-            if (exportedPackKind) {
+            const unwrapped = unwrapCliProjectInput(parsedJson, projectPath, projectAbs);
+            if (!unwrapped.ok) {
                 return {
                     ok: false,
                     diagnostics: [
-                        `Error: "${projectPath}" looks like an exported ${exportedPackKind}, not an authored WorldProject JSON file — keeping last-known-good output.`,
+                        `Error: ${unwrapped.message} — keeping last-known-good output.`,
+                        `Hint: ${unwrapped.hint}`,
                     ],
                 };
             }
 
-            const result = exportToGodot(parsedJson as WorldProject, {
+            const result = exportToGodot(unwrapped.project, {
                 includeWorldTscn,
                 assetBaseDir: dirname(projectAbs),
                 assetFs: nodeAssetFs,
@@ -663,7 +892,14 @@ export async function runGodotCli(
                 };
             }
 
-            const writeRes = await writeGodotPackToDisk(resolvedOut, result, includeWorldTscn, io, false);
+            const writeRes = await writeGodotPackToDisk(
+                resolvedOut,
+                result,
+                includeWorldTscn,
+                io,
+                false,
+                dirname(projectAbs),
+            );
             if (!writeRes.ok) {
                 return {
                     ok: false,
@@ -715,14 +951,18 @@ export async function runGodotCli(
         return 1;
     }
 
-    const exportedPackKind = detectExportedPackKind(parsedJson);
-    if (exportedPackKind) {
-        io.error(`Error: "${projectPath}" looks like an exported ${exportedPackKind}, not an authored WorldProject JSON file.`);
-        io.error('Hint: <project.json> expects an authored WorldProject document, not an already-exported pack.json.');
+    const unwrapped = unwrapCliProjectInput(parsedJson, projectPath, projectAbs);
+    if (!unwrapped.ok) {
+        io.error(`Error: ${unwrapped.message}`);
+        io.error(`Hint: ${unwrapped.hint}`);
         return 1;
     }
 
-    const project = parsedJson as WorldProject;
+    for (const w of unwrapped.warnings) {
+        io.error(`Warning: ${w}`);
+    }
+
+    const project = unwrapped.project;
     const result = exportToGodot(project, {
         includeWorldTscn,
         assetBaseDir: dirname(projectAbs),
@@ -748,7 +988,14 @@ export async function runGodotCli(
         return checkStrictExitCode(result.fidelity.summary, strict, io);
     }
 
-    const writeRes = await writeGodotPackToDisk(resolvedOut, result, includeWorldTscn, io, true);
+    const writeRes = await writeGodotPackToDisk(
+        resolvedOut,
+        result,
+        includeWorldTscn,
+        io,
+        true,
+        dirname(projectAbs),
+    );
     if (!writeRes.ok) {
         io.error(`Error: cannot write Godot pack under "${resolvedOut}": ${writeRes.message}`);
         io.error(`Hint: check disk space, directory permissions on ${resolvedOut}, and retry with --out pointing at a writable path.`);

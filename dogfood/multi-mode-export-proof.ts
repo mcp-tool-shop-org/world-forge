@@ -13,7 +13,7 @@
  *   dogfood/output/DOGFOOD_MULTI_MODE_PROOF_<YYYY-MM-DD>.md
  */
 
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ContentPack, LoadResult, RefsResult } from '@ai-rpg-engine/content-schema';
@@ -31,6 +31,7 @@ import {
   importFromExportResult,
   type ExportResult,
 } from '../packages/export-ai-rpg/src/index.js';
+import type { ConformanceReport } from '../packages/export-ai-rpg/src/conformance.js';
 import { exportToGodot, type GodotExportResult } from '../packages/export-godot/src/index.js';
 import {
   exportToUnreal,
@@ -44,7 +45,46 @@ import {
 const __dirname = typeof import.meta.dirname === 'string'
   ? import.meta.dirname
   : dirname(fileURLToPath(import.meta.url));
-const outBase = resolve(__dirname, 'output');
+
+function parseOutBase(argv: string[], defaultBase: string): string {
+  let customOut: string | undefined;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--help' || arg === '-h') {
+      console.log('Usage: npx tsx dogfood/multi-mode-export-proof.ts [--out <dir>]');
+      process.exit(0);
+    }
+    if (arg === '--out') {
+      const next = argv[i + 1];
+      if (!next || next.startsWith('-')) {
+        console.error('Error: --out requires a directory path');
+        process.exit(2);
+      }
+      customOut = resolve(next);
+      i++;
+      continue;
+    }
+    if (arg.startsWith('--out=')) {
+      const val = arg.slice('--out='.length);
+      if (!val) {
+        console.error('Error: --out requires a non-empty directory path');
+        process.exit(2);
+      }
+      customOut = resolve(val);
+      continue;
+    }
+    console.error(`Error: unknown argument "${arg}"`);
+    process.exit(2);
+  }
+  const target = customOut ?? defaultBase;
+  if (existsSync(target) && !statSync(target).isDirectory()) {
+    console.error(`Error: --out path "${target}" exists and is not a directory`);
+    process.exit(1);
+  }
+  return target;
+}
+
+const outBase = parseOutBase(process.argv.slice(2), resolve(__dirname, 'output'));
 const outMultiMode = resolve(outBase, 'multi-mode');
 
 interface Assertion {
@@ -78,22 +118,72 @@ function assert(world: string, name: string, pass: boolean, detail: string): voi
   console.log(`  ${pass ? '✓' : '✗'} [${world}] ${name}: ${detail}`);
 }
 
-async function tryLoadContentSchemaValidator(): Promise<{
+type ContentSchemaValidator = {
+  allowedPackKeys: readonly string[];
   loadContent: (pack: ContentPack) => LoadResult;
   validateRefs: (pack: ContentPack) => RefsResult;
-} | null> {
+  checkConformance: (input: ExportResult) => ConformanceReport;
+};
+
+// F-b7d5e6da: fail closed when @ai-rpg-engine/content-schema cannot be loaded
+// instead of silently skipping loadContent/validateRefs and emitting PASS.
+async function loadContentSchemaValidator(): Promise<
+  | { ok: true; validator: ContentSchemaValidator }
+  | { ok: false; error: string }
+> {
   try {
     const cs = await import('@ai-rpg-engine/content-schema');
-    return { loadContent: cs.loadContent, validateRefs: cs.validateRefs };
-  } catch {
-    return null;
+    const conf = await import('../packages/export-ai-rpg/src/conformance.js');
+    if (
+      typeof cs.loadContent !== 'function' ||
+      typeof cs.validateRefs !== 'function' ||
+      !Array.isArray(cs.ALLOWED_PACK_KEYS) ||
+      typeof conf.checkContentPackConformance !== 'function'
+    ) {
+      return {
+        ok: false,
+        error: '@ai-rpg-engine/content-schema did not export ALLOWED_PACK_KEYS, loadContent, and validateRefs',
+      };
+    }
+    return {
+      ok: true,
+      validator: {
+        allowedPackKeys: cs.ALLOWED_PACK_KEYS,
+        loadContent: cs.loadContent,
+        validateRefs: cs.validateRefs,
+        checkConformance: conf.checkContentPackConformance,
+      },
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    };
   }
+}
+
+function projectAllowedPack(
+  rawPack: Record<string, unknown>,
+  allowedPackKeys: readonly string[],
+): { projected: ContentPack; unknownKeys: string[] } {
+  const allowedSet = new Set<string>(allowedPackKeys);
+  const projected: Record<string, unknown> = {};
+  const unknownKeys: string[] = [];
+  for (const [k, v] of Object.entries(rawPack)) {
+    if (v === undefined) continue;
+    if (allowedSet.has(k)) {
+      projected[k] = v;
+    } else {
+      unknownKeys.push(k);
+    }
+  }
+  return { projected: projected as ContentPack, unknownKeys: unknownKeys.sort() };
 }
 
 async function verifyWorld(
   world: WorldProject,
   expectedCellSizeCm: number,
-  contentSchema: { loadContent: (pack: ContentPack) => LoadResult; validateRefs: (pack: ContentPack) => RefsResult } | null,
+  contentSchema: ContentSchemaValidator | null,
 ): Promise<WorldReport> {
   const tag = world.id;
   console.log(`\n══════════════════════════════════════════════════`);
@@ -147,14 +237,21 @@ async function verifyWorld(
     );
 
     if (contentSchema) {
-      const enginePack = {
-        entities: aiPack.contentPack.entities,
-        zones: aiPack.contentPack.zones,
-        dialogues: aiPack.contentPack.dialogues,
-        hazardDefinitions: aiPack.contentPack.hazardDefinitions,
-      } as unknown as ContentPack;
+      const { projected: enginePack, unknownKeys } = projectAllowedPack(
+        aiPack.contentPack as unknown as Record<string, unknown>,
+        contentSchema.allowedPackKeys,
+      );
+      assert(
+        tag,
+        '@ai-rpg-engine/content-schema ALLOWED_PACK_KEYS clean',
+        unknownKeys.length === 0,
+        unknownKeys.length === 0
+          ? `all ${Object.keys(enginePack).length} top-level pack keys allowed`
+          : `unexpected keys: ${unknownKeys.join(', ')}`,
+      );
       const loadRes = contentSchema.loadContent(enginePack);
       const refRes = contentSchema.validateRefs(enginePack);
+      const conformance = contentSchema.checkConformance(aiPack);
       assert(
         tag,
         '@ai-rpg-engine/content-schema loadContent',
@@ -166,6 +263,21 @@ async function verifyWorld(
         '@ai-rpg-engine/content-schema validateRefs',
         refRes.ok,
         refRes.ok ? 'all refs valid' : refRes.errors.map((e) => `${e.path}: ${e.message}`).join('; '),
+      );
+      assert(
+        tag,
+        '@world-forge/export-ai-rpg/conformance checkContentPackConformance',
+        conformance.ok,
+        conformance.ok
+          ? `ok (content-schema ${conformance.engineSchemaVersion}, hash=${conformance.hash.engineHash.slice(0, 12)}…)`
+          : conformance.errors.join('; '),
+      );
+    } else {
+      assert(
+        tag,
+        '@ai-rpg-engine/content-schema validator available',
+        false,
+        'cannot run loadContent/validateRefs because @ai-rpg-engine/content-schema failed to load',
       );
     }
   }
@@ -422,7 +534,16 @@ async function main(): Promise<void> {
   console.log('═══ MULTI-MODE EXPORT PROOF (INF-FT-010) ═══');
   console.log(`Schema: ${SCHEMA_VERSION} | Unreal Pack: ${UNREAL_PACK_FORMAT_VERSION}`);
 
-  const contentSchema = await tryLoadContentSchemaValidator();
+  const contentSchemaResult = await loadContentSchemaValidator();
+  const contentSchema = contentSchemaResult.ok ? contentSchemaResult.validator : null;
+  if (!contentSchemaResult.ok) {
+    assert(
+      'content-schema',
+      '@ai-rpg-engine/content-schema validator loaded',
+      false,
+      `failed to load @ai-rpg-engine/content-schema: ${contentSchemaResult.error}`,
+    );
+  }
   const reports: WorldReport[] = [];
   reports.push(await verifyWorld(spacePortProject, 102400, contentSchema));
   reports.push(await verifyWorld(wildernessTrailProject, 25600, contentSchema));
@@ -478,7 +599,7 @@ ${
 
   const receiptPath = resolve(outBase, receiptFile);
   writeFileSync(receiptPath, receipt, 'utf-8');
-  console.log(`Receipt: dogfood/output/${receiptFile}`);
+  console.log(`Receipt: ${receiptPath}`);
   if (failCount === 0) {
     console.log('Done.');
   }

@@ -5,6 +5,7 @@ import { buildReviewSnapshot } from '../review.js';
 import type { WorldProject } from '../project.js';
 import type { AuthoringMode } from '../authoring-mode.js';
 import { AUTHORING_MODES } from '../authoring-mode.js';
+import { DIFFICULTY_ALIASES, GENRE_ALIASES } from '../flavor.js';
 import { minimalProject } from './fixtures/minimal.js';
 
 /** Minimal empty project factory for advisory testing. */
@@ -141,10 +142,12 @@ describe('advisoryValidation', () => {
       { id: 'a1', kind: 'portrait', label: 'Untitled', path: 'a.png', tags: [] },
     ];
     const result = advisoryValidation(project);
-    const hit = result.items.find((i) => i.path.includes('a1'));
+    const hit = result.items.find((i) => i.path === 'assets.a1.label');
     expect(hit).toBeDefined();
     expect(hit!.severity).toBe('suggestion');
     expect(hit!.message).toContain("Asset 'Untitled' has a generic name");
+    expect(hit!.message).toContain("(id 'a1')");
+    expect(hit!.message.endsWith('.')).toBe(true);
   });
 
   it('warns on purely numeric asset label', () => {
@@ -191,7 +194,7 @@ describe('advisoryValidation', () => {
       { id: 'a8', kind: 'tileset', label: 'forest-floor', path: 'h.png', tags: [] },
     ];
     const result = advisoryValidation(project);
-    const assetWarnings = result.items.filter((i) => i.path.startsWith('assets['));
+    const assetWarnings = result.items.filter((i) => i.path.startsWith('assets.'));
     expect(assetWarnings).toHaveLength(0);
   });
 
@@ -379,5 +382,30 @@ describe('advisoryValidation', () => {
     ];
     const result = advisoryValidation(project);
     expect(result.items.filter((i) => i.path.startsWith('encounterAnchors.'))).toEqual([]);
+  });
+
+  // --- Stage D: indexed tones paths & dynamic flavor alias lists ---
+
+  it('emits indexed paths for unrecognized tones', () => {
+    const project = emptyProject('dungeon');
+    project.tones = ['dark', 'bogus-tone-1', 'bogus-tone-2'];
+    const result = advisoryValidation(project);
+    const toneItems = result.items.filter((i) => i.path.startsWith('tones'));
+    expect(toneItems.map((i) => i.path)).toEqual(['tones[1]', 'tones[2]']);
+    expect(toneItems[0].message).toContain("Unrecognized tone 'bogus-tone-1'");
+    expect(toneItems[1].message).toContain("Unrecognized tone 'bogus-tone-2'");
+  });
+
+  it('derives genre and difficulty alias hints dynamically from flavor maps', () => {
+    const project = emptyProject('dungeon');
+    project.genre = 'bogus-genre';
+    project.difficulty = 'bogus-difficulty';
+    const result = advisoryValidation(project);
+    const genreItem = result.items.find((i) => i.path === 'genre');
+    const diffItem = result.items.find((i) => i.path === 'difficulty');
+    expect(genreItem).toBeDefined();
+    expect(genreItem!.message).toContain(`(aliases: ${Object.keys(GENRE_ALIASES).join(', ')})`);
+    expect(diffItem).toBeDefined();
+    expect(diffItem!.message).toContain(`(aliases: ${Object.keys(DIFFICULTY_ALIASES).join(', ')})`);
   });
 });

@@ -167,7 +167,15 @@ describe('@world-forge/schema property-based fuzz tests (fast-check)', () => {
   it('normalizeProjectShape backfills all required arrays and never causes validateProject to throw', () => {
     fc.assert(
       fc.property(fc.dictionary(fc.string({ maxLength: 24 }), fc.jsonValue()), (rawObj) => {
-        const normalized = normalizeProjectShape(rawObj);
+        // Without allowBareObject, arbitrary dictionaries either fail evidence check (null) or normalize cleanly.
+        const strictNormalized = normalizeProjectShape(rawObj);
+        if (strictNormalized !== null) {
+          for (const field of WORLD_PROJECT_REQUIRED_ARRAY_FIELDS) {
+            expect(Array.isArray(strictNormalized[field])).toBe(true);
+          }
+        }
+
+        const normalized = normalizeProjectShape(rawObj, { allowBareObject: true });
         expect(normalized).not.toBeNull();
         if (!normalized) return;
 

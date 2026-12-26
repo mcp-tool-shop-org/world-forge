@@ -49,6 +49,7 @@ import type {
   AuthoringMode,
   ValidationError,
   LootTable,
+  ItemRarity,
   Landmark,
   AssetEntry,
   AssetPack,
@@ -72,11 +73,13 @@ import {
   SCHEMA_VERSION,
   formatConditionSpec,
   validateSpawnCondition,
+  VALID_ITEM_RARITIES,
 } from '@world-forge/schema';
 import type { ContentPack, ExportResult, AssetBindingMap } from './export.js';
 import type { PackMetadata } from '@ai-rpg-engine/pack-registry';
 import type { FidelityEntry, FidelityReport } from './fidelity.js';
 import { buildFidelityReport } from './fidelity.js';
+import { computeContentHash } from './content-hash.js';
 import { safeLookup } from './safe-lookup.js';
 import { GENRE_MAP, DIFFICULTY_MAP, ENGINE_VERSION_RANGE, RETIRED_PHANTOM_MODULES } from './convert-pack.js';
 import { AI_RPG_ENCOUNTER_TYPE_MAP } from './encounter-types.js';
@@ -533,6 +536,30 @@ export function importFromExportResult(result: ExportResult, projectName?: strin
     let projectMutatedAfterValidation = false;
     const reasonsToRemove = new Set<string>();
 
+    // F-727557a0: Verify manifest.contentHash (when present) against computeContentHash(contentPack)
+    // so tampered, stale, or partially written exports warn loudly and fail under --strict.
+    const rawContentHash = (result.manifest as { contentHash?: unknown } | undefined)?.contentHash;
+    if (rawContentHash !== undefined) {
+      const actualHash = computeContentHash(result.contentPack);
+      if (typeof rawContentHash !== 'string' || rawContentHash !== actualHash) {
+        const expectedLabel = typeof rawContentHash === 'string' ? rawContentHash : String(rawContentHash);
+        const msg =
+          `manifest.json contentHash mismatch: manifest declares '${expectedLabel}', ` +
+          `but computed hash for content-pack.json is '${actualHash}'. ` +
+          `The pack may be tampered, stale, or partially written — re-export from the source project to regenerate matching files.`;
+        imported.warnings.push(msg);
+        imported.fidelityReport.entries.push({
+          level: 'approximated',
+          domain: 'world',
+          severity: 'warning',
+          fieldPath: 'manifest.contentHash',
+          message: msg,
+          reason: 'content-hash-mismatch',
+        });
+        fidelityChanged = true;
+      }
+    }
+
     // Recover mode from PackMetadata tags if present (e.g. "mode:ocean")
     if (Array.isArray(meta?.tags)) {
       const modeTag = meta.tags.find((t: unknown): t is string => typeof t === 'string' && t.startsWith('mode:'));
@@ -904,10 +931,19 @@ export function importFromContentPack(
     // through so importEntities can restore each entity's REAL authored zoneId
     // (and spawnCondition) instead of always falling back to round-robin. See
     // importEntities's own doc comment for the per-entity fallback rule.
+    const knownFactionIds = new Set<string>();
+    if (Array.isArray(pack.factionPresences)) {
+      for (const fp of pack.factionPresences) {
+        if (isPlainObject(fp) && typeof fp.factionId === 'string' && fp.factionId.length > 0) {
+          knownFactionIds.add(fp.factionId);
+        }
+      }
+    }
     const entityResult = importEntities(
       engineEntities,
       zones.map((z) => z.id),
       filteredPlacements,
+      knownFactionIds,
     );
     const entityPlacements = entityResult.placements;
     const entityWarnings = entityResult.warnings;
@@ -1268,6 +1304,19 @@ function lootTablesFromPack(
   );
   const lootTables: LootTable[] = validTables.map((table, tableIdx) => {
     const tableId = typeof table.id === 'string' ? table.id : table.id !== undefined && table.id !== null ? String(table.id) : '';
+    const rawRolls = table.rolls as unknown;
+    const hasValidRolls = typeof rawRolls === 'number' && Number.isFinite(rawRolls);
+    if (rawRolls !== undefined && rawRolls !== null && !hasValidRolls) {
+      fidelity.push({
+        level: 'dropped',
+        domain: 'world',
+        severity: 'warning',
+        entityId: tableId,
+        fieldPath: `lootTables.${tableId || tableIdx}.rolls`,
+        message: `Loot table '${tableId}' has non-finite or non-numeric rolls (${String(rawRolls)}) — dropped on import.`,
+        reason: 'loot-table-rolls-dropped',
+      });
+    }
     const validEntries = filterPlainObjectEntries<ExportedLootEntry>(
       table.entries,
       `lootTables.${tableId || tableIdx}.entries`,
@@ -1277,10 +1326,23 @@ function lootTablesFromPack(
     );
     return {
       id: tableId,
-      ...(typeof table.rolls === 'number' && Number.isFinite(table.rolls) ? { rolls: table.rolls } : {}),
+      ...(hasValidRolls ? { rolls: rawRolls } : {}),
       entries: validEntries.map((entry, idx) => {
         const entryItemId = typeof entry.itemId === 'string' ? entry.itemId : entry.itemId !== undefined && entry.itemId !== null ? String(entry.itemId) : '';
-        const entryWeight = typeof entry.weight === 'number' && Number.isFinite(entry.weight) ? entry.weight : 1;
+        const rawWeight = entry.weight as unknown;
+        const hasValidWeight = typeof rawWeight === 'number' && Number.isFinite(rawWeight);
+        const entryWeight = hasValidWeight ? rawWeight : 1;
+        if (!hasValidWeight) {
+          fidelity.push({
+            level: 'approximated',
+            domain: 'world',
+            severity: 'warning',
+            entityId: tableId,
+            fieldPath: `lootTables.${tableId || tableIdx}.entries[${idx}].weight`,
+            message: `Loot table '${tableId}' entry ${idx} (item '${entryItemId}') has malformed or non-finite weight (${String(rawWeight)}) — defaulted to 1.`,
+            reason: 'loot-entry-weight-defaulted',
+          });
+        }
         let condition: string | undefined;
         const rawCond = entry.condition as unknown;
         if (rawCond !== undefined && rawCond !== null && rawCond !== '') {
@@ -1327,15 +1389,46 @@ function lootTablesFromPack(
             });
           }
         }
-        const rawQty = isPlainObject(entry.quantity) ? entry.quantity : undefined;
+        const rawQtyField = entry.quantity as unknown;
+        const rawQty = isPlainObject(rawQtyField) ? rawQtyField : undefined;
+        const hasValidQty =
+          rawQty !== undefined &&
+          typeof rawQty.min === 'number' &&
+          Number.isFinite(rawQty.min) &&
+          typeof rawQty.max === 'number' &&
+          Number.isFinite(rawQty.max);
+        if (rawQtyField !== undefined && rawQtyField !== null && !hasValidQty) {
+          fidelity.push({
+            level: 'approximated',
+            domain: 'world',
+            severity: 'warning',
+            entityId: tableId,
+            fieldPath: `lootTables.${tableId || tableIdx}.entries[${idx}].quantity`,
+            message: `Loot table '${tableId}' entry ${idx} (item '${entryItemId}') has malformed or non-finite quantity (${JSON.stringify(rawQtyField)}) — dropped on import.`,
+            reason: 'loot-entry-quantity-dropped',
+          });
+        }
+        const rawRarity = entry.rarity as unknown;
+        const hasValidRarity = typeof rawRarity === 'string' && VALID_ITEM_RARITIES.has(rawRarity as ItemRarity);
+        if (rawRarity !== undefined && rawRarity !== null && !hasValidRarity) {
+          fidelity.push({
+            level: 'dropped',
+            domain: 'world',
+            severity: 'warning',
+            entityId: tableId,
+            fieldPath: `lootTables.${tableId || tableIdx}.entries[${idx}].rarity`,
+            message: `Loot table '${tableId}' entry ${idx} (item '${entryItemId}') has invalid rarity '${String(rawRarity)}' — dropped on import.`,
+            reason: 'invalid-item-rarity-dropped',
+          });
+        }
         return {
           itemId: entryItemId,
           weight: entryWeight,
-          ...(rawQty && typeof rawQty.min === 'number' && typeof rawQty.max === 'number'
-            ? { quantity: { min: rawQty.min, max: rawQty.max } }
+          ...(hasValidQty && rawQty
+            ? { quantity: { min: rawQty.min as number, max: rawQty.max as number } }
             : {}),
           ...(condition !== undefined ? { condition } : {}),
-          ...(typeof entry.rarity === 'string' ? { rarity: entry.rarity as LootTable['entries'][number]['rarity'] } : {}),
+          ...(hasValidRarity ? { rarity: rawRarity as ItemRarity } : {}),
         };
       }),
       ...(Array.isArray(table.tags) ? { tags: table.tags.filter((t): t is string => typeof t === 'string') } : {}),

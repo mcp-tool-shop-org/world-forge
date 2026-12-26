@@ -274,22 +274,32 @@ describe('CLI: world-forge-export', () => {
   });
 
   // AIR-FT-001: --profile flag
-  it('defaults to release profile (no _debug in content-pack.json)', async () => {
+  it('defaults to release profile (no _debug in content-pack.json and no debug.json sidecar)', async () => {
     const outDir = join(tmpDir, 'export-profile-default');
     const { code } = await runCli([aiRpgValidJsonPath, '--out', outDir]);
     expect(code).toBe(0);
     const contentPack = JSON.parse(await readFile(join(outDir, 'content-pack.json'), 'utf-8'));
-    expect(contentPack._debug).toBeUndefined();
+    expect('_debug' in contentPack).toBe(false);
+    await expect(access(join(outDir, 'debug.json'))).rejects.toThrow();
   });
 
-  it('--profile debug emits _debug block in content-pack.json', async () => {
+  it('--profile debug writes debug.json beside content-pack.json without polluting content-pack.json', async () => {
     const outDir = join(tmpDir, 'export-profile-debug');
-    const { code } = await runCli([aiRpgValidJsonPath, '--out', outDir, '--profile', 'debug']);
+    const { code, stdout } = await runCli([aiRpgValidJsonPath, '--out', outDir, '--profile', 'debug']);
     expect(code).toBe(0);
+    expect(stdout).toContain('debug.json');
     const contentPack = JSON.parse(await readFile(join(outDir, 'content-pack.json'), 'utf-8'));
-    expect(contentPack._debug).toBeDefined();
-    expect(contentPack._debug.fidelityVerbose).toBe(true);
-    expect(contentPack._debug.sourceProjectId).toBeTruthy();
+    expect('_debug' in contentPack).toBe(false);
+    const debugMeta = JSON.parse(await readFile(join(outDir, 'debug.json'), 'utf-8'));
+    expect(debugMeta.fidelityVerbose).toBe(true);
+    expect(debugMeta.sourceProjectId).toBeTruthy();
+    expect(debugMeta.schemaVersion).toBeTruthy();
+    expect(debugMeta.timestamp).toBeTruthy();
+
+    // Re-exporting with release profile purges stale debug.json sidecar.
+    const releaseRes = await runCli([aiRpgValidJsonPath, '--out', outDir, '--profile', 'release']);
+    expect(releaseRes.code).toBe(0);
+    await expect(access(join(outDir, 'debug.json'))).rejects.toThrow();
   });
 
   it('rejects --profile with no value', async () => {
@@ -859,8 +869,10 @@ describe('CLI: world-forge-export', () => {
     expect(stderr).toContain('[watch:--strict]');
 
     const rebuiltPack = JSON.parse(await readFile(join(watchOutDir, 'content-pack.json'), 'utf-8'));
-    expect(rebuiltPack._debug).toBeDefined();
+    expect('_debug' in rebuiltPack).toBe(false);
     expect(rebuiltPack.zones[0].name).toBe('Watch Updated Hall');
+    const rebuiltDebug = JSON.parse(await readFile(join(watchOutDir, 'debug.json'), 'utf-8'));
+    expect(rebuiltDebug.fidelityVerbose).toBe(true);
 
     // 2. SIGTERM clean exit 0
     const sigtermOutDir = join(tmpDir, 'watch-sigterm-out');
@@ -906,6 +918,222 @@ describe('CLI: world-forge-export', () => {
 
     expect(termExit.code).toBe(0);
     expect(termStdout).toContain('Watch stopped.');
+  });
+
+  it('F-e9283019: --dry-run separates domain counts from the planned output table with a blank line and header', async () => {
+    const exportDry = await runCli([aiRpgValidJsonPath, '--dry-run']);
+    expect(exportDry.code).toBe(0);
+    const exportLines = exportDry.stdout.split(/\r?\n/);
+    const exportHeaderIdx = exportLines.indexOf('Planned output:');
+    expect(exportHeaderIdx).toBeGreaterThan(1);
+    expect(exportLines[exportHeaderIdx - 1]).toBe('');
+    expect(exportLines[exportHeaderIdx - 2]).toMatch(/^  Spawn Points: \d+$/);
+    expect(exportLines[exportHeaderIdx + 1]).toMatch(/^  content-pack\.json\s+\d+ bytes$/);
+
+    const importDry = await runCli(['--import', aiRpgValidJsonPath, '--dry-run']);
+    expect(importDry.code).toBe(0);
+    const importLines = importDry.stdout.split(/\r?\n/);
+    const importHeaderIdx = importLines.indexOf('Planned output:');
+    expect(importHeaderIdx).toBeGreaterThan(1);
+    expect(importLines[importHeaderIdx - 1]).toBe('');
+    expect(importLines[importHeaderIdx + 1]).toMatch(/^  world-project\.json\s+\d+ bytes$/);
+  });
+
+  it('F-0b18fb03: --help clarifies --out default scope and cleanly wraps --from-pack', async () => {
+    const { code, stdout } = await runCli(['--help']);
+    expect(code).toBe(0);
+    expect(stdout).toContain('default: ./export\n                            for export; omit with --import/--from-pack to write to stdout');
+    expect(stdout).toContain('Also reads optional sidecars: assets.json,\n                            asset-bindings.json, and asset-packs.json when present.');
+  });
+
+  it('F-c20f2acc: --verbose failure diagnostics summarize context without duplicating error lines', async () => {
+    const expFail = await runCli([invalidJsonPath, '--verbose', '--profile', 'debug']);
+    expect(expFail.code).toBe(1);
+    const [expBefore, expAfter] = expFail.stderr.split('--- Verbose Diagnostics ---');
+    expect(expAfter).toBeDefined();
+    const expErrLines = expBefore.split(/\r?\n/).filter((line) => /^  \[.+\]\s+/.test(line));
+    expect(expErrLines.length).toBeGreaterThan(0);
+    for (const errLine of expErrLines) {
+      expect(expAfter).not.toContain(errLine.trim());
+    }
+    expect(expAfter).toContain(`Input: ${invalidJsonPath}`);
+    expect(expAfter).toContain('Profile: debug');
+    expect(expAfter).toContain(`Error count: ${expErrLines.length}`);
+
+    const invalidImportPath = join(tmpDir, 'invalid-import-dedup.json');
+    await writeFile(
+      invalidImportPath,
+      JSON.stringify({ map: { id: '', name: '', gridWidth: 0, gridHeight: 0, tileSize: 0 }, zones: [], entityPlacements: [] }),
+    );
+    const impFail = await runCli(['--import', invalidImportPath, '--verbose']);
+    expect(impFail.code).toBe(1);
+    const [impBefore, impAfter] = impFail.stderr.split('--- Verbose Diagnostics ---');
+    expect(impAfter).toBeDefined();
+    const impErrLines = impBefore.split(/\r?\n/).filter((line) => /^  \[.+\]\s+/.test(line));
+    expect(impErrLines.length).toBeGreaterThan(0);
+    for (const errLine of impErrLines) {
+      expect(impAfter).not.toContain(errLine.trim());
+    }
+    expect(impAfter).toContain(`Input: ${invalidImportPath}`);
+    expect(impAfter).toContain('Mode: import');
+    expect(impAfter).toContain(`Error count: ${impErrLines.length}`);
+  });
+
+  it('F-2e971b53: --semantic-policy strict blocks with actionable override, --allow-approximation consents, and invalid flags exit 2', async () => {
+    const { stdout: helpOut } = await runCli(['--help']);
+    expect(helpOut).toContain('--semantic-policy');
+    expect(helpOut).toContain('--allow-approximation');
+    expect(helpOut).toContain('--drop-approximation');
+    expect(helpOut).toContain('--conformance');
+
+    // Unknown mappingId exits 2 and lists valid mapping IDs
+    const unknownId = await runCli([aiRpgValidJsonPath, '--validate-only', '--allow-approximation', 'not.a.real.mapping']);
+    expect(unknownId.code).toBe(2);
+    expect(unknownId.stderr).toContain('unknown mapping ID');
+    expect(unknownId.stderr).toContain('district.safety-to-surveillance');
+    expect(unknownId.stderr).toContain('item.consumable-to-trinket');
+
+    // Combining semantic-policy flags with --import / --from-pack exits 2
+    const importConflict = await runCli(['--import', aiRpgValidJsonPath, '--semantic-policy', 'strict']);
+    expect(importConflict.code).toBe(2);
+    expect(importConflict.stderr).toContain('export-only');
+
+    // Combining --allow-approximation with --semantic-policy block exits 2
+    const blockConflict = await runCli([
+      aiRpgValidJsonPath,
+      '--validate-only',
+      '--semantic-policy',
+      'block',
+      '--allow-approximation',
+      'district.safety-to-surveillance',
+    ]);
+    expect(blockConflict.code).toBe(2);
+    expect(blockConflict.stderr).toContain('cannot be combined');
+
+    // Swallowed flag on --allow-approximation exits 2
+    const swallowed = await runCli([aiRpgValidJsonPath, '--allow-approximation', '--validate-only']);
+    expect(swallowed.code).toBe(2);
+    expect(swallowed.stderr).toContain('swallowed flag');
+
+    // Build a project with district safety + consumable item to exercise strict block -> scoped consent
+    const strictProjPath = join(tmpDir, 'strict-semantic.json');
+    const strictProj = {
+      ...minimalProject,
+      encounterAnchors: minimalProject.encounterAnchors.map((ea) => ({ ...ea, encounterType: 'patrol' })),
+      dialogues: minimalProject.dialogues.map((d) => ({ ...d, speakers: ['npc-keeper'] })),
+      itemPlacements: [
+        ...minimalProject.itemPlacements,
+        {
+          itemId: 'item-potion',
+          name: 'Healing Tonic',
+          zoneId: minimalProject.zones[0].id,
+          slot: 'consumable',
+          rarity: 'common',
+          gridX: 1,
+          gridY: 1,
+        },
+      ],
+    };
+    await writeFile(strictProjPath, JSON.stringify(strictProj, null, 2));
+
+    // Strict mode blocks (exit 1) and prints exact --allow-approximation escape hatches
+    const blocked = await runCli([strictProjPath, '--validate-only', '--semantic-policy', 'strict']);
+    expect(blocked.code).toBe(1);
+    expect(blocked.stderr).toContain('[district.safety-to-surveillance]');
+    expect(blocked.stderr).toContain('[item.consumable-to-trinket]');
+    expect(blocked.stderr).toContain('--allow-approximation district.safety-to-surveillance');
+    expect(blocked.stderr).toContain('--allow-approximation item.consumable-to-trinket');
+
+    // Repeated --allow-approximation consents to both and succeeds (exit 0)
+    const consentedOut = join(tmpDir, 'consented-pack');
+    const consented = await runCli([
+      strictProjPath,
+      '--out',
+      consentedOut,
+      '--semantic-policy',
+      'strict',
+      '--allow-approximation',
+      'district.safety-to-surveillance',
+      '--allow-approximation',
+      'item.consumable-to-trinket',
+    ]);
+    expect(consented.code).toBe(0);
+    expect(consented.stdout).toContain('Semantic policy (strict)');
+
+    // Comma-separated --drop-approximation succeeds and omits surveillance + consumable item
+    const droppedOut = join(tmpDir, 'dropped-pack');
+    const dropped = await runCli([
+      strictProjPath,
+      '--out',
+      droppedOut,
+      '--semantic-policy=strict',
+      '--drop-approximation=district.safety-to-surveillance,item.consumable-to-trinket',
+    ]);
+    expect(dropped.code).toBe(0);
+    const droppedPack = JSON.parse(await readFile(join(droppedOut, 'content-pack.json'), 'utf-8'));
+    expect(droppedPack.districts[0].baseMetrics.surveillance).toBeUndefined();
+    expect(droppedPack.items.some((i: { id: string }) => i.id === 'item-potion')).toBe(false);
+
+    // Interaction with --strict: consented approximation still fails --strict (warnings/approximated fidelity)
+    const withStrict = await runCli([
+      strictProjPath,
+      '--validate-only',
+      '--strict',
+      '--semantic-policy',
+      'strict',
+      '--allow-approximation',
+      'district.safety-to-surveillance,item.consumable-to-trinket',
+    ]);
+    expect(withStrict.code).toBe(1);
+    expect(withStrict.stderr).toContain('--strict:');
+  });
+
+  it('F-be4e4ebc: --conformance validates exports on --validate-only, one-shot export, and --from-pack', async () => {
+    // 1. Real cross-ref defect detection: aiRpgValidJsonPath references dangling enemyId 'skeleton'
+    const badRefConf = await runCli([aiRpgValidJsonPath, '--validate-only', '--conformance']);
+    expect(badRefConf.code).toBe(1);
+    expect(badRefConf.stdout).toContain('Conformance (FAIL');
+    expect(badRefConf.stderr).toContain('skeleton');
+
+    // 2. Clean conformant project (all refs resolved) passes --validate-only, one-shot export, and --from-pack
+    const cleanConfPath = join(tmpDir, 'clean-conformance.json');
+    const cleanConfProj = {
+      ...minimalProject,
+      entityPlacements: [
+        ...minimalProject.entityPlacements,
+        { entityId: 'skeleton', name: 'Cellar Skeleton', zoneId: 'zone-cellar', role: 'enemy' as const },
+      ],
+      encounterAnchors: minimalProject.encounterAnchors.map((ea) => ({ ...ea, encounterType: 'patrol' })),
+      dialogues: minimalProject.dialogues.map((d) => ({ ...d, speakers: ['npc-keeper'] })),
+    };
+    await writeFile(cleanConfPath, JSON.stringify(cleanConfProj, null, 2));
+
+    const valConf = await runCli([cleanConfPath, '--validate-only', '--conformance']);
+    expect(valConf.code).toBe(0);
+    expect(valConf.stdout).toContain('Conformance (PASS');
+    expect(valConf.stdout).toContain('Hash parity: ok');
+    expect(valConf.stdout).toContain('Key routing inventory');
+
+    const confPackDir = join(tmpDir, 'conformance-pack');
+    const expConf = await runCli([cleanConfPath, '--out', confPackDir, '--conformance']);
+    expect(expConf.code).toBe(0);
+    expect(expConf.stdout).toContain('Conformance (PASS');
+
+    // Clean pack directory passes --from-pack --conformance
+    const packCheckOk = await runCli(['--from-pack', confPackDir, '--validate-only', '--conformance']);
+    expect(packCheckOk.code).toBe(0);
+    expect(packCheckOk.stdout).toContain('Conformance (PASS');
+
+    // Tampering content-pack.json with forbidden _debug key fails --from-pack --conformance with exit 1
+    const packJsonPath = join(confPackDir, 'content-pack.json');
+    const packObj = JSON.parse(await readFile(packJsonPath, 'utf-8')) as Record<string, unknown>;
+    packObj._debug = { bad: true };
+    await writeFile(packJsonPath, JSON.stringify(packObj, null, 2));
+
+    const packCheckFail = await runCli(['--from-pack', confPackDir, '--validate-only', '--conformance']);
+    expect(packCheckFail.code).toBe(1);
+    expect(packCheckFail.stdout).toContain('Conformance (FAIL');
+    expect(packCheckFail.stderr).toContain('_debug');
   });
 });
 

@@ -11,8 +11,9 @@ import { writeFile, rm, mkdtemp, access, readFile, mkdir, symlink } from 'node:f
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { runGodotCli, USAGE } from '../cli.js';
-import { GODOT_PACK_FORMAT_VERSION } from '../export.js';
+import { runGodotCli, writeGodotPackToDisk, USAGE } from '../cli.js';
+import { exportToGodot, GODOT_PACK_FORMAT_VERSION } from '../export.js';
+import { nodeAssetFs } from '../copy-assets-node.js';
 import { minimalProject } from '../../../schema/src/__tests__/fixtures/minimal.js';
 import { invalidOrphanProject } from '../../../schema/src/__tests__/fixtures/invalid-orphan.js';
 
@@ -365,5 +366,259 @@ describe('CLI: world-forge-export-godot', () => {
             throw new Error(`Expected clean Godot project to pass --strict:\n${capStrictOk.stdout.join('\n')}\n${capStrictOk.stderr.join('\n')}`);
         }
         expect(strictCode).toBe(0);
+    });
+
+    it('F-e577582e: world_runtime.gd defers initial binding and watches node_added / scene changes', async () => {
+        const outDir = join(tmpDir, 'runtime-autoload-out');
+        const cap = capture();
+        const code = await runGodotCli([validJsonPath, '--out', outDir], cap.io);
+        expect(code).toBe(0);
+        const runtime = await readFile(join(outDir, 'scripts', 'world_runtime.gd'), 'utf-8');
+        expect(runtime).toContain('call_deferred("_bind_scene_nodes")');
+        expect(runtime).toContain('node_added.connect(_on_node_added)');
+        expect(runtime).toContain('func _process(_delta: float) -> void:');
+        expect(runtime).toContain('if current != _bound_scene:');
+        expect(runtime).toContain('func _wire_hazard(node: Node) -> void:');
+    });
+
+    it('F-5e27c90a: refuses symlinked world_data/ or assets/ directories without deleting or writing outside --out', async () => {
+        const outDir = join(tmpDir, 'godot-symlink-out');
+        const outsideDir = join(tmpDir, 'godot-outside-target');
+        const sentinelFile = join(outsideDir, 'keep-me.tres');
+        await mkdir(outDir, { recursive: true });
+        await mkdir(outsideDir, { recursive: true });
+        await writeFile(sentinelFile, 'do not delete');
+
+        const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+        try {
+            await symlink(outsideDir, join(outDir, 'world_data'), linkType);
+        } catch {
+            return;
+        }
+
+        const cap = capture();
+        const code = await runGodotCli([validJsonPath, '--out', outDir], cap.io);
+        expect(code).toBe(1);
+        expect(cap.stderr.join('\n')).toMatch(/symlink/i);
+        // Sentinel outside --out must still exist untouched.
+        expect(await readFile(sentinelFile, 'utf-8')).toBe('do not delete');
+        // No zone files should have been created in the outside directory.
+        await expect(access(join(outsideDir, 'zones'))).rejects.toThrow();
+    });
+
+    it('F-0167c1f5: rejects whitespace-only --out and refuses --out matching or containing project.json', async () => {
+        for (const badArgs of [
+            [validJsonPath, '--out', '   '],
+            [validJsonPath, '--out=   '],
+            [validJsonPath, '--out='],
+        ]) {
+            const cap = capture();
+            const code = await runGodotCli(badArgs, cap.io);
+            expect(code).toBe(1);
+            expect(cap.stderr.join('\n')).toContain('--out requires a path');
+        }
+
+        // --out pointing directly at dirname(projectAbs)
+        const sameDir = join(tmpDir, 'same-dir-project');
+        await mkdir(sameDir, { recursive: true });
+        const sameProjPath = join(sameDir, 'project.json');
+        await writeFile(sameProjPath, JSON.stringify(minimalProject, null, 2));
+        const capSame = capture();
+        expect(await runGodotCli([sameProjPath, '--out', sameDir], capSame.io)).toBe(1);
+        expect(capSame.stderr.join('\n')).toMatch(/cannot match or contain/i);
+        expect(await readFile(sameProjPath, 'utf-8')).toContain(minimalProject.id);
+
+        // --out as an ancestor such that project.json sits under resolvedOut/world_data/
+        const ancestorDir = join(tmpDir, 'ancestor-out');
+        const nestedWorldData = join(ancestorDir, 'world_data');
+        await mkdir(nestedWorldData, { recursive: true });
+        const nestedProjPath = join(nestedWorldData, 'project.json');
+        await writeFile(nestedProjPath, JSON.stringify(minimalProject, null, 2));
+        const capNested = capture();
+        expect(await runGodotCli([nestedProjPath, '--out', ancestorDir], capNested.io)).toBe(1);
+        expect(capNested.stderr.join('\n')).toMatch(/cannot match or contain/i);
+        expect(await readFile(nestedProjPath, 'utf-8')).toContain(minimalProject.id);
+    });
+
+    it('F-86befc72: disambiguates case-colliding zone IDs on disk and preserves differing-case files during pruning', async () => {
+        const caseProj = {
+            ...minimalProject,
+            zones: [
+                ...minimalProject.zones,
+                {
+                    ...minimalProject.zones[0],
+                    id: 'Cave',
+                    name: 'Upper Cave',
+                    gridX: 10,
+                    gridY: 0,
+                    neighbors: ['cave'],
+                    exits: [{ targetZoneId: 'cave', label: 'down' }],
+                    parentDistrictId: undefined,
+                },
+                {
+                    ...minimalProject.zones[1],
+                    id: 'cave',
+                    name: 'Lower Cave',
+                    gridX: 10,
+                    gridY: 10,
+                    neighbors: ['Cave'],
+                    exits: [{ targetZoneId: 'Cave', label: 'up' }],
+                    parentDistrictId: undefined,
+                },
+            ],
+        };
+        const caseProjPath = join(tmpDir, 'case-zones.json');
+        await writeFile(caseProjPath, JSON.stringify(caseProj, null, 2));
+        const outDir = join(tmpDir, 'case-zones-out');
+
+        const cap = capture();
+        expect(await runGodotCli([caseProjPath, '--out', outDir], cap.io)).toBe(0);
+        const pack = JSON.parse(await readFile(join(outDir, 'pack.json'), 'utf-8'));
+        const cavePaths = pack.zones
+            .filter((z: { id: string }) => z.id === 'Cave' || z.id === 'cave')
+            .map((z: { resourcePath: string }) => z.resourcePath);
+        expect(cavePaths).toEqual([
+            'res://world_data/zones/Cave.tres',
+            'res://world_data/zones/cave_2.tres',
+        ]);
+        await expect(access(join(outDir, 'world_data', 'zones', 'Cave.tres'))).resolves.toBeUndefined();
+        await expect(access(join(outDir, 'world_data', 'zones', 'cave_2.tres'))).resolves.toBeUndefined();
+    });
+
+    it('F-9ffc5e9c: closes TOCTOU window when an authored asset is replaced with a symlink after planning', async () => {
+        const projDir = join(tmpDir, 'toctou-proj');
+        const outsideDir = join(tmpDir, 'toctou-outside');
+        const outDir = join(tmpDir, 'toctou-out');
+        await mkdir(projDir, { recursive: true });
+        await mkdir(outsideDir, { recursive: true });
+
+        const imgPath = join(projDir, 'hero.png');
+        const secretPath = join(outsideDir, 'secret.txt');
+        await writeFile(imgPath, Buffer.from('original-png'));
+        await writeFile(secretPath, Buffer.from('TOP-SECRET-BYTES'));
+
+        const proj = {
+            ...minimalProject,
+            entityPlacements: minimalProject.entityPlacements.map((e, i) =>
+                i === 0 ? { ...e, spriteId: 'hero' } : e,
+            ),
+            assets: [
+                { id: 'hero', kind: 'sprite' as const, label: 'Hero', path: 'hero.png', tags: [] },
+            ],
+        };
+        const planned = exportToGodot(proj, { assetBaseDir: projDir, assetFs: nodeAssetFs });
+        expect(planned.success).toBe(true);
+        if (!planned.success) return;
+        expect(planned.assetCopies).toHaveLength(1);
+
+        // Simulate TOCTOU swap: replace hero.png with a symlink to secret outside baseDir.
+        await rm(imgPath, { force: true });
+        try {
+            await symlink(secretPath, imgPath, 'file');
+        } catch {
+            // Unprivileged Windows without Developer Mode may disallow file symlinks;
+            // still exercise the realpath-escape containment check by pointing sourceAbs outside baseDir.
+            const fakeEscape = {
+                ...planned,
+                assetCopies: [{ ...planned.assetCopies[0], sourceAbs: secretPath }],
+            };
+            const escRes = await writeGodotPackToDisk(outDir, fakeEscape, true, capture().io, false, projDir);
+            expect(escRes.ok).toBe(false);
+            if (!escRes.ok) expect(escRes.message).toMatch(/escapes base directory/i);
+            return;
+        }
+
+        const writeRes = await writeGodotPackToDisk(outDir, planned, true, capture().io, false, projDir);
+        expect(writeRes.ok).toBe(false);
+        if (!writeRes.ok) {
+            expect(writeRes.message).toMatch(/symlink|escapes/i);
+        }
+        await expect(access(join(outDir, 'assets', 'sprites', 'hero.png'))).rejects.toThrow();
+    });
+
+    it('F-58f8c7a5: unwraps v1 ProjectBundle (.wfproject.json) and refuses .wfkit.json, bad bundleVersion, export packs, and foreign JSON', async () => {
+        const bundlePath = join(tmpDir, 'valid.wfproject.json');
+        await writeFile(bundlePath, JSON.stringify({ bundleVersion: 1, project: minimalProject }, null, 2));
+
+        // 1. One-shot export of .wfproject.json succeeds
+        const bundleOut = join(tmpDir, 'bundle-export-out');
+        const capExport = capture();
+        expect(await runGodotCli([bundlePath, '--out', bundleOut], capExport.io)).toBe(0);
+        const exportedPack = JSON.parse(await readFile(join(bundleOut, 'pack.json'), 'utf-8'));
+        expect(exportedPack.meta.name).toBe(minimalProject.name);
+
+        // 2. --validate-only on .wfproject.json succeeds
+        const capVal = capture();
+        expect(await runGodotCli([bundlePath, '--validate-only'], capVal.io)).toBe(0);
+        expect(capVal.stdout.join('\n')).toContain('Validation passed.');
+
+        // 3. --watch preflight accepts .wfproject.json and builds initial pack
+        const watchOut = join(tmpDir, 'bundle-watch-out');
+        const ac = new AbortController();
+        const capWatch = capture();
+        const watchPromise = runGodotCli([bundlePath, '--out', watchOut, '--watch'], capWatch.io, {
+            signal: ac.signal,
+            debounceMs: 50,
+        });
+        const deadline = Date.now() + 5000;
+        while (!capWatch.stdout.some((l) => l.includes('Watching ')) && Date.now() < deadline) {
+            await new Promise((r) => setTimeout(r, 25));
+        }
+        ac.abort();
+        expect(await watchPromise).toBe(0);
+        const watchedPack = JSON.parse(await readFile(join(watchOut, 'pack.json'), 'utf-8'));
+        expect(watchedPack.meta.name).toBe(minimalProject.name);
+
+        // 4. Reject .wfkit.json Starter Kit in one-shot and --watch preflight
+        const kitPath = join(tmpDir, 'starter.wfkit.json');
+        await writeFile(
+            kitPath,
+            JSON.stringify({ bundleVersion: 1, modes: ['dungeon'], kit: { id: 'k1' }, project: minimalProject }, null, 2),
+        );
+        const capKit = capture();
+        expect(await runGodotCli([kitPath, '--validate-only'], capKit.io)).toBe(1);
+        expect(capKit.stderr.join('\n')).toContain('.wfkit.json');
+        expect(capKit.stderr.join('\n')).toContain('Hint:');
+
+        const capKitWatch = capture();
+        expect(await runGodotCli([kitPath, '--out', join(tmpDir, 'kit-watch-out'), '--watch'], capKitWatch.io)).toBe(1);
+        expect(capKitWatch.stderr.join('\n')).toContain('.wfkit.json');
+
+        // 5. Reject unsupported bundleVersion values (2, 0, 1.5, '1')
+        for (const badVersion of [2, 0, 1.5, '1']) {
+            const p = join(tmpDir, `bad-ver-${String(badVersion)}.wfproject.json`);
+            await writeFile(p, JSON.stringify({ bundleVersion: badVersion, project: minimalProject }, null, 2));
+            const capBadVer = capture();
+            expect(await runGodotCli([p, '--validate-only'], capBadVer.io)).toBe(1);
+            expect(capBadVer.stderr.join('\n')).toMatch(/Unsupported ProjectBundle version/i);
+            expect(capBadVer.stderr.join('\n')).toContain('Hint:');
+        }
+
+        // 6. Reject non-object inner project & schema-invalid inner project
+        const nullProjPath = join(tmpDir, 'null-proj.wfproject.json');
+        await writeFile(nullProjPath, JSON.stringify({ bundleVersion: 1, project: null }, null, 2));
+        const capNullProj = capture();
+        expect(await runGodotCli([nullProjPath, '--validate-only'], capNullProj.io)).toBe(1);
+        expect(capNullProj.stderr.join('\n')).toMatch(/plain-object "project"|missing/i);
+
+        const invalidInnerPath = join(tmpDir, 'invalid-inner.wfproject.json');
+        await writeFile(invalidInnerPath, JSON.stringify({ bundleVersion: 1, project: invalidOrphanProject }, null, 2));
+        const capInvalidInner = capture();
+        expect(await runGodotCli([invalidInnerPath, '--validate-only'], capInvalidInner.io)).toBe(1);
+        expect(capInvalidInner.stderr.join('\n')).toMatch(/Godot export failed/);
+
+        // 7. Reject AI RPG pack envelope and foreign JSON ({} / package.json)
+        const aiRpgPath = join(tmpDir, 'ai-rpg-pack.json');
+        await writeFile(aiRpgPath, JSON.stringify({ packMeta: { id: 'p' }, manifest: {} }, null, 2));
+        const capAi = capture();
+        expect(await runGodotCli([aiRpgPath, '--validate-only'], capAi.io)).toBe(1);
+        expect(capAi.stderr.join('\n')).toMatch(/AI RPG/i);
+        expect(capAi.stderr.join('\n')).toContain('Hint:');
+
+        const emptyObjPath = join(tmpDir, 'empty-obj.json');
+        await writeFile(emptyObjPath, '{}');
+        const capEmpty = capture();
+        expect(await runGodotCli([emptyObjPath, '--validate-only'], capEmpty.io)).toBe(1);
+        expect(capEmpty.stderr.join('\n')).toContain('Hint:');
     });
 });

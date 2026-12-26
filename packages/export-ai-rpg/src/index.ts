@@ -3,7 +3,7 @@
 export { convertZones } from './convert-zones.js';
 export { convertDistricts } from './convert-districts.js';
 export type { ExportedDistrict, ExportedDistrictEconomy } from './convert-districts.js';
-export { convertEntities } from './convert-entities.js';
+export { convertEntities, UNRESOLVED_FACTION_TAG_PREFIX } from './convert-entities.js';
 export { convertPlacements } from './convert-placements.js';
 export type { ExportedPlacement } from './convert-placements.js';
 export { convertItems } from './convert-items.js';
@@ -20,7 +20,7 @@ export { convertBuildCatalog } from './convert-build-catalog.js';
 export type { ExportedBuildCatalog } from './convert-build-catalog.js';
 export { convertProgressionTrees } from './convert-progression-trees.js';
 export { convertManifest, convertPackMeta } from './convert-pack.js';
-export { exportToEngine, checkAiRpgExportReadiness, splitExportFailureErrors } from './export.js';
+export { exportToEngine, collectAssetBindings, checkAiRpgExportReadiness, splitExportFailureErrors } from './export.js';
 export type {
   AiRpgReadinessCheck,
   ContentPack,
@@ -51,3 +51,29 @@ export type {
 } from './encounter-types.js';
 export { listAiRpgDialogueSpeakerBlockers } from './convert-dialogues.js';
 export type { AiRpgDialogueSpeakerBlocker } from './convert-dialogues.js';
+export {
+  SEMANTIC_MAPPING_IDS,
+  SEMANTIC_POLICY_TIERS,
+  SEMANTIC_POLICY_PRESETS,
+  isSemanticMappingId,
+  isSemanticPolicyTier,
+  isSemanticPolicyPreset,
+  resolveSemanticPolicy,
+  resolveMappingAction,
+  evaluateSemanticPolicy,
+  summarizePolicyVerdicts,
+} from './semantic-policy.js';
+export type {
+  SemanticPolicyTier,
+  SemanticPolicyPreset,
+  SemanticPolicyMode,
+  SemanticMappingId,
+  SemanticPolicyConfig,
+  SemanticPolicyInput,
+  SemanticPolicyAction,
+  ResolvedSemanticPolicy,
+  SemanticPolicyVerdict,
+  SemanticPolicyBlocker,
+  SemanticPolicySummary,
+  SemanticPolicyEvaluation,
+} from './semantic-policy.js';

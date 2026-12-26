@@ -49,7 +49,7 @@ New to World Forge? Start with [Getting Started](/world-forge/handbook/getting-s
 - **Select & edit** — multi-select, box-select, drag-move, Ctrl+D duplicate, Ctrl+C/V copy-paste with ID remapping
 - **Canvas tools** — minimap, viewport culling, connection preview, context menu, per-object visibility, performance stats overlay
 - **Auto-save** — 30-second throttled auto-save with 3-version recovery history
-- **Batch operations** — zone merge (via Speed Panel / context menu); programmatic layout templates (`LAYOUT_TEMPLATES`), dialogue templates (`DIALOGUE_TEMPLATES`), and batch entity placement (`batchPlaceEntities`) also exist as internal `@world-forge/editor` APIs
+- **Batch operations & templates** — zone merge (via Speed Panel / context menu), zone layout templates (`Presets → Layouts`), dialogue starter templates (`Dialogue → From Template…`), batch entity placement (`Entity Properties → Batch Place…` in grid, random, or circle patterns), and `Assets → Canvas` drag-and-drop background binding
 - **Theme** — dark/light mode toggle with localStorage persistence
 - **Export** a validated content pack targeting AI RPG Engine, Unreal Engine 5, or Godot 4 — with per-target readiness badges, configurable options, and post-download receipts
 - **Import** from ContentPack or ExportResult JSON with structured fidelity reporting and repair suggestions
@@ -68,6 +68,6 @@ World Forge is a monorepo with seven packages:
 - `@world-forge/export-ai-rpg` — AI RPG Engine conversion pipeline and CLI tool
 - `@world-forge/export-unreal` — Unreal Engine 5 export pipeline with 2.5D support, signing, and CLI
 - `@world-forge/export-godot` — Godot 4 export pipeline with `.tscn` scene generation
-- `@world-forge/mcp` — Pure in-memory MCP stdio server (`npx @world-forge/mcp`) with 7 read-only tools
+- `@world-forge/mcp` — Pure in-memory MCP stdio server (`npx @world-forge/mcp`) with 7 stateless read-only tools, 6 opt-in `--workspace` in-memory session tools, and typed `structuredContent`
 - `@world-forge/renderer-2d` — PixiJS 2D canvas with pan, zoom, overlays, and minimap
 - `@world-forge/editor` — React 19 web app with Zustand state management, auto-save, undo labels, and dark/light theme

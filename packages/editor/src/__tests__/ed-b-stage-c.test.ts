@@ -88,8 +88,8 @@ describe('ED-B-001: transactional auto-save', () => {
     expect(getLastAutoSaveError()).toBeNull();
   });
 
-  it('rolls back the project write when history write fails (quota)', () => {
-    // Seed with a prior successful save so we can verify rollback restores it.
+  it('preserves the primary project write when history write fails (quota) — F-9bab7410', () => {
+    // Seed with a prior successful save so we can verify primary is kept (not rolled back).
     useProjectStore.getState().loadProject(createEmptyProject());
     useProjectStore.getState().updateProject((p) => ({ ...p, name: 'First' }));
     startAutoSave();
@@ -98,8 +98,7 @@ describe('ED-B-001: transactional auto-save', () => {
     expect(recoverAutoSave()?.name).toBe('First');
 
     // Now make the *history* write fail on the next tick.
-    // setItem sequence per writeAutoSave call: 1=project, 2=history. We want
-    // only the 2nd call of this tick to fail. Reset counter and target
+    // setItem sequence per writeAutoSave call: 1=project, 2=history. Target
     // history with afterCalls=1 so the project write succeeds then history throws.
     setItemCalls = 0;
     failOn = { key: 'wf-autosave-history', afterCalls: 1 };
@@ -108,20 +107,16 @@ describe('ED-B-001: transactional auto-save', () => {
     startAutoSave();
     vi.advanceTimersByTime(30_000);
 
-    // Project snapshot must have been rolled back to "First" — the user still
-    // sees the earlier save, not a half-written state.
-    expect(recoverAutoSave()?.name).toBe('First');
+    // F-9bab7410: primary snapshot MUST be preserved ("Second"), never rolled back
+    // solely because the 3-slot history ring exceeded quota.
+    expect(recoverAutoSave()?.name).toBe('Second');
 
-    // History from the prior successful save should still be intact.
-    const history = JSON.parse(store.get('wf-autosave-history')!);
-    expect(history[0].project.name).toBe('First');
-
-    // The error is human-readable, names the cause, and mentions the safety net.
+    // The error is human-readable, names the cause, and confirms primary safety.
     const err = getLastAutoSaveError();
     expect(err).toBeTruthy();
     expect(err!.toLowerCase()).toContain('storage is full');
     expect(err!.toLowerCase()).toContain('autosave history');
-    expect(err!.toLowerCase()).toContain('previous auto-save is still intact');
+    expect(err!.toLowerCase()).toContain('primary auto-save is still intact');
   });
 
   it('surfaces a specific error when the project snapshot write fails', () => {

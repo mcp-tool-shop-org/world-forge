@@ -1,6 +1,6 @@
 {
   "name": "@world-forge/export-ai-rpg",
-  "version": "5.3.0",
+  "version": "5.4.0",
   "description": "Export/import pipeline between WorldProject and ai-rpg-engine ContentPack",
   "type": "module",
   "main": "dist/index.js",
@@ -10,6 +10,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./conformance": {
+      "types": "./dist/conformance.d.ts",
+      "import": "./dist/conformance.js",
+      "default": "./dist/conformance.js"
     }
   },
   "scripts": {

@@ -8,6 +8,11 @@
 import type { WorldProject } from '@world-forge/schema';
 import { parseSpawnCondition } from '@world-forge/schema';
 import type { FidelityEntry } from './fidelity.js';
+import {
+  resolveMappingAction,
+  resolveSemanticPolicy,
+  type ResolvedSemanticPolicy,
+} from './semantic-policy.js';
 
 /**
  * One item placed on an exported entity container. Catalog identity stays on
@@ -40,27 +45,50 @@ export function convertItemPlacements(
   warnings?: string[],
   fidelity?: FidelityEntry[],
   exportedEntityIds?: ReadonlySet<string>,
+  policy?: ResolvedSemanticPolicy,
+  exportedItemIds?: ReadonlySet<string>,
 ): ExportedItemPlacement[] {
   const lootTableIds = new Set((project.lootTables ?? []).map((t) => t.id));
   const entityIds = exportedEntityIds ?? new Set(project.entityPlacements.map((ep) => ep.entityId));
+  const resolvedPolicy = policy ?? resolveSemanticPolicy('legacy');
+  const hiddenSpawnAction = resolveMappingAction(resolvedPolicy, 'item.hidden-spawn-condition-ignored');
+  const consumableAction = resolveMappingAction(resolvedPolicy, 'item.consumable-to-trinket');
   const out: ExportedItemPlacement[] = [];
 
   for (const ip of project.itemPlacements) {
-    const containerEntityId = typeof ip.container === 'string' && ip.container.length > 0 && entityIds.has(ip.container)
-      ? ip.container
-      : undefined;
-
-    if (!containerEntityId) {
+    if (exportedItemIds && !exportedItemIds.has(ip.itemId)) {
       const label = ip.name || ip.itemId;
       fidelity?.push({
         domain: 'items',
         level: 'dropped',
         severity: 'warning',
         entityId: ip.itemId,
+        fieldPath: 'itemId',
+        message: `Item placement "${ip.itemId}" (${label}) omitted from ContentPack.itemPlacements because its catalog item was dropped by semantic policy.`,
+        reason: 'item-placement-omitted-catalog-item-dropped',
+        mappingId: 'item.consumable-to-trinket',
+        policyTier: consumableAction.configuredTier,
+      });
+      continue;
+    }
+
+    const containerEntityId = typeof ip.container === 'string' && ip.container.length > 0 && entityIds.has(ip.container)
+      ? ip.container
+      : undefined;
+
+    if (!containerEntityId) {
+      const label = ip.name || ip.itemId;
+      const msg = ip.container
+        ? `Item "${ip.itemId}" (${label}) in zone "${ip.zoneId}" has container "${ip.container}" naming no exported entity — omitted from ContentPack.itemPlacements because the engine has no zone-item vocabulary (gate.ts:91-110).`
+        : `Zone-loose item "${ip.itemId}" (${label}) in zone "${ip.zoneId}" omitted from ContentPack.itemPlacements because the engine has no zone-item vocabulary (gate.ts:91-110).`;
+      warnings?.push(msg);
+      fidelity?.push({
+        domain: 'items',
+        level: 'dropped',
+        severity: 'warning',
+        entityId: ip.itemId,
         fieldPath: 'zoneId',
-        message: ip.container
-          ? `Item "${ip.itemId}" (${label}) in zone "${ip.zoneId}" has container "${ip.container}" naming no exported entity — omitted from ContentPack.itemPlacements because the engine has no zone-item vocabulary (gate.ts:91-110).`
-          : `Zone-loose item "${ip.itemId}" (${label}) in zone "${ip.zoneId}" omitted from ContentPack.itemPlacements because the engine has no zone-item vocabulary (gate.ts:91-110).`,
+        message: msg,
         reason: 'engine-has-no-zone-items',
       });
       continue;
@@ -94,11 +122,27 @@ export function convertItemPlacements(
     if (ip.gridY !== undefined) record.gridY = ip.gridY;
 
     if (ip.hidden) {
+      const label = ip.name || ip.itemId;
+      if (hiddenSpawnAction.effectiveAction === 'dropped') {
+        const msg = `Hidden item "${ip.itemId}" (${label}) on entity "${containerEntityId}" omitted from ContentPack.itemPlacements (semantic policy drop-with-ledger: ai-rpg-engine intake.ts:805-845 ignores spawnCondition and would grant the hidden item at boot).`;
+        warnings?.push(msg);
+        fidelity?.push({
+          domain: 'items',
+          level: 'dropped',
+          severity: 'warning',
+          entityId: ip.itemId,
+          fieldPath: 'hidden',
+          message: msg,
+          reason: 'hidden-item-placement-dropped-by-policy',
+          mappingId: 'item.hidden-spawn-condition-ignored',
+          policyTier: hiddenSpawnAction.configuredTier,
+        });
+        continue;
+      }
       const compiled = parseSpawnCondition('never');
       if (compiled) {
         record.spawnCondition = { type: compiled.type, params: compiled.params ?? {} };
       }
-      const label = ip.name || ip.itemId;
       fidelity?.push({
         domain: 'items',
         level: 'approximated',
@@ -107,6 +151,8 @@ export function convertItemPlacements(
         fieldPath: 'hidden',
         message: `Hidden item "${ip.itemId}" (${label}) placed on entity "${containerEntityId}": the engine gives the item at boot and does not read spawnCondition.`,
         reason: 'hidden-item-placement-given-at-boot',
+        mappingId: 'item.hidden-spawn-condition-ignored',
+        policyTier: hiddenSpawnAction.configuredTier,
       });
     }
 

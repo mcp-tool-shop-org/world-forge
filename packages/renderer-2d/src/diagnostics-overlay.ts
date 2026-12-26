@@ -41,11 +41,12 @@ export class DiagnosticsOverlay {
   private destroyed = false;
 
   constructor(opts: DiagnosticsOverlayOptions = {}) {
-    this.opts = {
-      x: opts.x ?? 8,
-      y: opts.y ?? 8,
-      width: opts.width ?? DEFAULT_WIDTH,
-    };
+    const x = typeof opts.x === 'number' && Number.isFinite(opts.x) ? opts.x : 8;
+    const y = typeof opts.y === 'number' && Number.isFinite(opts.y) ? opts.y : 8;
+    const width = typeof opts.width === 'number' && Number.isFinite(opts.width) && opts.width > 0
+      ? opts.width
+      : DEFAULT_WIDTH;
+    this.opts = { x, y, width };
     this.container = new Container();
   }
 
@@ -118,9 +119,17 @@ export class DiagnosticsOverlay {
     } else {
       for (let i = 0; i < rows; i++) {
         const d = this.diagnostics[i];
-        const color = d.destroyed ? 0xf85149 : 0xcccccc;
-        const destroyedTag = d.destroyed ? '[destroyed]' : '';
-        const row = `${padRight(d.className, CLASS_COL)}${padRight(`ch:${d.childCount}`, CH_COL)}${destroyedTag}`.trimEnd();
+        const valid = d !== null && typeof d === 'object';
+        const className = valid && typeof d.className === 'string' && d.className.length > 0
+          ? d.className
+          : '(unknown)';
+        const childCount = valid && typeof d.childCount === 'number' && Number.isFinite(d.childCount)
+          ? d.childCount
+          : 0;
+        const destroyed = valid ? Boolean(d.destroyed) : false;
+        const color = destroyed ? 0xf85149 : 0xcccccc;
+        const destroyedTag = destroyed ? '[destroyed]' : '';
+        const row = `${padRight(className, CLASS_COL)}${padRight(`ch:${childCount}`, CH_COL)}${destroyedTag}`.trimEnd();
         rowTexts.push(new Text({
           text: row,
           style: {
@@ -134,10 +143,12 @@ export class DiagnosticsOverlay {
     }
 
     const rowUnwrappedWidths = rowTexts.map((t) => unwrappedTextWidth(t));
-    const measured = Math.max(
-      unwrappedTextWidth(title),
-      ...rowUnwrappedWidths,
-    );
+    let measured = unwrappedTextWidth(title);
+    for (let i = 0; i < rowUnwrappedWidths.length; i++) {
+      if (rowUnwrappedWidths[i] > measured) {
+        measured = rowUnwrappedWidths[i];
+      }
+    }
     const width = Math.max(this.opts.width, measured + 2 * pad);
     const grownInnerW = Math.max(1, width - 2 * pad);
     title.style.wordWrap = true;
@@ -180,6 +191,6 @@ function padRight(s: string, n: number): string {
 
 function unwrappedTextWidth(t: Text): number {
   const charEstimate = t.text.length * MONO_ADVANCE;
-  const pixiWidth = typeof t.width === 'number' && t.width > 0 ? t.width : 0;
+  const pixiWidth = typeof t.width === 'number' && Number.isFinite(t.width) && t.width > 0 ? t.width : 0;
   return Math.max(pixiWidth, charEstimate);
 }

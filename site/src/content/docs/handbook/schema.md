@@ -450,6 +450,20 @@ registry in the schema — factions exist only as `FactionPresence.factionId` sc
 to districts — so a stronghold held by a faction with no district presence is
 legitimately authorable, and flagging it would manufacture false errors.
 
+## Wire Envelopes, Revisions, Patches & Slices (v5.4.0)
+
+`@world-forge/schema` provides shared zero-dependency wire-envelope codecs, content revisions, and transactional mutation primitives used across the Studio editor, exporter CLIs, and `@world-forge/mcp`:
+
+- **Envelope classification & unwrapping (`wire-envelope.ts`, `project-bundle.ts`, `kit-bundle.ts`, `project-shape.ts`):**
+  - `classifyWorldForgeEnvelope(input)` distinguishes `'world-project'`, `'project-bundle'` (`.wfproject.json` v1), `'kit-bundle'` (`.wfkit.json` v1), `'ai-rpg-export-result'`, `'ai-rpg-content-pack'`, `'unreal-pack'`, `'godot-pack'`, and `'unknown'`, while `hasWorldProjectEvidence(input)` rejects empty `{}` objects and foreign envelopes.
+  - `unwrapWorldProjectEnvelope(input)` losslessly extracts a `WorldProject` from either a raw document or a `.wfproject.json` `ProjectBundle` (`serializeProjectBundle`, `parseProjectBundle`, `validateProjectBundle`, `buildBundleDependencies`), and `parseKitBundleCore` / `validateKitBundleCore` validate `.wfkit.json` bundles without UI store dependencies.
+- **Synchronous content revisions & semantic diff (`world-revision.ts`):**
+  - `computeWorldRevision(project)` returns a deterministic `'sha256:<64-hex>'` digest over canonicalized UTF-8 JSON using a pure-TypeScript SHA-256 implementation (byte-for-byte parity with `node:crypto`, zero `node:*` imports, synchronous in browsers and Node).
+  - `diffWorldProjects(before, after)` computes domain-grouped `added` / `removed` / `modified` summaries across all authored collections.
+- **Transactional operations & targeted slices (`world-operations.ts`, `world-slice.ts`):**
+  - `applyWorldOperations(project, operations, { expectedRevision, validate })` applies typed `WorldOperation[]` batches (`upsert-*` / `remove-*` across zones, districts, connections, entities, spawns, landmarks, encounters, dialogues, hazards, strata, and `set-project-meta`) with optimistic concurrency (`REVISION_CONFLICT`) and all-or-nothing `validateProject()` rollback.
+  - `getWorldSlice(project, query)` extracts bounded subsets of zones, districts, entities, dialogues, and 1-hop neighbors with cursor pagination.
+
 ## Advisory Validation
 
 `advisoryValidation(project)` returns mode-specific **suggestions** that never block export. These appear in the editor as a collapsible blue section below hard validation errors.

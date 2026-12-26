@@ -7,6 +7,7 @@ import { getCanvasSize } from '../frame-helpers.js';
 import { inputBase as sharedInputStyle } from '../ui/styles.js';
 import { ConfirmButton, DraftRecordTextarea, EmptyState, onEnter } from './shared.js';
 import { inputCompact } from '../ui/styles.js';
+import { isDangerousObjectKey } from '../storage-safety.js';
 import type { DistrictMetrics } from '@world-forge/schema';
 
 export function DistrictPanel() {
@@ -73,6 +74,18 @@ export function DistrictPanel() {
         const isExpanded = expanded === d.id;
         const factions = project.factionPresences.filter((f) => f.districtIds.includes(d.id));
         const hotspots = project.pressureHotspots.filter((h) => d.zoneIds.includes(h.zoneId));
+        const baseMetrics: DistrictMetrics = {
+          commerce: d.baseMetrics?.commerce ?? 50,
+          morale: d.baseMetrics?.morale ?? 50,
+          safety: d.baseMetrics?.safety ?? 50,
+          stability: d.baseMetrics?.stability ?? 50,
+        };
+        const economyProfile = {
+          supplyCategories: Array.isArray(d.economyProfile?.supplyCategories) ? d.economyProfile.supplyCategories : [],
+          scarcityDefaults: d.economyProfile?.scarcityDefaults && typeof d.economyProfile.scarcityDefaults === 'object'
+            ? d.economyProfile.scarcityDefaults
+            : {},
+        };
 
         return (
           <div key={d.id} style={{ marginBottom: 6, padding: 4, background: 'var(--wf-bg-panel)', borderRadius: 3, fontSize: 12 }}>
@@ -122,17 +135,17 @@ export function DistrictPanel() {
                 {(['commerce', 'morale', 'safety', 'stability'] as (keyof DistrictMetrics)[]).map((k) => (
                   <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, marginBottom: 2, minWidth: 0 }}>
                     <span style={{ width: 52, color: 'var(--wf-text-muted)', flexShrink: 0 }}>{k}</span>
-                    <input type="range" min={0} max={100} value={d.baseMetrics[k]}
+                    <input type="range" min={0} max={100} value={baseMetrics[k]}
                       aria-label={`${d.name} ${k}`}
                       style={{ flex: 1, minWidth: 0 }}
-                      onChange={(e) => updateDistrict(d.id, { baseMetrics: { ...d.baseMetrics, [k]: parseInt(e.target.value) } })} />
-                    <span style={{ width: 24, color: 'var(--wf-text-primary)', fontSize: 10, textAlign: 'right', flexShrink: 0 }}>{d.baseMetrics[k]}</span>
+                      onChange={(e) => updateDistrict(d.id, { baseMetrics: { ...baseMetrics, [k]: parseInt(e.target.value) } })} />
+                    <span style={{ width: 24, color: 'var(--wf-text-primary)', fontSize: 10, textAlign: 'right', flexShrink: 0 }}>{baseMetrics[k]}</span>
                   </label>
                 ))}
 
                 {/* Tags */}
                 <div style={sectionLabel}>Tags</div>
-                <input aria-label={`Tags for ${d.name}`} style={inputStyle} value={d.tags.join(', ')} placeholder="comma-separated"
+                <input aria-label={`Tags for ${d.name}`} style={inputStyle} value={(d.tags ?? []).join(', ')} placeholder="comma-separated"
                   onChange={(e) => updateDistrict(d.id, { tags: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
 
                 {/* Controlling Faction */}
@@ -142,17 +155,17 @@ export function DistrictPanel() {
 
                 {/* Economy Profile */}
                 <div style={sectionLabel}>Economy — Supply Categories</div>
-                <input aria-label={`Supply categories for ${d.name}`} style={inputStyle} value={d.economyProfile.supplyCategories.join(', ')} placeholder="e.g. weapons, potions"
-                  onChange={(e) => updateDistrict(d.id, { economyProfile: { ...d.economyProfile, supplyCategories: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) } })} />
+                <input aria-label={`Supply categories for ${d.name}`} style={inputStyle} value={economyProfile.supplyCategories.join(', ')} placeholder="e.g. weapons, potions"
+                  onChange={(e) => updateDistrict(d.id, { economyProfile: { ...economyProfile, supplyCategories: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) } })} />
                 <div style={sectionLabel}>Economy — Scarcity Defaults</div>
                 <DraftRecordTextarea
                   style={{ ...inputStyle, minHeight: 40, resize: 'vertical' }}
-                  value={d.economyProfile.scarcityDefaults}
+                  value={economyProfile.scarcityDefaults}
                   ownerKey={d.id}
                   placeholder="key=value per line"
                   format={formatScarcityDefaults}
                   parse={parseScarcityDefaults}
-                  onChange={(obj) => updateDistrict(d.id, { economyProfile: { ...d.economyProfile, scarcityDefaults: obj } })}
+                  onChange={(obj) => updateDistrict(d.id, { economyProfile: { ...economyProfile, scarcityDefaults: obj } })}
                 />
 
                 {/* Faction Presences */}
@@ -246,9 +259,11 @@ export function parseScarcityDefaults(text: string): Record<string, number> {
     if (eq <= 0) continue;
     const key = trimmed.slice(0, eq).trim();
     const rawVal = trimmed.slice(eq + 1).trim();
-    if (!key || rawVal === '') continue;
+    if (!key || rawVal === '' || isDangerousObjectKey(key)) continue;
     const n = Number(rawVal);
-    if (Number.isFinite(n)) obj[key] = n;
+    if (Number.isFinite(n)) {
+      Object.defineProperty(obj, key, { value: n, enumerable: true, writable: true, configurable: true });
+    }
   }
   return obj;
 }

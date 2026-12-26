@@ -1,6 +1,7 @@
 // import-items.ts — engine ItemDefinition[] → schema ItemPlacement[]
 
-import type { ItemPlacement } from '@world-forge/schema';
+import type { ItemPlacement, ItemSlot, ItemRarity } from '@world-forge/schema';
+import { VALID_ITEM_SLOTS, VALID_ITEM_RARITIES } from '@world-forge/schema';
 import type { ItemDefinition } from '@ai-rpg-engine/equipment';
 import type { FidelityEntry } from './fidelity.js';
 import type { ExportedItemPlacement } from './convert-item-placements.js';
@@ -154,7 +155,7 @@ export function importItems(
         fidelity.push({
           level: 'approximated', domain: 'items', severity: 'warning',
           entityId: eiId, fieldPath: 'zoneId',
-          message: `Item '${eiName}' placed in first zone '${defaultZone}' (original zone unknown)`,
+          message: `Item '${eiName}' placed in first zone '${defaultZone}' (original zone unknown; container, lootTableId, gridX, and gridY metadata lost because no itemPlacements[] record exists)`,
           reason: 'zone-placement-first-zone',
         });
       }
@@ -187,14 +188,44 @@ export function importItems(
           rawDesc.startsWith('Found in ') &&
           (knownContainers?.has(rawDesc.slice('Found in '.length)) ?? false));
 
+      const rawSlot = ei.slot as unknown;
+      let validatedSlot: ItemSlot | undefined;
+      if (rawSlot !== undefined && rawSlot !== null) {
+        if (typeof rawSlot === 'string' && VALID_ITEM_SLOTS.has(rawSlot as ItemSlot)) {
+          validatedSlot = rawSlot as ItemSlot;
+        } else {
+          fidelity.push({
+            level: 'dropped', domain: 'items', severity: 'warning',
+            entityId: eiId, fieldPath: 'slot',
+            message: `Item '${eiName}' had invalid slot '${String(rawSlot)}' — dropped on import.`,
+            reason: 'invalid-item-slot-dropped',
+          });
+        }
+      }
+
+      const rawRarity = ei.rarity as unknown;
+      let validatedRarity: ItemRarity | undefined;
+      if (rawRarity !== undefined && rawRarity !== null) {
+        if (typeof rawRarity === 'string' && VALID_ITEM_RARITIES.has(rawRarity as ItemRarity)) {
+          validatedRarity = rawRarity as ItemRarity;
+        } else {
+          fidelity.push({
+            level: 'dropped', domain: 'items', severity: 'warning',
+            entityId: eiId, fieldPath: 'rarity',
+            message: `Item '${eiName}' had invalid rarity '${String(rawRarity)}' — dropped on import.`,
+            reason: 'invalid-item-rarity-dropped',
+          });
+        }
+      }
+
       const item: ItemPlacement = {
         itemId: eiId,
         name: eiName,
         ...(isSynthesizedDescription ? {} : { description: rawDesc }),
         zoneId,
         hidden,
-        slot: ei.slot,
-        rarity: ei.rarity,
+        ...(validatedSlot !== undefined ? { slot: validatedSlot } : {}),
+        ...(validatedRarity !== undefined ? { rarity: validatedRarity } : {}),
       };
       if (resolvedContainer) item.container = resolvedContainer;
       if (typeof placementRecord?.lootTableId === 'string' && placementRecord.lootTableId.length > 0) {
@@ -208,10 +239,40 @@ export function importItems(
       }
 
       if (isPlainObject(ei.statModifiers) && Object.keys(ei.statModifiers).length > 0) {
-        item.statModifiers = { ...(ei.statModifiers as Record<string, number>) };
+        const statModifiers: Record<string, number> = {};
+        for (const [k, v] of Object.entries(ei.statModifiers)) {
+          if (typeof v === 'number' && Number.isFinite(v)) {
+            statModifiers[k] = v;
+          } else {
+            fidelity.push({
+              level: 'dropped', domain: 'items', severity: 'warning',
+              entityId: eiId, fieldPath: `statModifiers.${k}`,
+              message: `Item '${eiName}' statModifier '${k}' had non-finite or non-numeric value (${String(v)}) — dropped on import.`,
+              reason: 'malformed-stat-modifier-dropped',
+            });
+          }
+        }
+        if (Object.keys(statModifiers).length > 0) {
+          item.statModifiers = statModifiers;
+        }
       }
       if (isPlainObject(ei.resourceModifiers) && Object.keys(ei.resourceModifiers).length > 0) {
-        item.resourceModifiers = { ...(ei.resourceModifiers as Record<string, number>) };
+        const resourceModifiers: Record<string, number> = {};
+        for (const [k, v] of Object.entries(ei.resourceModifiers)) {
+          if (typeof v === 'number' && Number.isFinite(v)) {
+            resourceModifiers[k] = v;
+          } else {
+            fidelity.push({
+              level: 'dropped', domain: 'items', severity: 'warning',
+              entityId: eiId, fieldPath: `resourceModifiers.${k}`,
+              message: `Item '${eiName}' resourceModifier '${k}' had non-finite or non-numeric value (${String(v)}) — dropped on import.`,
+              reason: 'malformed-resource-modifier-dropped',
+            });
+          }
+        }
+        if (Object.keys(resourceModifiers).length > 0) {
+          item.resourceModifiers = resourceModifiers;
+        }
       }
       if (Array.isArray(ei.grantedTags) && ei.grantedTags.length > 0) {
         const tags = ei.grantedTags.filter((t): t is string => typeof t === 'string');
@@ -226,8 +287,12 @@ export function importItems(
     }
   }
 
-  if (fallbackCount > 0 && fallbackCount === placements.length) {
-    warnings.push(`All ${placements.length} item(s) placed in zone '${defaultZone}' (original zones unknown)`);
+  if (fallbackCount > 0) {
+    warnings.push(
+      fallbackCount === placements.length
+        ? `All ${placements.length} item(s) placed in zone '${defaultZone}' (original zones unknown; container, lootTableId, gridX, and gridY metadata lost)`
+        : `${fallbackCount} of ${placements.length} item(s) placed in zone '${defaultZone}' (original zone unknown; container, lootTableId, gridX, and gridY metadata lost)`,
+    );
   }
 
   return { placements, warnings, fidelity };

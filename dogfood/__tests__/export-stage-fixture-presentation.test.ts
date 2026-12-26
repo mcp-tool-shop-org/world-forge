@@ -87,4 +87,20 @@ describe('export-stage-fixture.ts presentation carry', () => {
         expect(code).toBe(1);
         expect(existsSync(join(out, 'pack.json'))).toBe(false);
     }, 60_000);
+
+    it('F-89fd5869: exits 1 without writing world.tscn, pack.json, or world.doctored.tscn when --engine-out is an existing directory', async () => {
+        const out = tmpOut('wf-stage-atomic-out-');
+        const engineDir = tmpOut('wf-stage-atomic-engine-dir-');
+        const { code, stdout, stderr } = await runScript(
+            SCRIPT,
+            {},
+            ['--world=proof', `--out=${out}`, '--doctor', `--engine-out=${engineDir}`],
+        );
+        expect(code).toBe(1);
+        expect(stderr).toContain('already exists and is a directory');
+        expect(stdout).not.toContain('done.');
+        expect(existsSync(join(out, 'world.tscn'))).toBe(false);
+        expect(existsSync(join(out, 'pack.json'))).toBe(false);
+        expect(existsSync(join(out, 'world.doctored.tscn'))).toBe(false);
+    }, 60_000);
 });

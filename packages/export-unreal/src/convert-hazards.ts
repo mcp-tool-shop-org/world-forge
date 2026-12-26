@@ -71,7 +71,8 @@ export interface ConvertHazardsResult {
   fidelity: FidelityEntry[];
 }
 
-export function encodeHazardEffect(e: HazardEffect): UnrealHazardEffect {
+export function encodeHazardEffect(e: HazardEffect): UnrealHazardEffect | undefined {
+  if (!e || typeof e !== 'object') return undefined;
   switch (e.kind) {
     case 'damage': {
       const out: UnrealHazardEffect = {
@@ -92,16 +93,37 @@ export function encodeHazardEffect(e: HazardEffect): UnrealHazardEffect {
     default: {
       const _never: never = e;
       void _never;
-      return { Kind: 'instakill' };
+      return undefined;
     }
   }
 }
 
-function definitionToUnreal(def: HazardDefinition): UnrealHazardDefinition {
+function definitionToUnreal(
+  def: HazardDefinition,
+  fidelity?: FidelityEntry[],
+): UnrealHazardDefinition {
+  const effects: UnrealHazardEffect[] = [];
+  for (const eff of def.effects ?? []) {
+    const encoded = encodeHazardEffect(eff);
+    if (encoded) {
+      effects.push(encoded);
+    } else if (fidelity) {
+      const kind = eff && typeof eff === 'object' ? String((eff as { kind?: unknown }).kind) : String(eff);
+      fidelity.push({
+        level: 'dropped',
+        domain: 'structures',
+        severity: 'warning',
+        entityId: def.id,
+        fieldPath: `hazardDefinitions.${def.id}.effects`,
+        message: `Hazard "${def.id}" has unrecognized effect kind "${kind}" — dropped rather than coerced.`,
+        reason: 'HazardEffect.kind is not one of damage/status/instakill/ignite.',
+      });
+    }
+  }
   const out: UnrealHazardDefinition = {
     Id: def.id,
     Name: def.name,
-    Effects: (def.effects ?? []).map(encodeHazardEffect),
+    Effects: effects,
     Trigger: def.trigger,
     MoveCostDelta: def.moveCostDelta ?? 0,
     Passable: def.passable ?? 'yes',
@@ -119,8 +141,13 @@ export function convertHazards(
 ): ConvertHazardsResult {
   const fidelity: FidelityEntry[] = [];
   const defsIn = project.hazardDefinitions ?? [];
-  const hazardById = new Map(defsIn.map((h) => [h.id, h]));
-  const definitions = defsIn.map(definitionToUnreal);
+  const uDefById = new Map<string, UnrealHazardDefinition>();
+  const definitions: UnrealHazardDefinition[] = [];
+  for (const h of defsIn) {
+    const uDef = definitionToUnreal(h, fidelity);
+    definitions.push(uDef);
+    uDefById.set(h.id, uDef);
+  }
 
   const volumes: UnrealHazardVolume[] = [];
   const droppedRefs: string[] = [];
@@ -136,16 +163,15 @@ export function convertHazards(
       HeightCm: tileSizeCm,
     };
     for (const ref of refs) {
-      const def = hazardById.get(ref);
-      if (!def) {
+      const uDef = uDefById.get(ref);
+      if (!uDef) {
         droppedRefs.push(`zone "${z.id}" hazardId "${ref}"`);
         continue;
       }
       gatedZones.add(z.id);
-      const uDef = definitionToUnreal(def);
       volumes.push({
-        Id: `Hazard_${z.id}_${def.id}`,
-        HazardId: def.id,
+        Id: `Hazard_${z.id}_${uDef.Id}`,
+        HazardId: uDef.Id,
         ZoneId: z.id,
         OriginCm: origin,
         ExtentCm: extent,
@@ -153,11 +179,11 @@ export function convertHazards(
         MoveCostDelta: uDef.MoveCostDelta,
         Passable: uDef.Passable,
         BlocksVision: uDef.BlocksVision,
-        Effects: uDef.Effects,
-        Name: def.name,
-        Tags: uDef.Tags,
-        WeatherConditions: uDef.WeatherConditions,
-        ImmuneTags: uDef.ImmuneTags,
+        Effects: uDef.Effects.slice(),
+        Name: uDef.Name,
+        Tags: uDef.Tags.slice(),
+        WeatherConditions: uDef.WeatherConditions?.slice(),
+        ImmuneTags: uDef.ImmuneTags?.slice(),
       });
     }
   }

@@ -97,9 +97,10 @@ export function disambiguateAssetPath(
 ): string {
     const filename = deriveGodotFilename(id, sourcePath);
     const basePath = `${dir}/${filename}`;
-    const existingSource = claimedByDest.get(basePath);
+    const baseKey = basePath.toLowerCase();
+    const existingSource = claimedByDest.get(baseKey);
     if (existingSource === undefined || existingSource === sourcePath) {
-        claimedByDest.set(basePath, sourcePath);
+        claimedByDest.set(baseKey, sourcePath);
         return basePath;
     }
     const dot = filename.lastIndexOf('.');
@@ -108,10 +109,13 @@ export function disambiguateAssetPath(
     const safeId = sanitizeFallbackId(id);
     let candidate = `${dir}/${stem}_${safeId}${ext}`;
     let suffix = 2;
-    while (claimedByDest.has(candidate) && claimedByDest.get(candidate) !== sourcePath) {
+    while (
+        claimedByDest.has(candidate.toLowerCase())
+        && claimedByDest.get(candidate.toLowerCase()) !== sourcePath
+    ) {
         candidate = `${dir}/${stem}_${safeId}_${suffix++}${ext}`;
     }
-    claimedByDest.set(candidate, sourcePath);
+    claimedByDest.set(candidate.toLowerCase(), sourcePath);
     return candidate;
 }
 
@@ -121,7 +125,9 @@ export function convertAssets(project: WorldProject): ConvertAssetsResult {
     const claimedPaths = new Map<string, string>();
 
     for (const entry of project.assets) {
-        const knownDir = KIND_TO_DIR[entry.kind];
+        const knownDir = Object.prototype.hasOwnProperty.call(KIND_TO_DIR, entry.kind)
+            ? KIND_TO_DIR[entry.kind]
+            : undefined;
         const unknownKind = knownDir === undefined;
         const dir = knownDir ?? FALLBACK_ASSET_DIR;
         const godotPath = disambiguateAssetPath(dir, entry.id, entry.path, claimedPaths);

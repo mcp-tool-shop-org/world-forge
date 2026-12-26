@@ -342,6 +342,53 @@ describe('C0/P1 — the machine-readable artifact', () => {
     expect(JSON.stringify(artifact)).toBe(JSON.stringify(again));
     expect(artifact.rows.every((r) => r.verified)).toBe(true);
 
+    // F-94f790d4: Runtime execution truth assertions separated from wire carriage.
+    const rowByPath = new Map(artifact.rows.map((r) => [r.path, r]));
+
+    const hazardPassable = rowByPath.get('hazardDefinitions[].passable')!;
+    expect(hazardPassable.runtimeStatus).toBe('uncalled-in-engine');
+    expect(hazardPassable.note).toContain('hazardBlocksEntry');
+    expect(hazardPassable.note).toContain('zero production callers');
+    expect(hazardPassable.note).not.toContain('Enforced in the move handler');
+
+    const exitCond = rowByPath.get('zones[].exits[].condition')!;
+    expect(exitCond.runtimeStatus).toBe('ignored-at-intake');
+    expect(exitCond.note).toContain('traversal-core.ts:58-77');
+    expect(exitCond.note).toContain('entryGate');
+
+    const connCond = rowByPath.get('connections[].condition')!;
+    expect(connCond.runtimeStatus).toBe('ignored-at-intake');
+    expect(connCond.note).toContain('traversal-core.ts:58-77');
+
+    const entitySpawn = rowByPath.get('entityPlacements[].spawnCondition')!;
+    expect(entitySpawn.runtimeStatus).toBe('ignored-at-intake');
+    expect(entitySpawn.note).toContain('intake.ts:709-720');
+
+    const itemHidden = rowByPath.get('itemPlacements[].hidden')!;
+    expect(itemHidden.runtimeStatus).toBe('semantic-mismatch');
+    expect(itemHidden.note).toContain('intake.ts:805-845');
+
+    const districtSafety = rowByPath.get('districts[].baseMetrics.safety')!;
+    expect(districtSafety.runtimeStatus).toBe('semantic-mismatch');
+
+    const entryGateMode = rowByPath.get('zones[].entryGate.mode')!;
+    expect(entryGateMode.runtimeStatus).toBe('enforced');
+    const zoneNeighbors = rowByPath.get('zones[].neighbors[]')!;
+    expect(zoneNeighbors.runtimeStatus).toBe('enforced');
+
+    // Stale prose reconciliations
+    const spawnPointIdRow = rowByPath.get('playerTemplate.spawnPointId')!;
+    expect(spawnPointIdRow.note).not.toContain('dangling reference by construction');
+    expect(spawnPointIdRow.note).toContain('spawnPoints[]');
+
+    const legacyHazardsRow = rowByPath.get('zones[].hazards[]')!;
+    expect(legacyHazardsRow.note).not.toContain('pair is not');
+
+    const renderedMd = renderMarkdown(artifact);
+    expect(renderedMd).toContain('| Field | Class | Runtime | Channel | Image | Note |');
+    expect(renderedMd).toContain('| `hazardDefinitions[].passable` | carried-lossless | uncalled-in-engine |');
+    expect(renderedMd).toContain('| `zones[].entryGate.mode` | carried-lossless | enforced |');
+
     const outDir = path.resolve(import.meta.dirname, '../../../../docs/c0-alignment');
     fs.mkdirSync(outDir, { recursive: true });
     fs.writeFileSync(path.join(outDir, 'export-table.json'), `${JSON.stringify(artifact, null, 2)}\n`, 'utf-8');

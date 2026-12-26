@@ -83,6 +83,14 @@ export class WorldViewport {
     }
     this._initializing = true;
     try {
+      if (
+        !Number.isFinite(this.opts.width) || this.opts.width <= 0
+        || !Number.isFinite(this.opts.height) || this.opts.height <= 0
+      ) {
+        throw new Error(
+          `WorldViewport.init: width (${this.opts.width}) and height (${this.opts.height}) must be finite numbers > 0.`,
+        );
+      }
       const rawResolution = this.opts.resolution;
       const defaultResolution =
         typeof window !== 'undefined' && Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0
@@ -225,6 +233,9 @@ export class WorldViewport {
     const stepY = Math.max(1, Math.ceil(gridHeight / MAX_GRID_LINES));
     const maxW = gridWidth * tileSize;
     const maxH = gridHeight * tileSize;
+    if (!Number.isFinite(maxW) || !Number.isFinite(maxH)) {
+      return;
+    }
 
     const isMajor = (i: number, max: number): boolean =>
       i === 0 || i === max || i % GRID_MAJOR_EVERY === 0;
@@ -349,7 +360,9 @@ export class WorldViewport {
 
   get gridAlpha(): number {
     const raw = this.opts.gridAlpha;
-    return typeof raw === 'number' && Number.isFinite(raw) ? raw : DEFAULT_GRID_ALPHA;
+    return typeof raw === 'number' && Number.isFinite(raw)
+      ? Math.max(0, Math.min(1, raw))
+      : DEFAULT_GRID_ALPHA;
   }
 
   get zoomLevel(): number {

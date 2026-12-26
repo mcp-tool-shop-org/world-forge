@@ -21,23 +21,23 @@ import { MODE_PROFILES } from '../mode-profiles.js';
 import { downloadJsonSync } from './export-handlers.js';
 import { EditKitModal } from './EditKitModal.js';
 import { ImportKitModal } from './ImportKitModal.js';
-import { confirmDiscard } from '../modal-guards.js';
+import { confirmDiscardIfDirty } from '../modal-guards.js';
 import { activeTabBg as ACTIVE_TAB_BG } from '../ui/styles.js';
 import { ModalFrame } from '../ui/ModalFrame.js';
 import { buttonBase, badgePill, modalFooter } from '../ui/styles.js';
 import { EmptyState } from './shared.js';
 import { useModalStore } from '../store/modal-store.js';
+import {
+  consumePendingTemplateManagerTab,
+  requestTemplateManagerTab,
+  type TemplateManagerTab,
+} from './template-manager-tab.js';
+
+export { requestTemplateManagerTab };
 
 interface Props { onClose: () => void; initialTab?: Tab }
 
-type Tab = 'genres' | 'starters' | 'samples' | 'templates';
-
-/** Pending tab applied the next time TemplateManager mounts (Ctrl+K starter-kit). */
-let pendingTab: Tab | null = null;
-
-export function requestTemplateManagerTab(tab: Tab): void {
-  pendingTab = tab;
-}
+type Tab = TemplateManagerTab;
 
 export function countContent(p: WorldProject) {
   return {
@@ -66,8 +66,7 @@ export function TemplateManager({ onClose, initialTab }: Props) {
   const { kits, loadKits, duplicateKit: duplicateKitAction, deleteKit: deleteKitAction } = useKitStore();
 
   const [tab, setTab] = useState<Tab>(() => {
-    const next = pendingTab ?? initialTab ?? 'genres';
-    pendingTab = null;
+    const next = consumePendingTemplateManagerTab() ?? initialTab ?? 'genres';
     return next;
   });
 
@@ -131,7 +130,7 @@ export function TemplateManager({ onClose, initialTab }: Props) {
   };
 
   const handleCreate = useCallback(() => {
-    if (dirty && !confirmDiscard()) return;
+    if (!confirmDiscardIfDirty(dirty)) return;
     const project = createProjectFromWizard({
       name: name || 'Untitled World',
       genre,
@@ -148,7 +147,7 @@ export function TemplateManager({ onClose, initialTab }: Props) {
   }, [dirty, name, genre, mode, includePlayer, includeBuildCatalog, includeProgressionTree, includeDialogue, includeSampleNPCs, loadProject, resetChecklist, onClose]);
 
   const handleOpenKit = useCallback((kit: StarterKit) => {
-    if (dirty && !confirmDiscard()) return;
+    if (!confirmDiscardIfDirty(dirty)) return;
     const project = createProjectFromKit(kit, name || undefined);
     loadProject(project);
     resetChecklist();
@@ -163,7 +162,7 @@ export function TemplateManager({ onClose, initialTab }: Props) {
   }, [dirty, name, loadProject, resetChecklist, setActiveKitId, applyKitPresetsById, onClose]);
 
   const handleOpenSample = useCallback((project: WorldProject) => {
-    if (dirty && !confirmDiscard()) return;
+    if (!confirmDiscardIfDirty(dirty)) return;
     const copy: WorldProject = structuredClone(project);
     copy.id = `sample-${Date.now()}`;
     loadProject(copy);
@@ -172,7 +171,7 @@ export function TemplateManager({ onClose, initialTab }: Props) {
   }, [dirty, loadProject, resetChecklist, onClose]);
 
   const handleOpenTemplate = useCallback((template: UserTemplate) => {
-    if (dirty && !confirmDiscard()) return;
+    if (!confirmDiscardIfDirty(dirty)) return;
     const copy: WorldProject = structuredClone(template.project);
     copy.id = `from-template-${Date.now()}`;
     copy.name = `${template.name} Project`;
@@ -250,6 +249,7 @@ export function TemplateManager({ onClose, initialTab }: Props) {
   }, [confirmDeleteKit, deleteKitAction]);
 
   return (
+    <>
     <ModalFrame title="New Project" width={520} onClose={onClose}>
 
         {/* Tab bar */}
@@ -655,9 +655,10 @@ export function TemplateManager({ onClose, initialTab }: Props) {
             <button type="button" onClick={handleCreate} style={{ ...buttonBase, background: 'var(--wf-success)', color: 'var(--wf-on-success)' }}>Create</button>
           )}
         </div>
-      {editingKit && <EditKitModal kit={editingKit} onClose={() => setEditingKit(null)} />}
-      {showImportKit && <ImportKitModal onClose={() => { setShowImportKit(false); loadKits(); }} />}
     </ModalFrame>
+    {editingKit && <EditKitModal kit={editingKit} onClose={() => setEditingKit(null)} />}
+    {showImportKit && <ImportKitModal onClose={() => { setShowImportKit(false); loadKits(); }} />}
+    </>
   );
 }
 

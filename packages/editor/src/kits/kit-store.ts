@@ -5,6 +5,8 @@ import type { StarterKit } from './types.js';
 import { BUILTIN_KITS } from './built-ins.js';
 import { isValidMode, type AuthoringMode } from '@world-forge/schema';
 import { normalizeProjectShape } from '../store/project-store.js';
+import { useEditorStore } from '../store/editor-store.js';
+import { isDangerousObjectKey, safePersistLocalStorage, type PersistResult } from '../storage-safety.js';
 
 const STORAGE_KEY = 'world-forge-kits';
 
@@ -43,16 +45,21 @@ export class StoragePersistError extends Error {
   }
 }
 
-function persist(allKits: StarterKit[]): boolean {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+function persist(allKits: StarterKit[]): PersistResult {
+  const res = safePersistLocalStorage(
+    STORAGE_KEY,
+    JSON.stringify({
       kits: allKits.filter((k) => !k.builtIn),
-    }));
-    return true;
-  } catch (e) {
-    console.warn('Failed to save kits to localStorage:', e);
-    return false;
+    }),
+    {
+      contextLabel: 'starter kits',
+      warnOnceKey: STORAGE_KEY,
+    },
+  );
+  if (!res.ok) {
+    useEditorStore.getState().setStorageWarning(res.message);
   }
+  return res;
 }
 
 export interface StorageLoadResult<T> {
@@ -101,10 +108,16 @@ export function sanitizeStoredKit(raw: unknown): StarterKit | null {
   const guideHints: StarterKit['guideHints'] = {};
   if (r.guideHints && typeof r.guideHints === 'object' && !Array.isArray(r.guideHints)) {
     for (const [k, v] of Object.entries(r.guideHints as Record<string, unknown>)) {
+      if (isDangerousObjectKey(k)) continue;
       if (v && typeof v === 'object' && !Array.isArray(v)) {
         const vh = v as Record<string, unknown>;
         if (typeof vh.label === 'string' && typeof vh.description === 'string') {
-          guideHints[k] = { label: vh.label, description: vh.description };
+          Object.defineProperty(guideHints, k, {
+            value: { label: vh.label, description: vh.description },
+            enumerable: true,
+            writable: true,
+            configurable: true,
+          });
         }
       }
     }
@@ -228,9 +241,10 @@ export const useKitStore = create<KitState>((set, get) => ({
     const prev = get().kits;
     const kits = [...prev, kit];
     set({ kits });
-    if (!persist(kits)) {
+    const persisted = persist(kits);
+    if (!persisted.ok) {
       set({ kits: prev });
-      throw new StoragePersistError();
+      throw new StoragePersistError(persisted.message);
     }
     return kit;
   },
@@ -243,9 +257,10 @@ export const useKitStore = create<KitState>((set, get) => ({
         : k,
     );
     set({ kits });
-    if (!persist(kits)) {
+    const persisted = persist(kits);
+    if (!persisted.ok) {
       set({ kits: prev });
-      throw new StoragePersistError();
+      throw new StoragePersistError(persisted.message);
     }
   },
 
@@ -253,9 +268,10 @@ export const useKitStore = create<KitState>((set, get) => ({
     const prev = get().kits;
     const kits = prev.filter((k) => !(k.id === id && !k.builtIn));
     set({ kits });
-    if (!persist(kits)) {
+    const persisted = persist(kits);
+    if (!persisted.ok) {
       set({ kits: prev });
-      throw new StoragePersistError();
+      throw new StoragePersistError(persisted.message);
     }
   },
 
@@ -275,9 +291,10 @@ export const useKitStore = create<KitState>((set, get) => ({
     const prev = get().kits;
     const kits = [...prev, copy];
     set({ kits });
-    if (!persist(kits)) {
+    const persisted = persist(kits);
+    if (!persisted.ok) {
       set({ kits: prev });
-      throw new StoragePersistError();
+      throw new StoragePersistError(persisted.message);
     }
     return copy;
   },
@@ -299,9 +316,10 @@ export const useKitStore = create<KitState>((set, get) => ({
         const prev = get().kits;
         const kits = prev.map((k) => (k.id === replaceId ? updated : k));
         set({ kits });
-        if (!persist(kits)) {
+        const persisted = persist(kits);
+        if (!persisted.ok) {
           set({ kits: prev });
-          throw new StoragePersistError();
+          throw new StoragePersistError(persisted.message);
         }
         return updated;
       }
@@ -319,9 +337,10 @@ export const useKitStore = create<KitState>((set, get) => ({
     const prev = get().kits;
     const kits = [...prev, kit];
     set({ kits });
-    if (!persist(kits)) {
+    const persisted = persist(kits);
+    if (!persisted.ok) {
       set({ kits: prev });
-      throw new StoragePersistError();
+      throw new StoragePersistError(persisted.message);
     }
     return kit;
   },

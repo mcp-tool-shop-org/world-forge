@@ -2,9 +2,11 @@
 
 import { useMemo, useState } from 'react';
 import { useProjectStore } from '../store/project-store.js';
-import { useEditorStore } from '../store/editor-store.js';
-import { scanDependencies, type DependencyEdge, type DepDomain } from '@world-forge/schema';
+import { useEditorStore, type SelectionKind, type SelectionSet, type FocusTarget, type RightTab } from '../store/editor-store.js';
+import { scanDependencies, type DependencyEdge, type DepDomain, type WorldProject } from '@world-forge/schema';
 import { repairsForEdge, batchRepair, type RepairAction } from '../repairs.js';
+import { computeFrameViewport, getCanvasSize } from '../frame-helpers.js';
+import { frameBounds, type ViewportState } from '../viewport.js';
 import { PanelHeader } from './shared.js';
 import { buttonBase, buttonAccent } from '../ui/styles.js';
 import { edgeKey } from './dependency-panel-helpers.js';
@@ -41,9 +43,227 @@ const statusPillStyle: Record<string, { bg: string; fg: string }> = {
   informational: { bg: 'var(--wf-accent)', fg: 'var(--wf-on-accent)' },
 };
 
+export interface DependencyNavigationActions {
+  selectZone: (id: string, additive: boolean) => void;
+  selectEntity: (id: string, additive: boolean) => void;
+  selectLandmark: (id: string, additive: boolean) => void;
+  selectSpawn: (id: string, additive: boolean) => void;
+  selectEncounter: (id: string, additive: boolean) => void;
+  selectKind: (kind: SelectionKind, id: string, additive: boolean) => void;
+  selectConnection: (from: string, to: string) => void;
+  setSelection: (sel: SelectionSet) => void;
+  setViewport: (vp: Partial<ViewportState>) => void;
+  setRightTab: (tab: RightTab) => void;
+  setFocusTarget: (target: FocusTarget | null) => void;
+}
+
+/**
+ * F-62c098e4: Select, frame on canvas (when canvas dimensions are available),
+ * switch to the appropriate inspector tab, and set focusTarget for a dependency edge.
+ */
+export function navigateToDependencyEdge(
+  edge: DependencyEdge,
+  project: WorldProject,
+  actions: DependencyNavigationActions,
+  canvasSize: { cw: number; ch: number } | null = getCanvasSize(),
+): void {
+  const tileSize = project.map.tileSize;
+  const frameZoneId = (zoneId: string | undefined) => {
+    if (!canvasSize || !zoneId) return;
+    const vp = computeFrameViewport({ type: 'zone', id: zoneId }, project, canvasSize.cw, canvasSize.ch);
+    if (vp) actions.setViewport(vp);
+  };
+  const framePointOrZone = (gridX: number | undefined, gridY: number | undefined, zoneId: string | undefined) => {
+    if (!canvasSize) return;
+    if (typeof gridX === 'number' && typeof gridY === 'number') {
+      const vp = frameBounds([{ gridX, gridY }], tileSize, canvasSize.cw, canvasSize.ch);
+      if (vp) actions.setViewport(vp);
+      return;
+    }
+    frameZoneId(zoneId);
+  };
+
+  const ts = Date.now();
+  switch (edge.sourceType) {
+    case 'zone': {
+      actions.selectZone(edge.sourceId, false);
+      frameZoneId(edge.sourceId);
+      actions.setRightTab('map');
+      actions.setFocusTarget({ domain: 'world', subPath: `zones.${edge.sourceId}`, timestamp: ts });
+      return;
+    }
+    case 'asset':
+    case 'assetPack': {
+      actions.setRightTab('assets');
+      actions.setFocusTarget({
+        domain: 'assets',
+        subPath: `${edge.sourceType === 'assetPack' ? 'assetPacks' : 'assets'}.${edge.sourceId}`,
+        timestamp: ts,
+      });
+      return;
+    }
+    case 'entityPlacement': {
+      actions.selectEntity(edge.sourceId, false);
+      if (canvasSize) {
+        const vp = computeFrameViewport({ type: 'entity', id: edge.sourceId }, project, canvasSize.cw, canvasSize.ch);
+        if (vp) actions.setViewport(vp);
+      }
+      actions.setRightTab('map');
+      actions.setFocusTarget({ domain: 'entities', subPath: `entityPlacements.${edge.sourceId}`, timestamp: ts });
+      return;
+    }
+    case 'itemPlacement': {
+      actions.selectKind('item', edge.sourceId, false);
+      const ip = project.itemPlacements.find((i) => i.itemId === edge.sourceId);
+      if (ip) {
+        framePointOrZone(ip.gridX, ip.gridY, ip.zoneId);
+      }
+      actions.setRightTab('map');
+      actions.setFocusTarget({ domain: 'items', subPath: `itemPlacements.${edge.sourceId}`, timestamp: ts });
+      return;
+    }
+    case 'landmark': {
+      actions.selectLandmark(edge.sourceId, false);
+      if (canvasSize) {
+        const vp = computeFrameViewport({ type: 'landmark', id: edge.sourceId }, project, canvasSize.cw, canvasSize.ch);
+        if (vp) actions.setViewport(vp);
+      }
+      actions.setRightTab('map');
+      actions.setFocusTarget({ domain: 'world', subPath: `landmarks.${edge.sourceId}`, timestamp: ts });
+      return;
+    }
+    case 'spawnPoint': {
+      actions.selectSpawn(edge.sourceId, false);
+      if (canvasSize) {
+        const vp = computeFrameViewport({ type: 'spawn', id: edge.sourceId }, project, canvasSize.cw, canvasSize.ch);
+        if (vp) actions.setViewport(vp);
+      }
+      actions.setRightTab('map');
+      actions.setFocusTarget({ domain: 'world', subPath: `spawnPoints.${edge.sourceId}`, timestamp: ts });
+      return;
+    }
+    case 'encounterAnchor': {
+      actions.selectEncounter(edge.sourceId, false);
+      const enc = project.encounterAnchors.find((e) => e.id === edge.sourceId);
+      frameZoneId(enc?.zoneId);
+      actions.setRightTab('map');
+      actions.setFocusTarget({ domain: 'world', subPath: `encounterAnchors.${edge.sourceId}`, timestamp: ts });
+      return;
+    }
+    case 'connection': {
+      const conn = project.connections.find((c) => `${c.fromZoneId}-${c.toZoneId}` === edge.sourceId);
+      if (conn) {
+        actions.selectConnection(conn.fromZoneId, conn.toZoneId);
+        if (canvasSize) {
+          const endpoints = [
+            project.zones.find((z) => z.id === conn.fromZoneId),
+            project.zones.find((z) => z.id === conn.toZoneId),
+          ].filter(Boolean) as Array<{ gridX: number; gridY: number; gridWidth: number; gridHeight: number }>;
+          const vp = frameBounds(endpoints, tileSize, canvasSize.cw, canvasSize.ch);
+          if (vp) actions.setViewport(vp);
+        }
+      }
+      actions.setRightTab('map');
+      actions.setFocusTarget({ domain: 'world', subPath: `connections.${edge.sourceId}`, timestamp: ts });
+      return;
+    }
+    case 'district': {
+      const district = project.districts.find((d) => d.id === edge.sourceId);
+      if (district) {
+        const survivingZones = district.zoneIds
+          .map((zid) => project.zones.find((z) => z.id === zid))
+          .filter(Boolean) as Array<{ id: string; gridX: number; gridY: number; gridWidth: number; gridHeight: number }>;
+        if (survivingZones.length > 0) {
+          actions.setSelection({
+            zones: survivingZones.map((z) => z.id),
+            entities: [],
+            landmarks: [],
+            spawns: [],
+            encounters: [],
+          });
+          if (canvasSize) {
+            const vp = frameBounds(survivingZones, tileSize, canvasSize.cw, canvasSize.ch);
+            if (vp) actions.setViewport(vp);
+          }
+        }
+      }
+      actions.setRightTab('map');
+      actions.setFocusTarget({ domain: 'world', subPath: `districts.${edge.sourceId}`, timestamp: ts });
+      return;
+    }
+    case 'building': {
+      actions.selectKind('building', edge.sourceId, false);
+      const b = (project.buildings ?? []).find((x) => x.id === edge.sourceId);
+      framePointOrZone(b?.gridX, b?.gridY, b?.zoneId);
+      actions.setRightTab('map');
+      actions.setFocusTarget({ domain: 'world', subPath: `buildings.${edge.sourceId}`, timestamp: ts });
+      return;
+    }
+    case 'hub': {
+      actions.selectKind('hub', edge.sourceId, false);
+      const h = (project.hubs ?? []).find((x) => x.id === edge.sourceId);
+      frameZoneId(h?.zoneId);
+      actions.setRightTab('map');
+      actions.setFocusTarget({ domain: 'world', subPath: `hubs.${edge.sourceId}`, timestamp: ts });
+      return;
+    }
+    case 'stronghold': {
+      actions.selectKind('stronghold', edge.sourceId, false);
+      const s = (project.strongholds ?? []).find((x) => x.id === edge.sourceId);
+      frameZoneId(s?.zoneId);
+      actions.setRightTab('map');
+      actions.setFocusTarget({ domain: 'world', subPath: `strongholds.${edge.sourceId}`, timestamp: ts });
+      return;
+    }
+    case 'marketNode': {
+      actions.selectKind('market', edge.sourceId, false);
+      const m = project.marketNodes.find((x) => x.id === edge.sourceId);
+      frameZoneId(m?.zoneId);
+      actions.setRightTab('map');
+      actions.setFocusTarget({ domain: 'world', subPath: `marketNodes.${edge.sourceId}`, timestamp: ts });
+      return;
+    }
+    case 'craftingStation': {
+      actions.selectKind('station', edge.sourceId, false);
+      const cs = project.craftingStations.find((x) => x.id === edge.sourceId);
+      frameZoneId(cs?.zoneId);
+      actions.setRightTab('map');
+      actions.setFocusTarget({ domain: 'world', subPath: `craftingStations.${edge.sourceId}`, timestamp: ts });
+      return;
+    }
+    case 'propPlacement': {
+      actions.selectKind('prop', edge.sourceId, false);
+      const pp = (project.propPlacements ?? []).find((x) => x.id === edge.sourceId);
+      framePointOrZone(pp?.gridX, pp?.gridY, pp?.zoneId);
+      actions.setRightTab('map');
+      actions.setFocusTarget({ domain: 'world', subPath: `propPlacements.${edge.sourceId}`, timestamp: ts });
+      return;
+    }
+    case 'transition': {
+      const tr = (project.transitions ?? []).find((x) => x.id === edge.sourceId);
+      if (tr) {
+        if (project.zones.some((z) => z.id === tr.zoneId)) {
+          actions.selectZone(tr.zoneId, false);
+          frameZoneId(tr.zoneId);
+        }
+      }
+      actions.setRightTab('map');
+      actions.setFocusTarget({ domain: 'transitions', subPath: `transitions.${edge.sourceId}`, timestamp: ts });
+      return;
+    }
+    default: {
+      actions.setRightTab('map');
+      actions.setFocusTarget({ domain: 'world', subPath: `${edge.sourceType}.${edge.sourceId}`, timestamp: ts });
+    }
+  }
+}
+
 export function DependencyPanel() {
   const { project, updateProject } = useProjectStore();
-  const { setRightTab, setSelectedZone, setFocusTarget } = useEditorStore();
+  const {
+    selectZone, selectEntity, selectLandmark, selectSpawn, selectEncounter, selectKind, selectConnection,
+    setSelection, setViewport, setRightTab, setFocusTarget,
+  } = useEditorStore();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [relinkEdge, setRelinkEdge] = useState<DependencyEdge | null>(null);
 
@@ -92,23 +312,19 @@ export function DependencyPanel() {
   };
 
   const handleNavigate = (edge: DependencyEdge) => {
-    if (edge.sourceType === 'zone') {
-      setSelectedZone(edge.sourceId);
-      setRightTab('map');
-    } else if (edge.sourceType === 'asset' || edge.sourceType === 'assetPack') {
-      setRightTab('assets');
-      setFocusTarget({ domain: 'assets', subPath: `assets.${edge.sourceId}`, timestamp: Date.now() });
-    } else if (edge.sourceType === 'entityPlacement') {
-      setRightTab('map');
-      setFocusTarget({ domain: 'entities', subPath: `entityPlacements.${edge.sourceId}`, timestamp: Date.now() });
-    } else if (edge.sourceType === 'itemPlacement') {
-      setRightTab('map');
-      setFocusTarget({ domain: 'items', subPath: `itemPlacements.${edge.sourceId}`, timestamp: Date.now() });
-    } else if (edge.sourceType === 'landmark') {
-      setRightTab('map');
-    } else {
-      setRightTab('map');
-    }
+    navigateToDependencyEdge(edge, project, {
+      selectZone,
+      selectEntity,
+      selectLandmark,
+      selectSpawn,
+      selectEncounter,
+      selectKind,
+      selectConnection,
+      setSelection,
+      setViewport,
+      setRightTab,
+      setFocusTarget,
+    });
   };
 
   const toggle = (domain: string) => {

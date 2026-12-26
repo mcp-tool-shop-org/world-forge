@@ -1,11 +1,13 @@
-// ScenePreview.tsx — HTML/CSS composed scene preview for a zone
+// ScenePreview.tsx — HTML/CSS composed scene preview for a zone with live safe imagery
 
 import { useState } from 'react';
+import type { AssetEntry } from '@world-forge/schema';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
 import { assembleSceneData } from './scene-preview-utils.js';
-import { EmptyState, ROLE_TOKEN } from './shared.js';
+import { EmptyState, MissingAssetNotice, ROLE_TOKEN } from './shared.js';
 import { colorToRgba } from '../ui/css-var.js';
+import { toSafeImageSrc } from '../ui/safe-css-url.js';
 
 const roleColors: Record<string, string> = ROLE_TOKEN;
 
@@ -24,16 +26,144 @@ function KindBadge({ kind }: { kind: string }) {
   );
 }
 
-function MissingLabel({ id }: { id: string }) {
+function BrokenImageBadge({ reason, path }: { reason: 'blocked' | 'load-error'; path: string }) {
   return (
-    <span style={{ color: 'var(--wf-danger-text)', fontSize: 10 }}>Missing: {id}</span>
+    <span
+      data-testid="wf-scene-preview-broken"
+      data-reason={reason}
+      title={reason === 'blocked' ? `Blocked unsafe image URL: ${path}` : `Image failed to load: ${path}`}
+      style={{
+        fontSize: 9,
+        padding: '1px 5px',
+        borderRadius: 2,
+        background: 'color-mix(in srgb, var(--wf-danger) 18%, var(--wf-bg-panel))',
+        border: '1px solid var(--wf-danger-text)',
+        color: 'var(--wf-danger-text)',
+        flexShrink: 0,
+      }}
+    >
+      {reason === 'blocked' ? 'blocked URL' : 'broken image'}
+    </span>
+  );
+}
+
+function AssetThumbnail({
+  asset,
+  brokenKeys,
+  onBroken,
+}: {
+  asset: AssetEntry;
+  brokenKeys: Readonly<Record<string, true>>;
+  onBroken: (key: string) => void;
+}) {
+  const key = `${asset.id}::${asset.path}`;
+  const trimmed = asset.path.trim();
+  if (!trimmed) return null;
+  const safeSrc = toSafeImageSrc(trimmed);
+  if (!safeSrc) {
+    return <BrokenImageBadge reason="blocked" path={trimmed} />;
+  }
+  if (brokenKeys[key]) {
+    return <BrokenImageBadge reason="load-error" path={trimmed} />;
+  }
+  return (
+    <img
+      data-testid="wf-scene-preview-img"
+      data-asset-id={asset.id}
+      src={safeSrc}
+      alt={asset.label}
+      onError={() => onBroken(key)}
+      style={{
+        width: 20,
+        height: 20,
+        objectFit: 'cover',
+        borderRadius: 2,
+        border: '1px solid var(--wf-border-default)',
+        flexShrink: 0,
+      }}
+    />
+  );
+}
+
+function StageImageBanner({
+  asset,
+  kind,
+  ambientTint,
+  brokenKeys,
+  onBroken,
+}: {
+  asset: AssetEntry;
+  kind: 'background' | 'tileset';
+  ambientTint?: string;
+  brokenKeys: Readonly<Record<string, true>>;
+  onBroken: (key: string) => void;
+}) {
+  const key = `${asset.id}::${asset.path}`;
+  const trimmed = asset.path.trim();
+  const safeSrc = trimmed ? toSafeImageSrc(trimmed) : null;
+  const isBlocked = Boolean(trimmed && !safeSrc);
+  const isBroken = Boolean(safeSrc && brokenKeys[key]);
+
+  return (
+    <div>
+      {safeSrc && !isBroken && (
+        <div
+          style={{
+            position: 'relative',
+            height: 48,
+            marginBottom: 4,
+            borderRadius: 2,
+            overflow: 'hidden',
+            border: '1px solid var(--wf-border-default)',
+            background: 'var(--wf-bg-app)',
+          }}
+        >
+          <img
+            data-testid="wf-scene-preview-img"
+            data-asset-id={asset.id}
+            src={safeSrc}
+            alt={asset.label}
+            onError={() => onBroken(key)}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              display: 'block',
+            }}
+          />
+          {ambientTint && (
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background: ambientTint,
+                pointerEvents: 'none',
+              }}
+            />
+          )}
+        </div>
+      )}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 11, color: 'var(--wf-text-primary)' }}>
+          {asset.label}<KindBadge kind={kind} />
+        </span>
+        {isBlocked && <BrokenImageBadge reason="blocked" path={trimmed} />}
+        {isBroken && <BrokenImageBadge reason="load-error" path={trimmed} />}
+      </div>
+    </div>
   );
 }
 
 export function ScenePreview({ zoneId }: { zoneId: string }) {
-  const { project } = useProjectStore();
+  const { project, updateZone, updateEntity, updateLandmark, updateProject } = useProjectStore();
   const { showBackgrounds, showEntities, showLandmarks, showSpawns, showAmbient } = useEditorStore();
   const [collapsed, setCollapsed] = useState(false);
+  const [brokenKeys, setBrokenKeys] = useState<Record<string, true>>({});
+
+  const markBroken = (key: string) => {
+    setBrokenKeys((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+  };
 
   let data: ReturnType<typeof assembleSceneData>;
   try {
@@ -56,6 +186,11 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
   const hasContent = data.background || data.tileset || data.entities.length > 0 ||
     data.landmarks.length > 0 || data.items.length > 0 || data.spawns.length > 0 ||
     data.ambient.length > 0;
+
+  const firstAmbient = showAmbient && data.ambient.length > 0 ? data.ambient[0] : null;
+  const ambientTint = firstAmbient
+    ? colorToRgba(firstAmbient.color, firstAmbient.intensity * 0.28, '#888888')
+    : undefined;
 
   return (
     <div style={{ marginBottom: 8 }}>
@@ -96,11 +231,19 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
               border: data.background.missing ? '1px solid var(--wf-danger-text)' : '1px solid var(--wf-border-default)',
             }}>
               {data.background.missing ? (
-                <MissingLabel id={data.background.id} />
+                <MissingAssetNotice
+                  assetId={data.background.id}
+                  compact
+                  onClear={() => updateZone(zoneId, { backgroundId: undefined })}
+                />
               ) : (
-                <span style={{ fontSize: 11, color: 'var(--wf-text-primary)' }}>
-                  {data.background.asset.label}<KindBadge kind="background" />
-                </span>
+                <StageImageBanner
+                  asset={data.background.asset}
+                  kind="background"
+                  ambientTint={ambientTint}
+                  brokenKeys={brokenKeys}
+                  onBroken={markBroken}
+                />
               )}
             </div>
           )}
@@ -113,11 +256,18 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
               border: data.tileset.missing ? '1px solid var(--wf-danger-text)' : '1px solid var(--wf-border-default)',
             }}>
               {data.tileset.missing ? (
-                <MissingLabel id={data.tileset.id} />
+                <MissingAssetNotice
+                  assetId={data.tileset.id}
+                  compact
+                  onClear={() => updateZone(zoneId, { tilesetId: undefined })}
+                />
               ) : (
-                <span style={{ fontSize: 11, color: 'var(--wf-text-primary)' }}>
-                  {data.tileset.asset.label}<KindBadge kind="tileset" />
-                </span>
+                <StageImageBanner
+                  asset={data.tileset.asset}
+                  kind="tileset"
+                  brokenKeys={brokenKeys}
+                  onBroken={markBroken}
+                />
               )}
             </div>
           )}
@@ -140,7 +290,7 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
             <div style={{ marginBottom: 4 }}>
               {data.entities.map((e) => (
                 <div key={e.placement.entityId} style={{
-                  display: 'flex', alignItems: 'center', gap: 6,
+                  display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap',
                   padding: '3px 8px', fontSize: 11,
                 }}>
                   <span style={{
@@ -152,10 +302,32 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
                     {e.placement.name ?? e.placement.entityId}
                   </span>
                   <span style={{ fontSize: 9, color: 'var(--wf-text-muted)' }}>{e.placement.role}</span>
-                  {e.portrait && <KindBadge kind="portrait" />}
-                  {e.missingPortrait && <MissingLabel id={e.placement.portraitId!} />}
-                  {e.sprite && <KindBadge kind="sprite" />}
-                  {e.missingSprite && <MissingLabel id={e.placement.spriteId!} />}
+                  {e.portrait && (
+                    <>
+                      <AssetThumbnail asset={e.portrait} brokenKeys={brokenKeys} onBroken={markBroken} />
+                      <KindBadge kind="portrait" />
+                    </>
+                  )}
+                  {e.missingPortrait && (
+                    <MissingAssetNotice
+                      assetId={e.placement.portraitId!}
+                      compact
+                      onClear={() => updateEntity(e.placement.entityId, { portraitId: undefined })}
+                    />
+                  )}
+                  {e.sprite && (
+                    <>
+                      <AssetThumbnail asset={e.sprite} brokenKeys={brokenKeys} onBroken={markBroken} />
+                      <KindBadge kind="sprite" />
+                    </>
+                  )}
+                  {e.missingSprite && (
+                    <MissingAssetNotice
+                      assetId={e.placement.spriteId!}
+                      compact
+                      onClear={() => updateEntity(e.placement.entityId, { spriteId: undefined })}
+                    />
+                  )}
                 </div>
               ))}
             </div>
@@ -166,7 +338,7 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
             <div style={{ marginBottom: 4 }}>
               {data.landmarks.map((l) => (
                 <div key={l.landmark.id} style={{
-                  display: 'flex', alignItems: 'center', gap: 6,
+                  display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap',
                   padding: '3px 8px', fontSize: 11,
                 }}>
                   <span style={{
@@ -174,8 +346,19 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
                     transform: 'rotate(45deg)', flexShrink: 0,
                   }} />
                   <span style={{ color: 'var(--wf-warning-text)' }}>{l.landmark.name}</span>
-                  {l.icon && <KindBadge kind="icon" />}
-                  {l.missingIcon && <MissingLabel id={l.landmark.iconId!} />}
+                  {l.icon && (
+                    <>
+                      <AssetThumbnail asset={l.icon} brokenKeys={brokenKeys} onBroken={markBroken} />
+                      <KindBadge kind="icon" />
+                    </>
+                  )}
+                  {l.missingIcon && (
+                    <MissingAssetNotice
+                      assetId={l.landmark.iconId!}
+                      compact
+                      onClear={() => updateLandmark(l.landmark.id, { iconId: undefined })}
+                    />
+                  )}
                 </div>
               ))}
             </div>
@@ -186,7 +369,7 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
             <div style={{ marginBottom: 4 }}>
               {data.items.map((i) => (
                 <div key={i.item.itemId} style={{
-                  display: 'flex', alignItems: 'center', gap: 6,
+                  display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap',
                   padding: '3px 8px', fontSize: 11,
                 }}>
                   <span style={{
@@ -200,8 +383,29 @@ export function ScenePreview({ zoneId }: { zoneId: string }) {
                   {i.item.slot && (
                     <span style={{ fontSize: 9, color: 'var(--wf-text-muted)' }}>{i.item.slot}</span>
                   )}
-                  {i.icon && <KindBadge kind="icon" />}
-                  {i.missingIcon && <MissingLabel id={i.item.iconId!} />}
+                  {i.icon && (
+                    <>
+                      <AssetThumbnail asset={i.icon} brokenKeys={brokenKeys} onBroken={markBroken} />
+                      <KindBadge kind="icon" />
+                    </>
+                  )}
+                  {i.missingIcon && (
+                    <MissingAssetNotice
+                      assetId={i.item.iconId!}
+                      compact
+                      onClear={() =>
+                        updateProject(
+                          (p) => ({
+                            ...p,
+                            itemPlacements: p.itemPlacements.map((it) =>
+                              it.itemId === i.item.itemId ? { ...it, iconId: undefined } : it,
+                            ),
+                          }),
+                          'Clear missing item icon',
+                        )
+                      }
+                    />
+                  )}
                 </div>
               ))}
             </div>

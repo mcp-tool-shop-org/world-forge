@@ -33,18 +33,43 @@ func _physics_process(_delta: float) -> void:
 export const WORLD_RUNTIME_SCRIPT = `extends Node
 
 var _gated_zones: Dictionary = {}
+var _bound_scene: Node = null
 
 func _ready() -> void:
-	for child in get_tree().get_nodes_in_group("wf_hazards"):
-		if child is Area2D and not child.body_entered.is_connected(_on_hazard_entered):
-			child.body_entered.connect(_on_hazard_entered.bind(child))
-	for node in get_tree().get_nodes_in_group("wf_gated_zones"):
+	var tree := get_tree()
+	if not tree.node_added.is_connected(_on_node_added):
+		tree.node_added.connect(_on_node_added)
+	call_deferred("_bind_scene_nodes")
+
+func _process(_delta: float) -> void:
+	var current := get_tree().current_scene
+	if current != _bound_scene:
+		_bind_scene_nodes()
+
+func _bind_scene_nodes() -> void:
+	var tree := get_tree()
+	var root := tree.current_scene
+	if root != _bound_scene:
+		_gated_zones.clear()
+		_bound_scene = root
+	for child in tree.get_nodes_in_group("wf_hazards"):
+		_wire_hazard(child)
+	for node in tree.get_nodes_in_group("wf_gated_zones"):
 		_register_gated_zone(node)
-	var root := get_tree().current_scene
 	if root != null:
 		for node in root.get_children():
 			if node.has_meta("entry_gate"):
 				_register_gated_zone(node)
+
+func _on_node_added(node: Node) -> void:
+	if node.is_in_group("wf_hazards"):
+		_wire_hazard(node)
+	if node.is_in_group("wf_gated_zones") or node.has_meta("entry_gate"):
+		_register_gated_zone(node)
+
+func _wire_hazard(node: Node) -> void:
+	if node is Area2D and not node.body_entered.is_connected(_on_hazard_entered):
+		node.body_entered.connect(_on_hazard_entered.bind(node))
 
 func _register_gated_zone(node: Node) -> void:
 	var gate := str(node.get_meta("entry_gate", ""))
@@ -107,7 +132,16 @@ function inputAction(name: string, events: string[]): string {
 }
 
 function escapeCfg(s: string): string {
-    return s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r\n?/g, ' ').replace(/\n/g, ' ');
+    return s
+        .replace(/\\/g, '\\\\')
+        .replace(/"/g, '\\"')
+        .replace(/\r\n?/g, ' ')
+        .replace(/\n/g, ' ')
+        .replace(/\t/g, '\\t')
+        // eslint-disable-next-line no-control-regex
+        .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, (ch) =>
+            `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`,
+        );
 }
 
 export interface ProjectGodotOptions {

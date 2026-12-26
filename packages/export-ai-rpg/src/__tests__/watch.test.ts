@@ -4,7 +4,14 @@ import { mkdtemp, writeFile, readFile, rename, rm, access } from 'node:fs/promis
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { watchProjectExport, type WatchRebuildEvent } from '../watch.js';
+import {
+  formatFidelitySummary,
+  printFidelityLine,
+  printWarningsAndFidelityList,
+  watchProjectExport,
+  type WatchRebuildEvent,
+} from '../watch.js';
+import { buildFidelityReport } from '../fidelity.js';
 import { minimalProject } from '../../../schema/src/__tests__/fixtures/minimal.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -146,9 +153,12 @@ describe('watchProjectExport (AIR-FT-008)', () => {
     expect(events[0].success).toBe(true);
 
     const contentPack = JSON.parse(await readFile(join(outDir, 'content-pack.json'), 'utf8'));
-    expect(contentPack._debug).toBeDefined();
+    expect('_debug' in contentPack).toBe(false);
     expect(contentPack.schemaVersion).toBeUndefined();
     expect(contentPack.zones[0].name).toBe('Initial Hall');
+    const debugMeta = JSON.parse(await readFile(join(outDir, 'debug.json'), 'utf8'));
+    expect(debugMeta.fidelityVerbose).toBe(true);
+    expect(debugMeta.schemaVersion).toBeTruthy();
     expect(logs.join('\n')).toContain('Verbose Diagnostics');
     expect(logs.join('\n')).toContain('Watch stopped.');
   });
@@ -340,5 +350,113 @@ describe('watchProjectExport (AIR-FT-008)', () => {
     expect(combinedErrors).toContain('not valid JSON');
     expect(combinedErrors).toContain('Validation failed');
     expect(combinedErrors).toContain('AI RPG export blocked');
+  });
+
+  it('F-cc3347e1: formats fidelity summary (including unmeasured) and indents multi-line fidelity entries', () => {
+    const emptyReport = buildFidelityReport([]);
+    expect(formatFidelitySummary(emptyReport)).toBe('unmeasured');
+
+    const emptyLogs: string[] = [];
+    printWarningsAndFidelityList([], emptyReport, (...args) => emptyLogs.push(args.join(' ')));
+    expect(emptyLogs).toEqual(['Fidelity: unmeasured']);
+
+    const observedReport = buildFidelityReport([
+      {
+        level: 'lossless',
+        domain: 'zones',
+        severity: 'info',
+        message: 'Preserved zone cleanly.',
+        reason: 'zone-preserved',
+      },
+      {
+        level: 'approximated',
+        domain: 'entities',
+        severity: 'warning',
+        message: 'First line\n  continuation line\n\nlast line',
+        reason: 'entity-approx',
+      },
+    ]);
+    expect(formatFidelitySummary(observedReport)).toBe('50% lossless (1 lossless, 1 approximated, 0 dropped of 2)');
+
+    const logs: string[] = [];
+    printWarningsAndFidelityList([], observedReport, (...args) => logs.push(args.join(' ')));
+    expect(logs[0]).toBe('Fidelity:');
+    expect(logs[1]).toBe('  Summary: 50% lossless (1 lossless, 1 approximated, 0 dropped of 2)');
+    expect(logs[3]).toBe('  [approximated/entities] entity-approx: First line');
+    expect(logs[4]).toBe('    continuation line');
+    expect(logs[5]).toBe('    last line');
+
+    const verboseLogs: string[] = [];
+    printFidelityLine(observedReport.entries[1], '    ', (...args) => verboseLogs.push(args.join(' ')));
+    expect(verboseLogs).toEqual([
+      '    [approximated/entities] entity-approx: First line',
+      '      continuation line',
+      '      last line',
+    ]);
+  });
+
+  it('F-c20f2acc: watch --verbose validation failure emits diagnostic summary without duplicating error lines', async () => {
+    const projectPath = join(workDir, 'invalid-watch.json');
+    const outDir = join(workDir, 'out-invalid-watch');
+    await writeFile(projectPath, JSON.stringify({ ...makeAiRpgValidProject(), zones: [] }, null, 2));
+
+    const controller = new AbortController();
+    const errors: string[] = [];
+
+    await watchProjectExport({
+      projectPath,
+      outDir,
+      signal: controller.signal,
+      debounceMs: 60,
+      profile: 'debug',
+      verbose: true,
+      log: () => {},
+      error: (...args) => errors.push(args.join(' ')),
+      onRebuild: () => controller.abort(),
+    });
+
+    const combined = errors.join('\n');
+    const [beforeVerbose, afterVerbose] = combined.split('--- Verbose Diagnostics ---');
+    expect(afterVerbose).toBeDefined();
+    const errorLinesBefore = beforeVerbose
+      .split(/\r?\n/)
+      .filter((line) => /^\s+\[.+\]\s+/.test(line));
+    expect(errorLinesBefore.length).toBeGreaterThan(0);
+    for (const errLine of errorLinesBefore) {
+      expect(afterVerbose).not.toContain(errLine.trim());
+    }
+    expect(afterVerbose).toContain(`Input: ${projectPath}`);
+    expect(afterVerbose).toContain('Profile: debug');
+    expect(afterVerbose).toContain(`Error count: ${errorLinesBefore.length}`);
+  });
+
+  it('F-2e971b53: watchProjectExport enforces semanticPolicy strict blockers and renders --allow-approximation escape hatches', async () => {
+    const projectPath = join(workDir, 'watch-strict-semantic.json');
+    const outDir = join(workDir, 'out-watch-strict-semantic');
+    await writeFile(projectPath, JSON.stringify(makeAiRpgValidProject(), null, 2));
+
+    const controller = new AbortController();
+    const errors: string[] = [];
+    const events: WatchRebuildEvent[] = [];
+
+    await watchProjectExport({
+      projectPath,
+      outDir,
+      signal: controller.signal,
+      debounceMs: 40,
+      semanticPolicy: 'strict',
+      log: () => {},
+      error: (...args) => errors.push(args.join(' ')),
+      onRebuild: (ev) => {
+        events.push(ev);
+        controller.abort();
+      },
+    });
+
+    expect(events).toHaveLength(1);
+    expect(events[0].success).toBe(false);
+    const errText = errors.join('\n');
+    expect(errText).toContain('[district.safety-to-surveillance]');
+    expect(errText).toContain('--allow-approximation district.safety-to-surveillance');
   });
 });

@@ -5,7 +5,7 @@ import {
   AI_RPG_ENCOUNTER_TYPE_MAP,
   AI_RPG_DROPPED_ENCOUNTER_TYPES,
   isAiRpgEncounterAnchorType,
-} from '@world-forge/export-ai-rpg';
+} from './ai-rpg-encounter-compat.js';
 import type {
   AuthoringMode,
   ConnectionKind,

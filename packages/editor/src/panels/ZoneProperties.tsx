@@ -4,11 +4,12 @@ import { assignZonesToDistrictInProject } from '../zone-attached.js';
 import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
 import { ScenePreview } from './ScenePreview.js';
 import { getModeProfile } from '../mode-profiles.js';
-import { PanelHeader } from './shared.js';
+import { MissingAssetNotice, PanelHeader, VisibilityToggle, prefersReducedMotion } from './shared.js';
 import { labelText, inputCompact, buttonDangerFull as deleteBtnStyle } from '../ui/styles.js';
-import { VisibilityToggle } from './shared.js';
+import { toSafeCssImageUrl } from '../ui/safe-css-url.js';
 import type { ParallaxLayer, Zone } from '@world-forge/schema';
-import { validateSpawnCondition } from '@world-forge/schema';
+import { MAX_MAP_GRID_DIM, validateSpawnCondition } from '@world-forge/schema';
+import { parseClampedGridInt, createSpawnInZoneForProject } from '../geometry-authoring.js';
 import {
   validateElevationRange,
   parseElevation,
@@ -21,8 +22,8 @@ import {
 } from './zone-2d5-helpers.js';
 
 export function ZoneProperties() {
-  const { project, updateProject, updateZone, removeZone, setZoneStratum, setZoneHazardRefs, setZoneEntryGate } = useProjectStore();
-  const { selection, setSelectedZone, clearSelection, setFocusTarget } = useEditorStore();
+  const { project, updateProject, updateZone, removeZone, addSpawnPoint, setZoneStratum, setZoneHazardRefs, setZoneEntryGate } = useProjectStore();
+  const { selection, setSelectedZone, selectSpawn, clearSelection, setFocusTarget } = useEditorStore();
   const jumpToWorldSection = (domain: 'strata' | 'hazards') => {
     clearSelection();
     setFocusTarget({ domain, timestamp: Date.now() });
@@ -66,6 +67,94 @@ export function ZoneProperties() {
           </button>
         </div>
       )}
+      <fieldset
+        data-testid="wf-zone-geometry"
+        style={{
+          border: '1px solid var(--wf-border-default)',
+          borderRadius: 4,
+          padding: '6px 8px',
+          margin: '0 0 8px',
+        }}
+      >
+        <legend style={{ fontSize: 11, color: 'var(--wf-text-muted)', padding: '0 4px' }}>
+          Geometry
+        </legend>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 6 }}>
+          <label style={{ ...labelStyle, marginBottom: 0 }}>Grid X
+            <input
+              data-testid="wf-zone-grid-x"
+              aria-label="Zone Grid X"
+              style={inputStyle}
+              type="number"
+              step={1}
+              value={zone.gridX}
+              onChange={(e) => {
+                const v = parseClampedGridInt(e.target.value, { min: -MAX_MAP_GRID_DIM, max: MAX_MAP_GRID_DIM });
+                if (v !== null) updateZone(zone.id, { gridX: v });
+              }}
+            />
+          </label>
+          <label style={{ ...labelStyle, marginBottom: 0 }}>Grid Y
+            <input
+              data-testid="wf-zone-grid-y"
+              aria-label="Zone Grid Y"
+              style={inputStyle}
+              type="number"
+              step={1}
+              value={zone.gridY}
+              onChange={(e) => {
+                const v = parseClampedGridInt(e.target.value, { min: -MAX_MAP_GRID_DIM, max: MAX_MAP_GRID_DIM });
+                if (v !== null) updateZone(zone.id, { gridY: v });
+              }}
+            />
+          </label>
+          <label style={{ ...labelStyle, marginBottom: 0 }}>Width
+            <input
+              data-testid="wf-zone-grid-width"
+              aria-label="Zone Grid Width"
+              style={inputStyle}
+              type="number"
+              min={1}
+              max={MAX_MAP_GRID_DIM}
+              step={1}
+              value={zone.gridWidth}
+              onChange={(e) => {
+                const v = parseClampedGridInt(e.target.value, { min: 1, max: MAX_MAP_GRID_DIM });
+                if (v !== null) updateZone(zone.id, { gridWidth: v });
+              }}
+            />
+          </label>
+          <label style={{ ...labelStyle, marginBottom: 0 }}>Height
+            <input
+              data-testid="wf-zone-grid-height"
+              aria-label="Zone Grid Height"
+              style={inputStyle}
+              type="number"
+              min={1}
+              max={MAX_MAP_GRID_DIM}
+              step={1}
+              value={zone.gridHeight}
+              onChange={(e) => {
+                const v = parseClampedGridInt(e.target.value, { min: 1, max: MAX_MAP_GRID_DIM });
+                if (v !== null) updateZone(zone.id, { gridHeight: v });
+              }}
+            />
+          </label>
+        </div>
+        <button
+          type="button"
+          data-testid="wf-zone-add-spawn-btn"
+          style={{ ...chipStyle, marginTop: 6, width: '100%' }}
+          onClick={() => {
+            const sp = createSpawnInZoneForProject(project, zone.id);
+            if (!sp) return;
+            addSpawnPoint(sp);
+            selectSpawn(sp.id, false);
+          }}
+        >
+          + Add Spawn in Zone
+        </button>
+      </fieldset>
       {(project.hazardDefinitions ?? []).length > 0 ? (
         <div style={{ marginBottom: 6 }} data-testid="wf-zone-hazards">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
@@ -223,7 +312,10 @@ export function ZoneProperties() {
           ))}
         </select>
         {zone.backgroundId && !project.assets.some((a) => a.id === zone.backgroundId) && (
-          <span style={{ color: 'var(--wf-danger-text)', fontSize: 11 }}>Missing asset: {zone.backgroundId}</span>
+          <MissingAssetNotice
+            assetId={zone.backgroundId}
+            onClear={() => updateZone(zone.id, { backgroundId: undefined })}
+          />
         )}
       </label>
       <label style={labelStyle}>Tileset
@@ -235,7 +327,10 @@ export function ZoneProperties() {
           ))}
         </select>
         {zone.tilesetId && !project.assets.some((a) => a.id === zone.tilesetId) && (
-          <span style={{ color: 'var(--wf-danger-text)', fontSize: 11 }}>Missing asset: {zone.tilesetId}</span>
+          <MissingAssetNotice
+            assetId={zone.tilesetId}
+            onClear={() => updateZone(zone.id, { tilesetId: undefined })}
+          />
         )}
       </label>
       {/* ED-FT-001: full edit surface for the 2.5D fields. */}
@@ -323,7 +418,7 @@ function Advanced25DSection({ zone }: { zone: Zone }) {
   const focusLayerRow = (id: string) => {
     const el = rowRefs.current[id];
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
       const firstInput = el.querySelector('input, select') as HTMLElement | null;
       firstInput?.focus();
     }
@@ -569,7 +664,10 @@ function Advanced25DSection({ zone }: { zone: Zone }) {
             ))}
           </select>
           {zone.skylineRef && !project.assets.some((a) => a.id === zone.skylineRef) && (
-            <span style={{ color: 'var(--wf-danger-text)', fontSize: 11 }}>Missing asset: {zone.skylineRef}</span>
+            <MissingAssetNotice
+              assetId={zone.skylineRef}
+              onClear={() => updateZone(zone.id, { skylineRef: undefined })}
+            />
           )}
         </label>
       </div>
@@ -615,7 +713,7 @@ function ParallaxPreviewStack({
     >
       {sorted.map((layer, i) => {
         const asset = assets.find((a) => a.id === layer.assetRef);
-        const hasPath = asset?.path != null && asset.path.length > 0;
+        const safeCssUrl = toSafeCssImageUrl(asset?.path);
         const z = i + 1; // further back layers drawn first = lower z
         // Stack tiles with a small offset so each is visible.
         const offset = i * 6;
@@ -633,8 +731,8 @@ function ParallaxPreviewStack({
               top: offset + 6,
               right: offset + 6,
               height: 60 - offset,
-              background: hasPath
-                ? `center / cover no-repeat url(${safeUrl(asset!.path)})`
+              background: safeCssUrl
+                ? `center / cover no-repeat ${safeCssUrl}`
                 : color,
               opacity: 0.85,
               border: '1px solid var(--wf-border-default)',
@@ -661,12 +759,6 @@ function ParallaxPreviewStack({
       })}
     </div>
   );
-}
-
-/** Defensive: paths may contain spaces or parentheses. Escape for url(). */
-function safeUrl(path: string): string {
-  // Escape backslashes and quotes, wrap in single quotes.
-  return `'${path.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 }
 
 const labelStyle: React.CSSProperties = labelText;

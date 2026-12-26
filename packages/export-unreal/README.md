@@ -9,7 +9,7 @@
 
 # @world-forge/export-unreal
 
-Export pipeline for [World Forge](https://github.com/mcp-tool-shop-org/world-forge) — converts a `WorldProject` into an **Unreal Engine 5** content pack tuned for 2.5D games.
+Export pipeline for [World Forge](https://github.com/mcp-tool-shop-org/world-forge) — converts a `WorldProject` (or `.wfproject.json` `ProjectBundle`, automatically unwrapped by the CLI) into an **Unreal Engine 5** content pack tuned for 2.5D games.
 
 ## Install
 

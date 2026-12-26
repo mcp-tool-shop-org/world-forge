@@ -29,7 +29,7 @@ describe('F-1fbf61d2: schema owns flavor vocabularies', () => {
     unknown.difficulty = 'nightmare';
     const bad = advisoryValidation(unknown);
     expect(bad.items.some((i) => i.path === 'genre' && /typo-genre/.test(i.message))).toBe(true);
-    expect(bad.items.some((i) => i.path === 'tones' && /sardonic/.test(i.message))).toBe(true);
+    expect(bad.items.some((i) => i.path === 'tones[0]' && /sardonic/.test(i.message))).toBe(true);
     expect(bad.items.some((i) => i.path === 'difficulty' && /nightmare/.test(i.message))).toBe(true);
 
     const aliased = createEmptyProject();
@@ -37,7 +37,7 @@ describe('F-1fbf61d2: schema owns flavor vocabularies', () => {
     aliased.tones = ['atmospheric'];
     aliased.difficulty = 'hard';
     const ok = advisoryValidation(aliased);
-    expect(ok.items.filter((i) => i.path === 'genre' || i.path === 'tones' || i.path === 'difficulty')).toEqual([]);
+    expect(ok.items.filter((i) => i.path === 'genre' || i.path.startsWith('tones') || i.path === 'difficulty')).toEqual([]);
   });
 
   it('F-78d34a7f: ignores Object.prototype keys in genre and difficulty checks', () => {

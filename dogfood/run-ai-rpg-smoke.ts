@@ -6,60 +6,96 @@
  *
  * Pipeline:
  *   1. Export proof world → ContentPack + Manifest + PackMeta
- *   2. Engine schema validation (loadContent from @ai-rpg-engine/content-schema)
- *   3. Cross-reference validation (validateRefs)
+ *   2. Engine schema validation (ALLOWED_PACK_KEYS-filtered full ContentPack
+ *      via loadContent + checkContentPackConformance from @world-forge/export-ai-rpg/conformance)
+ *   3. Cross-reference validation (validateRefs on full ALLOWED_PACK_KEYS pack)
  *   4. Pack registration (registerPack from @ai-rpg-engine/pack-registry) +
  *      createGame() actually invoked, not just registered
- *   5. Engine boot (createTestEngine from @ai-rpg-engine/core), loaded with a
- *      real module (traversalCore from @ai-rpg-engine/modules) — not
- *      `modules: []`, so there is a real verb surface to exercise
+ *   5. Engine boot (createTestEngine from @ai-rpg-engine/core), loaded with
+ *      traversalCore, each exported entity placed in its authored zoneId from
+ *      placements, and a real player entity matching playerId
  *   6. Player spawns in start zone
  *   7. Zone traversal (store-level move to neighbor, and back)
  *   8. Engine tick advances; the 'move' verb is submitted through the
- *      engine's own dispatcher (submitAction), not the store bypass Step 7
- *      uses, and the resulting event is checked
- *   9. Serialize/deserialize (state persistence)
+ *      engine's own dispatcher as the real player entity
+ *   9. Real Engine.deserialize(serialized, { modules: [traversalCore], ruleset })
+ *      verifying restored location, tick, and entity state
+ *  10. Runtime semantic policy conformance (entryGate refusal, hazardBlocksEntry
+ *      drift check against traversalCore, and honest policy verdict reporting)
  *
  * Usage:
- *   npx tsx dogfood/run-ai-rpg-smoke.ts
+ *   npx tsx dogfood/run-ai-rpg-smoke.ts [--out <dir>]
  */
 
-import { writeFileSync, mkdirSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
+import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { exportToEngine, type ExportResult } from '../packages/export-ai-rpg/src/index.js';
+import { checkContentPackConformance } from '../packages/export-ai-rpg/src/conformance.js';
 import { SCHEMA_VERSION } from '../packages/schema/src/index.js';
 import { proofProject } from './worlds/multi-target-proof.js';
 
-// Engine runtime TYPES — safe to import statically (types are erased, so
-// this carries no runtime dependency on @ai-rpg-engine being resolvable at
-// import time; only the dynamic `import()` calls in loadEngineModules below
-// need that, and only once main() actually runs).
 import type { ContentPack, LoadResult, RefsResult } from '@ai-rpg-engine/content-schema';
 import type { PackEntry } from '@ai-rpg-engine/pack-registry';
-import type { Engine, EngineModule, HarnessOptions, RulesetDefinition, TestEngine } from '@ai-rpg-engine/core';
+import type {
+    Engine,
+    EngineModule,
+    HarnessOptions,
+    RulesetDefinition,
+    TestEngine,
+} from '@ai-rpg-engine/core';
+import type {
+    hazardBlocksEntry as HazardBlocksEntryFn,
+    registerTypedHazards as RegisterTypedHazardsFn,
+    unregisterTypedHazards as UnregisterTypedHazardsFn,
+} from '@ai-rpg-engine/modules';
 
-// Engine runtime VALUES — these are NOT World Forge code.
-// These packages are ESM-only with exports["."]={"import": ...} — no CJS entry.
-// We resolve them via a dynamic import inside an async main to avoid
-// top-level await (tsx CJS mode doesn't support it).
-//
-// These are ordinary bare-specifier imports (`@ai-rpg-engine/...`), resolved
-// by Node's normal package resolution — same as every other `@ai-rpg-engine/*`
-// import in this repo (e.g. packages/export-ai-rpg/src/*.ts). This file used
-// to hardcode a RELATIVE path straight into node_modules
-// (`'../node_modules/@ai-rpg-engine/content-schema/dist/index.js'`), which
-// only resolves when a `node_modules/@ai-rpg-engine` happens to exist exactly
-// one directory above this file — brittle across worktrees/checkouts, and
-// unlike a bare specifier, not something tsc's module resolution can follow
-// either (it doesn't walk parent directories for an explicit relative path
-// the way Node's runtime resolver does for bare specifiers), which is why
-// this file could never join tsconfig.dogfood.json's typechecked set before
-// (F-007) — and why the `new Engine(...)` bug at old Step 4 (should have been
-// `new EngineClass(...)`, F-009) went unnoticed: the
-// whole file was `unknown`-typed end to end, so a typo'd identifier and a
-// real one were equally invisible to tsc.
+const __dirname = typeof import.meta.dirname === 'string'
+    ? import.meta.dirname
+    : dirname(fileURLToPath(import.meta.url));
+
+function parseOutDir(argv: string[], defaultDir: string): string {
+    let customOut: string | undefined;
+    for (let i = 0; i < argv.length; i++) {
+        const arg = argv[i];
+        if (arg === '--help' || arg === '-h') {
+            console.log('Usage: npx tsx dogfood/run-ai-rpg-smoke.ts [--out <dir>]');
+            process.exit(0);
+        }
+        if (arg === '--out') {
+            const next = argv[i + 1];
+            if (!next || next.startsWith('-')) {
+                console.error('Error: --out requires a directory path');
+                process.exit(2);
+            }
+            customOut = resolve(next);
+            i++;
+            continue;
+        }
+        if (arg.startsWith('--out=')) {
+            const val = arg.slice('--out='.length);
+            if (!val) {
+                console.error('Error: --out requires a non-empty directory path');
+                process.exit(2);
+            }
+            customOut = resolve(val);
+            continue;
+        }
+        console.error(`Error: unknown argument "${arg}"`);
+        process.exit(2);
+    }
+    const target = customOut ?? defaultDir;
+    if (existsSync(target) && !statSync(target).isDirectory()) {
+        console.error(`Error: --out path "${target}" exists and is not a directory`);
+        process.exit(1);
+    }
+    return target;
+}
+
+const outDir = parseOutDir(process.argv.slice(2), resolve(__dirname, 'output', 'ai-rpg-smoke'));
+
+let ALLOWED_PACK_KEYS: readonly string[];
 let loadContent: (pack: ContentPack) => LoadResult;
 let validateRefs: (pack: ContentPack) => RefsResult;
 let registerPack: (entry: PackEntry) => void;
@@ -67,13 +103,14 @@ let getPack: (id: string) => PackEntry | undefined;
 let clearRegistry: () => void;
 let createTestEngine: (options: HarnessOptions) => TestEngine;
 let EngineClass: typeof Engine;
-// traversalCore is a real, ready-made EngineModule (move/inspect verbs) from
-// @ai-rpg-engine/modules — loaded so this smoke test boots the engine with
-// actual content instead of `modules: []`. See the note at Step 5 below.
 let traversalCore: EngineModule;
+let hazardBlocksEntry: typeof HazardBlocksEntryFn;
+let registerTypedHazards: typeof RegisterTypedHazardsFn;
+let unregisterTypedHazards: typeof UnregisterTypedHazardsFn;
 
 async function loadEngineModules() {
     const cs = await import('@ai-rpg-engine/content-schema');
+    ALLOWED_PACK_KEYS = cs.ALLOWED_PACK_KEYS;
     loadContent = cs.loadContent;
     validateRefs = cs.validateRefs;
 
@@ -88,13 +125,34 @@ async function loadEngineModules() {
 
     const mods = await import('@ai-rpg-engine/modules');
     traversalCore = mods.traversalCore;
+    hazardBlocksEntry = mods.hazardBlocksEntry;
+    registerTypedHazards = mods.registerTypedHazards;
+    unregisterTypedHazards = mods.unregisterTypedHazards;
 }
 
-const __dirname = typeof import.meta.dirname === 'string'
-    ? import.meta.dirname
-    : dirname(fileURLToPath(import.meta.url));
-
-const outDir = resolve(__dirname, 'output', 'ai-rpg-smoke');
+function projectAllowedContentPack(
+    rawPack: Record<string, unknown>,
+    allowedKeys: readonly string[],
+): { projected: ContentPack; unknownKeys: string[]; includedKeys: string[] } {
+    const allowedSet = new Set<string>(allowedKeys);
+    const projected: Record<string, unknown> = {};
+    const unknownKeys: string[] = [];
+    const includedKeys: string[] = [];
+    for (const [key, value] of Object.entries(rawPack)) {
+        if (value === undefined) continue;
+        if (allowedSet.has(key)) {
+            projected[key] = value;
+            includedKeys.push(key);
+        } else {
+            unknownKeys.push(key);
+        }
+    }
+    return {
+        projected: projected as ContentPack,
+        unknownKeys: unknownKeys.sort(),
+        includedKeys: includedKeys.sort(),
+    };
+}
 
 // ── Tracking ─────────────────────────────────────────────────
 let passed = 0;
@@ -121,7 +179,6 @@ async function main() {
 
     // Step 1: Export
     console.log('── 1. Export proof world ──');
-    // WORLD_FORGE_FORCE_AI_RPG_EXPORT_FAIL is never set during a normal run.
     const exportResult = process.env.WORLD_FORGE_FORCE_AI_RPG_EXPORT_FAIL === '1'
         ? {
             success: false as const,
@@ -137,17 +194,37 @@ async function main() {
     console.log(`  ✓ Export succeeded`);
     console.log(`    Zones: ${result.contentPack.zones.length}`);
     console.log(`    Entities: ${result.contentPack.entities.length}`);
+    console.log(`    Placements: ${result.contentPack.placements.length}`);
     console.log(`    Dialogues: ${result.contentPack.dialogues.length}`);
     console.log(`    Items: ${result.contentPack.items.length}`);
 
-    // Step 2: Engine schema validation (engine's own validator, not WF's)
-    console.log('\n── 2. Engine content-schema validation ──');
-    const enginePack = {
-        entities: result.contentPack.entities,
-        zones: result.contentPack.zones,
-        dialogues: result.contentPack.dialogues,
-        hazardDefinitions: result.contentPack.hazardDefinitions,
-    };
+    // Step 2: Engine schema validation & full ALLOWED_PACK_KEYS conformance
+    console.log('\n── 2. Engine content-schema validation (full ALLOWED_PACK_KEYS) ──');
+    const { projected: enginePack, unknownKeys, includedKeys } = projectAllowedContentPack(
+        result.contentPack as unknown as Record<string, unknown>,
+        ALLOWED_PACK_KEYS,
+    );
+    assert(
+        unknownKeys.length === 0,
+        'no_unknown_top_level_pack_keys',
+        unknownKeys.length === 0 ? undefined : `unexpected keys: ${unknownKeys.join(', ')}`,
+    );
+    console.log(`    Projected ALLOWED_PACK_KEYS (${includedKeys.length}): ${includedKeys.join(', ')}`);
+
+    const conformance = checkContentPackConformance(result);
+    const engineSchemaVersion = conformance.engineSchemaVersion;
+    console.log(`    @ai-rpg-engine/content-schema version: ${engineSchemaVersion}`);
+    assert(
+        conformance.ok,
+        'checkContentPackConformance_ok',
+        conformance.ok ? undefined : conformance.errors.join('; '),
+    );
+    assert(
+        conformance.hash.ok,
+        'content_hash_parity_ok',
+        conformance.hash.ok ? undefined : conformance.hash.message,
+    );
+
     const loadResult = loadContent(enginePack);
     assert(loadResult.ok, 'loadContent_ok', loadResult.ok ? undefined : loadResult.summary);
     console.log(`    Summary: ${loadResult.summary}`);
@@ -157,11 +234,14 @@ async function main() {
         }
     }
 
-    // Step 3: Cross-reference validation
+    // Step 3: Cross-reference validation on full pack
     console.log('\n── 3. Cross-reference validation ──');
     const refResult = validateRefs(enginePack);
-    assert(refResult.ok, 'validateRefs_ok',
-        refResult.ok ? undefined : `${refResult.errors.length} ref errors`);
+    assert(
+        refResult.ok,
+        'validateRefs_ok',
+        refResult.ok ? undefined : `${refResult.errors.length} ref errors`,
+    );
     if (!refResult.ok) {
         for (const err of refResult.errors.slice(0, 5)) {
             console.log(`      - ${err.path}: ${err.message}`);
@@ -171,20 +251,6 @@ async function main() {
     // Step 4: Pack registration
     console.log('\n── 4. Pack registry ──');
     clearRegistry();
-    // `result.packMeta` is already typed `PackMetadata` (packages/export-ai-rpg
-    // imports the SAME @ai-rpg-engine/pack-registry type) — no cast needed now
-    // that `registerPack` carries its real signature instead of `unknown`.
-    // Previously this went through `as unknown as Parameters<typeof
-    // registerPack>[0]['meta']`, a double-cast escape hatch that only existed
-    // because `registerPack` itself was typed `(entry: unknown) => void`.
-    //
-    // `ruleset` was previously `{ id, name, version, modules: ... }` — missing
-    // every field RulesetDefinition actually requires (stats, resources,
-    // verbs, formulas, defaultModules, progressionModels) and using a
-    // `modules` key that doesn't exist on the type at all (the real field is
-    // `defaultModules`). It worked at runtime because nothing here reads the
-    // missing fields, but tsc could never have told you that — the whole file
-    // was `unknown`-typed. Filled in with the complete, valid shape.
     const ruleset: RulesetDefinition = {
         id: 'standard-v1',
         name: 'Standard',
@@ -220,20 +286,21 @@ async function main() {
         assert(retrieved !== undefined, 'getPack_retrieves_by_id');
         assert(retrieved?.meta.name === proofProject.name, 'pack_name_matches');
 
-        // F-009 regression guard: `createGame` used to read the undefined
-        // global `Engine` instead of the locally-loaded `EngineClass` — a
-        // ReferenceError waiting to happen, but the closure was registered
-        // and never invoked anywhere in this file, so it could never surface
-        // as a failure. Call it for real.
         if (retrieved) {
             if (typeof retrieved.createGame !== 'function') {
-                assert(false, 'createGame_boots_engine',
-                    'PackEntry.createGame is absent — playable entry requires a createGame factory');
+                assert(
+                    false,
+                    'createGame_boots_engine',
+                    'PackEntry.createGame is absent — playable entry requires a createGame factory',
+                );
             } else {
                 try {
                     const game = retrieved.createGame(7);
-                    assert(game instanceof EngineClass, 'createGame_boots_engine',
-                        `expected an Engine instance, got ${typeof game}`);
+                    assert(
+                        game instanceof EngineClass,
+                        'createGame_boots_engine',
+                        `expected an Engine instance, got ${typeof game}`,
+                    );
                 } catch (err) {
                     assert(false, 'createGame_boots_engine', String(err));
                 }
@@ -241,10 +308,14 @@ async function main() {
         }
     }
 
-    // Step 5: Engine boot with exported content
+    // Step 5: Engine boot with authored placement zoneIds + real player entity
     console.log('\n── 5. Engine boot ──');
-    const startZone = result.contentPack.zones[0];
-    const zones = result.contentPack.zones.map(z => ({
+    const defaultSpawn = result.contentPack.spawnPoints.find((s) => s.isDefault)
+        ?? result.contentPack.spawnPoints[0];
+    const startZone = result.contentPack.zones.find((z) => z.id === defaultSpawn?.zoneId)
+        ?? result.contentPack.zones[0];
+
+    const zones = result.contentPack.zones.map((z) => ({
         id: z.id,
         roomId: z.id,
         name: z.name,
@@ -254,8 +325,25 @@ async function main() {
         noise: z.noise,
         hazards: z.hazards,
         interactables: z.interactables,
+        ...(z.entryGate ? { entryGate: z.entryGate } : {}),
+        ...(z.hazardRefs ? { hazardRefs: z.hazardRefs } : {}),
     }));
-    const entities = result.contentPack.entities.map(e => ({
+
+    const placementByEntityId = new Map<string, string>();
+    for (const p of result.contentPack.placements) {
+        placementByEntityId.set(p.entityId, p.zoneId);
+    }
+
+    const missingPlacements = result.contentPack.entities
+        .filter((e) => !placementByEntityId.has(e.id))
+        .map((e) => e.id);
+    assert(
+        missingPlacements.length === 0,
+        'all_entities_have_authored_placements',
+        missingPlacements.length === 0 ? undefined : `missing placements for: ${missingPlacements.join(', ')}`,
+    );
+
+    const exportedEntities = result.contentPack.entities.map((e) => ({
         id: e.id,
         blueprintId: e.id,
         type: e.type,
@@ -265,38 +353,73 @@ async function main() {
         resources: e.baseResources ?? {},
         statuses: [],
         inventory: e.inventory ?? [],
-        zoneId: startZone.id,
+        zoneId: placementByEntityId.get(e.id) ?? startZone.id,
     }));
 
-    // `modules: [traversalCore]` — this used to be `modules: []`, which meant
-    // getAvailableActions() below always returned an empty list and no verb
-    // could ever be submitted, REGARDLESS of whether the exported content was
-    // correct or broken: a runtime smoke that boots with zero verbs cannot go
-    // red on a content regression, because there is nothing registered for it
-    // to reject. traversalCore (move/inspect) needs nothing beyond the
-    // zones/entities shape this file already builds, so it's a genuine,
-    // no-new-authoring way to exercise a real verb end-to-end (see Step 8).
+    const playerId = 'player-1';
+    const playerEntity = {
+        id: playerId,
+        blueprintId: playerId,
+        type: 'player',
+        name: 'Dustwalk Wanderer',
+        tags: ['player'],
+        stats: { vigor: 5, instinct: 5, will: 5 },
+        resources: { hp: 30 },
+        statuses: [],
+        inventory: [] as string[],
+        zoneId: startZone.id,
+    };
+
+    const allEntities = [playerEntity, ...exportedEntities];
+
     let engine: TestEngine;
     try {
         engine = createTestEngine({
             modules: [traversalCore],
             zones,
-            entities,
-            playerId: 'player-1',
+            entities: allEntities,
+            playerId,
             startZone: startZone.id,
             seed: 42,
         });
         assert(true, 'engine_boots');
     } catch (err) {
         assert(false, 'engine_boots', String(err));
-        writeReceipt();
+        writeReceipt(engineSchemaVersion);
         process.exit(1);
     }
 
+    // Verify exported entities were hydrated in their authored placement zones (not all clobbered to startZone)
+    const distinctEntityZones = new Set(exportedEntities.map((e) => engine.entity(e.id).zoneId));
+    assert(
+        distinctEntityZones.size > 1,
+        'exported_entities_preserve_authored_zoneIds',
+        `distinct zones=${[...distinctEntityZones].join(', ')}`,
+    );
+    for (const e of exportedEntities) {
+        const expectedZoneId = placementByEntityId.get(e.id)!;
+        const actualZoneId = engine.entity(e.id).zoneId;
+        if (actualZoneId !== expectedZoneId) {
+            assert(
+                false,
+                `entity_${e.id}_authored_zone`,
+                `expected "${expectedZoneId}", got "${actualZoneId}"`,
+            );
+        }
+    }
+    assert(
+        engine.entity(playerId).zoneId === startZone.id,
+        'player_entity_hydrated_matching_playerId',
+        `playerId="${playerId}" zoneId="${engine.entity(playerId).zoneId}"`,
+    );
+
     // Step 6: Player location
     console.log('\n── 6. Player spawn ──');
-    assert(engine.world.locationId === startZone.id, 'player_in_start_zone',
-        `expected "${startZone.id}", got "${engine.world.locationId}"`);
+    assert(
+        engine.world.locationId === startZone.id,
+        'player_in_start_zone',
+        `expected "${startZone.id}", got "${engine.world.locationId}"`,
+    );
     assert(engine.currentZone().id === startZone.id, 'currentZone_matches');
 
     // Step 7: Zone traversal
@@ -304,79 +427,172 @@ async function main() {
     const neighborId = zones[0].neighbors[0];
     if (neighborId) {
         engine.store.setPlayerLocation(neighborId);
-        assert(engine.world.locationId === neighborId, 'player_moved_to_neighbor',
-            `now in "${engine.world.locationId}"`);
-        // Move back
+        assert(
+            engine.world.locationId === neighborId,
+            'player_moved_to_neighbor',
+            `now in "${engine.world.locationId}"`,
+        );
         engine.store.setPlayerLocation(startZone.id);
         assert(engine.world.locationId === startZone.id, 'player_returned_to_start');
     } else {
         assert(false, 'has_neighbor_zone', 'start zone has no neighbors');
     }
 
-    // Step 8: Engine tick / action
-    console.log('\n── 8. Engine tick ──');
+    // Step 8: Engine tick & real player 'move' dispatch
+    console.log('\n── 8. Engine tick & player move dispatch ──');
     const tickBefore = engine.tick;
     engine.store.advanceTick();
     assert(engine.tick === tickBefore + 1, 'tick_advances');
 
-    // Previously this only checked getAvailableActions() didn't throw, with
-    // `modules: []` guaranteeing an empty list either way ("no modules
-    // loaded" — the smoke test could never go red on a content regression
-    // here, because nothing was ever registered to reject). traversalCore is
-    // now loaded (Step 5), so this checks something real: the verb is
-    // actually registered, AND submitting it through the engine's own
-    // dispatcher (not the store.setPlayerLocation bypass Step 7 uses)
-    // produces the expected world.zone.entered event.
     try {
         const available = engine.getAvailableActions();
         console.log(`    Available actions: ${available.length > 0 ? available.join(', ') : '(none)'}`);
-        assert(available.includes('move'), 'traversal_verb_registered',
-            `expected "move" among registered verbs, got: ${available.join(', ') || '(none)'}`);
+        assert(
+            available.includes('move'),
+            'traversal_verb_registered',
+            `expected "move" among registered verbs, got: ${available.join(', ') || '(none)'}`,
+        );
     } catch (err) {
         assert(false, 'traversal_verb_registered', String(err));
     }
 
-    // Submit as one of the ACTUAL exported entities (not a synthetic player —
-    // no player entity was ever added to `entities`; `playerId: 'player-1'`
-    // above only seeds World­State.playerId/locationId, which Step 6/7 read
-    // directly, so a bare `submitAction('move', ...)` would hit the engine's
-    // ghost-actor guard and silently return no events). Using a real exported
-    // entity is also more on-point for what this file claims to prove:
-    // exported CONTENT is consumable, not a hand-built player rig.
-    const actor = entities[0];
-    if (neighborId && actor) {
+    if (neighborId) {
         try {
-            const events = engine.submitActionAs(actor.id, 'move', { targetIds: [neighborId] });
+            const events = engine.submitAction('move', { targetIds: [neighborId] });
             const entered = events.some((e) => e.type === 'world.zone.entered');
-            assert(entered, 'move_action_succeeds',
-                entered ? undefined : `events: ${events.map((e) => e.type).join(', ') || '(none)'}`);
-            assert(engine.entity(actor.id).zoneId === neighborId, 'move_action_updates_location',
-                `now in "${engine.entity(actor.id).zoneId}"`);
+            assert(
+                entered,
+                'move_action_succeeds',
+                entered ? undefined : `events: ${events.map((e) => e.type).join(', ') || '(none)'}`,
+            );
+            assert(
+                engine.world.locationId === neighborId && engine.entity(playerId).zoneId === neighborId,
+                'move_action_updates_location',
+                `world.locationId="${engine.world.locationId}", player.zoneId="${engine.entity(playerId).zoneId}"`,
+            );
         } catch (err) {
             assert(false, 'move_action_succeeds', String(err));
         }
     } else {
-        assert(false, 'move_action_succeeds', neighborId ? 'no exported entity to act as' : 'no neighbor to move to');
+        assert(false, 'move_action_succeeds', 'no neighbor to move to');
     }
 
-    // Step 9: Serialize/Deserialize
-    console.log('\n── 9. State persistence ──');
-    let serialized: string;
+    // Step 9: Real Engine.deserialize() state restoration proof
+    console.log('\n── 9. State persistence (Engine.deserialize) ──');
     try {
-        serialized = engine.serialize();
+        const expectedLocation = engine.world.locationId;
+        const expectedTick = engine.tick;
+        const expectedPlayerZone = engine.entity(playerId).zoneId;
+        const serialized = engine.serialize();
         assert(typeof serialized === 'string' && serialized.length > 0, 'serialize_produces_state');
-        const parsed = JSON.parse(serialized);
-        // Engine serializes as {world, actionLog} — world contains the runtime state
+        const parsed = JSON.parse(serialized) as Record<string, unknown>;
         const stateKeys = Object.keys(parsed);
         console.log(`    State keys: ${stateKeys.join(', ')}`);
-        // The world property should exist and contain meaningful state
         assert(parsed.world != null && typeof parsed.world === 'object', 'serialized_state_has_world');
-        // Serialized state should round-trip (non-trivial content)
-        assert(stateKeys.length >= 2, 'serialized_state_non_trivial',
-            `keys=${stateKeys.length}`);
+        assert(stateKeys.length >= 2, 'serialized_state_non_trivial', `keys=${stateKeys.length}`);
+
+        const restored = EngineClass.deserialize(serialized, {
+            modules: [traversalCore],
+            ruleset,
+        });
+        assert(
+            restored instanceof EngineClass,
+            'deserialize_returns_engine_instance',
+        );
+        assert(
+            restored.world.locationId === expectedLocation,
+            'deserialize_restores_location',
+            `expected "${expectedLocation}", got "${restored.world.locationId}"`,
+        );
+        assert(
+            restored.tick === expectedTick,
+            'deserialize_restores_tick',
+            `expected ${expectedTick}, got ${restored.tick}`,
+        );
+        const restoredPlayer = restored.world.entities[playerId];
+        assert(
+            restoredPlayer?.zoneId === expectedPlayerZone,
+            'deserialize_restores_player_zone',
+            `expected "${expectedPlayerZone}", got "${restoredPlayer?.zoneId}"`,
+        );
+        const allAuthoredZonesRestored = exportedEntities.every(
+            (e) => restored.world.entities[e.id]?.zoneId === placementByEntityId.get(e.id),
+        );
+        assert(
+            allAuthoredZonesRestored,
+            'deserialize_restores_exported_entity_zones',
+        );
     } catch (err) {
-        assert(false, 'serialize_produces_state', String(err));
+        assert(false, 'serialize_and_deserialize_state', String(err));
     }
+
+    // Step 10: Semantic policy conformance proofs (F-a749e0a3)
+    console.log('\n── 10. Runtime semantic policy proofs ──');
+    // 10a. ZoneState.entryGate refuses unmet entry into zone-gate from zone-market
+    if (engine.world.locationId === 'zone-market') {
+        const gateRefusal = engine.submitAction('move', { targetIds: ['zone-gate'] });
+        assert(
+            gateRefusal.some((e) => e.type === 'world.zone.gate.refused') &&
+                engine.world.locationId === 'zone-market',
+            'entryGate_refuses_unmet_entry',
+            `events=${gateRefusal.map((e) => e.type).join(', ')} loc=${engine.world.locationId}`,
+        );
+    }
+    // 10b. Verify hazardBlocksEntry drift check against traversalCore on a blocking hazard
+    const hazardDriftEngine = createTestEngine({
+        modules: [traversalCore],
+        zones: [
+            { id: 'z-a', roomId: 'z-a', name: 'A', tags: [], neighbors: ['z-b'], light: 5, noise: 1 },
+            { id: 'z-b', roomId: 'z-b', name: 'B', tags: [], neighbors: ['z-a'], light: 5, noise: 1, hazardRefs: ['haz-block'] },
+        ],
+        entities: [{
+            id: 'p-1', blueprintId: 'p-1', type: 'player', name: 'Tester',
+            tags: ['player'], stats: {}, resources: { hp: 20 }, statuses: [], inventory: [], zoneId: 'z-a',
+        }],
+        playerId: 'p-1',
+        startZone: 'z-a',
+        seed: 7,
+    });
+    const driftGameId = hazardDriftEngine.store.state.meta.gameId;
+    registerTypedHazards(
+        driftGameId,
+        [{
+            id: 'haz-block',
+            name: 'Impassable Chasm',
+            effects: [{ kind: 'damage', amount: 5, tickOn: 'turn-end' }],
+            trigger: 'on-enter',
+            passable: 'never',
+            blocksVision: false,
+            tags: ['pit'],
+        }],
+        { 'z-b': ['haz-block'] },
+    );
+    try {
+        const hBlock = hazardBlocksEntry(
+            hazardDriftEngine.store.state,
+            'z-b',
+            hazardDriftEngine.entity('p-1'),
+        );
+        const hMove = hazardDriftEngine.submitAction('move', { targetIds: ['z-b'] });
+        // Pin the documented runtime gap: hazardBlocksEntry returns blocked:true while traversalCore does not invoke it
+        assert(
+            hBlock.blocked === true && hMove.some((e) => e.type === 'world.zone.entered'),
+            'hazardBlocksEntry_uncalled_in_traversalCore_confirmed',
+            `hazardBlocksEntry.blocked=${String(hBlock.blocked)}, moveEvents=${hMove.map((e) => e.type).join(', ')}`,
+        );
+    } finally {
+        unregisterTypedHazards(driftGameId);
+    }
+
+    // 10c. Verify semantic policy ledger honestly records proofProject's lossy mappings
+    const verdictMappingIds = new Set((result.fidelity.policyVerdicts ?? []).map((v) => v.mappingId));
+    assert(
+        verdictMappingIds.has('district.safety-to-surveillance') &&
+            verdictMappingIds.has('item.consumable-to-trinket') &&
+            verdictMappingIds.has('entity.spawn-condition-ignored'),
+        'policy_verdicts_honestly_report_lossy_mappings',
+        `verdicts=${[...verdictMappingIds].join(', ')}`,
+    );
 
     if (process.env.WORLD_FORGE_FORCE_AI_RPG_FAIL === '1') {
         assert(false, 'test_injected_failure', 'WORLD_FORGE_FORCE_AI_RPG_FAIL');
@@ -386,11 +602,10 @@ async function main() {
     console.log(`\n═══ VERDICT: ${failed === 0 ? 'PASS' : 'FAIL'} ═══`);
     console.log(`  Assertions: ${passed}/${passed + failed} passed`);
 
-    writeReceipt();
+    writeReceipt(engineSchemaVersion);
     process.exit(failed === 0 ? 0 : 1);
 
-    // ── Receipt (inside main — accesses `result`) ────────────────
-    function writeReceipt(): void {
+    function writeReceipt(schemaVer: string): void {
         mkdirSync(outDir, { recursive: true });
         const ts = new Date().toISOString();
         const verdict = failed === 0 ? 'PASS' : 'FAIL';
@@ -400,27 +615,29 @@ async function main() {
 **Date:** ${ts}
 **Proof world:** Dustwalk — Multi-Target Proof (proof-dustwalk)
 **Schema:** ${SCHEMA_VERSION}
+**Engine content-schema version:** ${schemaVer}
 **Engine packages:**
-- @ai-rpg-engine/content-schema
+- @ai-rpg-engine/content-schema (${schemaVer})
 - @ai-rpg-engine/core
 - @ai-rpg-engine/pack-registry
-- @ai-rpg-engine/modules (traversalCore — real move/inspect verbs, not an empty module list)
+- @ai-rpg-engine/modules (traversalCore + hazardBlocksEntry drift check)
 
 ## Pipeline
 
 1. World Forge export → ContentPack
-2. Engine content-schema loadContent() validation
-3. Cross-reference validation (validateRefs)
+2. Full ALLOWED_PACK_KEYS ContentPack validation via loadContent() + checkContentPackConformance()
+3. Cross-reference validation (validateRefs) on full pack
 4. Pack registration (registerPack + getPack) + createGame() actually invoked
-5. Engine boot (createTestEngine) with traversalCore loaded
+5. Engine boot (createTestEngine) with traversalCore, authored placement zoneIds, and real player entity
 6. Player spawn in start zone
 7. Zone traversal (store-level move + return)
-8. Engine tick advance + 'move' verb submitted through the engine dispatcher
-9. Serialize/deserialize state
+8. Engine tick advance + 'move' verb submitted as real player entity
+9. Real Engine.deserialize() verifying restored location, tick, player & entity zones
+10. Runtime semantic policy conformance (entryGate, hazardBlocksEntry drift, policy verdicts)
 
 ## Assertions (${passed} passed, ${failed} failed)
 
-${results.map(r => `- ${r.ok ? '✓' : '✗'} ${r.label}${r.detail ? ': ' + r.detail : ''}`).join('\n')}
+${results.map((r) => `- ${r.ok ? '✓' : '✗'} ${r.label}${r.detail ? ': ' + r.detail : ''}`).join('\n')}
 
 ## Content Counts
 
@@ -428,6 +645,7 @@ ${results.map(r => `- ${r.ok ? '✓' : '✗'} ${r.label}${r.detail ? ': ' + r.de
 |--------|-------|
 | Zones | ${result.contentPack.zones.length} |
 | Entities | ${result.contentPack.entities.length} |
+| Placements | ${result.contentPack.placements.length} |
 | Dialogues | ${result.contentPack.dialogues.length} |
 | Items | ${result.contentPack.items.length} |
 | Districts | ${result.contentPack.districts.length} |
@@ -437,7 +655,7 @@ ${results.map(r => `- ${r.ok ? '✓' : '✗'} ${r.label}${r.detail ? ': ' + r.de
 **${verdict}**
 
 ${verdict === 'PASS'
-                ? 'Exported ContentPack is consumable by the AI RPG Engine runtime. Engine boots, zones load, entities hydrate, player moves, tick advances, state serializes.'
+                ? 'Exported full ALLOWED_PACK_KEYS ContentPack is consumable by the AI RPG Engine runtime. Engine boots with authored entity placements and real player entity, moves via traversalCore, restores cleanly through Engine.deserialize(), and passes semantic policy conformance checks.'
                 : 'Engine could not fully consume the exported ContentPack. See failures above.'}
 `;
 
@@ -445,7 +663,6 @@ ${verdict === 'PASS'
         writeFileSync(receiptPath, receipt, 'utf-8');
         console.log(`\nReceipt: ${receiptPath}`);
     }
-
-} // end main
+}
 
 main().catch((err) => { console.error(err); process.exit(1); });

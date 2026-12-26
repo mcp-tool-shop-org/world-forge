@@ -5,7 +5,8 @@ import type { AuthoringMode } from './authoring-mode.js';
 import type { PressureHotspot } from './districts.js';
 import { AUTHORING_MODES, DEFAULT_MODE } from './authoring-mode.js';
 import { AI_RPG_ENCOUNTER_ANCHOR_TYPES, isAiRpgEncounterAnchorType } from './ai-rpg-encounter-types.js';
-import { isValidDifficulty, isValidGenre, isValidTone, VALID_DIFFICULTIES, VALID_GENRES, VALID_TONES } from './flavor.js';
+import { DIFFICULTY_ALIASES, GENRE_ALIASES, isValidDifficulty, isValidGenre, isValidTone, VALID_DIFFICULTIES, VALID_GENRES, VALID_TONES } from './flavor.js';
+import { safeDisplay } from './safe-display.js';
 
 export interface AdvisoryItem {
   path: string;
@@ -84,15 +85,16 @@ export function advisoryValidation(project: WorldProject): AdvisoryResult {
   if (genreStr && !isValidGenre(genreStr)) {
     items.push({
       path: 'genre',
-      message: `Unrecognized genre '${genreStr}' — known values: ${VALID_GENRES.join(', ')} (aliases: detective, zombie). Export will warn and fall back.`,
+      message: `Unrecognized genre '${genreStr}' — known values: ${VALID_GENRES.join(', ')} (aliases: ${Object.keys(GENRE_ALIASES).join(', ')}). Export will warn and fall back.`,
       severity: 'suggestion',
     });
   }
   const tones = asArray(project.tones);
-  for (const tone of tones) {
+  for (let i = 0; i < tones.length; i++) {
+    const tone = tones[i];
     if (typeof tone === 'string' && tone.trim() && !isValidTone(tone.trim())) {
       items.push({
-        path: 'tones',
+        path: `tones[${i}]`,
         message: `Unrecognized tone '${tone}' — known values: ${VALID_TONES.join(', ')}.`,
         severity: 'suggestion',
       });
@@ -102,7 +104,7 @@ export function advisoryValidation(project: WorldProject): AdvisoryResult {
   if (diffStr && !isValidDifficulty(diffStr)) {
     items.push({
       path: 'difficulty',
-      message: `Unrecognized difficulty '${diffStr}' — known values: ${VALID_DIFFICULTIES.join(', ')} (aliases: easy, medium, hard).`,
+      message: `Unrecognized difficulty '${diffStr}' — known values: ${VALID_DIFFICULTIES.join(', ')} (aliases: ${Object.keys(DIFFICULTY_ALIASES).join(', ')}).`,
       severity: 'suggestion',
     });
   }
@@ -126,9 +128,10 @@ export function advisoryValidation(project: WorldProject): AdvisoryResult {
       ea.encounterType.trim().length > 0 &&
       !isAiRpgEncounterAnchorType(ea.encounterType)
     ) {
+      const eaId = safeDisplay(ea.id);
       items.push({
-        path: `encounterAnchors.${ea.id}.encounterType`,
-        message: `Encounter anchor "${ea.id}" has encounterType "${ea.encounterType}" — not loadable by AI RPG Engine (valid types: ${validEncounterTypeList}).`,
+        path: `encounterAnchors.${eaId}.encounterType`,
+        message: `Encounter anchor "${eaId}" has encounterType "${ea.encounterType}" — not loadable by AI RPG Engine (valid types: ${validEncounterTypeList}).`,
         severity: 'info',
       });
     }
@@ -146,9 +149,10 @@ export function advisoryValidation(project: WorldProject): AdvisoryResult {
       label.trim().length < 3;
 
     if (isGeneric) {
+      const assetId = safeDisplay(asset.id);
       items.push({
-        path: `assets[${asset.id}].label`,
-        message: `Asset '${label}' has a generic name (id "${asset.id}") — consider something descriptive like 'npc-merchant-portrait'`,
+        path: `assets.${assetId}.label`,
+        message: `Asset '${label}' has a generic name (id '${assetId}') — consider something descriptive like 'npc-merchant-portrait'.`,
         severity: 'suggestion',
       });
     }
@@ -207,9 +211,10 @@ export function advisoryValidation(project: WorldProject): AdvisoryResult {
       // know whether to run station-interior (normal), EVA (zero-g), etc.
       for (const z of zones) {
         if (asArray(z.tags).includes('station') && z.physicsMode === undefined) {
+          const zoneId = safeDisplay(z.id);
           items.push({
-            path: `zones.${z.id}.physicsMode`,
-            message: `Space tip: station zone "${z.id}" has no physicsMode — set one (normal, platformer, zero-g, aquatic) so the exporter knows which physics runtime to apply.`,
+            path: `zones.${zoneId}.physicsMode`,
+            message: `Space tip: station zone "${zoneId}" has no physicsMode — set one (normal, platformer, zero-g, aquatic) so the exporter knows which physics runtime to apply.`,
             severity: 'info',
           });
         }
@@ -262,7 +267,7 @@ export function advisoryValidation(project: WorldProject): AdvisoryResult {
       const supported = AUTHORING_MODES.join(', ');
       items.push({
         path: 'mode',
-        message: `Mode '${String(mode)}' is not recognized — no mode-specific tips available. Supported modes: ${supported}.`,
+        message: `Mode '${safeDisplay(mode)}' is not recognized — no mode-specific tips available. Supported modes: ${supported}.`,
         severity: 'info',
       });
       break;

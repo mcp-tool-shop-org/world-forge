@@ -188,3 +188,114 @@ describe('F-a320c967: formatSpawnCondition rejects whitespace-only operands', ()
     expect(formatSpawnCondition({ type: 'faction-rep', params: { id: '   ', op: '>=', value: 10 } })).toBeNull();
   });
 });
+
+describe('F-3dc4a241: strict decimal numeric parsing and integer domains', () => {
+  it('rejects hex, binary, octal, scientific, sign-prefixed, and non-finite operands', () => {
+    const invalid = [
+      'random:0x1',
+      'random:0b1',
+      'random:0o1',
+      'random:1e-2',
+      'random:.5',
+      'random:1.',
+      'random:+0.5',
+      'random:-0',
+      'random:NaN',
+      'random:Infinity',
+      'faction:g:>0x10',
+      'faction:g:>0b10',
+      'faction:g:>0o10',
+      'faction:g:>1e5',
+      'faction:g:>+10',
+      'faction:g:>Infinity',
+      'faction:g:>NaN',
+      'level:>=0x5',
+      'level:>=1e2',
+      'level:>=-1',
+      'level:>=2.5',
+      'party-level:>=0x10',
+      'party-level:>=1e1',
+      'party-level:>=-2',
+      'party-level:>=3.5',
+      'party-size:>=0x3',
+      'party-size:>=0b10',
+      'party-size:>=0o10',
+      'party-size:>=1e2',
+      'party-size:>=2.5',
+      'party-size:>=-3',
+      'party-size:>=+3',
+    ];
+    for (const src of invalid) {
+      expect(parseSpawnCondition(src), src).toBeNull();
+      expect(validateSpawnCondition(src), src).not.toBeNull();
+    }
+  });
+
+  it('keeps valid decimal literals and negative faction reputation', () => {
+    expect(parseSpawnCondition('random:0')).toEqual({ type: 'random-probability', params: { p: 0 } });
+    expect(parseSpawnCondition('random:1')).toEqual({ type: 'random-probability', params: { p: 1 } });
+    expect(parseSpawnCondition('random:0.35')).toEqual({ type: 'random-probability', params: { p: 0.35 } });
+    expect(parseSpawnCondition('faction:guild:<-20')).toEqual({ type: 'faction-rep', params: { id: 'guild', op: '<', value: -20 } });
+    expect(parseSpawnCondition('faction:guild:>=12.5')).toEqual({ type: 'faction-rep', params: { id: 'guild', op: '>=', value: 12.5 } });
+    expect(parseSpawnCondition('level:>=0')).toEqual({ type: 'player-level', params: { op: '>=', value: 0 } });
+    expect(parseSpawnCondition('party-level:>=10')).toEqual({ type: 'party-level', params: { op: '>=', value: 10 } });
+    expect(parseSpawnCondition('party-size:>=3')).toEqual({ type: 'party-size', params: { op: '>=', value: 3 } });
+  });
+
+  it('formatSpawnCondition refuses negative or fractional values for integer domains', () => {
+    expect(formatSpawnCondition({ type: 'player-level', params: { op: '>=', value: -1 } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'player-level', params: { op: '>=', value: 2.5 } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'party-level', params: { op: '>=', value: -2 } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'party-level', params: { op: '>=', value: 3.5 } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'party-size', params: { op: '>=', value: -3 } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'party-size', params: { op: '>=', value: 2.5 } })).toBeNull();
+  });
+});
+
+describe('F-47696760: formatSpawnCondition emits plain decimals without scientific notation', () => {
+  it('round-trips extreme small probabilities and large magnitudes losslessly', () => {
+    const cases = [
+      { src: 'random:0.0000001', formatted: 'random:0.0000001' },
+      { src: 'random:0.000000123', formatted: 'random:0.000000123' },
+      { src: 'faction:g:>=1000000000000000000000', formatted: 'faction:g:>=1000000000000000000000' },
+      { src: 'faction:g:<=-1500000000000000000000', formatted: 'faction:g:<=-1500000000000000000000' },
+      { src: 'faction:g:>0.0000001', formatted: 'faction:g:>0.0000001' },
+      { src: 'level:>=1000000000000000000000', formatted: 'level:>=1000000000000000000000' },
+      { src: 'party-level:>=1000000000000000000000', formatted: 'party-level:>=1000000000000000000000' },
+      { src: 'party-size:>=1000000000000000000000', formatted: 'party-size:>=1000000000000000000000' },
+    ];
+    for (const { src, formatted } of cases) {
+      const parsed = parseSpawnCondition(src);
+      expect(parsed, src).not.toBeNull();
+      const out = formatSpawnCondition(parsed);
+      expect(out, src).toBe(formatted);
+      expect(out, src).not.toMatch(/\d[eE][+-]?\d/);
+      expect(validateSpawnCondition(out), `${src} -> ${out}`).toBeNull();
+      expect(parseSpawnCondition(out!), `${src} -> ${out}`).toEqual(parsed);
+    }
+  });
+
+  it('normalizes -0 to 0 and refuses non-finite values', () => {
+    expect(formatSpawnCondition({ type: 'random-probability', params: { p: -0 } })).toBe('random:0');
+    expect(formatSpawnCondition({ type: 'faction-rep', params: { id: 'g', op: '>=', value: -0 } })).toBe('faction:g:>=0');
+    expect(formatSpawnCondition({ type: 'random-probability', params: { p: Number.POSITIVE_INFINITY } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'random-probability', params: { p: Number.NaN } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'faction-rep', params: { id: 'g', op: '>=', value: Number.POSITIVE_INFINITY } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'faction-rep', params: { id: 'g', op: '>=', value: Number.NEGATIVE_INFINITY } })).toBeNull();
+    expect(formatSpawnCondition({ type: 'faction-rep', params: { id: 'g', op: '>=', value: Number.NaN } })).toBeNull();
+  });
+
+  it('round-trips IEEE 754 Number.MIN_VALUE and Number.MAX_VALUE without exponent', () => {
+    const minNode = { type: 'random-probability' as const, params: { p: Number.MIN_VALUE } };
+    const minStr = formatSpawnCondition(minNode);
+    expect(minStr).not.toBeNull();
+    expect(minStr).not.toMatch(/[eE]/);
+    expect(parseSpawnCondition(minStr!)).toEqual(minNode);
+
+    const maxNode = { type: 'faction-rep' as const, params: { id: 'g', op: '<=', value: Number.MAX_VALUE } };
+    const maxStr = formatSpawnCondition(maxNode);
+    expect(maxStr).not.toBeNull();
+    expect(maxStr).not.toMatch(/[eE]/);
+    expect(parseSpawnCondition(maxStr!)).toEqual(maxNode);
+  });
+});

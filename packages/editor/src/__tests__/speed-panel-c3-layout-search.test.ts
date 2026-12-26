@@ -389,6 +389,8 @@ describe('Speed Panel C3 search tiers, synonyms, highlighting, unavailable rules
       'tool-encounter': 'enc',
       'tool-item': 'ite',
       'create-macro-from-recent': 'cmr',
+      'create-zone': 'czo',
+      'create-spawn': 'csp',
     };
 
     expect(Object.keys(shortestQueryForCommand).sort()).toEqual(COMMAND_REGISTRY.map((c) => c.id).sort());

@@ -7,7 +7,14 @@
 //   - Exact schema parity with tool-compass v2.6.0 (CompassConfig.from_dict,
 //     embedding_provider, default_timeout, TOOL_COMPASS_CONFIG, and `tool-compass serve`)
 
-import { resolve } from 'node:path';
+import { basename, dirname, isAbsolute, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const COMPASS_MODULE_DIR = dirname(fileURLToPath(import.meta.url));
+const DEFAULT_LOCAL_CLI_PATH =
+  basename(COMPASS_MODULE_DIR) === 'src'
+    ? resolve(COMPASS_MODULE_DIR, '..', 'dist', 'cli.js')
+    : resolve(COMPASS_MODULE_DIR, 'cli.js');
 
 export const COMPASS_MODES = ['creative-worlds', 'solo', 'full-creative'] as const;
 export type CompassMode = (typeof COMPASS_MODES)[number];
@@ -115,6 +122,8 @@ export interface BuildWorldForgeCompassConfigOptions {
   readonly local?: boolean;
   /** Explicit path to local `packages/mcp/dist/cli.js` when `local: true`. */
   readonly localServerPath?: string;
+  /** Enable opt-in `--workspace` bounded in-memory session mode on the `world` backend. Default: `false`. */
+  readonly workspace?: boolean;
 }
 
 export interface BuildWorldForgeCompassClientOptions {
@@ -126,6 +135,8 @@ export interface BuildWorldForgeCompassClientOptions {
   readonly configPath?: string;
   /** Server key registered in the client manifest. Default: `tool-compass`. */
   readonly serverName?: string;
+  /** Forward opt-in `--workspace` session mode into the emitted client config. Default: `false`. */
+  readonly workspace?: boolean;
 }
 
 export class CompassOptionError extends Error {
@@ -152,11 +163,28 @@ export const WORLD_FORGE_COMPASS_BACKEND: CompassStdioBackend = Object.freeze({
 function buildBackendCatalog(opts: {
   local: boolean;
   localServerPath?: string;
+  workspace?: boolean;
 }): Record<WorldStudioServerId, CompassStdioBackend> {
   const wfCommand = opts.local ? 'node' : WORLD_FORGE_COMPASS_BACKEND.command;
-  const wfArgs = opts.local
-    ? [opts.localServerPath ?? resolve('packages', 'mcp', 'dist', 'cli.js')]
-    : [...WORLD_FORGE_COMPASS_BACKEND.args];
+  let wfArgs: string[];
+  if (opts.local) {
+    if (opts.localServerPath !== undefined) {
+      const trimmed = opts.localServerPath.trim();
+      if (trimmed.length === 0) {
+        throw new CompassOptionError(
+          'Invalid --local-server-path: path must not be empty or whitespace-only.',
+        );
+      }
+      wfArgs = [trimmed];
+    } else {
+      wfArgs = [DEFAULT_LOCAL_CLI_PATH];
+    }
+  } else {
+    wfArgs = [...WORLD_FORGE_COMPASS_BACKEND.args];
+  }
+  if (opts.workspace) {
+    wfArgs.push('--workspace');
+  }
 
   return {
     world: {
@@ -293,6 +321,7 @@ export function buildWorldForgeCompassConfig(
   const catalog = buildBackendCatalog({
     local: Boolean(options.local),
     localServerPath: options.localServerPath,
+    workspace: Boolean(options.workspace),
   });
 
   const backends: Record<string, CompassStdioBackend> = {};
@@ -366,35 +395,59 @@ export function buildWorldForgeCompassClientConfig(
     );
   }
 
-  const configPath =
-    options.configPath && options.configPath.trim().length > 0
-      ? options.configPath.trim()
-      : './compass_config.json';
-  const serverName =
-    options.serverName && options.serverName.trim().length > 0
-      ? options.serverName.trim()
-      : 'tool-compass';
+  let configPath = './compass_config.json';
+  if (options.configPath !== undefined) {
+    const trimmed = options.configPath.trim();
+    if (trimmed.length === 0) {
+      throw new CompassOptionError(
+        'Invalid --config-path: path must not be empty or whitespace-only.',
+      );
+    }
+    configPath = trimmed;
+  }
 
+  let serverName = 'tool-compass';
+  if (options.serverName !== undefined) {
+    const trimmed = options.serverName.trim();
+    if (trimmed.length === 0) {
+      throw new CompassOptionError(
+        'Invalid --server-name: server name must not be empty or whitespace-only.',
+      );
+    }
+    serverName = trimmed;
+  }
+
+  const workspaceEnv = options.workspace ? { WORLD_FORGE_MCP_WORKSPACE: '1' } : {};
   let serverEntry: Record<string, unknown>;
   if (runner === 'npx') {
     serverEntry = {
       command: 'npx',
       args: ['-y', '@mcptoolshop/tool-compass', 'serve'],
-      env: { TOOL_COMPASS_CONFIG: configPath },
+      env: { TOOL_COMPASS_CONFIG: configPath, ...workspaceEnv },
     };
   } else if (runner === 'uvx') {
     serverEntry = {
       command: 'uvx',
       args: ['tool-compass', 'serve'],
-      env: { TOOL_COMPASS_CONFIG: configPath },
+      env: { TOOL_COMPASS_CONFIG: configPath, ...workspaceEnv },
     };
   } else if (runner === 'python') {
     serverEntry = {
       command: 'tool-compass',
       args: ['serve'],
-      env: { TOOL_COMPASS_CONFIG: configPath },
+      env: { TOOL_COMPASS_CONFIG: configPath, ...workspaceEnv },
     };
   } else {
+    const dockerHostConfigPath = isAbsolute(configPath) ? configPath : resolve(configPath);
+    const colonCheckPath =
+      process.platform === 'win32'
+        ? dockerHostConfigPath.replace(/^[A-Za-z]:(?=[\\/])/, '')
+        : dockerHostConfigPath;
+    if (colonCheckPath.includes(':')) {
+      throw new CompassOptionError(
+        `Invalid --config-path "${configPath}" for --runner docker: host bind-mount paths cannot contain ":".`,
+      );
+    }
     serverEntry = {
       command: 'docker',
       args: [
@@ -402,9 +455,10 @@ export function buildWorldForgeCompassClientConfig(
         '--rm',
         '-i',
         '-v',
-        `${configPath}:/app/compass_config.json:ro`,
+        `${dockerHostConfigPath}:/app/compass_config.json:ro`,
         '-e',
         'TOOL_COMPASS_CONFIG=/app/compass_config.json',
+        ...(options.workspace ? ['-e', 'WORLD_FORGE_MCP_WORKSPACE=1'] : []),
         'ghcr.io/mcp-tool-shop-org/tool-compass:gateway',
       ],
     };
@@ -425,16 +479,23 @@ snippet when --client is set) to stdout with zero disk writes.
 
 Options:
   --mode <creative-worlds|solo|full-creative>  Preset bundle (default: creative-worlds)
-  --servers <id1,id2,...>                      Explicit subset (${WORLD_STUDIO_SERVER_IDS.join(', ')})
-  --embedder <ollama|npu|openai-compatible|hash>  Embedding backend (default: ollama; npu uses 127.0.0.1:11491)
+  --servers <id1,id2,...>                      Explicit subset:
+                                               ${WORLD_STUDIO_SERVER_IDS.join(', ')}
+  --embedder <ollama|npu|openai-compatible|hash>
+                                               Embedding backend (default: ollama;
+                                               npu uses 127.0.0.1:11491)
   --embed-url <url>                            Override embedding endpoint URL
   --embed-model <model>                        Override embedding model name
   --inline-schemas <0..10>                     Top-N matches with inlined schemas (default: 2)
-  --local                                      Point world backend at local packages/mcp/dist/cli.js
+  --local                                      Resolve installed @world-forge/mcp dist/cli.js
   --local-server-path <path>                   Explicit path to local cli.js (implies --local)
-  --client <claude|antigravity|cursor|vscode>  Emit MCP client config snippet instead of gateway config
+  --workspace                                  Enable opt-in --workspace session mode on world
+  --client <claude|antigravity|cursor|vscode>  Emit MCP client config snippet instead of
+                                               gateway config
   --runner <npx|uvx|python|docker>             Tool Compass launcher for --client (default: npx)
-  --config-path <path>                         TOOL_COMPASS_CONFIG path for --client (default: ./compass_config.json)
+  --config-path <path>                         TOOL_COMPASS_CONFIG path for --client
+                                               (default: ./compass_config.json); --runner docker
+                                               resolves relative paths to an absolute host path
   --server-name <name>                         Server key for --client (default: tool-compass)
   -h, --help                                   Show this help text and exit 0
 `;
@@ -457,6 +518,7 @@ export function runCompassCliArgs(argv: readonly string[]): {
   let inlineSchemasTopN: number | undefined;
   let local = false;
   let localServerPath: string | undefined;
+  let workspace = false;
   let client: CompassClient | undefined;
   let runner: CompassRunner | undefined;
   let configPath: string | undefined;
@@ -479,6 +541,8 @@ export function runCompassCliArgs(argv: readonly string[]): {
       }
       if (arg === '--local') {
         local = true;
+      } else if (arg === '--workspace') {
+        workspace = true;
       } else if (arg === '--local-server-path') {
         localServerPath = takeValue(arg, i);
         local = true;
@@ -536,6 +600,7 @@ export function runCompassCliArgs(argv: readonly string[]): {
       inlineSchemasTopN,
       local,
       localServerPath,
+      workspace,
     });
 
     const payload = client
@@ -544,6 +609,7 @@ export function runCompassCliArgs(argv: readonly string[]): {
           runner,
           configPath,
           serverName,
+          workspace,
         })
       : gatewayConfig;
 

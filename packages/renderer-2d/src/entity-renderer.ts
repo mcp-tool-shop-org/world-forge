@@ -83,6 +83,7 @@ export class EntityRenderer {
     // INF-A-002: destroy removed children so Graphics + Text objects don't leak.
     const removed = this.container.removeChildren();
     for (const child of removed) child.destroy({ children: true });
+    if (!Number.isFinite(this.tileSize) || this.tileSize <= 0) return;
 
     // R2D-B-002: Aggregate missing-zone refs into a single warning per update
     // rather than per entity. The log stays readable when many entities share
@@ -110,13 +111,21 @@ export class EntityRenderer {
         continue;
       }
 
-      const x = (ep.gridX ?? zonePos.x + 2) * this.tileSize;
+      const rawGx = ep.gridX ?? zonePos.x + 2;
+      const rawGy = ep.gridY ?? zonePos.y + 2;
+      if (!Number.isFinite(rawGx) || !Number.isFinite(rawGy)) continue;
+      const x = rawGx * this.tileSize;
       const elev = typeof zonePos.elevation === 'number' && Number.isFinite(zonePos.elevation)
         ? zonePos.elevation
         : 0;
-      const y = (ep.gridY ?? zonePos.y + 2) * this.tileSize - Math.min(Math.max(elev, -10), 10) * 0.8;
-      const color = ROLE_COLORS[ep.role] ?? 0xcccccc;
-      const shape = ROLE_SHAPES[ep.role] ?? 'circle';
+      const y = rawGy * this.tileSize - Math.min(Math.max(elev, -10), 10) * 0.8;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      const color = Object.prototype.hasOwnProperty.call(ROLE_COLORS, ep.role)
+        ? ROLE_COLORS[ep.role]
+        : 0xcccccc;
+      const shape = Object.prototype.hasOwnProperty.call(ROLE_SHAPES, ep.role)
+        ? ROLE_SHAPES[ep.role]
+        : 'circle';
       const size = ep.role === 'boss' ? 10 : 6;
       const isSelected = ep.entityId === selectedEntityId;
       const isHovered = ep.entityId === hoveredEntityId;

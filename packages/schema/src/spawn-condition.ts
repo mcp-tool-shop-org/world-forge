@@ -42,6 +42,49 @@ export interface SpawnConditionNode {
 
 const COMPARATORS = new Set(['>', '<', '>=', '<=', '==']);
 const TIME_OF_DAY_KEYS = new Set(['day', 'night', 'dawn', 'dusk']);
+const STRICT_NON_NEG_DECIMAL_RE = /^\d+(?:\.\d+)?$/;
+const STRICT_SIGNED_DECIMAL_RE = /^-?\d+(?:\.\d+)?$/;
+const STRICT_NON_NEG_INT_RE = /^\d+$/;
+
+function parseStrictNumber(raw: string, pattern: RegExp): number | null {
+  if (!pattern.test(raw)) return null;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : null;
+}
+
+/**
+ * Format a finite number as a plain decimal string without JS scientific
+ * notation (e.g. `1e-7` -> `"0.0000001"`, `1e+21` -> `"1000000000000000000000"`).
+ * Returns null for non-finite values.
+ */
+function formatPlainDecimal(value: number): string | null {
+  if (!Number.isFinite(value)) return null;
+  if (value === 0) return '0';
+  const raw = String(value);
+  if (!raw.includes('e') && !raw.includes('E')) return raw;
+
+  const negative = raw.startsWith('-');
+  const unsigned = negative ? raw.slice(1) : raw;
+  const match = /^(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/.exec(unsigned);
+  if (!match) return null;
+
+  const intPart = match[1];
+  const fracPart = match[2] ?? '';
+  const exponent = Number(match[3]);
+  if (!Number.isInteger(exponent)) return null;
+
+  const digits = intPart + fracPart;
+  const decimalPos = intPart.length + exponent;
+  let plain: string;
+  if (decimalPos <= 0) {
+    plain = `0.${'0'.repeat(-decimalPos)}${digits}`;
+  } else if (decimalPos >= digits.length) {
+    plain = `${digits}${'0'.repeat(decimalPos - digits.length)}`;
+  } else {
+    plain = `${digits.slice(0, decimalPos)}.${digits.slice(decimalPos)}`;
+  }
+  return negative ? `-${plain}` : plain;
+}
 
 /**
  * Extract a leading comparator (`>=`, `<=`, `==`, `>`, `<`) from a string
@@ -74,12 +117,11 @@ export function parseSpawnCondition(s: unknown): SpawnConditionNode | null {
 
   if (trimmed.startsWith('random:')) {
     const raw = trimmed.slice('random:'.length).trim();
-    // F-005: Number('') === 0 and Number('   ') === 0 in JS — without this
-    // guard an empty or whitespace-only operand silently parsed as p=0
-    // instead of being rejected as malformed.
+    // F-005 / F-3dc4a241: reject blank operands, hex/binary/octal/scientific
+    // notation, signs, and non-finite tokens before calling Number().
     if (raw.length === 0) return null;
-    const p = Number(raw);
-    if (!Number.isFinite(p) || p < 0 || p > 1) return null;
+    const p = parseStrictNumber(raw, STRICT_NON_NEG_DECIMAL_RE);
+    if (p === null || p < 0 || p > 1) return null;
     return { type: 'random-probability', params: { p } };
   }
 
@@ -116,8 +158,8 @@ export function parseSpawnCondition(s: unknown): SpawnConditionNode | null {
     // it to 0 (e.g. "faction:foo:>" has split.rest === "").
     const valRaw = split.rest.trim();
     if (valRaw.length === 0) return null;
-    const value = Number(valRaw);
-    if (!Number.isFinite(value)) return null;
+    const value = parseStrictNumber(valRaw, STRICT_SIGNED_DECIMAL_RE);
+    if (value === null) return null;
     if (!COMPARATORS.has(split.op)) return null;
     return { type: 'faction-rep', params: { id, op: split.op, value } };
   }
@@ -128,8 +170,8 @@ export function parseSpawnCondition(s: unknown): SpawnConditionNode | null {
     if (!split) return null;
     const valRaw = split.rest.trim();
     if (valRaw.length === 0) return null;
-    const value = Number(valRaw);
-    if (!Number.isFinite(value)) return null;
+    const value = parseStrictNumber(valRaw, STRICT_NON_NEG_INT_RE);
+    if (value === null) return null;
     if (!COMPARATORS.has(split.op)) return null;
     return { type: 'player-level', params: { op: split.op, value } };
   }
@@ -141,8 +183,8 @@ export function parseSpawnCondition(s: unknown): SpawnConditionNode | null {
     if (!split) return null;
     const valRaw = split.rest.trim();
     if (valRaw.length === 0) return null;
-    const value = Number(valRaw);
-    if (!Number.isFinite(value)) return null;
+    const value = parseStrictNumber(valRaw, STRICT_NON_NEG_INT_RE);
+    if (value === null) return null;
     if (!COMPARATORS.has(split.op)) return null;
     return { type: 'party-level', params: { op: split.op, value } };
   }
@@ -152,8 +194,8 @@ export function parseSpawnCondition(s: unknown): SpawnConditionNode | null {
     if (!split) return null;
     const valRaw = split.rest.trim();
     if (valRaw.length === 0) return null;
-    const value = Number(valRaw);
-    if (!Number.isFinite(value)) return null;
+    const value = parseStrictNumber(valRaw, STRICT_NON_NEG_INT_RE);
+    if (value === null) return null;
     if (!COMPARATORS.has(split.op)) return null;
     return { type: 'party-size', params: { op: split.op, value } };
   }
@@ -221,12 +263,14 @@ export function formatSpawnCondition(node: SpawnConditionNode | null | undefined
     return trimmed.length > 0 && !trimmed.includes(':') ? trimmed : null;
   };
   /** A comparator + numeric value pair, e.g. `>=10`. */
-  const cmp = (): string | null => {
+  const cmp = (requireNonNegInt = false): string | null => {
     const op = p.op;
     const value = p.value;
     if (typeof op !== 'string' || !COMPARATORS.has(op)) return null;
     if (typeof value !== 'number' || !Number.isFinite(value)) return null;
-    return `${op}${value}`;
+    if (requireNonNegInt && (!Number.isInteger(value) || value < 0)) return null;
+    const formatted = formatPlainDecimal(value);
+    return formatted !== null ? `${op}${formatted}` : null;
   };
 
   switch (node.type) {
@@ -237,7 +281,8 @@ export function formatSpawnCondition(node: SpawnConditionNode | null | undefined
     case 'random-probability': {
       const v = p.p;
       if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 1) return null;
-      return `random:${v}`;
+      const formatted = formatPlainDecimal(v);
+      return formatted !== null ? `random:${formatted}` : null;
     }
     case 'time-of-day': {
       const when = str('when');
@@ -258,15 +303,15 @@ export function formatSpawnCondition(node: SpawnConditionNode | null | undefined
       return id !== null && c !== null ? `faction:${id}:${c}` : null;
     }
     case 'player-level': {
-      const c = cmp();
+      const c = cmp(true);
       return c !== null ? `level:${c}` : null;
     }
     case 'party-level': {
-      const c = cmp();
+      const c = cmp(true);
       return c !== null ? `party-level:${c}` : null;
     }
     case 'party-size': {
-      const c = cmp();
+      const c = cmp(true);
       return c !== null ? `party-size:${c}` : null;
     }
     case 'has-item': {
@@ -319,9 +364,9 @@ export function formatConditionSpec(
  * without throwing — `s.trim` is not safe on a number.
  */
 export function validateSpawnCondition(s: unknown): string | null {
-  if (s === undefined || s === null) return null;
+  if (s === undefined) return null;
   if (typeof s !== 'string') {
-    return `Spawn condition must be a string (got ${typeof s}).`;
+    return `Spawn condition must be a string (got ${s === null ? 'null' : typeof s}).`;
   }
   const trimmed = s.trim();
   if (trimmed.length === 0) return null;

@@ -1,9 +1,10 @@
 import { useState, useMemo } from 'react';
 import { useProjectStore } from '../store/project-store.js';
-import { useEditorStore } from '../store/editor-store.js';
+import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
 import type { EntityPlacement, EntityRole } from '@world-forge/schema';
-import { DraftRecordInput, PanelHeader, VisibilityToggle } from './shared.js';
-import { labelText, inputCompact, buttonDangerFull as deleteBtnStyle } from '../ui/styles.js';
+import { DraftRecordInput, MissingAssetNotice, PanelHeader, VisibilityToggle } from './shared.js';
+import { labelText, inputCompact, buttonDangerFull as deleteBtnStyle, buttonFullWidth } from '../ui/styles.js';
+import { pushToast } from '../ui/Toast.js';
 import {
   ALL_ROLES, parseCsv, formatCsv, parseNamedNumbers, formatNamedNumbers,
   emptyToUndef, spawnConditionMessage,
@@ -116,6 +117,12 @@ function EntityInspector({ entity, onDelete }: { entity: EntityPlacement; onDele
             <option key={a.id} value={a.id}>{a.label}</option>
           ))}
         </select>
+        {entity.portraitId && !project.assets.some((a) => a.id === entity.portraitId) && (
+          <MissingAssetNotice
+            assetId={entity.portraitId}
+            onClear={() => patch({ portraitId: undefined })}
+          />
+        )}
       </label>
       <label style={labelStyle}>Sprite
         <select style={inputStyle} value={entity.spriteId ?? ''}
@@ -125,6 +132,12 @@ function EntityInspector({ entity, onDelete }: { entity: EntityPlacement; onDele
             <option key={a.id} value={a.id}>{a.label}</option>
           ))}
         </select>
+        {entity.spriteId && !project.assets.some((a) => a.id === entity.spriteId) && (
+          <MissingAssetNotice
+            assetId={entity.spriteId}
+            onClear={() => patch({ spriteId: undefined })}
+          />
+        )}
       </label>
       <button style={deleteBtnStyle} onClick={onDelete}>Delete Entity</button>
     </div>
@@ -138,7 +151,34 @@ function EntityPlacePalette({
   setActiveRole: (r: EntityRole | 'all') => void;
   onSelect: (id: string) => void;
 }) {
-  const { project } = useProjectStore();
+  const { project, batchPlaceEntities } = useProjectStore();
+  const { selection } = useEditorStore();
+  const selectedZoneId = getSelectedZoneId(selection);
+  const defaultZoneId = selectedZoneId ?? project.zones[0]?.id ?? '';
+  const [batchZoneId, setBatchZoneId] = useState<string>(defaultZoneId);
+  const [batchRole, setBatchRole] = useState<EntityRole>('enemy');
+  const [batchCount, setBatchCount] = useState<number>(4);
+  const [batchPattern, setBatchPattern] = useState<'grid' | 'random' | 'circle'>('grid');
+  const [batchSpacing, setBatchSpacing] = useState<number>(1);
+
+  const effectiveBatchZoneId = project.zones.some((z) => z.id === batchZoneId)
+    ? batchZoneId
+    : defaultZoneId;
+
+  const handleBatchPlace = () => {
+    if (!effectiveBatchZoneId) return;
+    const clampedCount = Math.min(50, Math.max(1, Math.floor(batchCount || 1)));
+    const clampedSpacing = Math.min(10, Math.max(1, Math.floor(batchSpacing || 1)));
+    batchPlaceEntities({
+      zoneId: effectiveBatchZoneId,
+      role: batchRole,
+      count: clampedCount,
+      pattern: batchPattern,
+      spacing: clampedSpacing,
+    });
+    const zoneName = project.zones.find((z) => z.id === effectiveBatchZoneId)?.name ?? effectiveBatchZoneId;
+    pushToast(`Placed ${clampedCount} ${batchRole} entit${clampedCount === 1 ? 'y' : 'ies'} in ${zoneName}.`, 'success', 3000);
+  };
 
   const roleCounts = useMemo(() => {
     const counts: Record<string, number> = { all: project.entityPlacements.length };
@@ -160,6 +200,103 @@ function EntityPlacePalette({
       <p style={{ fontSize: 12, color: 'var(--wf-text-muted)' }}>
         Click on a zone to place an entity. Select an entity below to edit its properties.
       </p>
+
+      <details
+        data-testid="wf-batch-place-section"
+        style={{
+          margin: '8px 0',
+          padding: '6px 8px',
+          border: '1px solid var(--wf-border-default)',
+          borderRadius: 4,
+          background: 'var(--wf-bg-panel)',
+          fontSize: 11,
+        }}
+      >
+        <summary style={{ cursor: 'pointer', color: 'var(--wf-text-primary)', fontWeight: 600 }}>
+          Batch Place in Zone
+        </summary>
+        <div style={{ marginTop: 6 }}>
+          <label style={labelStyle}>Zone
+            <select
+              aria-label="Target zone"
+              data-testid="wf-batch-place-zone"
+              style={inputStyle}
+              value={effectiveBatchZoneId}
+              onChange={(e) => setBatchZoneId(e.target.value)}
+            >
+              {project.zones.length === 0 && <option value="">No zones</option>}
+              {project.zones.map((z) => (
+                <option key={z.id} value={z.id}>{z.name}</option>
+              ))}
+            </select>
+          </label>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 6 }}>
+            <label style={labelStyle}>Role
+              <select
+                aria-label="Entity role"
+                data-testid="wf-batch-place-role"
+                style={inputStyle}
+                value={batchRole}
+                onChange={(e) => setBatchRole(e.target.value as EntityRole)}
+              >
+                {ALL_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+              </select>
+            </label>
+            <label style={labelStyle}>Count (1-50)
+              <input
+                aria-label="Entity count"
+                data-testid="wf-batch-place-count"
+                style={inputStyle}
+                type="number"
+                min={1}
+                max={50}
+                value={batchCount}
+                onChange={(e) => setBatchCount(Math.min(50, Math.max(1, Math.trunc(Number(e.target.value) || 1))))}
+              />
+            </label>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 6 }}>
+            <label style={labelStyle}>Pattern
+              <select
+                aria-label="Placement pattern"
+                data-testid="wf-batch-place-pattern"
+                style={inputStyle}
+                value={batchPattern}
+                onChange={(e) => setBatchPattern(e.target.value as 'grid' | 'random' | 'circle')}
+              >
+                <option value="grid">grid</option>
+                <option value="random">random</option>
+                <option value="circle">circle</option>
+              </select>
+            </label>
+            <label style={labelStyle}>Spacing (1-10)
+              <input
+                aria-label="Grid spacing"
+                data-testid="wf-batch-place-spacing"
+                style={inputStyle}
+                type="number"
+                min={1}
+                max={10}
+                value={batchSpacing}
+                onChange={(e) => setBatchSpacing(Math.min(10, Math.max(1, Math.trunc(Number(e.target.value) || 1))))}
+              />
+            </label>
+          </div>
+          <button
+            type="button"
+            data-testid="wf-batch-place-submit"
+            disabled={!effectiveBatchZoneId}
+            onClick={handleBatchPlace}
+            style={{
+              ...buttonFullWidth,
+              marginTop: 6,
+              opacity: effectiveBatchZoneId ? 1 : 0.45,
+            }}
+          >
+            Place Entities
+          </button>
+        </div>
+      </details>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 8, marginTop: 8 }}>
         {(['all', ...ALL_ROLES] as const).map((role) => (

@@ -14,10 +14,11 @@ import {
 import type { FidelityEntry, FidelityReport } from './fidelity.js';
 import type { AiRpgEncounterBlocker } from './encounter-types.js';
 import type { AiRpgDialogueSpeakerBlocker } from './convert-dialogues.js';
+import type { SemanticPolicyBlocker, SemanticPolicyInput } from './semantic-policy.js';
 
 /** F-cdc8dd23: Guard against accidentally buffering multi-hundred-MB binary inputs as JSON. */
 export const MAX_JSON_INPUT_BYTES = 50 * 1024 * 1024;
-export const OPTIONAL_EXPORT_SIDECARS = ['assets.json', 'asset-bindings.json', 'asset-packs.json'] as const;
+export const OPTIONAL_EXPORT_SIDECARS = ['debug.json', 'assets.json', 'asset-bindings.json', 'asset-packs.json'] as const;
 export const DEFAULT_WATCH_DEBOUNCE_MS = 120;
 
 export function stripUtf8Bom(raw: string): string {
@@ -121,6 +122,9 @@ export function collectExportFiles(exportResult: ExportResult): Array<{ name: st
     { name: 'pack-meta.json', json: JSON.stringify(exportResult.packMeta, null, 2) },
     { name: 'fidelity.json', json: JSON.stringify(exportResult.fidelity, null, 2) },
   ];
+  if (exportResult.debug) {
+    files.push({ name: 'debug.json', json: JSON.stringify(exportResult.debug, null, 2) });
+  }
   if (exportResult.assets && exportResult.assets.length > 0) {
     files.push({ name: 'assets.json', json: JSON.stringify(exportResult.assets, null, 2) });
   }
@@ -139,6 +143,14 @@ export function isConverterFailure(errors: Array<{ path: string; message: string
     (errors.every((e) => e.path === 'converter') ||
       errors.some((e) => e.message.startsWith('Converter failed')))
   );
+}
+
+export function formatFidelitySummary(fidelity: FidelityReport): string {
+  const { summary } = fidelity;
+  if (!summary.observed || summary.losslessPercent === null) {
+    return 'unmeasured';
+  }
+  return `${summary.losslessPercent}% lossless (${summary.lossless} lossless, ${summary.approximated} approximated, ${summary.dropped} dropped of ${summary.total})`;
 }
 
 export function printWarningsAndFidelityList(
@@ -161,8 +173,23 @@ export function printWarningsAndFidelityList(
   }
   if (fidelity.entries.length > 0) {
     log('Fidelity:');
+    log(`  Summary: ${formatFidelitySummary(fidelity)}`);
+    if (fidelity.policySummary) {
+      const ps = fidelity.policySummary;
+      log(
+        `  Semantic policy (${ps.mode}): ${ps.total} verdict(s) (${ps.approximated} approximated, ${ps.dropped} dropped, ${ps.blocked} blocked)`,
+      );
+    }
     for (const e of fidelity.entries) {
-      log(`  [${e.level}/${e.domain}] ${e.reason}: ${e.message}`);
+      printFidelityLine(e, '  ', log);
+    }
+  } else {
+    log(`Fidelity: ${formatFidelitySummary(fidelity)}`);
+    if (fidelity.policySummary) {
+      const ps = fidelity.policySummary;
+      log(
+        `  Semantic policy (${ps.mode}): ${ps.total} verdict(s) (${ps.approximated} approximated, ${ps.dropped} dropped, ${ps.blocked} blocked)`,
+      );
     }
   }
 }
@@ -172,7 +199,14 @@ export function printFidelityLine(
   indent = '  ',
   log: (...args: unknown[]) => void = (...args) => console.log(...args),
 ): void {
-  log(`${indent}[${e.level}/${e.domain}] ${e.reason}: ${e.message}`);
+  const lines = e.message.split(/\r?\n/);
+  log(`${indent}[${e.level}/${e.domain}] ${e.reason}: ${lines[0]}`);
+  for (let i = 1; i < lines.length; i++) {
+    const trimmed = lines[i].trimStart();
+    if (trimmed.length > 0) {
+      log(`${indent}  ${trimmed}`);
+    }
+  }
 }
 
 export function printVerboseSuccess(
@@ -206,6 +240,12 @@ export function printVerboseSuccess(
   log(`  Spawn Points: ${exportResult.contentPack.spawnPoints.length}`);
   log(`  Player Template: ${exportResult.contentPack.playerTemplate ? 'yes' : 'no'}`);
   log(`  Build Catalog: ${exportResult.contentPack.buildCatalog ? 'yes' : 'no'}`);
+  if (exportResult.fidelity.policySummary) {
+    const ps = exportResult.fidelity.policySummary;
+    log(
+      `  Semantic Policy: ${ps.mode} (${ps.total} verdict(s): ${ps.approximated} approximated, ${ps.dropped} dropped, ${ps.blocked} blocked)`,
+    );
+  }
   log(`  Fidelity entries: ${exportResult.fidelity.entries.length}`);
   for (const e of exportResult.fidelity.entries) {
     printFidelityLine(e, '    ', log);
@@ -216,8 +256,15 @@ export function printAiRpgBlockers(
   validateOnly: boolean,
   encounterBlockers: AiRpgEncounterBlocker[],
   speakerBlockers: AiRpgDialogueSpeakerBlocker[],
-  logError: (...args: unknown[]) => void = (...args) => console.error(...args),
+  semanticBlockersOrLogError?: SemanticPolicyBlocker[] | ((...args: unknown[]) => void),
+  logErrorArg?: (...args: unknown[]) => void,
 ): void {
+  const semanticBlockers = Array.isArray(semanticBlockersOrLogError) ? semanticBlockersOrLogError : [];
+  const logError: (...args: unknown[]) => void =
+    typeof semanticBlockersOrLogError === 'function'
+      ? semanticBlockersOrLogError
+      : (logErrorArg ?? ((...args) => console.error(...args)));
+
   logError(validateOnly ? 'AI RPG validation blocked:' : 'AI RPG export blocked:');
   for (const b of encounterBlockers) {
     logError(`  [encounterAnchors.${b.anchorId}.encounterType] ${b.message}`);
@@ -225,6 +272,11 @@ export function printAiRpgBlockers(
   for (const b of speakerBlockers) {
     const path = b.nodeId ? `dialogues.${b.dialogueId}.nodes.${b.nodeId}.speaker` : `dialogues.${b.dialogueId}.speakers`;
     logError(`  [${path}] ${b.message}`);
+  }
+  for (const b of semanticBlockers) {
+    logError(`  [${b.mappingId}] (${b.fieldPath}) ${b.message}`);
+    logError(`    Impact: ${b.runtimeImpact}`);
+    logError(`    Override: --allow-approximation ${b.mappingId}`);
   }
 }
 
@@ -282,6 +334,8 @@ export interface WatchProjectExportOptions {
   profile?: ExportProfile;
   /** Whether to emit ContentPack.schemaVersion (default: true). */
   emitSchemaVersion?: boolean;
+  /** Optional scoped 4-tier semantic policy passed through to exportToEngine. */
+  semanticPolicy?: SemanticPolicyInput;
   /** Print verbose diagnostics on each rebuild. */
   verbose?: boolean;
   /** Log per-rebuild --strict warning/fidelity counts without terminating the watcher. */
@@ -327,6 +381,7 @@ export async function watchProjectExport(
     debounceMs = DEFAULT_WATCH_DEBOUNCE_MS,
     profile = 'release',
     emitSchemaVersion = true,
+    semanticPolicy,
     verbose = false,
     strict = false,
     log = (...args: unknown[]) => console.log(...args),
@@ -400,7 +455,7 @@ export async function watchProjectExport(
 
     let result;
     try {
-      result = exportToEngine(project, { profile, emitSchemaVersion });
+      result = exportToEngine(project, { profile, emitSchemaVersion, semanticPolicy });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       error(`${prefix} Export failed: ${msg}`);
@@ -412,8 +467,9 @@ export async function watchProjectExport(
     }
 
     if (!result.success) {
-      const { encounterBlockers, speakerBlockers, schemaOrConverterErrors } = splitExportFailureErrors(result);
-      const blockerCount = encounterBlockers.length + speakerBlockers.length;
+      const { encounterBlockers, speakerBlockers, semanticBlockers, schemaOrConverterErrors } =
+        splitExportFailureErrors(result);
+      const blockerCount = encounterBlockers.length + speakerBlockers.length + semanticBlockers.length;
 
       if (schemaOrConverterErrors.length > 0) {
         const converter = isConverterFailure(schemaOrConverterErrors);
@@ -422,27 +478,27 @@ export async function watchProjectExport(
           error(`  [${e.path}] ${e.message}`);
         }
         if (blockerCount > 0) {
-          printAiRpgBlockers(false, encounterBlockers, speakerBlockers, error);
+          printAiRpgBlockers(false, encounterBlockers, speakerBlockers, semanticBlockers, error);
         }
         if (verbose) {
           error('\n--- Verbose Diagnostics ---');
+          error(`  Input: ${resolvedInput}`);
+          error(`  Profile: ${profile}`);
+          error(`  Error count: ${schemaOrConverterErrors.length + blockerCount}`);
           if (converter) {
             error('  This is a converter crash, not a project-schema error. Report this as a bug.');
           } else {
             error(`  Export did not succeed (${schemaOrConverterErrors.length} error(s) listed above).`);
           }
-          for (const e of schemaOrConverterErrors) {
-            error(`  [${e.path}] ${e.message}`);
-          }
         }
       } else {
-        printAiRpgBlockers(false, encounterBlockers, speakerBlockers, error);
+        printAiRpgBlockers(false, encounterBlockers, speakerBlockers, semanticBlockers, error);
         if (verbose) {
           const unresolvedSpeakerCount = speakerBlockers.filter((b) => !b.nodeId).length;
           const emptyNodeSpeakerCount = speakerBlockers.filter((b) => Boolean(b.nodeId)).length;
           error('\n--- Verbose Diagnostics ---');
           error(
-            `  AI RPG readiness blocked by ${encounterBlockers.length} encounter anchor(s), ${unresolvedSpeakerCount} unresolved speaker entry/entries, and ${emptyNodeSpeakerCount} empty node speaker(s).`,
+            `  AI RPG readiness blocked by ${encounterBlockers.length} encounter anchor(s), ${unresolvedSpeakerCount} unresolved speaker entry/entries, ${emptyNodeSpeakerCount} empty node speaker(s), and ${semanticBlockers.length} semantic policy blocker(s).`,
           );
         }
       }
@@ -451,6 +507,7 @@ export async function watchProjectExport(
         schemaOrConverterErrors[0]?.message ??
         encounterBlockers[0]?.message ??
         speakerBlockers[0]?.message ??
+        semanticBlockers[0]?.message ??
         'Export failed';
       onRebuild?.({ attempt, trigger, success: false, strictWarningOrFidelityCount: 0, errorMessage: firstError });
       return;

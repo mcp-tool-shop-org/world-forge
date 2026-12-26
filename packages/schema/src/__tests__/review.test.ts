@@ -452,3 +452,29 @@ describe('F-78d34a7f: connection byKind and modeLabel prototype-key safety', () 
     },
   );
 });
+
+describe('F-856512a7: duplicate asset and zone IDs preserve first declaration', () => {
+  it('uses the first declared asset in sharedLookups.assetMap and first declared zone in zoneMap', () => {
+    const proj = clone({
+      zones: [
+        { ...base.zones[0], id: 'z1', name: 'First Zone', backgroundId: 'a1' },
+        { ...base.zones[0], id: 'z1', name: 'Second Zone' },
+      ],
+      districts: [
+        {
+          id: 'd1', name: 'District 1', zoneIds: ['z1'], tags: [],
+          baseMetrics: { commerce: 0, morale: 0, safety: 0, stability: 0 },
+          economyProfile: { supplyCategories: [], scarcityDefaults: {} },
+        },
+      ],
+      assets: [
+        { id: 'a1', kind: 'sprite', label: 'First Sprite', path: '/a1.png', tags: [] },
+        { id: 'a1', kind: 'background', label: 'Second Bg', path: '/a2.png', tags: [] },
+      ],
+    });
+    const snap = buildReviewSnapshot(proj);
+    expect(snap.dependencies.mismatched).toBe(1);
+    expect(snap.dependencies.totalIssues).toBeGreaterThanOrEqual(1);
+    expect(snap.regions[0].zoneNames).toEqual(['First Zone']);
+  });
+});

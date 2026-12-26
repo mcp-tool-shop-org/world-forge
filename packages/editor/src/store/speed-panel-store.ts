@@ -10,6 +10,8 @@ import {
   type SpeedPanelMacro,
 } from '../speed-panel-actions.js';
 import type { LastPanelActionParams } from './editor-store.js';
+import { useEditorStore } from './editor-store.js';
+import { isDangerousObjectKey, safePersistLocalStorage } from '../storage-safety.js';
 import {
   bumpAdaptiveHistory,
   bumpFrecency,
@@ -67,17 +69,24 @@ const isPlainObject = (v: unknown): v is Record<string, unknown> =>
 let _warnedSpeedPanelWrite = false;
 
 function saveJson(key: string, value: unknown) {
-  // F-a4323dfa: quota/SecurityError must not throw out of the zustand setter
-  // (that aborted the in-memory update). Warn once, keep memory state.
+  // F-a4323dfa / F-2a538feb: quota/SecurityError must not throw out of the zustand setter
+  // (that aborted the in-memory update). Surface a one-time user-visible warning and keep memory state.
+  let serialized: string;
   try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(key, JSON.stringify(value));
+    serialized = JSON.stringify(value);
   } catch (e) {
     if (!_warnedSpeedPanelWrite) {
-      console.warn('Failed to persist speed-panel state to localStorage:', e);
+      console.warn('Failed to serialize speed-panel state for localStorage:', e);
       _warnedSpeedPanelWrite = true;
     }
+    return;
   }
+  const res = safePersistLocalStorage(key, serialized, {
+    contextLabel: 'Speed Panel pins & macros',
+    warnOnceKey: 'wf.speedPanel',
+    onWarning: (msg) => useEditorStore.getState().setStorageWarning(msg),
+  });
+  if (!res.ok) _warnedSpeedPanelWrite = true;
 }
 
 function sanitizeGroups(raw: unknown): SpeedPanelGroup[] {
@@ -237,6 +246,7 @@ function sanitizeFrecency(raw: unknown): Record<string, FrecencyEntry> {
   if (!isPlainObject(raw)) return {};
   const out: Record<string, FrecencyEntry> = {};
   for (const [id, entry] of Object.entries(raw)) {
+    if (isDangerousObjectKey(id)) continue;
     if (
       isPlainObject(entry) &&
       typeof entry.score === 'number' &&
@@ -247,7 +257,12 @@ function sanitizeFrecency(raw: unknown): Record<string, FrecencyEntry> {
       typeof entry.count === 'number' &&
       Number.isFinite(entry.count)
     ) {
-      out[id] = { score: entry.score, lastUsedAt: entry.lastUsedAt, count: entry.count };
+      Object.defineProperty(out, id, {
+        value: { score: entry.score, lastUsedAt: entry.lastUsedAt, count: entry.count },
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     }
   }
   return out;
@@ -261,24 +276,42 @@ export function pruneAdaptiveHistory(
   pinnedKey?: string,
 ): Record<string, AdaptiveHistoryEntry> {
   if (maxEntries <= 0) return {};
-  const entries = Object.entries(history);
+  const entries = Object.entries(history).filter(([q]) => !isDangerousObjectKey(q));
+  const out: Record<string, AdaptiveHistoryEntry> = {};
   if (entries.length <= maxEntries) {
-    return { ...history };
+    for (const [query, entry] of entries) {
+      Object.defineProperty(out, query, {
+        value: entry,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+    }
+    return out;
   }
-  const hasPinned = pinnedKey !== undefined && Object.hasOwn(history, pinnedKey);
+  const hasPinned = pinnedKey !== undefined && !isDangerousObjectKey(pinnedKey) && Object.hasOwn(history, pinnedKey);
   const rest = hasPinned ? entries.filter(([q]) => q !== pinnedKey) : entries;
   rest.sort(([, a], [, b]) => {
     const scoreDiff = computeDecayedAdaptiveScore(b, nowMs) - computeDecayedAdaptiveScore(a, nowMs);
     if (scoreDiff !== 0) return scoreDiff;
     return b.lastUsedAt - a.lastUsedAt;
   });
-  const out: Record<string, AdaptiveHistoryEntry> = {};
   if (hasPinned && pinnedKey !== undefined) {
-    out[pinnedKey] = history[pinnedKey];
+    Object.defineProperty(out, pinnedKey, {
+      value: history[pinnedKey],
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   }
   const keepCount = hasPinned ? Math.max(0, maxEntries - 1) : maxEntries;
   for (const [query, entry] of rest.slice(0, keepCount)) {
-    out[query] = entry;
+    Object.defineProperty(out, query, {
+      value: entry,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   }
   return out;
 }
@@ -287,6 +320,7 @@ function sanitizeAdaptiveHistory(raw: unknown, nowMs = Date.now()): Record<strin
   if (!isPlainObject(raw)) return {};
   const out: Record<string, AdaptiveHistoryEntry> = {};
   for (const [query, entry] of Object.entries(raw)) {
+    if (isDangerousObjectKey(query)) continue;
     if (
       isPlainObject(entry) &&
       typeof entry.commandId === 'string' &&
@@ -296,11 +330,16 @@ function sanitizeAdaptiveHistory(raw: unknown, nowMs = Date.now()): Record<strin
       typeof entry.lastUsedAt === 'number' &&
       Number.isFinite(entry.lastUsedAt)
     ) {
-      out[query] = {
-        commandId: entry.commandId,
-        score: entry.score,
-        lastUsedAt: entry.lastUsedAt,
-      };
+      Object.defineProperty(out, query, {
+        value: {
+          commandId: entry.commandId,
+          score: entry.score,
+          lastUsedAt: entry.lastUsedAt,
+        },
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     }
   }
   return pruneAdaptiveHistory(out, nowMs);
@@ -313,12 +352,18 @@ function seedFrecencyFromRecents(
   const frecency: Record<string, FrecencyEntry> = {};
   for (let i = 0; i < recentIds.length; i++) {
     const id = recentIds[i];
-    if (!frecency[id]) {
-      frecency[id] = {
-        score: Math.max(0.25, recentIds.length - i),
-        lastUsedAt: nowMs - i,
-        count: 1,
-      };
+    if (isDangerousObjectKey(id)) continue;
+    if (!Object.hasOwn(frecency, id)) {
+      Object.defineProperty(frecency, id, {
+        value: {
+          score: Math.max(0.25, recentIds.length - i),
+          lastUsedAt: nowMs - i,
+          count: 1,
+        },
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     }
   }
   return frecency;
@@ -509,10 +554,12 @@ export const useSpeedPanelPins = create<SpeedPanelPinState>((set, get) => ({
   addRecent: (id, nowMs = Date.now()) => set((s) => {
     const deduped = s.recentIds.filter((r) => r !== id);
     const recentIds = [id, ...deduped].slice(0, MAX_RECENTS);
-    const frecency = {
-      ...s.frecency,
-      [id]: bumpFrecency(s.frecency[id], nowMs),
-    };
+    const frecency = isDangerousObjectKey(id)
+      ? s.frecency
+      : {
+          ...s.frecency,
+          [id]: bumpFrecency(Object.hasOwn(s.frecency, id) ? s.frecency[id] : undefined, nowMs),
+        };
     saveJson(RECENTS_KEY, recentIds);
     saveJson(SPEED_PANEL_STATE_V2_KEY, snapshotV2({ ...s, recentIds, frecency }));
     return { recentIds, frecency };
@@ -521,14 +568,19 @@ export const useSpeedPanelPins = create<SpeedPanelPinState>((set, get) => ({
   recordCommandUsage: (commandId, query = '', nowMs = Date.now()) => set((s) => {
     const deduped = s.recentIds.filter((r) => r !== commandId);
     const recentIds = [commandId, ...deduped].slice(0, MAX_RECENTS);
-    const frecency = {
-      ...s.frecency,
-      [commandId]: bumpFrecency(s.frecency[commandId], nowMs),
-    };
+    const frecency = isDangerousObjectKey(commandId)
+      ? s.frecency
+      : {
+          ...s.frecency,
+          [commandId]: bumpFrecency(Object.hasOwn(s.frecency, commandId) ? s.frecency[commandId] : undefined, nowMs),
+        };
     const norm = normalizeSearchQuery(query);
-    const adaptiveHistory = norm
+    const adaptiveHistory = norm && !isDangerousObjectKey(norm)
       ? pruneAdaptiveHistory(
-          { ...s.adaptiveHistory, [norm]: bumpAdaptiveHistory(s.adaptiveHistory[norm], commandId, nowMs) },
+          {
+            ...s.adaptiveHistory,
+            [norm]: bumpAdaptiveHistory(Object.hasOwn(s.adaptiveHistory, norm) ? s.adaptiveHistory[norm] : undefined, commandId, nowMs),
+          },
           nowMs,
           MAX_ADAPTIVE_HISTORY,
           norm,

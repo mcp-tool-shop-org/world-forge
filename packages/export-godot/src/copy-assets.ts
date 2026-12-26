@@ -19,6 +19,15 @@ export interface GodotAssetCopy {
     godotPath: string;
 }
 
+export interface PlannedAssetPaths {
+    /** AssetEntry.id -> final resolved res:// godotPath. */
+    assets: Record<string, string>;
+    /** Tileset.id -> final resolved res:// texturePath. */
+    tilesets: Record<string, string>;
+    /** PropDefinition.id -> final resolved res:// godotPath. */
+    props: Record<string, string>;
+}
+
 /** Filesystem + path adapter injected by Node callers (browser callers omit it). */
 export interface AssetFsAdapter {
     resolvePath(baseDir: string, sourcePath: string): string;
@@ -44,12 +53,18 @@ export function isRemoteAssetUri(path: string): boolean {
 interface PlannedSource {
     id: string;
     domain: FidelityEntry['domain'];
+    kind: 'asset' | 'tileset' | 'prop';
     fieldPath: string;
     sourcePath: string;
     godotPath: string;
 }
 
-function dedupeDestRel(destRel: string, id: string, abs: string, seenDest: Map<string, string>): string {
+interface SeenDestEntry {
+    abs: string;
+    godotPath: string;
+}
+
+function dedupeDestRel(destRel: string, id: string, abs: string, seenDest: Map<string, SeenDestEntry>): string {
     const slash = destRel.lastIndexOf('/');
     const dir = slash >= 0 ? destRel.slice(0, slash + 1) : '';
     const file = slash >= 0 ? destRel.slice(slash + 1) : destRel;
@@ -59,10 +74,23 @@ function dedupeDestRel(destRel: string, id: string, abs: string, seenDest: Map<s
     const safeId = id.replace(/[^a-zA-Z0-9._-]/g, '_') || 'asset';
     let candidate = `${dir}${stem}_${safeId}${ext}`;
     let suffix = 2;
-    while (seenDest.has(candidate) && seenDest.get(candidate) !== abs) {
+    while (
+        seenDest.has(candidate.toLowerCase())
+        && seenDest.get(candidate.toLowerCase())?.abs !== abs
+    ) {
         candidate = `${dir}${stem}_${safeId}_${suffix++}${ext}`;
     }
     return candidate;
+}
+
+function recordResolvedPath(resolvedPaths: PlannedAssetPaths, src: PlannedSource, godotPath: string): void {
+    if (src.kind === 'asset') {
+        resolvedPaths.assets[src.id] = godotPath;
+    } else if (src.kind === 'tileset') {
+        resolvedPaths.tilesets[src.id] = godotPath;
+    } else {
+        resolvedPaths.props[src.id] = godotPath;
+    }
 }
 
 export function planAuthoredAssetCopies(args: {
@@ -72,10 +100,15 @@ export function planAuthoredAssetCopies(args: {
     baseDir: string;
     fs?: AssetFsAdapter;
     allowOutsideBaseDir?: boolean;
-}): { copies: GodotAssetCopy[]; fidelity: FidelityEntry[] } {
+}): { copies: GodotAssetCopy[]; fidelity: FidelityEntry[]; resolvedPaths: PlannedAssetPaths } {
     const copies: GodotAssetCopy[] = [];
     const fidelity: FidelityEntry[] = [];
-    const seenDest = new Map<string, string>();
+    const seenDest = new Map<string, SeenDestEntry>();
+    const resolvedPaths: PlannedAssetPaths = {
+        assets: Object.create(null),
+        tilesets: Object.create(null),
+        props: Object.create(null),
+    };
 
     const sources: PlannedSource[] = [];
 
@@ -83,6 +116,7 @@ export function planAuthoredAssetCopies(args: {
         sources.push({
             id: a.id,
             domain: 'assets',
+            kind: 'asset',
             fieldPath: `assets.${a.id}.path`,
             sourcePath: a.sourcePath,
             godotPath: a.godotPath,
@@ -90,8 +124,8 @@ export function planAuthoredAssetCopies(args: {
     }
     const claimedTilesetPaths = new Map<string, string>();
     for (const a of args.assets) {
-        if (a.godotPath.startsWith('res://assets/tilesets/')) {
-            claimedTilesetPaths.set(a.godotPath, a.sourcePath);
+        if (a.godotPath.toLowerCase().startsWith('res://assets/tilesets/')) {
+            claimedTilesetPaths.set(a.godotPath.toLowerCase(), a.sourcePath);
         }
     }
     for (const ts of args.tilesets) {
@@ -100,6 +134,7 @@ export function planAuthoredAssetCopies(args: {
         sources.push({
             id: ts.id,
             domain: 'tiles',
+            kind: 'tileset',
             fieldPath: `tilesets.${ts.id}.imagePath`,
             sourcePath: ts.imagePath,
             godotPath: disambiguateAssetPath('res://assets/tilesets', ts.id, ts.imagePath, claimedTilesetPaths),
@@ -107,8 +142,8 @@ export function planAuthoredAssetCopies(args: {
     }
     const claimedPropPaths = new Map<string, string>();
     for (const a of args.assets) {
-        if (a.godotPath.startsWith('res://assets/props/')) {
-            claimedPropPaths.set(a.godotPath, a.sourcePath);
+        if (a.godotPath.toLowerCase().startsWith('res://assets/props/')) {
+            claimedPropPaths.set(a.godotPath.toLowerCase(), a.sourcePath);
         }
     }
     for (const p of args.props) {
@@ -116,6 +151,7 @@ export function planAuthoredAssetCopies(args: {
         sources.push({
             id: p.id,
             domain: 'props',
+            kind: 'prop',
             fieldPath: `props.${p.id}.imagePath`,
             sourcePath: p.imagePath,
             godotPath: disambiguateAssetPath('res://assets/props', p.id, p.imagePath, claimedPropPaths),
@@ -186,15 +222,19 @@ export function planAuthoredAssetCopies(args: {
             });
             continue;
         }
-        const prevAbs = seenDest.get(destRel);
-        if (prevAbs !== undefined) {
-            if (prevAbs === abs) continue;
+        const prev = seenDest.get(destRel.toLowerCase());
+        if (prev !== undefined) {
+            if (prev.abs === abs) {
+                recordResolvedPath(resolvedPaths, src, prev.godotPath);
+                continue;
+            }
             destRel = dedupeDestRel(destRel, src.id, abs, seenDest);
             godotPath = `res://${destRel}`;
         }
-        seenDest.set(destRel, abs);
+        seenDest.set(destRel.toLowerCase(), { abs, godotPath });
+        recordResolvedPath(resolvedPaths, src, godotPath);
         copies.push({ sourceAbs: abs, destRel, godotPath });
     }
 
-    return { copies, fidelity };
+    return { copies, fidelity, resolvedPaths };
 }

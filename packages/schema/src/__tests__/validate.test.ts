@@ -171,6 +171,27 @@ describe('validateProject', () => {
     expect(result.errors.some((e) => e.message.includes('Duplicate zone ID'))).toBe(true);
   });
 
+  it('preserves first zone neighbor set when duplicate zone IDs exist (F-a79e2338)', () => {
+    const duped: WorldProject = {
+      ...minimalProject,
+      zones: [
+        { ...minimalProject.zones[0], id: 'z1', neighbors: ['z2'] },
+        { ...minimalProject.zones[1], id: 'z2', neighbors: ['z1'] },
+        { ...minimalProject.zones[0], id: 'z1', neighbors: [] },
+      ],
+      connections: [],
+      spawnPoints: [],
+      entityPlacements: [],
+      itemPlacements: [],
+      encounterAnchors: [],
+      pressureHotspots: [],
+    };
+    const result = validateProject(duped);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.message.includes('Duplicate zone ID: z1'))).toBe(true);
+    expect(result.errors.some((e) => e.path === 'zones.z2.neighbors' && e.message.includes('does not list'))).toBe(false);
+  });
+
   it('detects asymmetrical neighbors', () => {
     const asymmetric = {
       ...minimalProject,
@@ -471,6 +492,24 @@ describe('validateProject', () => {
     const result = validateProject(bad);
     expect(result.valid).toBe(false);
     expect(result.errors.some((e) => e.message.includes('Duplicate asset ID'))).toBe(true);
+  });
+
+  it('preserves first asset kind when duplicate asset IDs exist (F-a79e2338)', () => {
+    const bad: WorldProject = {
+      ...minimalProject,
+      assets: [
+        { id: 'a1', kind: 'sprite', label: 'Sprite', path: 'sprite.png', tags: [] },
+        { id: 'a1', kind: 'background', label: 'Bg', path: 'bg.png', tags: [] },
+      ],
+      zones: [
+        { ...minimalProject.zones[0], backgroundId: 'a1' },
+        minimalProject.zones[1],
+      ],
+    };
+    const result = validateProject(bad);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.message.includes('Duplicate asset ID: a1'))).toBe(true);
+    expect(result.errors.some((e) => e.message.includes('sprite') && e.message.includes('background'))).toBe(true);
   });
 
   it('rejects asset with empty path', () => {

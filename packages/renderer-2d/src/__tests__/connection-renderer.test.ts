@@ -122,8 +122,8 @@ describe('ConnectionRenderer', () => {
     expect(farMoves).toBeLessThanOrEqual(4096);
     expect(farG.commands.filter((c) => c.op === 'stroke').length).toBe(1);
 
-    const infG = renderer.container.children[1] as unknown as { commands: Array<{ op: string }> };
-    expect(infG.commands).toHaveLength(0);
+    // F-1efcad96: non-finite endpoint is skipped before allocating a Graphics child.
+    expect(renderer.container.children).toHaveLength(1);
   });
 
   it('destroys previous Graphics on re-update to prevent leaks (INF-A-003)', () => {

@@ -8,9 +8,9 @@
  */
 
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { readdir, readFile, stat } from 'node:fs/promises';
-import { join, posix } from 'node:path';
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { lstat, readdir, readFile, realpath } from 'node:fs/promises';
+import { isAbsolute, join, posix, relative, sep } from 'node:path';
 
 import type { UnrealPackMeta } from './export.js';
 
@@ -44,6 +44,19 @@ export interface PackSignature {
  * is INCLUDED — signing a specific format version protects against pack
  * downgrade attacks.
  */
+/**
+ * Core identity and downgrade-protection fields that MUST be covered by every
+ * verified signature's `signedFields` list.
+ */
+const REQUIRED_SIGNED_FIELDS: ReadonlyArray<keyof UnrealPackMeta> = [
+  'FormatVersion',
+  'Id',
+  'SourceProjectId',
+  'TileSizeCm',
+];
+
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
+
 const DEFAULT_SIGNED_FIELDS: ReadonlyArray<keyof UnrealPackMeta> = [
   'Id',
   'Name',
@@ -59,6 +72,9 @@ const DEFAULT_SIGNED_FIELDS: ReadonlyArray<keyof UnrealPackMeta> = [
   'FormatVersion',
 ];
 
+// Top-level runtime payload files covered by Signature.files. `fidelity.json`
+// is intentionally excluded: it is an export diagnostic report rather than
+// runtime UE5 payload data, and existing signed v1.x packs do not include it.
 const TOP_LEVEL_PAYLOAD_FILES = ['connections.json', 'world-partition.json'] as const;
 const PAYLOAD_SUBDIRS = ['zones', 'districts', 'actors', 'streaming', 'world-partition'] as const;
 
@@ -105,7 +121,7 @@ export function canonicalize(
   const record = meta as unknown as Record<string, unknown>;
   const parts: string[] = [];
   for (const key of fields) {
-    const value = record[key];
+    const value = Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined;
     parts.push(JSON.stringify(key) + ':' + canonicalValue(value ?? null));
   }
   if (files !== undefined) {
@@ -156,26 +172,58 @@ function hashBuffer(buf: Buffer, algorithm: SigningAlgorithm): string {
   return createHash(algorithm).update(buf).digest('hex');
 }
 
+function isPathContained(baseDir: string, targetPath: string): boolean {
+  const rel = relative(baseDir, targetPath);
+  if (
+    rel === '..'
+    || rel.startsWith('..' + sep)
+    || rel.startsWith('../')
+    || rel.startsWith('..\\')
+    || isAbsolute(rel)
+  ) {
+    return false;
+  }
+  return true;
+}
+
 async function walkSubdirAsync(
   absDir: string,
   relPrefix: string,
+  realPackDir: string,
   algorithm: SigningAlgorithm,
   out: Record<string, string>,
 ): Promise<void> {
-  let entries;
+  let dirSt;
   try {
-    entries = await readdir(absDir, { withFileTypes: true });
+    dirSt = await lstat(absDir);
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
     throw err;
   }
+  if (dirSt.isSymbolicLink()) {
+    throw new Error(`Refusing to traverse symlink directory "${relPrefix}" inside pack directory.`);
+  }
+  if (!dirSt.isDirectory()) return;
+  const realDir = await realpath(absDir);
+  if (!isPathContained(realPackDir, realDir)) {
+    throw new Error(`Payload directory "${relPrefix}" escapes pack directory.`);
+  }
+  const entries = await readdir(realDir, { withFileTypes: true });
   for (const entry of entries) {
-    const full = join(absDir, entry.name);
+    const full = join(realDir, entry.name);
     const rel = posix.join(relPrefix, entry.name);
-    if (entry.isDirectory()) {
-      await walkSubdirAsync(full, rel, algorithm, out);
-    } else if (entry.isFile()) {
-      out[rel] = hashBuffer(await readFile(full), algorithm);
+    const st = await lstat(full);
+    if (st.isSymbolicLink()) {
+      throw new Error(`Refusing to follow symlink "${rel}" inside pack directory.`);
+    }
+    if (st.isDirectory()) {
+      await walkSubdirAsync(full, rel, realPackDir, algorithm, out);
+    } else if (st.isFile()) {
+      const realFile = await realpath(full);
+      if (!isPathContained(realPackDir, realFile)) {
+        throw new Error(`Payload file "${rel}" escapes pack directory.`);
+      }
+      out[rel] = hashBuffer(await readFile(realFile), algorithm);
     }
   }
 }
@@ -183,17 +231,40 @@ async function walkSubdirAsync(
 function walkSubdirSync(
   absDir: string,
   relPrefix: string,
+  realPackDir: string,
   algorithm: SigningAlgorithm,
   out: Record<string, string>,
 ): void {
-  if (!existsSync(absDir) || !statSync(absDir).isDirectory()) return;
-  for (const entry of readdirSync(absDir, { withFileTypes: true })) {
-    const full = join(absDir, entry.name);
+  let dirSt;
+  try {
+    dirSt = lstatSync(absDir);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw err;
+  }
+  if (dirSt.isSymbolicLink()) {
+    throw new Error(`Refusing to traverse symlink directory "${relPrefix}" inside pack directory.`);
+  }
+  if (!dirSt.isDirectory()) return;
+  const realDir = realpathSync(absDir);
+  if (!isPathContained(realPackDir, realDir)) {
+    throw new Error(`Payload directory "${relPrefix}" escapes pack directory.`);
+  }
+  for (const entry of readdirSync(realDir, { withFileTypes: true })) {
+    const full = join(realDir, entry.name);
     const rel = posix.join(relPrefix, entry.name);
-    if (entry.isDirectory()) {
-      walkSubdirSync(full, rel, algorithm, out);
-    } else if (entry.isFile()) {
-      out[rel] = hashBuffer(readFileSync(full), algorithm);
+    const st = lstatSync(full);
+    if (st.isSymbolicLink()) {
+      throw new Error(`Refusing to follow symlink "${rel}" inside pack directory.`);
+    }
+    if (st.isDirectory()) {
+      walkSubdirSync(full, rel, realPackDir, algorithm, out);
+    } else if (st.isFile()) {
+      const realFile = realpathSync(full);
+      if (!isPathContained(realPackDir, realFile)) {
+        throw new Error(`Payload file "${rel}" escapes pack directory.`);
+      }
+      out[rel] = hashBuffer(readFileSync(realFile), algorithm);
     }
   }
 }
@@ -202,25 +273,41 @@ function walkSubdirSync(
  * Collect sorted relative-path SHA-256 digests for all payload files in an
  * exported Unreal pack directory (`connections.json`, `world-partition.json`,
  * and files under `zones/`, `districts/`, `actors/`, `streaming/`, `world-partition/`).
+ * Fails closed on any symlink encountered inside the pack directory.
  */
 export async function collectPackPayloadDigests(
   packDir: string,
   algorithm: SigningAlgorithm = 'sha256',
 ): Promise<Record<string, string>> {
+  const rootSt = await lstat(packDir);
+  if (rootSt.isSymbolicLink()) {
+    throw new Error(`Refusing to follow symlink pack directory "${packDir}".`);
+  }
+  if (!rootSt.isDirectory()) {
+    throw new Error(`Pack directory "${packDir}" is not a directory.`);
+  }
+  const realPackDir = await realpath(packDir);
   const raw: Record<string, string> = {};
   for (const name of TOP_LEVEL_PAYLOAD_FILES) {
-    const full = join(packDir, name);
+    const full = join(realPackDir, name);
     try {
-      const st = await stat(full);
+      const st = await lstat(full);
+      if (st.isSymbolicLink()) {
+        throw new Error(`Refusing to follow symlink payload file "${name}" inside pack directory.`);
+      }
       if (st.isFile()) {
-        raw[name] = hashBuffer(await readFile(full), algorithm);
+        const realFile = await realpath(full);
+        if (!isPathContained(realPackDir, realFile)) {
+          throw new Error(`Payload file "${name}" escapes pack directory.`);
+        }
+        raw[name] = hashBuffer(await readFile(realFile), algorithm);
       }
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
     }
   }
   for (const sub of PAYLOAD_SUBDIRS) {
-    await walkSubdirAsync(join(packDir, sub), sub, algorithm, raw);
+    await walkSubdirAsync(join(realPackDir, sub), sub, realPackDir, algorithm, raw);
   }
   return sortFileDigests(raw);
 }
@@ -229,15 +316,37 @@ export function collectPackPayloadDigestsSync(
   packDir: string,
   algorithm: SigningAlgorithm = 'sha256',
 ): Record<string, string> {
+  const rootSt = lstatSync(packDir);
+  if (rootSt.isSymbolicLink()) {
+    throw new Error(`Refusing to follow symlink pack directory "${packDir}".`);
+  }
+  if (!rootSt.isDirectory()) {
+    throw new Error(`Pack directory "${packDir}" is not a directory.`);
+  }
+  const realPackDir = realpathSync(packDir);
   const raw: Record<string, string> = {};
   for (const name of TOP_LEVEL_PAYLOAD_FILES) {
-    const full = join(packDir, name);
-    if (existsSync(full) && statSync(full).isFile()) {
-      raw[name] = hashBuffer(readFileSync(full), algorithm);
+    const full = join(realPackDir, name);
+    let st;
+    try {
+      st = lstatSync(full);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') continue;
+      throw err;
+    }
+    if (st.isSymbolicLink()) {
+      throw new Error(`Refusing to follow symlink payload file "${name}" inside pack directory.`);
+    }
+    if (st.isFile()) {
+      const realFile = realpathSync(full);
+      if (!isPathContained(realPackDir, realFile)) {
+        throw new Error(`Payload file "${name}" escapes pack directory.`);
+      }
+      raw[name] = hashBuffer(readFileSync(realFile), algorithm);
     }
   }
   for (const sub of PAYLOAD_SUBDIRS) {
-    walkSubdirSync(join(packDir, sub), sub, algorithm, raw);
+    walkSubdirSync(join(realPackDir, sub), sub, realPackDir, algorithm, raw);
   }
   return sortFileDigests(raw);
 }
@@ -260,8 +369,18 @@ export interface VerifyResult {
   reason?: string;
 }
 
+const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
+
 function isValidRelativePayloadPath(relPath: string): boolean {
-  if (relPath.length === 0 || relPath.startsWith('/') || relPath.includes('\\')) return false;
+  if (
+    relPath.length === 0
+    || relPath.startsWith('/')
+    || relPath.includes('\\')
+    || relPath.includes(':')
+    || CONTROL_CHAR_RE.test(relPath)
+  ) {
+    return false;
+  }
   const segments = relPath.split('/');
   return segments.every((s) => s.length > 0 && s !== '.' && s !== '..');
 }
@@ -305,7 +424,7 @@ function compareFileDigestMaps(
  */
 export function verifyPackSignature(
   meta: UnrealPackMeta,
-  options?: { packDir?: string },
+  options?: { packDir?: string; allowMetaOnly?: boolean },
 ): VerifyResult {
   if (!meta || typeof meta !== 'object' || Array.isArray(meta)) {
     return { valid: false, reason: 'Pack Meta is missing or not an object.' };
@@ -321,8 +440,11 @@ export function verifyPackSignature(
   if (sig.algorithm !== 'sha256') {
     return { valid: false, reason: `Unsupported signature algorithm "${String(sig.algorithm)}".` };
   }
-  if (typeof sig.value !== 'string' || sig.value.length === 0) {
-    return { valid: false, reason: 'Signature value is empty or not a string.' };
+  if (typeof sig.value !== 'string' || !SHA256_HEX_RE.test(sig.value)) {
+    return {
+      valid: false,
+      reason: 'Signature value is malformed (expected a 64-character hex SHA-256 digest).',
+    };
   }
   if (
     !Array.isArray(sig.signedFields) ||
@@ -331,6 +453,29 @@ export function verifyPackSignature(
   ) {
     return { valid: false, reason: 'Signature.signedFields is empty or missing.' };
   }
+  const seenFields = new Set<string>();
+  for (const field of sig.signedFields) {
+    if (field === 'Signature') {
+      return {
+        valid: false,
+        reason: 'Signature.signedFields must not include "Signature".',
+      };
+    }
+    if (seenFields.has(field)) {
+      return {
+        valid: false,
+        reason: `Signature.signedFields contains duplicate field "${field}".`,
+      };
+    }
+    seenFields.add(field);
+  }
+  const missingRequired = REQUIRED_SIGNED_FIELDS.filter((f) => !seenFields.has(f));
+  if (missingRequired.length > 0) {
+    return {
+      valid: false,
+      reason: `Signature.signedFields is missing required field(s): ${missingRequired.join(', ')}.`,
+    };
+  }
 
   let validatedFiles: Record<string, string> | undefined;
   if (sig.files !== undefined) {
@@ -338,32 +483,51 @@ export function verifyPackSignature(
       return { valid: false, reason: 'Signature.files manifest is malformed (expected an object).' };
     }
     const filesRecord = sig.files as Record<string, unknown>;
-    validatedFiles = {};
+    const map: Record<string, string> = Object.create(null);
     for (const [relPath, digest] of Object.entries(filesRecord)) {
       if (!isValidRelativePayloadPath(relPath) || typeof digest !== 'string' || !/^[0-9a-f]{64}$/i.test(digest)) {
         return { valid: false, reason: `Signature.files entry "${relPath}" is malformed.` };
       }
-      validatedFiles[relPath] = digest;
+      map[relPath] = digest;
     }
+    validatedFiles = map;
   }
 
   const canonical = canonicalize(meta, sig.signedFields, validatedFiles);
   const hash = createHash(sig.algorithm);
   hash.update(canonical);
   const expected = hash.digest('hex');
-  if (expected !== sig.value) {
+  if (expected !== sig.value.toLowerCase()) {
     return {
       valid: false,
       reason: 'Signature mismatch — a signed field has been modified since export.',
     };
   }
 
-  if (options?.packDir !== undefined && validatedFiles !== undefined) {
+  if (options?.packDir !== undefined) {
+    if (validatedFiles === undefined) {
+      if (options.allowMetaOnly === true) {
+        return { valid: true };
+      }
+      return {
+        valid: false,
+        reason: 'Pack has a Meta-only signature without a Signature.files payload manifest; cannot verify payload files on disk.',
+      };
+    }
     try {
-      if (!existsSync(options.packDir) || !statSync(options.packDir).isDirectory()) {
+      if (!existsSync(options.packDir)) {
         return {
           valid: false,
           reason: `Pack directory "${options.packDir}" does not exist or is not a directory.`,
+        };
+      }
+      const rootSt = lstatSync(options.packDir);
+      if (rootSt.isSymbolicLink() || !rootSt.isDirectory()) {
+        return {
+          valid: false,
+          reason: rootSt.isSymbolicLink()
+            ? `Refusing to follow symlink pack directory "${options.packDir}".`
+            : `Pack directory "${options.packDir}" does not exist or is not a directory.`,
         };
       }
       const actualFiles = collectPackPayloadDigestsSync(options.packDir, sig.algorithm);
@@ -387,13 +551,28 @@ export function verifyPackSignature(
 export async function verifyPackPayloadOnDisk(
   meta: UnrealPackMeta,
   packDir: string,
+  options?: { allowMetaOnly?: boolean },
 ): Promise<VerifyResult> {
   const metaCheck = verifyPackSignature(meta);
   if (!metaCheck.valid) return metaCheck;
   const files = meta.Signature?.files;
-  if (files === undefined) return { valid: true };
+  if (files === undefined) {
+    if (options?.allowMetaOnly === true) {
+      return { valid: true };
+    }
+    return {
+      valid: false,
+      reason: 'Pack has a Meta-only signature without a Signature.files payload manifest; cannot verify payload files on disk.',
+    };
+  }
   try {
-    const st = await stat(packDir);
+    const st = await lstat(packDir);
+    if (st.isSymbolicLink()) {
+      return {
+        valid: false,
+        reason: `Refusing to follow symlink pack directory "${packDir}".`,
+      };
+    }
     if (!st.isDirectory()) {
       return {
         valid: false,

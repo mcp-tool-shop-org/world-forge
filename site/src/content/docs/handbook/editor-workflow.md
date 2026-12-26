@@ -173,9 +173,9 @@ Open the **Assets** tab in the right sidebar. Click **+ Add Asset** to register 
 
 Once assets are registered, bind them to world objects:
 
-- **Zones** — select a zone and choose a background or tileset from the asset dropdowns in Zone Properties
+- **Zones** — drag a `background` asset card directly from the **Assets** tab onto a zone on the canvas (`Ctrl+Z` reverts in one step), or select a zone and choose a background or tileset from the asset dropdowns in Zone Properties
 - **Entities** — assign portrait and sprite assets to entity placements
-- **Items** — assign icon assets to item placements
+- **Items & Landmarks** — assign icon assets to item placements and landmarks (inspectors surface an inline **Missing Asset** repair notice whenever a bound asset ID is missing or deleted)
 
 ### Asset Packs
 
@@ -562,7 +562,7 @@ Click a district header to select all its zones. Double-click to expand or colla
 
 When you select a zone, the **Scene Preview** panel appears above the Zone Properties form. It shows an inline HTML/CSS composition of everything visually bound to that zone:
 
-- **Background/tileset** — asset labels with `[background]`/`[tileset]` kind badges
+- **Background/tileset** — live image thumbnails (`toSafeImageSrc`) alongside asset labels and `[background]`/`[tileset]` kind badges (with broken-image fallback badges if a local URL fails to load)
 - **Ambient layers** — color swatches with name, type, and intensity
 - **Entities** — role-colored dots with name, portrait/sprite badges
 - **Landmarks** — gold diamond markers with name and icon badge
@@ -577,7 +577,7 @@ Click the **▾ Scene Preview** header to collapse/expand the panel.
 
 ### Layer Toggles
 
-The **Layers** section in the tool palette provides 11 layer visibility toggles and 3 editor toggles:
+The **Layers** section in the tool palette provides 12 layer visibility toggles and 3 editor toggles:
 
 | Layer Toggle | Canvas Effect | Preview Effect |
 |--------------|--------------|----------------|
@@ -589,6 +589,7 @@ The **Layers** section in the tool palette provides 11 layer visibility toggles 
 | Backgrounds | — | Background/tileset badges on/off |
 | Tiles | Tile layers on/off | — |
 | Props | Prop placements on/off | — |
+| Town | Town structures (buildings/hubs/strongholds) on/off | — |
 | Ambient | Zone tint overlays on/off | Ambient layer entries on/off |
 | Minimap | Minimap overlay on/off | — |
 | Show Elevation | Zone elevation overlays on/off | — |
@@ -647,19 +648,19 @@ Imported kits are tagged with a blue "imported" badge so you can tell them apart
 
 Use the mode filter pills at the top of the Starter Kits tab to show only kits compatible with a specific mode. Kits can support multiple modes — a kit tagged with both "dungeon" and "interior" appears under either filter.
 
-## 15. Zone Merge & Programmatic Helpers
+## 15. Zone Merge, Layout & Dialogue Templates, and Batch Placement
 
 ### Zone Merge
 
 Select 2+ zones (or select a zone and pick additional targets during spatial picking) and use **Merge Zones** from the **Speed Panel** or right-click **context menu** to combine them into one. The merge reassigns all connections, entities, items, landmarks, spawns, and encounters from the absorbed zones to the surviving zone, then removes the absorbed zones. This is a single undo step.
 
-### Programmatic / Internal APIs (not yet wired into UI)
+### Layout Templates, Dialogue Templates & Batch Entity Placement
 
-The following helper modules exist in `@world-forge/editor` as programmatic/internal APIs and are not yet exposed in the editor UI:
+All three template and batch helpers are mounted directly in the Studio UI with single-step atomic undo:
 
-- **Layout Templates (`LAYOUT_TEMPLATES`)** — 6 programmatic zone-arrangement generators (`Small Room Set`, `Corridor Complex`, `Boss Arena`, `City Block`, `Market Square`, `Harbor Front`).
-- **Dialogue Templates (`DIALOGUE_TEMPLATES`)** — 5 programmatic dialogue tree starters (`Greeting`, `Quest Giver`, `Merchant`, `Warning`, `Farewell`).
-- **Batch Entity Placement (`batchPlaceEntities`)** — store action (`grid`, `random`, or `circle` placement patterns within a zone).
+- **Layout Templates (`Presets → Layouts`, `LAYOUT_TEMPLATES`)** — 6 zone-arrangement generators (`Small Room Set`, `Corridor Complex`, `Boss Arena`, `City Block`, `Market Square`, `Harbor Front`) that stamp pre-connected multi-zone layouts onto the canvas.
+- **Dialogue Templates (`Dialogue → From Template…`, `DIALOGUE_TEMPLATES`)** — 5 branching dialogue starters (`Greeting`, `Quest Giver`, `Merchant`, `Warning`, `Farewell`) ready to bind to an entity's `entityId`.
+- **Batch Entity Placement (`Entity Properties → Batch Place…`, `batchPlaceEntities`)** — places multiple entities inside a target zone using `grid`, `random`, or `circle` patterns with role and count controls.
 
 ## 16. Export
 

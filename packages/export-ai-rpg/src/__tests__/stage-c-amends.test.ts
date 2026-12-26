@@ -314,7 +314,7 @@ describe('AIR-B-002: exit targetZoneId validation', () => {
 // --- AIR-B-003: entity faction validation ---
 
 describe('AIR-B-003: entity factionId validation', () => {
-  it('warns and tags faction:UNKNOWN when factionId is not in factionPresences', () => {
+  it('warns and tags faction-unresolved:<id> when factionId is not in factionPresences', () => {
     const project: WorldProject = {
       ...minimalProject,
       entityPlacements: [
@@ -333,11 +333,13 @@ describe('AIR-B-003: entity factionId validation', () => {
     const msg = result.warnings.find((w) => w.includes('faction-x'));
     expect(msg).toBeDefined();
     expect(msg!).toMatch(/npc-stray/);
-    expect(result.contentPack.entities[0].tags).toContain('faction:UNKNOWN');
+    expect(result.contentPack.entities[0].tags).toContain('faction-unresolved:faction-x');
+    expect(result.contentPack.entities[0].tags).not.toContain('faction:UNKNOWN');
     expect(result.contentPack.entities[0].tags).not.toContain('faction:faction-x');
+    expect(result.fidelity.entries.some((f) => f.reason === 'faction-id-unresolved' && f.entityId === 'npc-stray')).toBe(true);
   });
 
-  it('F-f2dd4155: convertEntities tags faction:UNKNOWN even when warnings array is omitted', () => {
+  it('F-f2dd4155: convertEntities tags faction-unresolved:<id> even when warnings array is omitted', () => {
     const project: WorldProject = {
       ...minimalProject,
       entityPlacements: [
@@ -352,7 +354,8 @@ describe('AIR-B-003: entity factionId validation', () => {
       dialogues: [],
     };
     const entities = convertEntities(project);
-    expect(entities[0].tags).toContain('faction:UNKNOWN');
+    expect(entities[0].tags).toContain('faction-unresolved:faction-x');
+    expect(entities[0].tags).not.toContain('faction:UNKNOWN');
     expect(entities[0].tags).not.toContain('faction:faction-x');
   });
 

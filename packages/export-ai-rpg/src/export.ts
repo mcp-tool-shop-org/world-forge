@@ -65,6 +65,14 @@ import { computeContentHash } from './content-hash.js';
 import { cloneAndSortJson } from './json-clone.js';
 import { buildFidelityReport, type FidelityEntry, type FidelityReport } from './fidelity.js';
 import {
+  evaluateSemanticPolicy,
+  resolveMappingAction,
+  type SemanticPolicyBlocker,
+  type SemanticPolicyInput,
+  type SemanticPolicySummary,
+  type SemanticPolicyVerdict,
+} from './semantic-policy.js';
+import {
   convertEncounterAnchors,
   listAiRpgEncounterAdjustments,
   listAiRpgEncounterBlockers,
@@ -83,11 +91,13 @@ function resolveSchemaVersion(): string {
  * Export profile controls how much diagnostic metadata is emitted.
  *
  * - `'release'` (default) — minimal, stable, deterministic output suitable for
- *   shipping. No `_debug` block. Fidelity entries are emitted normally.
- * - `'debug'` — adds a top-level `_debug` block (timestamp, schemaVersion,
- *   sourceProjectId, fidelityVerbose: true) to the ContentPack and instructs
- *   downstream consumers to preserve every fidelity entry (no level filtering).
- *   Still deterministic for a fixed project + fixed timestamp.
+ *   shipping. No `ExportResult.debug` metadata. Fidelity entries are emitted
+ *   normally.
+ * - `'debug'` — attaches diagnostic metadata (timestamp, schemaVersion,
+ *   sourceProjectId, fidelityVerbose: true) to `ExportResult.debug` (never on
+ *   `ContentPack`, so engine `runLoadGate` key allowlists continue to pass)
+ *   and instructs downstream consumers to preserve every fidelity entry (no
+ *   level filtering). Still deterministic for a fixed project + fixed timestamp.
  */
 export type ExportProfile = 'debug' | 'release';
 
@@ -108,11 +118,21 @@ export interface ExportOptions {
    * `package.json`.
    */
   emitSchemaVersion?: boolean;
+  /**
+   * Scoped 4-tier semantic mapping policy (`'legacy'`, `'strict'`, or a
+   * fine-grained {@link SemanticPolicyConfig}). Defaults to `'legacy'` for
+   * 100% backward-compatible wire output while still recording structured
+   * `policyVerdicts` in `FidelityReport`.
+   */
+  semanticPolicy?: SemanticPolicyInput;
 }
 
 /**
- * Debug metadata block injected at the top of the ContentPack when
- * `profile === 'debug'`.
+ * Debug metadata block attached to `ExportResult.debug` (and written by the CLI
+ * to `debug.json` beside `content-pack.json`) when `profile === 'debug'`.
+ *
+ * Kept off `ContentPack` because `@ai-rpg-engine/content-schema`'s
+ * `ALLOWED_PACK_KEYS` rejects unknown top-level keys (`F-7cbe757d`).
  *
  * Field ordering here (timestamp → schemaVersion → sourceProjectId →
  * fidelityVerbose) is stable across runs — JSON.stringify preserves object
@@ -126,8 +146,6 @@ export interface ExportDebugBlock {
 }
 
 export type ContentPack = {
-  /** Debug metadata — present only when exported with `profile: 'debug'`. */
-  _debug?: ExportDebugBlock;
   /** Schema version pulled from `@world-forge/schema`. Omitted when `emitSchemaVersion: false`. */
   schemaVersion?: string;
   entities: EntityBlueprint[];
@@ -291,6 +309,8 @@ export type ExportResult = {
   packMeta: PackMetadata;
   warnings: string[];
   fidelity: FidelityReport;
+  /** Debug metadata — present only when exported with `profile: 'debug'`. Kept off `contentPack` so engine `runLoadGate` passes (`F-7cbe757d`). */
+  debug?: ExportDebugBlock;
   assets?: AssetEntry[];
   assetBindings?: AssetBindingMap;
   assetPacks?: AssetPack[];
@@ -301,6 +321,7 @@ export type ExportError = {
   errors: ValidationError[];
   encounterBlockers?: AiRpgEncounterBlocker[];
   speakerBlockers?: AiRpgDialogueSpeakerBlocker[];
+  semanticBlockers?: SemanticPolicyBlocker[];
 };
 
 export type AiRpgReadinessCheck = {
@@ -308,8 +329,11 @@ export type AiRpgReadinessCheck = {
   validationErrors: ValidationError[];
   encounterBlockers: AiRpgEncounterBlocker[];
   speakerBlockers: AiRpgDialogueSpeakerBlocker[];
+  semanticBlockers: SemanticPolicyBlocker[];
   blockerErrors: ValidationError[];
   encounterAdjustments: AiRpgEncounterAdjustment[];
+  policyVerdicts: SemanticPolicyVerdict[];
+  policySummary: SemanticPolicySummary;
 };
 
 function encounterBlockerToValidationError(b: AiRpgEncounterBlocker): ValidationError {
@@ -326,51 +350,77 @@ function speakerBlockerToValidationError(b: AiRpgDialogueSpeakerBlocker): Valida
   };
 }
 
+function semanticBlockerToValidationError(b: SemanticPolicyBlocker): ValidationError {
+  return {
+    path: b.fieldPath,
+    message: `[${b.mappingId}] ${b.message}`,
+  };
+}
+
 /**
- * Evaluate structural validation, engine blockers, and encounter translations/drops
- * without running domain converters or content hashing. Shared by `exportToEngine`
- * and the editor readiness banner so both enforce the exact same blocker rules.
+ * Evaluate structural validation, engine blockers, semantic policy blockers,
+ * and encounter translations/drops without running domain converters or content
+ * hashing. Shared by `exportToEngine` and the editor readiness banner so both
+ * enforce the exact same blocker rules.
  */
-export function checkAiRpgExportReadiness(project: WorldProject): AiRpgReadinessCheck {
+export function checkAiRpgExportReadiness(
+  project: WorldProject,
+  options?: Pick<ExportOptions, 'semanticPolicy'>,
+): AiRpgReadinessCheck {
   const validation = validateProject(project);
+  const policyEval = evaluateSemanticPolicy(project, options?.semanticPolicy);
   if (!project || typeof project !== 'object' || Array.isArray(project)) {
     return {
       ready: false,
       validationErrors: validation.errors,
       encounterBlockers: [],
       speakerBlockers: [],
+      semanticBlockers: [],
       blockerErrors: [],
       encounterAdjustments: [],
+      policyVerdicts: policyEval.verdicts,
+      policySummary: policyEval.summary,
     };
   }
   const encounterBlockers = listAiRpgEncounterBlockers(project);
   const speakerBlockers = listAiRpgDialogueSpeakerBlockers(project);
+  const semanticBlockers = policyEval.blockers;
   const blockerErrors: ValidationError[] = [
     ...encounterBlockers.map(encounterBlockerToValidationError),
     ...speakerBlockers.map(speakerBlockerToValidationError),
+    ...semanticBlockers.map(semanticBlockerToValidationError),
   ];
-  const ready = validation.valid && encounterBlockers.length === 0 && speakerBlockers.length === 0;
+  const ready =
+    validation.valid &&
+    encounterBlockers.length === 0 &&
+    speakerBlockers.length === 0 &&
+    semanticBlockers.length === 0;
   return {
     ready,
     validationErrors: validation.errors,
     encounterBlockers,
     speakerBlockers,
+    semanticBlockers,
     blockerErrors,
     encounterAdjustments: listAiRpgEncounterAdjustments(project),
+    policyVerdicts: policyEval.verdicts,
+    policySummary: policyEval.summary,
   };
 }
 
 /**
- * Separate schema/converter errors from typed encounter and dialogue speaker blockers
- * using `encounterBlockers` and `speakerBlockers` regardless of `result.errors` ordering.
+ * Separate schema/converter errors from typed encounter, dialogue speaker, and
+ * semantic policy blockers regardless of `result.errors` ordering.
  */
 export function splitExportFailureErrors(result: ExportError): {
   encounterBlockers: AiRpgEncounterBlocker[];
   speakerBlockers: AiRpgDialogueSpeakerBlocker[];
+  semanticBlockers: SemanticPolicyBlocker[];
   schemaOrConverterErrors: ValidationError[];
 } {
   const encounterBlockers = result.encounterBlockers ?? [];
   const speakerBlockers = result.speakerBlockers ?? [];
+  const semanticBlockers = result.semanticBlockers ?? [];
   const blockerCounts = new Map<string, number>();
   const keyOf = (path: string, message: string) => `${path}\0${message}`;
 
@@ -381,6 +431,11 @@ export function splitExportFailureErrors(result: ExportError): {
   }
   for (const b of speakerBlockers) {
     const err = speakerBlockerToValidationError(b);
+    const key = keyOf(err.path, err.message);
+    blockerCounts.set(key, (blockerCounts.get(key) ?? 0) + 1);
+  }
+  for (const b of semanticBlockers) {
+    const err = semanticBlockerToValidationError(b);
     const key = keyOf(err.path, err.message);
     blockerCounts.set(key, (blockerCounts.get(key) ?? 0) + 1);
   }
@@ -395,7 +450,118 @@ export function splitExportFailureErrors(result: ExportError): {
       schemaOrConverterErrors.push(err);
     }
   }
-  return { encounterBlockers, speakerBlockers, schemaOrConverterErrors };
+  return { encounterBlockers, speakerBlockers, semanticBlockers, schemaOrConverterErrors };
+}
+
+/**
+ * Collect deterministically sorted asset reference bindings from zones, entity
+ * placements, item placements, and landmarks regardless of whether
+ * `project.assets` is populated. When bindings exist while `project.assets` is
+ * empty, records a warning and `approximated` fidelity entry so missing asset
+ * metadata is never silently dropped.
+ */
+export function collectAssetBindings(
+  project: WorldProject,
+  warnings?: string[],
+  fidelityEntries?: FidelityEntry[],
+): AssetBindingMap | undefined {
+  const sortedObject = <V>(source: Record<string, V>): Record<string, V> => {
+    const sorted: Record<string, V> = {};
+    for (const k of Object.keys(source).sort()) sorted[k] = cloneAndSortJson(source[k]);
+    return sorted;
+  };
+
+  const zoneBindingsRaw: Record<string, { backgroundId?: string; tilesetId?: string }> = {};
+  for (const z of project.zones) {
+    if (z.backgroundId || z.tilesetId) {
+      zoneBindingsRaw[z.id] = {
+        ...(z.backgroundId ? { backgroundId: z.backgroundId } : {}),
+        ...(z.tilesetId ? { tilesetId: z.tilesetId } : {}),
+      };
+    }
+  }
+  const entityBindingsRaw: Record<string, { portraitId?: string; spriteId?: string }> = {};
+  for (const e of project.entityPlacements) {
+    if (e.portraitId || e.spriteId) {
+      const next = {
+        ...(e.portraitId ? { portraitId: e.portraitId } : {}),
+        ...(e.spriteId ? { spriteId: e.spriteId } : {}),
+      };
+      const existing = entityBindingsRaw[e.entityId];
+      if (!existing) {
+        entityBindingsRaw[e.entityId] = next;
+      } else if (existing.portraitId !== next.portraitId || existing.spriteId !== next.spriteId) {
+        const msg = `Entity "${e.entityId}" appears multiple times in entityPlacements with conflicting asset bindings — keeping first placement's bindings in assetBindings.entities.`;
+        warnings?.push(msg);
+        fidelityEntries?.push({
+          level: 'approximated',
+          domain: 'assets',
+          severity: 'warning',
+          entityId: e.entityId,
+          fieldPath: 'assetBindings.entities',
+          message: msg,
+          reason: 'duplicate-entity-binding-conflict',
+        });
+      }
+    }
+  }
+  const itemBindingsRaw: Record<string, { iconId?: string }> = {};
+  for (const i of project.itemPlacements) {
+    if (i.iconId) {
+      const existing = itemBindingsRaw[i.itemId];
+      if (!existing) {
+        itemBindingsRaw[i.itemId] = { iconId: i.iconId };
+      } else if (existing.iconId !== i.iconId) {
+        const msg = `Item "${i.itemId}" appears multiple times in itemPlacements with conflicting iconId values ('${existing.iconId}' vs '${i.iconId}') — keeping '${existing.iconId}' in assetBindings.items.`;
+        warnings?.push(msg);
+        fidelityEntries?.push({
+          level: 'approximated',
+          domain: 'assets',
+          severity: 'warning',
+          entityId: i.itemId,
+          fieldPath: 'iconId',
+          message: msg,
+          reason: 'duplicate-item-icon-conflict',
+        });
+      }
+    }
+  }
+  const landmarkBindingsRaw: Record<string, { iconId?: string }> = {};
+  for (const l of project.landmarks) {
+    if (l.iconId) {
+      landmarkBindingsRaw[l.id] = { iconId: l.iconId };
+    }
+  }
+
+  const zoneBindings = sortedObject(zoneBindingsRaw);
+  const entityBindings = sortedObject(entityBindingsRaw);
+  const itemBindings = sortedObject(itemBindingsRaw);
+  const landmarkBindings = sortedObject(landmarkBindingsRaw);
+
+  // Top-level keys are also assembled in alphabetical order: entities, items,
+  // landmarks, zones. Any future binding category should slot into this order.
+  const assembled: AssetBindingMap = {};
+  if (Object.keys(entityBindings).length > 0) assembled.entities = entityBindings;
+  if (Object.keys(itemBindings).length > 0) assembled.items = itemBindings;
+  if (Object.keys(landmarkBindings).length > 0) assembled.landmarks = landmarkBindings;
+  if (Object.keys(zoneBindings).length > 0) assembled.zones = zoneBindings;
+  const assetBindings = Object.keys(assembled).length > 0 ? assembled : undefined;
+
+  if (assetBindings && (!project.assets || project.assets.length === 0)) {
+    const msg =
+      'Asset binding references were found on project records while project.assets is empty — assetBindings were still emitted, but referenced asset entries are missing.';
+    warnings?.push(msg);
+    fidelityEntries?.push({
+      level: 'approximated',
+      domain: 'assets',
+      severity: 'warning',
+      fieldPath: 'assetBindings',
+      message: msg,
+      reason: 'asset-bindings-without-assets-manifest',
+    });
+  }
+
+  return assetBindings;
 }
 
 /**
@@ -415,17 +581,20 @@ export function exportToEngine(
   const profile: ExportProfile = options?.profile ?? 'release';
   const emitSchemaVersion = options?.emitSchemaVersion ?? true;
 
-  // 1. Validate the project and refuse engine-incompatible encounter/speaker blockers
-  const readiness = checkAiRpgExportReadiness(project);
+  // 1. Validate the project and refuse engine-incompatible encounter/speaker/semantic blockers
+  const readiness = checkAiRpgExportReadiness(project, options);
   if (!readiness.ready) {
     return {
       success: false,
       errors: [...readiness.validationErrors, ...readiness.blockerErrors],
       ...(readiness.encounterBlockers.length > 0 ? { encounterBlockers: readiness.encounterBlockers } : {}),
       ...(readiness.speakerBlockers.length > 0 ? { speakerBlockers: readiness.speakerBlockers } : {}),
+      ...(readiness.semanticBlockers.length > 0 ? { semanticBlockers: readiness.semanticBlockers } : {}),
     };
   }
 
+  const policyEval = evaluateSemanticPolicy(project, options?.semanticPolicy);
+  const resolvedPolicy = policyEval.policy;
   const warnings: string[] = [];
   const fidelityEntries: FidelityEntry[] = [];
 
@@ -452,13 +621,13 @@ export function exportToEngine(
   try {
     // 2. Convert zones (AIR-B-002: forward warnings for broken exit refs;
     // F-b372b7e0: interactable name-only collapse reports on warnings+fidelity)
-    zones = convertZones(project, warnings, fidelityEntries);
+    zones = convertZones(project, warnings, fidelityEntries, resolvedPolicy);
 
     // F-2d93b8d0: typed connections (kind / bidirectional / compiled condition / label)
     connections = convertConnections(project, warnings, fidelityEntries);
 
     // 3. Convert districts (F-6cd32f2d: safety->surveillance; F-229409a8: economyProfile)
-    districts = convertDistricts(project, warnings, fidelityEntries);
+    districts = convertDistricts(project, warnings, fidelityEntries, resolvedPolicy);
 
     // 4. Convert entities
     if (project.entityPlacements.length === 0) {
@@ -497,16 +666,24 @@ export function exportToEngine(
     // entities exist. The orphan check above already named any placement whose
     // zone was deleted; the engine's intake now REFUSES it rather than
     // narrating it.
-    placements = convertPlacements(project, fidelityEntries, warnings);
+    placements = convertPlacements(project, fidelityEntries, warnings, resolvedPolicy);
     // Note: convertEntities 1:1 maps project.entityPlacements, so if placements exist,
     // entities will exist. The earlier "no placements" warning above is sufficient.
 
     // 5. Convert items (F-1c1a6e56: warnings/fidelity report the slot/rarity fallback)
-    items = convertItems(project, warnings, fidelityEntries);
+    items = convertItems(project, warnings, fidelityEntries, resolvedPolicy);
     // Part B: write ContentPack.itemPlacements only where container names an
     // exported entity; zone-loose items are dropped to fidelity (gate.ts:91-110).
     const exportedEntityIds = new Set(entities.map((e) => e.id));
-    itemPlacements = convertItemPlacements(project, warnings, fidelityEntries, exportedEntityIds);
+    const exportedItemIds = new Set(items.map((i) => i.id));
+    itemPlacements = convertItemPlacements(
+      project,
+      warnings,
+      fidelityEntries,
+      exportedEntityIds,
+      resolvedPolicy,
+      exportedItemIds,
+    );
 
     // 6. Convert dialogues
     dialogues = convertDialogues(project);
@@ -526,6 +703,259 @@ export function exportToEngine(
     // AIR-B-008 / F-1ccde3cd: Pass warnings + fidelityEntries so genre/tone/difficulty/tagline
     // approximations reach both ExportResult.warnings and ExportResult.fidelity without console.warn noise.
     packMeta = convertPackMeta(project, warnings, fidelityEntries);
+
+    // 9. Warn on missing features
+    if (!playerTemplate) {
+      warnings.push('No player template — engine will need manual player setup');
+    }
+    if (!buildCatalog) {
+      warnings.push('No build catalog — character creation will use engine defaults');
+    }
+    if (progressionTrees.length === 0) {
+      warnings.push('No progression trees — character advancement will be inactive');
+    }
+
+    // 10. Warn on other missing features
+    // F-aa2c07bb: landmarks used to warn when EMPTY ('consider adding points of
+    // interest') and stay silent when authored-and-dropped (only iconId can
+    // survive in assetBindings; name/description/zone/position never reach the
+    // engine). Flip to the craftingStations polarity: loud on present, silent
+    // on empty.
+    if (landmarks.length > 0) {
+      const msg = `${landmarks.length} landmark(s) exported on ContentPack.landmarks (iconId still in assetBindings when present).`;
+      fidelityEntries.push({
+        level: 'lossless', domain: 'world', severity: 'info',
+        message: msg,
+        reason: 'landmarks-converted',
+      });
+    }
+    if (project.pressureHotspots.length === 0) {
+      warnings.push('No pressure hotspots — world pressures will not spawn');
+    }
+    if (project.factionPresences.length === 0) {
+      warnings.push('No faction presences defined — faction system will be inactive');
+    }
+
+    // 10b. F-f216da1a: warn on RAW PASS-THROUGH content, not on absence.
+    //
+    // Deliberately the opposite polarity from the missing-feature warnings just
+    // above: an empty crafting/market layer is an ordinary, unremarkable world
+    // (plenty of dungeon-crawl-shaped projects author neither), so warning on
+    // EMPTY here would just be noise — see the accompanying control test that
+    // pins a silent, warning-free export for that shape. The loud case is the
+    // opposite one: there IS authored content, and it crosses onto
+    // ContentPack.craftingStations / .marketNodes with no dedicated converter
+    // behind it, so the author should know to verify their engine build's
+    // consumer for it before shipping.
+    if (project.craftingStations.length > 0) {
+      const msg = `${project.craftingStations.length} crafting station(s) exported as raw pass-through data on ContentPack.craftingStations — this package has no dedicated converter for them yet; verify your engine build's crafting-core module reads this field before shipping.`;
+      warnings.push(msg);
+      fidelityEntries.push({
+        level: 'lossless', domain: 'world', severity: 'info',
+        message: `${project.craftingStations.length} crafting station(s) passed through to ContentPack.craftingStations verbatim (no dedicated converter yet)`,
+        reason: 'crafting-stations-raw-passthrough',
+      });
+    }
+    if (project.marketNodes.length > 0) {
+      const msg = `${project.marketNodes.length} market node(s) exported as raw pass-through data on ContentPack.marketNodes — this package has no dedicated converter for them yet; verify your engine build's economy systems read this field before shipping.`;
+      warnings.push(msg);
+      fidelityEntries.push({
+        level: 'lossless', domain: 'world', severity: 'info',
+        message: `${project.marketNodes.length} market node(s) passed through to ContentPack.marketNodes verbatim (no dedicated converter yet)`,
+        reason: 'market-nodes-raw-passthrough',
+      });
+    }
+
+    // 10c. F-aa2c07bb / F-5f16cf2e: leftover v4.5 authored subsystems.
+    //
+    // buildings/hubs/strongholds now have a ContentPack channel (raw pass-through,
+    // F-5f16cf2e) — stamp lossless-passthrough fidelity when non-empty, but KEEP
+    // the dropped *warning* until a real engine type exists. F-5dcb8b8a: strata /
+    // stratumLinks / transitions now share that passthrough class.
+    const townPassthrough: Array<{ key: 'buildings' | 'hubs' | 'strongholds'; label: string; passReason: string }> = [
+      { key: 'buildings', label: 'building(s)', passReason: 'buildings-raw-passthrough' },
+      { key: 'hubs', label: 'hub(s)', passReason: 'hubs-raw-passthrough' },
+      { key: 'strongholds', label: 'stronghold(s)', passReason: 'strongholds-raw-passthrough' },
+    ];
+    for (const { key, label, passReason } of townPassthrough) {
+      const list = project[key];
+      if (Array.isArray(list) && list.length > 0) {
+        // F-aa2c07bb warning kept (no engine type yet) even though the data now
+        // crosses as a raw pass-through — do not treat that warning as the converter.
+        const msg = `${list.length} ${label} exported as raw pass-through data on ContentPack.${key} — this package has no dedicated engine type for them yet; verify any consumer reads this field before shipping.`;
+        warnings.push(msg);
+        fidelityEntries.push({
+          level: 'lossless', domain: 'world', severity: 'info',
+          message: `${list.length} ${label} passed through to ContentPack.${key} verbatim (no dedicated engine type yet)`,
+          reason: passReason,
+        });
+      }
+    }
+    const spatialPassthrough: Array<{ key: 'strata' | 'stratumLinks' | 'transitions'; label: string; passReason: string }> = [
+      { key: 'strata', label: 'stratum/strata', passReason: 'strata-raw-passthrough' },
+      { key: 'stratumLinks', label: 'stratum link(s)', passReason: 'stratum-links-raw-passthrough' },
+      { key: 'transitions', label: 'transition(s)', passReason: 'transitions-raw-passthrough' },
+    ];
+    for (const { key, label, passReason } of spatialPassthrough) {
+      const list = project[key];
+      if (Array.isArray(list) && list.length > 0) {
+        const msg = `${list.length} ${label} exported as raw pass-through data on ContentPack.${key} — this package has no dedicated engine type for them yet; verify any consumer reads this field before shipping.`;
+        warnings.push(msg);
+        fidelityEntries.push({
+          level: 'lossless', domain: 'world', severity: 'info',
+          message: `${list.length} ${label} passed through to ContentPack.${key} verbatim (no dedicated engine type yet)`,
+          reason: passReason,
+        });
+      }
+    }
+
+    // 11. Collect asset manifest and bindings for round-trip preservation.
+    // F-74e56eb7: collectAssetBindings runs even when project.assets is empty so
+    // any zone/entity/item/landmark asset reference IDs are still captured.
+    const assets = project.assets.length > 0 ? cloneAndSortJson(project.assets) : undefined;
+    const assetBindings = collectAssetBindings(project, warnings, fidelityEntries);
+
+    // 12. Collect asset packs for round-trip preservation (F-9bcffb2c: deep-clone)
+    const assetPacks = project.assetPacks.length > 0 ? cloneAndSortJson(project.assetPacks) : undefined;
+
+    // AIR-FT-001 / AIR-FT-005 / F-9bcffb2c: Assemble the ContentPack with deterministic
+    // key order at every depth and zero shared mutable references with WorldProject.
+    // `schemaVersion` goes FIRST (when present) so it is easy to spot at the top of
+    // the JSON. Debug metadata stays out-of-pack on `ExportResult.debug` (F-7cbe757d)
+    // so `runLoadGate` never rejects the pack for an unknown `_debug` key.
+    const hazardPassableAction = resolveMappingAction(resolvedPolicy, 'hazard.passable-uncalled-in-engine');
+    const exportedHazards: HazardDefinition[] = (project.hazardDefinitions ?? []).map((h) => {
+      if (h.passable === 'never' || h.passable === 'flying-only') {
+        if (hazardPassableAction.effectiveAction === 'dropped') {
+          const msg =
+            `Hazard "${h.id}" (${h.name}) stripped un-enforced passable:'${h.passable}' ` +
+            `(semantic policy drop-with-ledger: hazardBlocksEntry() has zero callers in ai-rpg-engine@4.0.0/4.1.1 traversal-core.ts).`;
+          warnings.push(msg);
+          fidelityEntries.push({
+            domain: 'zones',
+            level: 'dropped',
+            severity: 'warning',
+            entityId: h.id,
+            fieldPath: `hazardDefinitions.${h.id}.passable`,
+            message: msg,
+            reason: 'hazard-passable-dropped-by-policy',
+            mappingId: 'hazard.passable-uncalled-in-engine',
+            policyTier: hazardPassableAction.configuredTier,
+          });
+          const copy = { ...h } as Partial<HazardDefinition>;
+          delete copy.passable;
+          return copy as HazardDefinition;
+        }
+        fidelityEntries.push({
+          domain: 'zones',
+          level: 'approximated',
+          severity: 'warning',
+          entityId: h.id,
+          fieldPath: `hazardDefinitions.${h.id}.passable`,
+          message:
+            `Hazard "${h.id}" (${h.name}) declares passable:'${h.passable}', which is carried on wire ` +
+            `but UNCALLED during movement in ai-rpg-engine@4.0.0/4.1.1 (hazardBlocksEntry() has zero callers in traversal-core.ts).`,
+          reason: 'hazard-passable-uncalled-in-engine',
+          mappingId: 'hazard.passable-uncalled-in-engine',
+          policyTier: hazardPassableAction.configuredTier,
+        });
+      }
+      return h;
+    });
+
+    const normalizedDomains = {
+      entities: cloneAndSortJson(entities),
+      placements: cloneAndSortJson(placements),
+      zones: cloneAndSortJson(zones),
+      connections: cloneAndSortJson(connections),
+      districts: cloneAndSortJson(districts),
+      dialogues: cloneAndSortJson(dialogues),
+      items: cloneAndSortJson(items),
+      itemPlacements: cloneAndSortJson(itemPlacements),
+      playerTemplate: playerTemplate ? cloneAndSortJson(playerTemplate) : undefined,
+      spawnPoints: cloneAndSortJson(spawnPoints),
+      buildCatalog: buildCatalog ? cloneAndSortJson(buildCatalog) : undefined,
+      progressionTrees: cloneAndSortJson(progressionTrees),
+      encounterAnchors: cloneAndSortJson(encounterAnchors),
+      factionPresences: cloneAndSortJson(project.factionPresences),
+      pressureHotspots: cloneAndSortJson(project.pressureHotspots),
+      hazardDefinitions: cloneAndSortJson(exportedHazards),
+      lootTables: cloneAndSortJson(convertedLootTables),
+      landmarks: cloneAndSortJson(landmarks),
+      strata: cloneAndSortJson(project.strata ?? []),
+      stratumLinks: cloneAndSortJson(project.stratumLinks ?? []),
+      transitions: cloneAndSortJson(project.transitions ?? []),
+      craftingStations: cloneAndSortJson(project.craftingStations),
+      marketNodes: cloneAndSortJson(project.marketNodes),
+      buildings: cloneAndSortJson(project.buildings ?? []),
+      hubs: cloneAndSortJson(project.hubs ?? []),
+      strongholds: cloneAndSortJson(project.strongholds ?? []),
+    };
+
+    const debug: ExportDebugBlock | undefined =
+      profile === 'debug'
+        ? {
+            timestamp: options?.debugTimestamp ?? new Date().toISOString(),
+            schemaVersion: resolveSchemaVersion(),
+            sourceProjectId: project.id,
+            fidelityVerbose: true,
+          }
+        : undefined;
+
+    const finalPack = {} as ContentPack;
+    if (emitSchemaVersion) {
+      finalPack.schemaVersion = resolveSchemaVersion();
+    }
+    finalPack.entities = normalizedDomains.entities;
+    finalPack.placements = normalizedDomains.placements;
+    finalPack.zones = normalizedDomains.zones;
+    finalPack.connections = normalizedDomains.connections;
+    finalPack.districts = normalizedDomains.districts;
+    finalPack.dialogues = normalizedDomains.dialogues;
+    finalPack.items = normalizedDomains.items;
+    finalPack.itemPlacements = normalizedDomains.itemPlacements;
+    if (normalizedDomains.playerTemplate) finalPack.playerTemplate = normalizedDomains.playerTemplate;
+    finalPack.spawnPoints = normalizedDomains.spawnPoints;
+    if (normalizedDomains.buildCatalog) finalPack.buildCatalog = normalizedDomains.buildCatalog;
+    finalPack.progressionTrees = normalizedDomains.progressionTrees;
+    finalPack.encounterAnchors = normalizedDomains.encounterAnchors;
+    finalPack.factionPresences = normalizedDomains.factionPresences;
+    finalPack.pressureHotspots = normalizedDomains.pressureHotspots;
+    finalPack.hazardDefinitions = normalizedDomains.hazardDefinitions;
+    finalPack.lootTables = normalizedDomains.lootTables;
+    finalPack.landmarks = normalizedDomains.landmarks;
+    finalPack.strata = normalizedDomains.strata;
+    finalPack.stratumLinks = normalizedDomains.stratumLinks;
+    finalPack.transitions = normalizedDomains.transitions;
+    finalPack.craftingStations = normalizedDomains.craftingStations;
+    finalPack.marketNodes = normalizedDomains.marketNodes;
+    finalPack.buildings = normalizedDomains.buildings;
+    finalPack.hubs = normalizedDomains.hubs;
+    finalPack.strongholds = normalizedDomains.strongholds;
+
+    return {
+      success: true,
+      contentPack: finalPack,
+      // C1/P2: stamp the content hash. It can only be computed once the pack is
+      // FINAL, which is why it is attached here rather than inside
+      // convertManifest — that function sees only the project.
+      manifest: {
+        ...manifest,
+        modules: [...manifest.modules],
+        contentPacks: [...manifest.contentPacks],
+        contentHash: computeContentHash(finalPack),
+      },
+      packMeta,
+      warnings,
+      fidelity: buildFidelityReport(fidelityEntries, {
+        verdicts: policyEval.verdicts,
+        summary: policyEval.summary,
+      }),
+      ...(debug ? { debug } : {}),
+      assets,
+      assetBindings,
+      assetPacks,
+    };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return {
@@ -538,299 +968,4 @@ export function exportToEngine(
       ],
     };
   }
-
-  // 9. Warn on missing features
-  if (!playerTemplate) {
-    warnings.push('No player template — engine will need manual player setup');
-  }
-  if (!buildCatalog) {
-    warnings.push('No build catalog — character creation will use engine defaults');
-  }
-  if (progressionTrees.length === 0) {
-    warnings.push('No progression trees — character advancement will be inactive');
-  }
-
-  // 10. Warn on other missing features
-  // F-aa2c07bb: landmarks used to warn when EMPTY ('consider adding points of
-  // interest') and stay silent when authored-and-dropped (only iconId can
-  // survive in assetBindings; name/description/zone/position never reach the
-  // engine). Flip to the craftingStations polarity: loud on present, silent
-  // on empty.
-  if (landmarks.length > 0) {
-    const msg = `${landmarks.length} landmark(s) exported on ContentPack.landmarks (iconId still in assetBindings when present).`;
-    fidelityEntries.push({
-      level: 'lossless', domain: 'world', severity: 'info',
-      message: msg,
-      reason: 'landmarks-converted',
-    });
-  }
-  if (project.pressureHotspots.length === 0) {
-    warnings.push('No pressure hotspots — world pressures will not spawn');
-  }
-  if (project.factionPresences.length === 0) {
-    warnings.push('No faction presences defined — faction system will be inactive');
-  }
-
-  // 10b. F-f216da1a: warn on RAW PASS-THROUGH content, not on absence.
-  //
-  // Deliberately the opposite polarity from the missing-feature warnings just
-  // above: an empty crafting/market layer is an ordinary, unremarkable world
-  // (plenty of dungeon-crawl-shaped projects author neither), so warning on
-  // EMPTY here would just be noise — see the accompanying control test that
-  // pins a silent, warning-free export for that shape. The loud case is the
-  // opposite one: there IS authored content, and it crosses onto
-  // ContentPack.craftingStations / .marketNodes with no dedicated converter
-  // behind it, so the author should know to verify their engine build's
-  // consumer for it before shipping.
-  if (project.craftingStations.length > 0) {
-    const msg = `${project.craftingStations.length} crafting station(s) exported as raw pass-through data on ContentPack.craftingStations — this package has no dedicated converter for them yet; verify your engine build's crafting-core module reads this field before shipping.`;
-    warnings.push(msg);
-    fidelityEntries.push({
-      level: 'lossless', domain: 'world', severity: 'info',
-      message: `${project.craftingStations.length} crafting station(s) passed through to ContentPack.craftingStations verbatim (no dedicated converter yet)`,
-      reason: 'crafting-stations-raw-passthrough',
-    });
-  }
-  if (project.marketNodes.length > 0) {
-    const msg = `${project.marketNodes.length} market node(s) exported as raw pass-through data on ContentPack.marketNodes — this package has no dedicated converter for them yet; verify your engine build's economy systems read this field before shipping.`;
-    warnings.push(msg);
-    fidelityEntries.push({
-      level: 'lossless', domain: 'world', severity: 'info',
-      message: `${project.marketNodes.length} market node(s) passed through to ContentPack.marketNodes verbatim (no dedicated converter yet)`,
-      reason: 'market-nodes-raw-passthrough',
-    });
-  }
-
-  // 10c. F-aa2c07bb / F-5f16cf2e: leftover v4.5 authored subsystems.
-  //
-  // buildings/hubs/strongholds now have a ContentPack channel (raw pass-through,
-  // F-5f16cf2e) — stamp lossless-passthrough fidelity when non-empty, but KEEP
-  // the dropped *warning* until a real engine type exists. F-5dcb8b8a: strata /
-  // stratumLinks / transitions now share that passthrough class.
-  const townPassthrough: Array<{ key: 'buildings' | 'hubs' | 'strongholds'; label: string; passReason: string }> = [
-    { key: 'buildings', label: 'building(s)', passReason: 'buildings-raw-passthrough' },
-    { key: 'hubs', label: 'hub(s)', passReason: 'hubs-raw-passthrough' },
-    { key: 'strongholds', label: 'stronghold(s)', passReason: 'strongholds-raw-passthrough' },
-  ];
-  for (const { key, label, passReason } of townPassthrough) {
-    const list = project[key];
-    if (Array.isArray(list) && list.length > 0) {
-      // F-aa2c07bb warning kept (no engine type yet) even though the data now
-      // crosses as a raw pass-through — do not treat that warning as the converter.
-      const msg = `${list.length} ${label} exported as raw pass-through data on ContentPack.${key} — this package has no dedicated engine type for them yet; verify any consumer reads this field before shipping.`;
-      warnings.push(msg);
-      fidelityEntries.push({
-        level: 'lossless', domain: 'world', severity: 'info',
-        message: `${list.length} ${label} passed through to ContentPack.${key} verbatim (no dedicated engine type yet)`,
-        reason: passReason,
-      });
-    }
-  }
-  const spatialPassthrough: Array<{ key: 'strata' | 'stratumLinks' | 'transitions'; label: string; passReason: string }> = [
-    { key: 'strata', label: 'stratum/strata', passReason: 'strata-raw-passthrough' },
-    { key: 'stratumLinks', label: 'stratum link(s)', passReason: 'stratum-links-raw-passthrough' },
-    { key: 'transitions', label: 'transition(s)', passReason: 'transitions-raw-passthrough' },
-  ];
-  for (const { key, label, passReason } of spatialPassthrough) {
-    const list = project[key];
-    if (Array.isArray(list) && list.length > 0) {
-      const msg = `${list.length} ${label} exported as raw pass-through data on ContentPack.${key} — this package has no dedicated engine type for them yet; verify any consumer reads this field before shipping.`;
-      warnings.push(msg);
-      fidelityEntries.push({
-        level: 'lossless', domain: 'world', severity: 'info',
-        message: `${list.length} ${label} passed through to ContentPack.${key} verbatim (no dedicated engine type yet)`,
-        reason: passReason,
-      });
-    }
-  }
-
-  // 11. Collect asset manifest and bindings for round-trip preservation.
-  //
-  // AIR-B-001: Binding maps are keyed by entity/zone/item/landmark IDs. Object
-  // key iteration in JS follows insertion order, so the output would otherwise
-  // depend on the order of project.zones, project.entityPlacements, etc. To
-  // guarantee byte-identical JSON across runs (and across engines with subtly
-  // different insertion semantics for integer-like keys), we sort keys
-  // alphabetically when assembling each sub-map, and we also assemble the
-  // top-level assetBindings in a fixed alphabetical order.
-  const assets = project.assets.length > 0 ? cloneAndSortJson(project.assets) : undefined;
-  let assetBindings: AssetBindingMap | undefined;
-  if (assets) {
-    const sortedObject = <V>(source: Record<string, V>): Record<string, V> => {
-      const sorted: Record<string, V> = {};
-      for (const k of Object.keys(source).sort()) sorted[k] = cloneAndSortJson(source[k]);
-      return sorted;
-    };
-
-    const zoneBindingsRaw: Record<string, { backgroundId?: string; tilesetId?: string }> = {};
-    for (const z of project.zones) {
-      if (z.backgroundId || z.tilesetId) {
-        zoneBindingsRaw[z.id] = {
-          ...(z.backgroundId ? { backgroundId: z.backgroundId } : {}),
-          ...(z.tilesetId ? { tilesetId: z.tilesetId } : {}),
-        };
-      }
-    }
-    const entityBindingsRaw: Record<string, { portraitId?: string; spriteId?: string }> = {};
-    for (const e of project.entityPlacements) {
-      if (e.portraitId || e.spriteId) {
-        const next = {
-          ...(e.portraitId ? { portraitId: e.portraitId } : {}),
-          ...(e.spriteId ? { spriteId: e.spriteId } : {}),
-        };
-        const existing = entityBindingsRaw[e.entityId];
-        if (!existing) {
-          entityBindingsRaw[e.entityId] = next;
-        } else if (existing.portraitId !== next.portraitId || existing.spriteId !== next.spriteId) {
-          const msg = `Entity "${e.entityId}" appears multiple times in entityPlacements with conflicting asset bindings — keeping first placement's bindings in assetBindings.entities.`;
-          warnings.push(msg);
-          fidelityEntries.push({
-            level: 'approximated',
-            domain: 'assets',
-            severity: 'warning',
-            entityId: e.entityId,
-            fieldPath: 'assetBindings.entities',
-            message: msg,
-            reason: 'duplicate-entity-binding-conflict',
-          });
-        }
-      }
-    }
-    const itemBindingsRaw: Record<string, { iconId?: string }> = {};
-    for (const i of project.itemPlacements) {
-      if (i.iconId) {
-        const existing = itemBindingsRaw[i.itemId];
-        if (!existing) {
-          itemBindingsRaw[i.itemId] = { iconId: i.iconId };
-        } else if (existing.iconId !== i.iconId) {
-          const msg = `Item "${i.itemId}" appears multiple times in itemPlacements with conflicting iconId values ('${existing.iconId}' vs '${i.iconId}') — keeping '${existing.iconId}' in assetBindings.items.`;
-          warnings.push(msg);
-          fidelityEntries.push({
-            level: 'approximated',
-            domain: 'assets',
-            severity: 'warning',
-            entityId: i.itemId,
-            fieldPath: 'iconId',
-            message: msg,
-            reason: 'duplicate-item-icon-conflict',
-          });
-        }
-      }
-    }
-    const landmarkBindingsRaw: Record<string, { iconId?: string }> = {};
-    for (const l of project.landmarks) {
-      if (l.iconId) {
-        landmarkBindingsRaw[l.id] = { iconId: l.iconId };
-      }
-    }
-
-    const zoneBindings = sortedObject(zoneBindingsRaw);
-    const entityBindings = sortedObject(entityBindingsRaw);
-    const itemBindings = sortedObject(itemBindingsRaw);
-    const landmarkBindings = sortedObject(landmarkBindingsRaw);
-
-    // Top-level keys are also assembled in alphabetical order: entities, items,
-    // landmarks, zones. Any future binding category should slot into this order.
-    const assembled: AssetBindingMap = {};
-    if (Object.keys(entityBindings).length > 0) assembled.entities = entityBindings;
-    if (Object.keys(itemBindings).length > 0) assembled.items = itemBindings;
-    if (Object.keys(landmarkBindings).length > 0) assembled.landmarks = landmarkBindings;
-    if (Object.keys(zoneBindings).length > 0) assembled.zones = zoneBindings;
-    assetBindings = Object.keys(assembled).length > 0 ? assembled : undefined;
-  }
-
-  // 12. Collect asset packs for round-trip preservation (F-9bcffb2c: deep-clone)
-  const assetPacks = project.assetPacks.length > 0 ? cloneAndSortJson(project.assetPacks) : undefined;
-
-  // AIR-FT-001 / AIR-FT-005 / F-9bcffb2c: Assemble the ContentPack with deterministic
-  // key order at every depth and zero shared mutable references with WorldProject.
-  // `_debug` and `schemaVersion` go FIRST (when present) so they are easy to spot at
-  // the top of the JSON; `_debug` keeps its documented field ordering.
-  const normalizedDomains = {
-    entities: cloneAndSortJson(entities),
-    placements: cloneAndSortJson(placements),
-    zones: cloneAndSortJson(zones),
-    connections: cloneAndSortJson(connections),
-    districts: cloneAndSortJson(districts),
-    dialogues: cloneAndSortJson(dialogues),
-    items: cloneAndSortJson(items),
-    itemPlacements: cloneAndSortJson(itemPlacements),
-    playerTemplate: playerTemplate ? cloneAndSortJson(playerTemplate) : undefined,
-    spawnPoints: cloneAndSortJson(spawnPoints),
-    buildCatalog: buildCatalog ? cloneAndSortJson(buildCatalog) : undefined,
-    progressionTrees: cloneAndSortJson(progressionTrees),
-    encounterAnchors: cloneAndSortJson(encounterAnchors),
-    factionPresences: cloneAndSortJson(project.factionPresences),
-    pressureHotspots: cloneAndSortJson(project.pressureHotspots),
-    hazardDefinitions: cloneAndSortJson(project.hazardDefinitions ?? []),
-    lootTables: cloneAndSortJson(convertedLootTables),
-    landmarks: cloneAndSortJson(landmarks),
-    strata: cloneAndSortJson(project.strata ?? []),
-    stratumLinks: cloneAndSortJson(project.stratumLinks ?? []),
-    transitions: cloneAndSortJson(project.transitions ?? []),
-    craftingStations: cloneAndSortJson(project.craftingStations),
-    marketNodes: cloneAndSortJson(project.marketNodes),
-    buildings: cloneAndSortJson(project.buildings ?? []),
-    hubs: cloneAndSortJson(project.hubs ?? []),
-    strongholds: cloneAndSortJson(project.strongholds ?? []),
-  };
-
-  const finalPack = {} as ContentPack;
-  if (profile === 'debug') {
-    finalPack._debug = {
-      timestamp: options?.debugTimestamp ?? new Date().toISOString(),
-      schemaVersion: resolveSchemaVersion(),
-      sourceProjectId: project.id,
-      fidelityVerbose: true,
-    };
-  }
-  if (emitSchemaVersion) {
-    finalPack.schemaVersion = resolveSchemaVersion();
-  }
-  finalPack.entities = normalizedDomains.entities;
-  finalPack.placements = normalizedDomains.placements;
-  finalPack.zones = normalizedDomains.zones;
-  finalPack.connections = normalizedDomains.connections;
-  finalPack.districts = normalizedDomains.districts;
-  finalPack.dialogues = normalizedDomains.dialogues;
-  finalPack.items = normalizedDomains.items;
-  finalPack.itemPlacements = normalizedDomains.itemPlacements;
-  if (normalizedDomains.playerTemplate) finalPack.playerTemplate = normalizedDomains.playerTemplate;
-  finalPack.spawnPoints = normalizedDomains.spawnPoints;
-  if (normalizedDomains.buildCatalog) finalPack.buildCatalog = normalizedDomains.buildCatalog;
-  finalPack.progressionTrees = normalizedDomains.progressionTrees;
-  finalPack.encounterAnchors = normalizedDomains.encounterAnchors;
-  finalPack.factionPresences = normalizedDomains.factionPresences;
-  finalPack.pressureHotspots = normalizedDomains.pressureHotspots;
-  finalPack.hazardDefinitions = normalizedDomains.hazardDefinitions;
-  finalPack.lootTables = normalizedDomains.lootTables;
-  finalPack.landmarks = normalizedDomains.landmarks;
-  finalPack.strata = normalizedDomains.strata;
-  finalPack.stratumLinks = normalizedDomains.stratumLinks;
-  finalPack.transitions = normalizedDomains.transitions;
-  finalPack.craftingStations = normalizedDomains.craftingStations;
-  finalPack.marketNodes = normalizedDomains.marketNodes;
-  finalPack.buildings = normalizedDomains.buildings;
-  finalPack.hubs = normalizedDomains.hubs;
-  finalPack.strongholds = normalizedDomains.strongholds;
-
-  return {
-    success: true,
-    contentPack: finalPack,
-    // C1/P2: stamp the content hash. It can only be computed once the pack is
-    // FINAL, which is why it is attached here rather than inside
-    // convertManifest — that function sees only the project.
-    manifest: {
-      ...manifest,
-      modules: [...manifest.modules],
-      contentPacks: [...manifest.contentPacks],
-      contentHash: computeContentHash(finalPack),
-    },
-    packMeta,
-    warnings,
-    fidelity: buildFidelityReport(fidelityEntries),
-    assets,
-    assetBindings,
-    assetPacks,
-  };
 }

@@ -5,19 +5,54 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [5.4.0] - 2026-12-25
+
+**Minor release adding zero-dependency wire envelopes, synchronous pure-TypeScript SHA-256 world revisions & transactional patch/slice primitives (`@world-forge/schema`), a scoped 4-tier AI RPG semantic mapping policy & Node runtime conformance verifier (`@world-forge/export-ai-rpg`), opt-in pure in-memory MCP workspace sessions + typed `structuredContent` across all 13 tools (`@world-forge/mcp`), AssetPanel-to-Canvas drag-and-drop, pointer-free keyboard numeric geometry authoring, mounted layout/dialogue templates & batch entity placement, `-65.9%` Vite entry bundle code-splitting (`@world-forge/editor`), and 168 dogfood-swarm health/security/polish fixes (`4,330` Vitest tests + `50` Playwright E2E specs + `5` real-engine proof suites).**
+
+### Added
+
+- **Zero-dependency wire envelopes, synchronous SHA-256 revisions, and transactional world patch/slice operations (`@world-forge/schema`):**
+  - Added canonical `ProjectBundle` v1 (`serializeProjectBundle`, `parseProjectBundle`, `validateProjectBundle`, `buildBundleDependencies`), `KitBundleCore` (`parseKitBundleCore`, `validateKitBundleCore`), and unified wire-envelope classification/unwrapping (`classifyWorldForgeEnvelope`, `unwrapWorldProjectEnvelope`, `hasWorldProjectEvidence`) so editor, MCP, and exporter CLIs share one strict format classifier without UI coupling.
+  - Added browser-safe synchronous pure-TypeScript UTF-8 SHA-256 `computeWorldRevision(project)` (`'sha256:<64-hex>'`, byte-for-byte parity with `node:crypto` and zero `node:*` imports) and semantic `diffWorldProjects(before, after)` (`world-revision.ts`).
+  - Added transactional `applyWorldOperations(project, ops, options)` (`upsert/remove` across zones, districts, connections, entities, spawns, landmarks, encounters, dialogues, hazards, strata, plus `set-project-meta`, optional `expectedRevision` optimistic concurrency, and all-or-nothing validation rollback) and token-lean `getWorldSlice(project, query)` (`world-operations.ts`, `world-slice.ts`).
+- **Scoped 4-tier semantic mapping policy & runtime conformance entrypoint (`@world-forge/export-ai-rpg`, `@world-forge/export-ai-rpg/conformance`):**
+  - Added `SemanticMappingPolicy` (`'legacy'` default preset and `'strict'` preset across all 7 `SEMANTIC_MAPPING_IDS`, supporting `preserve`, `approximate-with-scoped-consent`, `drop-with-ledger`, and `block` dispositions) on `ExportOptions.semanticPolicy`, `checkAiRpgExportReadiness()`, and `world-forge-export` (`--semantic-policy legacy|strict`, `--allow-approximation <id|*>`, `--drop-approximation <id|*>`).
+  - Added Node-only `@world-forge/export-ai-rpg/conformance` (`checkContentPackConformance`, CLI `--conformance`) validating emitted packs against `@ai-rpg-engine/content-schema` (`validateGameContent`, `loadContent`, `computeContentHash` parity, and `ALLOWED_PACK_KEYS` cleanliness) without duplicating engine boot orchestration.
+- **Opt-in pure in-memory MCP workspace sessions & typed `outputSchema` / `structuredContent` (`@world-forge/mcp`):**
+  - Added opt-in `world-forge-mcp --workspace` (`createWorldForgeMcpServer({ workspace: true })` and `world-forge-mcp compass --workspace`) registering 6 bounded in-memory session tools (`open_world`, `get_world_slice`, `apply_world_operations`, `diff_workspace`, `export_workspace`, `close_workspace`; max 16 LRU-bounded workspaces, zero disk/subprocess/network I/O) alongside the default 7 stateless read-only tools.
+  - Added Zod v4 `outputSchema` and `structuredContent` payloads across all 13 MCP tools (`output-schemas.ts`), truthful static tool `annotations`, `maxToolInputElements` payload bounds, and `export_world` `responseMode` (`full | files | pack | summary`) + `semanticPolicy`.
+- **Studio AssetPanel drag-and-drop, pointer-free keyboard geometry authoring, live previews, and mounted templates (`@world-forge/editor`):**
+  - Wired HTML5 `AssetPanel -> Canvas` drag-and-drop (`application/x-wf-asset` binding `background` assets onto hit zones with atomic `Ctrl+Z` undo), live safe `<img>` thumbnails (`toSafeImageSrc`) with broken-image fallback badges in `ScenePreview`, and shared `MissingAssetNotice` repair alerts across Zone, Entity, Item, and Landmark inspectors.
+  - Added pointer-free keyboard numeric geometry inputs (`X`, `Y`, `W`, `H` on `ZoneProperties`; `X`, `Y` + `Set as Default` on consolidated `SpawnProperties`), keyboard-accessible `+ New Zone` / `+ New Spawn` buttons and command-palette actions, and `Town` visibility `LayerChip` in `ToolPalette`.
+  - Mounted `LAYOUT_TEMPLATES` (`Presets -> Layouts` tab with preview & atomic apply), `DIALOGUE_TEMPLATES` (`Dialogue -> From Template…` picker), and `batchPlaceEntities` (`Entity Properties -> Batch Place…` supporting `grid`, `random`, and `circle` patterns).
+- **`.wfproject.json` bundle unwrapping & expanded v1.4 Unreal pack diffing (`@world-forge/export-godot`, `@world-forge/export-unreal`):**
+  - `world-forge-export-godot` and `world-forge-export-unreal` CLIs now unwrap `.wfproject.json` (`ProjectBundle`) inputs automatically and reject `.wfkit.json` / exported engine packs with actionable guidance.
+  - Extended `@world-forge/export-unreal/diff` (`diffPacks` / `diffPackObjects`) across all `1.2`–`1.4` pack categories (`connections`, `strata`, `tiles`, `props`, `hazards`, `worldPartition`) with corrupt-JSON warnings.
+
+### Changed
+
+- **65.9% Vite main bundle reduction via lazy modal & exporter code-splitting (`@world-forge/editor`):** Split modals (`ModalLayer.tsx` `React.lazy` + `Suspense`), `@world-forge/export-ai-rpg` export handlers, and vendor chunks (`vite.config.ts` `manualChunks`), shrinking the initial editor entry chunk from `1,333.79 kB` to `454.87 kB` (`117.52 kB` gzip) with every chunk `< 500 kB` and zero Vite chunk-size warnings; removed redundant `1.18 MB` `packages/editor/public/logo.png`.
+- **Clean `ContentPack` debug channel (`@world-forge/export-ai-rpg`):** Moved `profile: 'debug'` metadata off `ContentPack` (`ALLOWED_PACK_KEYS`) onto `ExportResult.debug` (and `debug.json` sidecar on CLI `--out`), keeping debug exports 100% conformant with `@ai-rpg-engine/content-schema` `loadContent()`.
+- **Reconciled C0 runtime alignment matrix (`docs/c0-alignment/`):** Updated `export-table.{md,json}` to record `Zone.hazardRefs` (`hazardBlocksEntry` exported by `@ai-rpg-engine/modules` but uncalled by `traversal-core`) accurately alongside enforced `ZoneState.entryGate` traversal checks.
+- **Lockstep schema, package, and MCP Registry bump (`5.3.0 -> 5.4.0`):** Bumped root `package.json`, all 7 `packages/*/package.json` workspaces, `SCHEMA_VERSION`, `server.json`, `package-lock.json`, `README.md` (`4,330` tests), `docs/c0-alignment/`, and `atlas/` in lockstep.
 
 ### Fixed
 
-- Hardened editor project persistence. Crash recovery now restores unsaved work as dirty, preserves the original autosave/history until a confirmed save or explicit discard, and leaves unchanged recovered snapshots untouched during interval/unload flushes. Malformed autosaves enter the visible raw-rescue flow instead of looking like no data.
-- Anchor-based Save downloads now report **Download triggered** without falsely confirming persistence or clearing dirty/recovery state. File System Access writes carry the source project revision, so edits or project loads during an asynchronous write remain dirty and recoverable; unchanged dirty snapshots no longer fill the recovery history with duplicates.
-- Added explicit per-test ceilings for three real subprocess tests that exceeded Vitest's default five-second timeout only under coverage instrumentation; assertions and subprocess-level limits remain intact. Regenerated the Atlas map for the new CI smoke script.
+- **Editor persistence, cross-tab safety, and workspace isolation (`@world-forge/editor`, `docs/adr/0001-browser-persistence-and-recovery-contract.md`):**
+  - Hardened crash recovery so unsaved work restores as dirty, preserves original autosave/3-slot recovery history (`getAutoSaveHistory`, `restoreAutoSaveHistorySlot`) until confirmed save or explicit discard, routes malformed autosaves into raw rescue, and detects cross-tab `wf-autosave` collisions with explicit takeover confirmation.
+  - Anchor-based Save downloads now report **Download triggered** without falsely clearing dirty/recovery state; File System Access writes track the source project revision; switching projects runs `resetWorkspaceForProjectSwitch()` to clear stale selections, imports, and modal state; `{}` and envelope non-projects are rejected by `hasWorldProjectEvidence()`.
+  - Fixed `#888888` 8-digit Canvas2D hex-alpha rendering, capped HiDPI `Canvas` backing stores (`Math.min(devicePixelRatio, 2)`) with `ResizeObserver`, added `@media (prefers-reduced-motion: reduce)` across CSS/JS transitions, fixed `ModalFrame` `Shift+Tab` focus-trap cycling, and guarded `dispatchHotkey` so `Enter` activates focused `<button>` controls natively.
+- **Schema, renderer-2d, exporter, and harness robustness (`@world-forge/schema`, `@world-forge/renderer-2d`, `@world-forge/export-*`, `dogfood/`, `e2e/`):**
+  - Hardened `SpawnCondition` decimal integer parsing, Rule 82 parent `tilesetId` verification, indexed `tones[i]` / `assets.<id>.label` advisory paths, finite positive dimension/coordinate guards across all `renderer-2d` layers, Godot `escapeCfg()` control-character escaping, CLI `--dry-run`/`--help` flag conflict enforcement, and isolated `--out <dir>` dogfood proof runs (`50/50` Playwright specs at `1280x720`, `5/5` real-engine smoke suites including `Engine.deserialize()` save/load round-trips).
 
 ### Security
 
-- Remediated the root dependency audit: Vite `6.4.5 -> 6.4.6` closes the network-exposed development-server RCE advisory (GHSA-p4f5-76q4-ffq7); transitive `semver` and `hono` updates clear the remaining moderate/low findings. The root audit now reports zero vulnerabilities.
-- Updated the Astro/Starlight site dependency graph and pinned tested `css-select@7.0.0`, `css-what@8.1.0`, and `domutils@4.1.2` overrides through SVGO, clearing all site advisories. Added a CI smoke test that exercises selector parsing, style resolution, and SVG optimization through SVGO's public API.
-- Re-enabled bounded Dependabot update PRs (five per configured stream) and added a weekly Monday CI run so newly disclosed advisories are measured even when the repository is otherwise inactive.
+- **Exporter filesystem containment, `.tres` escaping, signature integrity, and prototype/XSS hardening:**
+  - Hardened `@world-forge/export-godot` `.tres` string serialization against control-character/quote injection and enforced `O_NOFOLLOW` / `lstat` symlink & TOCTOU containment on `copy-assets-node.ts` and managed `--out` pruning.
+  - Hardened `@world-forge/export-unreal/signing` (`verifyPackSignature`) to require every on-disk manifest in `Signature.files`, reject duplicate/forged `signedFields`, accept case-insensitive 64-hex SHA-256 digests, and build maps on `Object.create(null)`.
+  - Hardened `isDangerousObjectKey` (`__proto__`, `constructor`, `prototype`) across schema normalizers, editor inspectors, and MCP `checkJsonPayloadBounds`, sanitized CSS `url(...)` / `<img>` asset previews (`toSafeCssImageUrl`, `toSafeImageSrc`), hardened `safeDisplay()` against `{"toString":1}` crashes, and set `persist-credentials: false` across GitHub Actions checkouts.
+- **Zero-vulnerability dependency graphs & scheduled supply-chain monitoring:**
+  - Remediated root (`vite@6.4.6`, `semver`, `hono`) and `site/` (`css-select@7.0.0`, `css-what@8.1.0`, `domutils@4.1.2` via SVGO smoke-tested overrides) dependency trees (`0` vulnerabilities in both `npm audit` and `npm --prefix site audit`), with bounded Dependabot PRs and weekly Monday CI scans.
 
 ## [5.3.0] - 2026-12-13
 

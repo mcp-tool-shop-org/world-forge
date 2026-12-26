@@ -123,7 +123,7 @@ export function ValidationPanel() {
                 style={{
                   padding: '3px 0 3px 14px',
                   borderLeft: '2px solid var(--wf-border-default)',
-                  transition: 'background 0.15s',
+                  transition: 'background var(--wf-transition-fast)',
                   display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 0,
                 }}
                 onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--wf-bg-elevated)'; }}

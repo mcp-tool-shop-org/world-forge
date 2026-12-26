@@ -15,7 +15,14 @@ import type {
   PropDefinition, PropPlacement,
   AuthoringMode,
 } from '@world-forge/schema';
-import { DEFAULT_MODE, isValidMode, validateProject } from '@world-forge/schema';
+import {
+  DEFAULT_MODE,
+  MAX_MAP_GRID_DIM,
+  MAX_MAP_TILE_SIZE,
+  normalizeProjectShape,
+  type NormalizeProjectOptions,
+  validateProject,
+} from '@world-forge/schema';
 import { duplicateSelected as doDuplicate } from '../duplicate.js';
 import { pasteFromClipboard as doPaste } from '../paste.js';
 import { alignSelected as doAlign, distributeSelected as doDistribute, type AlignAxis, type DistributeAxis } from '../layout.js';
@@ -33,6 +40,10 @@ import {
 import { appendConnectionToProject, translateAttachedByZones, zoneContainsCell } from '../zone-attached.js';
 import { clearSavedFileHandle } from '../save-project.js';
 import { tileMatchesSelection } from '../hit-testing.js';
+import { getTabSessionId, isQuotaExceededError } from '../storage-safety.js';
+
+export { MAX_MAP_GRID_DIM, MAX_MAP_TILE_SIZE, normalizeProjectShape };
+export type { NormalizeProjectOptions };
 
 /** F-d94458a6: name the visible top-bar controls (there is no File menu). */
 export const AUTOSAVE_SAVE_HINT = 'Click Save in the top bar (Ctrl+S)';
@@ -82,442 +93,10 @@ export function createEmptyProject(mode?: AuthoringMode): WorldProject {
 }
 
 /**
- * F-b7d3a887: exhaustive shape-normalizer for a project about to be loaded.
- *
- * loadProject() previously backfilled only 7 hand-picked array fields via
- * `?? []` (assets, assetPacks, dialogues, progressionTrees, landmarks,
- * lootTables, transitions) — it never guarded `zones`, `connections`,
- * `districts`, `entityPlacements`, `spawnPoints`, `encounterAnchors`, or a
- * dozen other fields the rest of the app assumes exist. Canvas.tsx reads
- * `project.zones.length` unconditionally in its very first render effect, so
- * loading ANY JSON missing (or with a wrong-typed) `zones` — a legacy
- * export, a hand-edited file, a corrupted transfer — crashed the whole app
- * on the next render. Because that crash happens during React's render
- * phase (not inside loadProject's own synchronous call), the try/catch
- * App.tsx wraps around loadProject never catches it.
- *
- * This backfills EVERY array field WorldProject declares (not a hand-picked
- * subset) so nothing downstream can ever see something other than an array
- * where it expects one — `?? []` alone isn't enough for this either, since
- * `??` only replaces `null`/`undefined`, not a present-but-wrong-typed value
- * like a string or object smuggled in by a corrupted file. `map` (an object)
- * and scalar identity fields fall back to createEmptyProject()'s shape.
- * Optional-in-schema fields (author, license, playerTemplate, buildCatalog,
- * ...) are left untouched when absent — `undefined` is already their valid,
- * expected state throughout the app — but are still guarded against a
- * present-but-wrong-typed value for the array-shaped ones among them.
- *
- * Returns `null` when `raw` isn't even a plausible project object (`null`,
- * an array, a primitive) — the caller MUST treat that as a hard failure and
- * leave the current project untouched, never half-apply.
- *
- * This intentionally does NOT replace validateProject() and does NOT gate
- * the load on full semantic validity (spawn points present, no dangling
- * references, ...) — createEmptyProject() itself has zero spawn points, so
- * gating loadProject on validateProject().valid would make "New Project"
- * impossible and reject every legitimate in-progress or imported project
- * with an open issue. validateProject() stays the job of the reactive
- * Issues tab (already wired to run on every project change); this function
- * only guards the narrower, crash-causing case: a field the renderer
- * dereferences unconditionally not being an array at all.
+ * F-b7d3a887 / F-9d19f946: `normalizeProjectShape`, `MAX_MAP_GRID_DIM`, and
+ * `MAX_MAP_TILE_SIZE` are re-exported directly from `@world-forge/schema` above
+ * so Studio, CLI, and external consumers share one hardened normalizer.
  */
-/** F-e88cd381: upper bounds for imported map dimensions to prevent main-thread hangs. */
-export const MAX_MAP_GRID_DIM = 4096;
-export const MAX_MAP_TILE_SIZE = 512;
-
-export function normalizeProjectShape(raw: unknown): WorldProject | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const r = raw as Record<string, unknown>;
-  const mode = typeof r.mode === 'string' && isValidMode(r.mode) ? r.mode : undefined;
-  const empty = createEmptyProject(mode);
-
-  function isPlainObj(v: unknown): v is Record<string, unknown> {
-    return Boolean(v && typeof v === 'object' && !Array.isArray(v));
-  }
-  function str(v: unknown, fallback: string): string {
-    return typeof v === 'string' ? v : fallback;
-  }
-  function finiteNum(v: unknown, fallback: number): number {
-    return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
-  }
-  function finitePositive(v: unknown): number | null {
-    return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
-  }
-  function strArr(v: unknown, fallback: string[] = []): string[] {
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : fallback;
-  }
-  function objArr<T>(v: unknown, fallback: T[] = []): T[] {
-    return Array.isArray(v) ? (v.filter(isPlainObj) as unknown as T[]) : fallback;
-  }
-  // F-d3c285f0 / F-e88cd381: require finite positives and clamp grid dimensions
-  // to MAX_MAP_GRID_DIM so extreme imported dimensions cannot hang the UI thread.
-  function normalizeMap(rawMap: unknown): WorldProject['map'] {
-    if (!isPlainObj(rawMap)) return empty.map;
-    const rawTileSize = finitePositive(rawMap.tileSize) ?? empty.map.tileSize;
-    const rawGridW = finitePositive(rawMap.gridWidth) ?? empty.map.gridWidth;
-    const rawGridH = finitePositive(rawMap.gridHeight) ?? empty.map.gridHeight;
-    const tileSize = Math.min(MAX_MAP_TILE_SIZE, rawTileSize);
-    const gridWidth = Math.min(MAX_MAP_GRID_DIM, Math.max(1, Math.floor(rawGridW)));
-    const gridHeight = Math.min(MAX_MAP_GRID_DIM, Math.max(1, Math.floor(rawGridH)));
-    return {
-      ...empty.map,
-      ...(rawMap as unknown as WorldProject['map']),
-      id: str(rawMap.id, empty.map.id),
-      name: str(rawMap.name, empty.map.name),
-      description: str(rawMap.description, empty.map.description),
-      tileSize,
-      gridWidth,
-      gridHeight,
-    };
-  }
-
-  return {
-    ...empty,
-    ...(r as unknown as WorldProject),
-    mode: mode ?? empty.mode,
-    id: str(r.id, empty.id),
-    name: str(r.name, empty.name),
-    description: str(r.description, empty.description),
-    version: str(r.version, empty.version),
-    genre: str(r.genre, empty.genre),
-    difficulty: str(r.difficulty, empty.difficulty),
-    narratorTone: str(r.narratorTone, empty.narratorTone),
-    map: normalizeMap(r.map),
-    tones: strArr(r.tones, empty.tones),
-    // F-dfc0fcf0: filter non-plain-object elements and backfill required nested arrays / finite coords
-    zones: objArr<Zone>(r.zones, empty.zones).map((z) => {
-      const zr = z as unknown as Record<string, unknown>;
-      return {
-        ...z,
-        id: str(zr.id, ''),
-        name: str(zr.name, ''),
-        description: str(zr.description, ''),
-        tags: strArr(zr.tags),
-        gridX: finiteNum(zr.gridX, 0),
-        gridY: finiteNum(zr.gridY, 0),
-        gridWidth: finiteNum(zr.gridWidth, 1),
-        gridHeight: finiteNum(zr.gridHeight, 1),
-        neighbors: strArr(zr.neighbors),
-        exits: objArr(zr.exits) as Zone['exits'],
-        hazards: strArr(zr.hazards),
-        interactables: objArr(zr.interactables) as Zone['interactables'],
-        ...(zr.parallaxLayers !== undefined ? { parallaxLayers: objArr(zr.parallaxLayers) as Zone['parallaxLayers'] } : {}),
-      };
-    }),
-    connections: objArr<ZoneConnection>(r.connections, empty.connections).map((c) => {
-      const cr = c as unknown as Record<string, unknown>;
-      return {
-        ...c,
-        fromZoneId: str(cr.fromZoneId, ''),
-        toZoneId: str(cr.toZoneId, ''),
-        bidirectional: Boolean(cr.bidirectional),
-      };
-    }),
-    districts: objArr<District>(r.districts, empty.districts).map((d) => {
-      const dr = d as unknown as Record<string, unknown>;
-      const ep = isPlainObj(dr.economyProfile) ? dr.economyProfile : undefined;
-      return {
-        ...d,
-        id: str(dr.id, ''),
-        name: str(dr.name, ''),
-        zoneIds: strArr(dr.zoneIds),
-        tags: strArr(dr.tags),
-        baseMetrics: (isPlainObj(dr.baseMetrics) ? dr.baseMetrics : {}) as unknown as District['baseMetrics'],
-        ...(dr.economyProfile !== undefined
-          ? {
-              economyProfile: ep
-                ? ({
-                    ...ep,
-                    supplyCategories: strArr(ep.supplyCategories),
-                    scarcityDefaults: isPlainObj(ep.scarcityDefaults) ? ep.scarcityDefaults : {},
-                  } as District['economyProfile'])
-                : undefined,
-            }
-          : {}),
-      };
-    }),
-    landmarks: objArr<Landmark>(r.landmarks, empty.landmarks).map((l) => {
-      const lr = l as unknown as Record<string, unknown>;
-      return {
-        ...l,
-        id: str(lr.id, ''),
-        name: str(lr.name, ''),
-        zoneId: str(lr.zoneId, ''),
-        description: str(lr.description, ''),
-        gridX: finiteNum(lr.gridX, 0),
-        gridY: finiteNum(lr.gridY, 0),
-        tags: strArr(lr.tags),
-      };
-    }),
-    factionPresences: objArr<FactionPresence>(r.factionPresences, empty.factionPresences).map((f) => {
-      const fr = f as unknown as Record<string, unknown>;
-      return {
-        ...f,
-        factionId: str(fr.factionId, ''),
-        districtIds: strArr(fr.districtIds),
-      };
-    }),
-    pressureHotspots: objArr<PressureHotspot>(r.pressureHotspots, empty.pressureHotspots).map((h) => {
-      const hr = h as unknown as Record<string, unknown>;
-      return {
-        ...h,
-        id: str(hr.id, ''),
-        zoneId: str(hr.zoneId, ''),
-        pressureType: str(hr.pressureType, ''),
-        tags: strArr(hr.tags),
-      };
-    }),
-    dialogues: objArr<DialogueDefinition>(r.dialogues, empty.dialogues).map((dl) => {
-      const dlr = dl as unknown as Record<string, unknown>;
-      const rawNodes = isPlainObj(dlr.nodes) ? dlr.nodes : {};
-      const nodes: Record<string, DialogueNode> = {};
-      for (const [k, v] of Object.entries(rawNodes)) {
-        if (!isPlainObj(v)) continue;
-        nodes[k] = {
-          ...(v as unknown as DialogueNode),
-          id: str(v.id, k),
-          speaker: str(v.speaker, ''),
-          text: str(v.text, ''),
-          choices: objArr<DialogueChoice>(v.choices),
-        };
-      }
-      return {
-        ...dl,
-        id: str(dlr.id, ''),
-        speakers: strArr(dlr.speakers),
-        entryNodeId: str(dlr.entryNodeId, ''),
-        nodes,
-      };
-    }),
-    progressionTrees: objArr<ProgressionTreeDefinition>(r.progressionTrees, empty.progressionTrees).map((tr) => {
-      const trr = tr as unknown as Record<string, unknown>;
-      return {
-        ...tr,
-        id: str(trr.id, ''),
-        name: str(trr.name, ''),
-        currency: str(trr.currency, ''),
-        nodes: objArr<ProgressionNode>(trr.nodes).map((n) => {
-          const nr = n as unknown as Record<string, unknown>;
-          return {
-            ...n,
-            id: str(nr.id, ''),
-            name: str(nr.name, ''),
-            ...(nr.requires !== undefined ? { requires: strArr(nr.requires) } : {}),
-            effects: (Array.isArray(nr.effects) ? objArr(nr.effects) : []) as ProgressionNode['effects'],
-          };
-        }),
-      };
-    }),
-    entityPlacements: objArr<EntityPlacement>(r.entityPlacements, empty.entityPlacements).map((e) => {
-      const er = e as unknown as Record<string, unknown>;
-      return {
-        ...e,
-        entityId: str(er.entityId, ''),
-        zoneId: str(er.zoneId, ''),
-        role: str(er.role, 'npc') as EntityPlacement['role'],
-        ...(er.tags !== undefined ? { tags: strArr(er.tags) } : {}),
-      };
-    }),
-    itemPlacements: objArr<ItemPlacement>(r.itemPlacements, empty.itemPlacements).map((it) => {
-      const ir = it as unknown as Record<string, unknown>;
-      return {
-        ...it,
-        itemId: str(ir.itemId, ''),
-        zoneId: str(ir.zoneId, ''),
-      };
-    }),
-    encounterAnchors: objArr<EncounterAnchor>(r.encounterAnchors, empty.encounterAnchors).map((enc) => {
-      const er = enc as unknown as Record<string, unknown>;
-      return {
-        ...enc,
-        id: str(er.id, ''),
-        zoneId: str(er.zoneId, ''),
-        encounterType: str(er.encounterType, ''),
-        enemyIds: strArr(er.enemyIds),
-        probability: finiteNum(er.probability, 0.5),
-        cooldownTurns: finiteNum(er.cooldownTurns, 0),
-        tags: strArr(er.tags),
-      };
-    }),
-    spawnPoints: objArr<SpawnPoint>(r.spawnPoints, empty.spawnPoints).map((sp) => {
-      const sr = sp as unknown as Record<string, unknown>;
-      return {
-        ...sp,
-        id: str(sr.id, ''),
-        zoneId: str(sr.zoneId, ''),
-        gridX: finiteNum(sr.gridX, 0),
-        gridY: finiteNum(sr.gridY, 0),
-        isDefault: Boolean(sr.isDefault),
-      };
-    }),
-    craftingStations: objArr<CraftingStation>(r.craftingStations, empty.craftingStations).map((cs) => {
-      const cr = cs as unknown as Record<string, unknown>;
-      return {
-        ...cs,
-        id: str(cr.id, ''),
-        zoneId: str(cr.zoneId, ''),
-        name: str(cr.name, ''),
-        tags: strArr(cr.tags),
-      };
-    }),
-    marketNodes: objArr<MarketNode>(r.marketNodes, empty.marketNodes).map((mn) => {
-      const mr = mn as unknown as Record<string, unknown>;
-      return {
-        ...mn,
-        id: str(mr.id, ''),
-        zoneId: str(mr.zoneId, ''),
-        name: str(mr.name, ''),
-        tags: strArr(mr.tags),
-      };
-    }),
-    tilesets: objArr<Tileset>(r.tilesets, empty.tilesets).map((ts) => {
-      const tsr = ts as unknown as Record<string, unknown>;
-      return {
-        ...ts,
-        id: str(tsr.id, ''),
-        name: str(tsr.name, ''),
-        tileWidth: finitePositive(tsr.tileWidth) ?? 32,
-        tileHeight: finitePositive(tsr.tileHeight) ?? 32,
-        tiles: objArr(tsr.tiles).map((t) => {
-          const tr = t as Record<string, unknown>;
-          return {
-            ...tr,
-            id: str(tr.id, ''),
-            row: finiteNum(tr.row, 0),
-            col: finiteNum(tr.col, 0),
-            opacity: finiteNum(tr.opacity, 1),
-            tags: strArr(tr.tags),
-          };
-        }) as Tileset['tiles'],
-      };
-    }),
-    tileLayers: objArr<TileLayer>(r.tileLayers, empty.tileLayers).map((tl) => {
-      const tlr = tl as unknown as Record<string, unknown>;
-      return {
-        ...tl,
-        id: str(tlr.id, ''),
-        name: str(tlr.name, ''),
-        zIndex: finiteNum(tlr.zIndex, 0),
-        tiles: objArr<TilePlacement>(tlr.tiles).map((tp) => {
-          const tpr = tp as unknown as Record<string, unknown>;
-          return {
-            ...tp,
-            tileId: str(tpr.tileId, ''),
-            gridX: finiteNum(tpr.gridX, 0),
-            gridY: finiteNum(tpr.gridY, 0),
-          };
-        }),
-      };
-    }),
-    props: objArr<PropDefinition>(r.props, empty.props).map((pr) => {
-      const prr = pr as unknown as Record<string, unknown>;
-      return {
-        ...pr,
-        id: str(prr.id, ''),
-        name: str(prr.name, ''),
-        width: finitePositive(prr.width) ?? 1,
-        height: finitePositive(prr.height) ?? 1,
-        tags: strArr(prr.tags),
-        walkable: Boolean(prr.walkable),
-        interactable: Boolean(prr.interactable),
-      };
-    }),
-    propPlacements: objArr<PropPlacement>(r.propPlacements, empty.propPlacements).map((pp) => {
-      const ppr = pp as unknown as Record<string, unknown>;
-      return {
-        ...pp,
-        id: str(ppr.id, ''),
-        propId: str(ppr.propId, ''),
-        zoneId: str(ppr.zoneId, ''),
-        gridX: finiteNum(ppr.gridX, 0),
-        gridY: finiteNum(ppr.gridY, 0),
-      };
-    }),
-    ambientLayers: objArr(r.ambientLayers, empty.ambientLayers).map((al) => {
-      const alr = al as unknown as Record<string, unknown>;
-      return {
-        ...al,
-        id: str(alr.id, ''),
-        name: str(alr.name, ''),
-        zoneIds: strArr(alr.zoneIds),
-      };
-    }) as WorldProject['ambientLayers'],
-    assets: objArr<AssetEntry>(r.assets, empty.assets).map((a) => {
-      const ar = a as unknown as Record<string, unknown>;
-      return {
-        ...a,
-        id: str(ar.id, ''),
-        label: str(ar.label, ''),
-        path: str(ar.path, ''),
-        tags: strArr(ar.tags),
-      };
-    }),
-    assetPacks: objArr<AssetPack>(r.assetPacks, empty.assetPacks).map((ap) => {
-      const apr = ap as unknown as Record<string, unknown>;
-      return {
-        ...ap,
-        id: str(apr.id, ''),
-        label: str(apr.label, ''),
-        version: str(apr.version, '1.0.0'),
-        tags: strArr(apr.tags),
-      };
-    }),
-    // Optional-in-schema array fields: undefined is valid when the field was
-    // never present, but a present-and-wrong-typed value (e.g. a string)
-    // must still be coerced — `?? []` alone would let it through unguarded.
-    projectTags: r.projectTags === undefined ? undefined : strArr(r.projectTags),
-    buildings: r.buildings === undefined ? undefined : objArr<Building>(r.buildings).map((b) => {
-      const br = b as unknown as Record<string, unknown>;
-      return { ...b, id: str(br.id, ''), name: str(br.name, ''), zoneId: str(br.zoneId, ''), tags: strArr(br.tags) };
-    }),
-    hubs: r.hubs === undefined ? undefined : objArr<Hub>(r.hubs).map((h) => {
-      const hr = h as unknown as Record<string, unknown>;
-      return {
-        ...h,
-        id: str(hr.id, ''),
-        name: str(hr.name, ''),
-        zoneId: str(hr.zoneId, ''),
-        tags: strArr(hr.tags),
-        ...(hr.buildingIds !== undefined ? { buildingIds: strArr(hr.buildingIds) } : {}),
-        ...(hr.services !== undefined ? { services: strArr(hr.services) } : {}),
-      };
-    }),
-    strongholds: r.strongholds === undefined ? undefined : objArr<Stronghold>(r.strongholds).map((sh) => {
-      const shr = sh as unknown as Record<string, unknown>;
-      return {
-        ...sh,
-        id: str(shr.id, ''),
-        name: str(shr.name, ''),
-        zoneId: str(shr.zoneId, ''),
-        tags: strArr(shr.tags),
-        ...(shr.facilities !== undefined ? { facilities: strArr(shr.facilities) } : {}),
-      };
-    }),
-    strata: r.strata === undefined ? undefined : objArr<Stratum>(r.strata).map((st) => {
-      const strRec = st as unknown as Record<string, unknown>;
-      return {
-        ...st,
-        id: str(strRec.id, ''),
-        name: str(strRec.name, ''),
-        zoneIds: strArr(strRec.zoneIds),
-        ...(strRec.tags !== undefined ? { tags: strArr(strRec.tags) } : {}),
-      };
-    }),
-    stratumLinks: r.stratumLinks === undefined ? undefined : objArr<StratumLink>(r.stratumLinks),
-    hazardDefinitions: r.hazardDefinitions === undefined ? undefined : objArr<HazardDefinition>(r.hazardDefinitions).map((hz) => {
-      const hzr = hz as unknown as Record<string, unknown>;
-      return { ...hz, id: str(hzr.id, ''), name: str(hzr.name, ''), ...(hzr.tags !== undefined ? { tags: strArr(hzr.tags) } : {}) };
-    }),
-    lootTables: r.lootTables === undefined ? undefined : (objArr(r.lootTables).map((lt) => {
-      const ltr = lt as Record<string, unknown>;
-      return { ...ltr, id: str(ltr.id, ''), entries: objArr(ltr.entries) };
-    }) as WorldProject['lootTables']),
-    transitions: r.transitions === undefined ? undefined : (objArr(r.transitions).map((tr) => {
-      const trr = tr as Record<string, unknown>;
-      return { ...trr, id: str(trr.id, ''), zoneId: str(trr.zoneId, ''), targetZoneId: str(trr.targetZoneId, '') };
-    }) as WorldProject['transitions']),
-  };
-}
 
 /** Entry in the undo/redo stack: snapshot + human-readable label. */
 export interface UndoEntry {
@@ -780,6 +359,9 @@ function ensureBuildCatalog(p: WorldProject): BuildCatalogDefinition {
 // ── Auto-save constants ──────────────────────────────────────
 const AUTOSAVE_KEY = 'wf-autosave';
 const AUTOSAVE_HISTORY_KEY = 'wf-autosave-history';
+const AUTOSAVE_TAB_PREFIX = 'wf-autosave-tab-';
+const AUTOSAVE_TAB_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const AUTOSAVE_CHANNEL_NAME = 'world-forge-autosave';
 const AUTOSAVE_MAX_HISTORY = 3;
 const AUTOSAVE_INTERVAL_MS = 30_000;
 /**
@@ -793,6 +375,144 @@ const AUTOSAVE_MAX_BYTES = 4.5 * 1024 * 1024;
 interface AutoSaveEntry {
   project: WorldProject;
   timestamp: number;
+  tabId?: string;
+}
+
+/** F-9bab7410: user-inspectable entry from the 3-slot auto-save history ring. */
+export interface AutoSaveHistorySlot {
+  /** 0-based index matching `getAutoSaveHistory()` (0 = most recent). */
+  index: number;
+  timestamp: number;
+  projectId: string;
+  projectName: string;
+  zoneCount: number;
+  tabId?: string;
+  project: WorldProject;
+}
+
+/** F-c4dc0d85: detected external auto-save write from another Studio tab. */
+export interface CrossTabConflict {
+  otherTabId: string;
+  projectId: string;
+  projectName: string;
+  timestamp: number;
+  detectedAt: number;
+}
+
+/** F-b9f8aa6d: inspectable per-tab conflict backup entry from `wf-autosave-tab-<tabId>`. */
+export interface TabAutoSaveBackup {
+  key: string;
+  tabId: string;
+  timestamp: number;
+  projectId: string;
+  projectName: string;
+  zoneCount: number;
+  project: WorldProject;
+}
+
+function getTabAutoSaveKey(): string {
+  return `${AUTOSAVE_TAB_PREFIX}${getTabSessionId()}`;
+}
+
+function removeOwnTabAutoSave(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(getTabAutoSaveKey());
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function listTabAutoSaveKeys(): string[] {
+  const keys: string[] = [];
+  try {
+    if (typeof localStorage === 'undefined') return keys;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(AUTOSAVE_TAB_PREFIX)) keys.push(k);
+    }
+  } catch {
+    // Ignore storage enumeration errors
+  }
+  return keys;
+}
+
+/** F-b9f8aa6d: list all valid `wf-autosave-tab-*` conflict backups, ordered newest-first. */
+export function getTabAutoSaveBackups(): TabAutoSaveBackup[] {
+  const backups: TabAutoSaveBackup[] = [];
+  for (const key of listTabAutoSaveKeys()) {
+    let raw: string | null = null;
+    try {
+      raw = localStorage.getItem(key);
+    } catch {
+      continue;
+    }
+    const entry = parseAutoSaveEntry(raw);
+    if (!entry) continue;
+    const normalized = normalizeProjectShape(entry.project);
+    if (!normalized) continue;
+    const tabId = typeof entry.tabId === 'string' && entry.tabId
+      ? entry.tabId
+      : key.slice(AUTOSAVE_TAB_PREFIX.length);
+    backups.push({
+      key,
+      tabId,
+      timestamp: entry.timestamp,
+      projectId: normalized.id,
+      projectName: normalized.name || normalized.id || 'Untitled World',
+      zoneCount: normalized.zones.length,
+      project: normalized,
+    });
+  }
+  backups.sort((a, b) => b.timestamp - a.timestamp);
+  return backups;
+}
+
+/** F-b9f8aa6d: recover a specific tab's conflict backup (defaults to this tab's slot). */
+export function recoverTabAutoSave(tabId?: string): WorldProject | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const key = tabId ? `${AUTOSAVE_TAB_PREFIX}${tabId}` : getTabAutoSaveKey();
+    const entry = parseAutoSaveEntry(localStorage.getItem(key));
+    return entry ? normalizeProjectShape(entry.project) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * F-b9f8aa6d: sweep corrupt or expired `wf-autosave-tab-*` conflict backup slots
+ * so abandoned conflicted tabs cannot permanently exhaust localStorage quota.
+ * Returns the number of removed entries.
+ */
+export function pruneStaleTabAutoSaves(
+  nowMs = Date.now(),
+  maxAgeMs = AUTOSAVE_TAB_MAX_AGE_MS,
+  options?: { includeCurrentTab?: boolean },
+): number {
+  const ownKey = getTabAutoSaveKey();
+  let removed = 0;
+  for (const key of listTabAutoSaveKeys()) {
+    if (!options?.includeCurrentTab && key === ownKey) continue;
+    let raw: string | null = null;
+    try {
+      raw = localStorage.getItem(key);
+    } catch {
+      continue;
+    }
+    const entry = parseAutoSaveEntry(raw);
+    const isStale = !entry || nowMs - entry.timestamp > maxAgeMs;
+    if (isStale) {
+      try {
+        localStorage.removeItem(key);
+        removed += 1;
+      } catch {
+        // Ignore removal errors
+      }
+    }
+  }
+  return removed;
 }
 
 // Store-driven writes carry a revision so recovery and repeated lifecycle
@@ -817,6 +537,21 @@ function resetAutoSaveSnapshotGuard(): void {
   _lastAutoSavedProject = null;
 }
 
+/** F-2a538feb / F-c4dc0d85 / F-9bab7410: reactive auto-save state listeners (replaces 3s polling). */
+const _autoSaveListeners = new Set<() => void>();
+
+function emitAutoSaveState(): void {
+  for (const listener of _autoSaveListeners) {
+    try { listener(); } catch { /* ignore listener errors */ }
+  }
+}
+
+/** Subscribe to immediate auto-save error, health, history, and cross-tab conflict changes. */
+export function subscribeAutoSaveState(listener: () => void): () => void {
+  _autoSaveListeners.add(listener);
+  return () => { _autoSaveListeners.delete(listener); };
+}
+
 /**
  * ED-A-007: last non-quota auto-save error message, exposed so the UI (modal or
  * future toast) can surface persistent failures. `null` when the latest attempt
@@ -832,6 +567,103 @@ export function getLastAutoSaveError(): string | null {
 /** Clear the last auto-save error — call after the user acknowledges it. */
 export function clearLastAutoSaveError(): void {
   _lastAutoSaveError = null;
+  emitAutoSaveState();
+}
+
+/** F-c4dc0d85: active cross-tab autosave conflict, or null if this tab owns the slot. */
+let _crossTabConflict: CrossTabConflict | null = null;
+
+export function getCrossTabConflict(): CrossTabConflict | null {
+  return _crossTabConflict;
+}
+
+export function clearCrossTabConflict(): void {
+  if (_crossTabConflict !== null) {
+    _crossTabConflict = null;
+    emitAutoSaveState();
+  }
+}
+
+let _broadcastChannel: BroadcastChannel | null = null;
+let _storageListener: ((e: StorageEvent) => void) | null = null;
+
+function broadcastAutoSaveEvent(type: 'autosave-written' | 'autosave-takeover', project: WorldProject, timestamp: number): void {
+  try {
+    if (_broadcastChannel) {
+      _broadcastChannel.postMessage({
+        type,
+        tabId: getTabSessionId(),
+        projectId: project.id,
+        projectName: project.name,
+        timestamp,
+      });
+    }
+  } catch { /* ignore closed/unsupported BroadcastChannel */ }
+}
+
+/** F-c4dc0d85: start cross-tab collision detection via window 'storage' events + BroadcastChannel. */
+export function startCrossTabAutoSaveSync(): void {
+  if (typeof window !== 'undefined' && !_storageListener) {
+    _storageListener = (e: StorageEvent) => {
+      if (e.key !== AUTOSAVE_KEY || !e.newValue) return;
+      const entry = parseAutoSaveEntry(e.newValue);
+      if (!entry?.tabId || entry.tabId === getTabSessionId()) return;
+      _crossTabConflict = {
+        otherTabId: entry.tabId,
+        projectId: entry.project.id ?? 'unknown',
+        projectName: entry.project.name || entry.project.id || 'Untitled World',
+        timestamp: entry.timestamp,
+        detectedAt: Date.now(),
+      };
+      emitAutoSaveState();
+    };
+    window.addEventListener('storage', _storageListener);
+  }
+  if (typeof BroadcastChannel !== 'undefined' && !_broadcastChannel) {
+    try {
+      const ch = new BroadcastChannel(AUTOSAVE_CHANNEL_NAME);
+      ch.onmessage = (ev: MessageEvent) => {
+        const data = ev.data as { type?: unknown; tabId?: unknown; projectId?: unknown; projectName?: unknown; timestamp?: unknown } | null;
+        if (!data || typeof data !== 'object') return;
+        if (data.type !== 'autosave-written' && data.type !== 'autosave-takeover') return;
+        if (typeof data.tabId !== 'string' || !data.tabId || data.tabId === getTabSessionId()) return;
+        _crossTabConflict = {
+          otherTabId: data.tabId,
+          projectId: typeof data.projectId === 'string' ? data.projectId : 'unknown',
+          projectName: typeof data.projectName === 'string' && data.projectName ? data.projectName : 'Untitled World',
+          timestamp: typeof data.timestamp === 'number' && Number.isFinite(data.timestamp) ? data.timestamp : Date.now(),
+          detectedAt: Date.now(),
+        };
+        emitAutoSaveState();
+      };
+      _broadcastChannel = ch;
+    } catch { /* ignore environments where BroadcastChannel throws */ }
+  }
+}
+
+/** Stop cross-tab collision listeners. */
+export function stopCrossTabAutoSaveSync(): void {
+  if (typeof window !== 'undefined' && _storageListener) {
+    window.removeEventListener('storage', _storageListener);
+    _storageListener = null;
+  }
+  if (_broadcastChannel) {
+    try { _broadcastChannel.close(); } catch { /* ignore */ }
+    _broadcastChannel = null;
+  }
+}
+
+/**
+ * F-c4dc0d85: explicit user override ("Save / Take Over in This Tab").
+ * Claims primary `wf-autosave` ownership for this tab and writes the current project.
+ */
+export function takeOverAutoSaveInThisTab(): void {
+  _crossTabConflict = null;
+  resetAutoSaveSnapshotGuard();
+  removeOwnTabAutoSave();
+  const state = useProjectStore.getState();
+  writeAutoSave(state.project, state.revision, { force: true });
+  emitAutoSaveState();
 }
 
 /**
@@ -899,13 +731,86 @@ function readRawAutoSave(): string | null {
 }
 
 /**
+ * F-9bab7410: read valid snapshots from `wf-autosave-history`, ordered newest-first.
+ * Each slot's `index` can be passed directly to `restoreAutoSaveHistorySlot(index)`.
+ */
+export function getAutoSaveHistory(): AutoSaveHistorySlot[] {
+  let raw: string | null = null;
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    raw = localStorage.getItem(AUTOSAVE_HISTORY_KEY);
+  } catch {
+    return [];
+  }
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const valid: AutoSaveEntry[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const entry = item as Partial<AutoSaveEntry>;
+      if (typeof entry.timestamp !== 'number' || !Number.isFinite(entry.timestamp)) continue;
+      const normalized = normalizeProjectShape(entry.project);
+      if (!normalized) continue;
+      valid.push({
+        project: normalized,
+        timestamp: entry.timestamp,
+        ...(typeof entry.tabId === 'string' ? { tabId: entry.tabId } : {}),
+      });
+    }
+    // Newest-first for UI display and 0-indexed latest access.
+    return valid.reverse().map((e, i) => ({
+      index: i,
+      timestamp: e.timestamp,
+      projectId: e.project.id,
+      projectName: e.project.name || e.project.id || 'Untitled World',
+      zoneCount: e.project.zones.length,
+      ...(e.tabId ? { tabId: e.tabId } : {}),
+      project: e.project,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * F-9bab7410: restore one of the up-to-3 snapshots from `wf-autosave-history`
+ * (using the 0-based newest-first index from `getAutoSaveHistory()`).
+ * Keeps recovered state `dirty: true` and preserves autosave/history slots.
+ */
+export function restoreAutoSaveHistorySlot(index: number): boolean {
+  if (!Number.isInteger(index) || index < 0) return false;
+  const slots = getAutoSaveHistory();
+  const slot = slots[index];
+  if (!slot) return false;
+  const loaded = useProjectStore.getState().loadProject(structuredClone(slot.project), { recovery: true });
+  if (!loaded) return false;
+  emitAutoSaveState();
+  return true;
+}
+
+function readOwnTabAutoSave(): string | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    return localStorage.getItem(getTabAutoSaveKey());
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Classify the raw autosave without destroying or hiding malformed data.
  * `needs-rescue` means a non-empty raw value exists but is not a valid
  * autosave envelope; callers must preserve it and offer the raw-download UX.
+ * F-b9f8aa6d: falls back to this tab's conflict backup only when primary is absent.
  */
 export function getAutoSaveRecoveryStatus(): AutoSaveRecoveryStatus {
   const raw = readRawAutoSave();
-  if (!raw) return 'none';
+  if (!raw) {
+    const tabRaw = readOwnTabAutoSave();
+    return tabRaw && parseAutoSaveEntry(tabRaw) ? 'recoverable' : 'none';
+  }
   return parseAutoSaveEntry(raw) ? 'recoverable' : 'needs-rescue';
 }
 
@@ -914,17 +819,37 @@ export function hasAutoSaveRecovery(): boolean {
   return getAutoSaveRecoveryStatus() === 'recoverable';
 }
 
-/** Load the most recent valid auto-saved project (or null if none). */
+/** Load the most recent valid auto-saved project (falling back to this tab's backup if primary is absent). */
 export function recoverAutoSave(): WorldProject | null {
-  return parseAutoSaveEntry(readRawAutoSave())?.project ?? null;
+  const raw = readRawAutoSave();
+  if (raw) {
+    return parseAutoSaveEntry(raw)?.project ?? null;
+  }
+  return parseAutoSaveEntry(readOwnTabAutoSave())?.project ?? null;
 }
 
-/** Remove all auto-save data from localStorage after save or explicit discard. */
-export function clearAutoSave(): void {
+/**
+ * Remove auto-save data from localStorage after save or explicit discard.
+ * F-c4dc0d85: when another Studio tab owns `wf-autosave` (different `tabId`)
+ * and `options.force` is not set, preserve the other tab's `wf-autosave` and
+ * `wf-autosave-history` while clearing only this tab's fallback slot.
+ */
+export function clearAutoSave(options?: { force?: boolean }): void {
   resetAutoSaveSnapshotGuard();
   try {
+    if (typeof localStorage === 'undefined') return;
+    removeOwnTabAutoSave();
+    if (!options?.force) {
+      const existing = parseAutoSaveEntry(localStorage.getItem(AUTOSAVE_KEY));
+      if (existing?.tabId && existing.tabId !== getTabSessionId()) {
+        emitAutoSaveState();
+        return;
+      }
+    }
     localStorage.removeItem(AUTOSAVE_KEY);
     localStorage.removeItem(AUTOSAVE_HISTORY_KEY);
+    _crossTabConflict = null;
+    emitAutoSaveState();
   } catch {
     // Ignore storage errors
   }
@@ -951,6 +876,8 @@ export type CrashRecoveryOutcome =
  * and raw download to make the failure visible.
  */
 export function attemptCrashRecovery(): CrashRecoveryOutcome {
+  // F-b9f8aa6d: sweep corrupt or expired conflict backup slots from abandoned tabs at boot.
+  pruneStaleTabAutoSaves();
   const status = getAutoSaveRecoveryStatus();
   if (status === 'none') {
     resetAutoSaveSnapshotGuard();
@@ -974,26 +901,31 @@ export function attemptCrashRecovery(): CrashRecoveryOutcome {
 /**
  * Save the current project to localStorage auto-save slot.
  *
- * ED-A-007: Quota-exceeded errors are surfaced via `_lastAutoSaveError` AND a
- * one-time console.warn (so we don't flood the console on every 30s tick).
- * ED-A-014: If the serialized project size exceeds the practical per-origin
- * limit, we skip the setItem call entirely (and warn once).
+ * ED-A-007 / F-2a538feb: Quota-exceeded errors are detected cross-realm safely
+ * and surfaced immediately to reactive listeners.
+ * F-c4dc0d85: If another open Studio tab owns a newer `wf-autosave`, refuse to
+ * silently clobber it (unless `options.force` is true), save to this tab's own
+ * backup slot instead, and surface a cross-tab conflict banner.
+ * F-9bab7410: Primary `wf-autosave` is decoupled from `wf-autosave-history`
+ * quota errors — if primary succeeds and only history overflows quota, trim or
+ * drop history instead of rolling back primary crash recovery.
  */
-/**
- * Exposed so lifecycle-flush tests can spy the writer (F-e6f1b71a).
- * The optional revision is additive: legacy one-argument calls always write,
- * while store-driven calls skip only an unchanged, successfully written revision.
- */
-export function writeAutoSave(project: WorldProject, revision?: number): void {
-  if (isAutoSaveSnapshotUnchanged(project, revision)) return;
+export function writeAutoSave(
+  project: WorldProject,
+  revision?: number,
+  options?: { force?: boolean },
+): void {
+  if (!options?.force && isAutoSaveSnapshotUnchanged(project, revision)) return;
   const now = Date.now();
-  const entry: AutoSaveEntry = { project, timestamp: now };
+  const tabId = getTabSessionId();
+  const entry: AutoSaveEntry = { project, timestamp: now, tabId };
   let serialized: string;
   try {
     serialized = JSON.stringify(entry);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     _lastAutoSaveError = `Auto-save skipped: could not serialize project (${msg}).`;
+    emitAutoSaveState();
     return;
   }
 
@@ -1012,15 +944,10 @@ export function writeAutoSave(project: WorldProject, revision?: number): void {
     }
     _lastAutoSaveError = `Auto-save skipped: project is too large for local storage. ${AUTOSAVE_SAVE_HINT}.`;
     _oversize = true;
+    emitAutoSaveState();
     return;
   }
 
-  // ED-B-001: Transactional write. Snapshot the prior values of BOTH keys before
-  // touching anything, so if either setItem throws (quota / disabled storage)
-  // we can roll the pair back to a consistent state. wf-autosave-history stores
-  // the last N autosave snapshots (not the in-memory undo stack, which is never
-  // persisted). A failed history write would otherwise leave the crash-recovery
-  // slot pointing at a snapshot whose previous-snapshot ring doesn't match.
   let priorProject: string | null = null;
   let priorHistoryRaw: string | null = null;
   try {
@@ -1028,8 +955,75 @@ export function writeAutoSave(project: WorldProject, revision?: number): void {
     priorHistoryRaw = localStorage.getItem(AUTOSAVE_HISTORY_KEY);
   } catch { /* ignore — we'll fail on the write below with a better message */ }
 
-  // Pre-compute the new history payload up front so the second write is just
-  // a string setItem with a known size.
+  // F-c4dc0d85: Detect external write from another open Studio tab before overwriting.
+  if (!options?.force) {
+    const existingEntry = parseAutoSaveEntry(priorProject);
+    if (existingEntry?.tabId && existingEntry.tabId !== tabId) {
+      _crossTabConflict = {
+        otherTabId: existingEntry.tabId,
+        projectId: existingEntry.project.id ?? 'unknown',
+        projectName: existingEntry.project.name || existingEntry.project.id || 'Untitled World',
+        timestamp: existingEntry.timestamp,
+        detectedAt: now,
+      };
+      // Keep a best-effort tab-scoped backup so this tab's edits still survive a crash.
+      // F-b9f8aa6d: on quota failure, prune stale abandoned tab slots and retry once; surface failures instead of swallowing.
+      try {
+        localStorage.setItem(getTabAutoSaveKey(), serialized);
+      } catch (err) {
+        let retryErr: unknown = err;
+        let savedBackup = false;
+        if (isQuotaExceededError(err) && pruneStaleTabAutoSaves(now) > 0) {
+          try {
+            localStorage.setItem(getTabAutoSaveKey(), serialized);
+            savedBackup = true;
+          } catch (nextErr) {
+            retryErr = nextErr;
+          }
+        }
+        if (!savedBackup) {
+          surfaceAutoSaveFailure(retryErr, 'tab conflict backup');
+        }
+      }
+      emitAutoSaveState();
+      return;
+    }
+  }
+
+  // 1. Primary project snapshot write
+  try {
+    localStorage.setItem(AUTOSAVE_KEY, serialized);
+  } catch (err) {
+    let finalErr: unknown = err;
+    let primarySaved = false;
+    if (isQuotaExceededError(err) && pruneStaleTabAutoSaves(now) > 0) {
+      try {
+        localStorage.setItem(AUTOSAVE_KEY, serialized);
+        primarySaved = true;
+      } catch (retryErr) {
+        finalErr = retryErr;
+      }
+    }
+    if (!primarySaved) {
+      surfaceAutoSaveFailure(finalErr, 'project snapshot');
+      emitAutoSaveState();
+      return;
+    }
+  }
+
+  // Primary succeeded! Remove any obsolete conflict backup owned by this tab.
+  removeOwnTabAutoSave();
+
+  // Primary succeeded! Record snapshot immediately and broadcast ownership.
+  _oversize = false;
+  _warnedOversize = false;
+  if (options?.force) _crossTabConflict = null;
+  if (revision !== undefined) rememberAutoSaveSnapshot(project, revision);
+  broadcastAutoSaveEvent(options?.force ? 'autosave-takeover' : 'autosave-written', project, now);
+
+  // 2. History ring write (F-9bab7410): decoupled from primary rollback.
+  // If history exceeds quota, trim older entries or drop history instead of
+  // rolling back the already-succeeded primary `wf-autosave`.
   let history: AutoSaveEntry[] = [];
   if (priorHistoryRaw) {
     try {
@@ -1041,76 +1035,74 @@ export function writeAutoSave(project: WorldProject, revision?: number): void {
   if (history.length > AUTOSAVE_MAX_HISTORY) {
     history = history.slice(history.length - AUTOSAVE_MAX_HISTORY);
   }
-  let serializedHistory: string;
-  try {
-    serializedHistory = JSON.stringify(history);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    _lastAutoSaveError = `Auto-save skipped — could not serialize autosave history (${msg}). Your canvas is safe; ${AUTOSAVE_EXPORT_HINT}.`;
-    return;
-  }
 
-  const rollbackProject = () => {
+  let historyWritten = false;
+  let lastHistoryErr: unknown = null;
+  for (let start = 0; start < history.length; start++) {
+    const candidate = history.slice(start);
+    let serializedHistory: string;
     try {
-      if (priorProject != null) localStorage.setItem(AUTOSAVE_KEY, priorProject);
-      else localStorage.removeItem(AUTOSAVE_KEY);
-    } catch { /* best-effort — if rollback itself fails, we already reported the first failure */ }
-  };
+      serializedHistory = JSON.stringify(candidate);
+    } catch (err) {
+      lastHistoryErr = err;
+      break;
+    }
+    try {
+      localStorage.setItem(AUTOSAVE_HISTORY_KEY, serializedHistory);
+      historyWritten = true;
+      break;
+    } catch (err) {
+      lastHistoryErr = err;
+      // Only retry with fewer entries on quota errors; other errors won't be fixed by trimming.
+      if (!isQuotaExceededError(err)) break;
+    }
+  }
 
-  // 1. Project write
-  try {
-    localStorage.setItem(AUTOSAVE_KEY, serialized);
-  } catch (err) {
-    surfaceAutoSaveFailure(err, 'project snapshot');
+  if (!historyWritten && lastHistoryErr !== null) {
+    // Free stale history space on quota failure so future primary auto-saves keep succeeding.
+    if (isQuotaExceededError(lastHistoryErr)) {
+      try { localStorage.removeItem(AUTOSAVE_HISTORY_KEY); } catch { /* ignore */ }
+    }
+    surfaceAutoSaveFailure(lastHistoryErr, 'autosave history', /* primaryPreserved */ true);
+    emitAutoSaveState();
     return;
   }
 
-  // 2. History write — on failure, roll back the project so both keys stay in sync.
-  try {
-    localStorage.setItem(AUTOSAVE_HISTORY_KEY, serializedHistory);
-  } catch (err) {
-    rollbackProject();
-    surfaceAutoSaveFailure(err, 'autosave history', /* afterRollback */ true);
-    return;
-  }
-
-  // Success: clear prior error + reset warn flags so we'll warn again if the
-  // user hits the same condition later.
+  // Full success: clear prior error + reset warn flags.
   _lastAutoSaveError = null;
   _warnedQuota = false;
-  _warnedOversize = false;
-  _oversize = false;
-  if (revision !== undefined) rememberAutoSaveSnapshot(project, revision);
+  emitAutoSaveState();
 }
 
 /**
- * ED-B-001: shared error surface for the two-phase auto-save. `stage` names the
- * specific write that failed ("project snapshot" vs "autosave history") so the
- * user-facing message can be specific rather than "something failed." When
- * `afterRollback` is true we add a line confirming the previous save is still
- * intact — that's the user's safety net after a mid-transaction failure.
+ * ED-B-001 / F-2a538feb / F-9bab7410: shared error surface for auto-save writes.
+ * Uses cross-realm `isQuotaExceededError(err)` instead of strict `instanceof Error`.
+ * When `primaryPreserved` is true (history-only failure), confirms the latest
+ * primary auto-save succeeded and was NOT rolled back.
  */
-function surfaceAutoSaveFailure(err: unknown, stage: string, afterRollback = false): void {
-  const msg = err instanceof Error ? err.message : String(err);
-  const isQuota =
-    err instanceof Error &&
-    (err.name === 'QuotaExceededError' || /quota/i.test(err.message));
+function surfaceAutoSaveFailure(err: unknown, stage: string, primaryPreserved = false): void {
+  const msg = err && typeof err === 'object' && 'message' in err && typeof (err as { message?: unknown }).message === 'string'
+    ? (err as { message: string }).message
+    : String(err);
+  const isQuota = isQuotaExceededError(err);
   if (isQuota && !_warnedQuota) {
     console.warn(
       `[auto-save] localStorage quota exceeded while writing ${stage}; ` +
-      'auto-save suspended until space is freed. ' +
+      (primaryPreserved
+        ? 'primary auto-save was kept, history ring trimmed/skipped. '
+        : 'auto-save suspended until space is freed. ') +
       `${AUTOSAVE_EXPORT_HINT}.`,
     );
     _warnedQuota = true;
   } else if (!isQuota) {
     console.warn(`[auto-save] localStorage write failed on ${stage}: ${msg}`);
   }
-  const rollbackNote = afterRollback
-    ? ' Your previous auto-save is still intact.'
+  const safetyNote = primaryPreserved
+    ? ' Your latest primary auto-save is still intact.'
     : '';
   _lastAutoSaveError = isQuota
-    ? `Auto-save paused — local storage is full (${stage}). ${AUTOSAVE_EXPORT_HINT}.${rollbackNote}`
-    : `Auto-save failed on ${stage}: ${msg}. ${AUTOSAVE_EXPORT_HINT}.${rollbackNote}`;
+    ? `Auto-save ${primaryPreserved ? 'history skipped' : 'paused'} — local storage is full (${stage}). ${AUTOSAVE_EXPORT_HINT}.${safetyNote}`
+    : `Auto-save failed on ${stage}: ${msg}. ${AUTOSAVE_EXPORT_HINT}.${safetyNote}`;
 }
 
 /**
@@ -1130,8 +1122,9 @@ function surfaceAutoSaveFailure(err: unknown, stage: string, afterRollback = fal
  */
 let _autoSaveTimer: ReturnType<typeof setInterval> | null = null;
 
-/** Start the auto-save interval. Safe to call multiple times. */
+/** Start the auto-save interval and cross-tab collision sync. Safe to call multiple times. */
 export function startAutoSave(): void {
+  startCrossTabAutoSaveSync();
   if (_autoSaveTimer != null) return;
   _autoSaveTimer = setInterval(() => {
     const state = useProjectStore.getState();
@@ -1141,8 +1134,9 @@ export function startAutoSave(): void {
   }, AUTOSAVE_INTERVAL_MS);
 }
 
-/** Stop the auto-save interval. Also used as the store/app teardown hook (ED-A-004). */
+/** Stop the auto-save interval and cross-tab listeners. Also used as the store/app teardown hook (ED-A-004). */
 export function stopAutoSave(): void {
+  stopCrossTabAutoSaveSync();
   if (_autoSaveTimer != null) {
     clearInterval(_autoSaveTimer);
     _autoSaveTimer = null;
@@ -1201,22 +1195,21 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       );
       return false;
     }
+    const prevProjectId = get().project.id;
     set((s) => ({
       project: normalized,
       dirty: options?.recovery === true, undoStack: [], redoStack: [],
       loadGeneration: s.loadGeneration + 1,
       revision: s.revision + 1,
     }));
-    const editor = useEditorStore.getState();
-    editor.clearSelection();
-    editor.clearSpeedPanelPick();
-    // F-17014243: hidden ids are a global localStorage set; chapel-style
-    // projects reuse stable ids, so hiding in A then loading B hid B's objects.
-    editor.clearHiddenIds();
-    // F-ee492578: clear stale import provenance/snapshot so loading a new
-    // project doesn't leave Import/Diff tabs pointing at the previous import.
-    editor.clearImportFidelity();
-    editor.setProjectBundleSource(null);
+    // F-4573e19d: central workspace-boundary reset clears stale tools, tiles,
+    // props, connections, kit provenance, import snapshots, speed panel, and
+    // hidden IDs across every load path.
+    useEditorStore.getState().resetWorkspaceForProjectSwitch({
+      isEmptyProject: normalized.zones.length === 0,
+      sameProjectSurvivingZoneIds:
+        normalized.id === prevProjectId ? new Set(normalized.zones.map((z) => z.id)) : undefined,
+    });
     // F-9e54f408: an explicit file/sample load discards the previous recovery.
     // Boot recovery is different: its original snapshot/history must survive
     // until a confirmed save or an explicit New/Load discard.
@@ -1231,12 +1224,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       loadGeneration: s.loadGeneration + 1,
       revision: s.revision + 1,
     }));
-    const editor = useEditorStore.getState();
-    editor.clearSelection();
-    editor.clearSpeedPanelPick();
-    editor.clearHiddenIds();
-    editor.clearImportFidelity();
-    editor.setProjectBundleSource(null);
+    useEditorStore.getState().resetWorkspaceForProjectSwitch({ isEmptyProject: true });
     // F-9e54f408: New abandons the previous in-memory project; drop its slot.
     clearAutoSave();
     clearSavedFileHandle();
@@ -1962,33 +1950,44 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     return preview.mergedId;
   },
 
-  // ── FT-015: Bulk Entity Spawner ────────────────────────────────
+  // ── FT-015 / F-54437a46: Bulk Entity Spawner ───────────────────
   batchPlaceEntities: (config) => {
     const { project } = get();
     const zone = project.zones.find((z) => z.id === config.zoneId);
     if (!zone) return;
 
+    const safeCount = Math.min(100, Math.max(1, Math.floor(Number.isFinite(config.count) ? config.count : 1)));
+    const safeSpacing = Math.min(10, Math.max(1, Math.floor(Number.isFinite(config.spacing) ? config.spacing : 1)));
+    const safeW = Math.max(1, Math.floor(zone.gridWidth));
+    const safeH = Math.max(1, Math.floor(zone.gridHeight));
+    const minX = zone.gridX;
+    const minY = zone.gridY;
+    const maxX = zone.gridX + safeW - 1;
+    const maxY = zone.gridY + safeH - 1;
+    const clampX = (v: number) => Math.min(maxX, Math.max(minX, Math.floor(v)));
+    const clampY = (v: number) => Math.min(maxY, Math.max(minY, Math.floor(v)));
+
     const entities: EntityPlacement[] = [];
-    for (let i = 0; i < config.count; i++) {
-      let gx = zone.gridX;
-      let gy = zone.gridY;
+    for (let i = 0; i < safeCount; i++) {
+      let gx = minX;
+      let gy = minY;
 
       if (config.pattern === 'grid') {
-        const cols = Math.max(1, Math.floor(zone.gridWidth / Math.max(1, config.spacing)));
+        const cols = Math.max(1, Math.floor(safeW / safeSpacing));
         const col = i % cols;
         const row = Math.floor(i / cols);
-        gx = zone.gridX + col * config.spacing;
-        gy = zone.gridY + row * config.spacing;
+        gx = clampX(minX + col * safeSpacing);
+        gy = clampY(minY + row * safeSpacing);
       } else if (config.pattern === 'random') {
-        gx = zone.gridX + Math.floor(Math.random() * zone.gridWidth);
-        gy = zone.gridY + Math.floor(Math.random() * zone.gridHeight);
+        gx = clampX(minX + Math.floor(Math.random() * safeW));
+        gy = clampY(minY + Math.floor(Math.random() * safeH));
       } else if (config.pattern === 'circle') {
-        const cx = zone.gridX + zone.gridWidth / 2;
-        const cy = zone.gridY + zone.gridHeight / 2;
-        const radius = Math.min(zone.gridWidth, zone.gridHeight) / 2 - 1;
-        const angle = (2 * Math.PI * i) / config.count;
-        gx = Math.round(cx + radius * Math.cos(angle));
-        gy = Math.round(cy + radius * Math.sin(angle));
+        const cx = minX + (safeW - 1) / 2;
+        const cy = minY + (safeH - 1) / 2;
+        const radius = Math.max(0, Math.min(safeW - 1, safeH - 1) / 2);
+        const angle = (2 * Math.PI * i) / safeCount;
+        gx = clampX(Math.round(cx + radius * Math.cos(angle)));
+        gy = clampY(Math.round(cy + radius * Math.sin(angle)));
       }
 
       entities.push({
@@ -2004,6 +2003,6 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     get().updateProject((p) => ({
       ...p,
       entityPlacements: [...p.entityPlacements, ...entities],
-    }), `Place ${config.count} entities`);
+    }), `Place ${safeCount} entities`);
   },
 }));

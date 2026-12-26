@@ -179,7 +179,7 @@ export function exportToGodot(
         spawnResult = convertSpawnPoints(project);
         transitionsResult = convertTransitions(project);
         tileLayersResult = convertTileLayers(project, assetsResult.assets);
-        propsResult = convertProps(project);
+        propsResult = convertProps(project, assetsResult.assets);
         economyResult = convertEconomy(project);
         structuresResult = convertStructures(project);
         strataResult = convertStrata(project);
@@ -225,6 +225,28 @@ export function exportToGodot(
         });
         assetCopies = planned.copies;
         fidelityEntries.push(...planned.fidelity);
+
+        // F-dffc5a2c: propagate any final disambiguated res:// paths back to
+        // assets, tileLayers, and props before building world.tscn and pack.json
+        // so copied files on disk, world.tscn ExtResources, and pack.json agree.
+        const { assets: resolvedAssets, tilesets: resolvedTilesets, props: resolvedProps } = planned.resolvedPaths;
+        for (const a of assetsResult.assets) {
+            if (Object.prototype.hasOwnProperty.call(resolvedAssets, a.id)) {
+                a.godotPath = resolvedAssets[a.id];
+            }
+        }
+        for (const layer of tileLayersResult.tileLayers) {
+            for (const src of layer.atlasSources) {
+                if (Object.prototype.hasOwnProperty.call(resolvedTilesets, src.tilesetId)) {
+                    src.texturePath = resolvedTilesets[src.tilesetId];
+                }
+            }
+        }
+        for (const prop of propsResult.props) {
+            if (Object.prototype.hasOwnProperty.call(resolvedProps, prop.propId)) {
+                prop.godotPath = resolvedProps[prop.propId];
+            }
+        }
     }
 
     // Advisory warnings.
