@@ -104,7 +104,11 @@ export function planAuthoredAssetCopies(args: {
     const copies: GodotAssetCopy[] = [];
     const fidelity: FidelityEntry[] = [];
     const seenDest = new Map<string, SeenDestEntry>();
-    const resolvedPaths: PlannedAssetPaths = { assets: {}, tilesets: {}, props: {} };
+    const resolvedPaths: PlannedAssetPaths = {
+        assets: Object.create(null),
+        tilesets: Object.create(null),
+        props: Object.create(null),
+    };
 
     const sources: PlannedSource[] = [];
 

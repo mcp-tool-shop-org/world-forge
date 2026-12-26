@@ -164,7 +164,7 @@ export function convertStrata(
     });
   }
 
-  const zoneStrata: Record<string, { stratumId: string; zBand: number }> = {};
+  const zoneStrata: Record<string, { stratumId: string; zBand: number }> = Object.create(null);
   const missingStratumIds: string[] = [];
   for (const z of project.zones ?? []) {
     if (z.stratumId === undefined) continue;

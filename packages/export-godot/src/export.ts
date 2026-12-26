@@ -231,18 +231,21 @@ export function exportToGodot(
         // so copied files on disk, world.tscn ExtResources, and pack.json agree.
         const { assets: resolvedAssets, tilesets: resolvedTilesets, props: resolvedProps } = planned.resolvedPaths;
         for (const a of assetsResult.assets) {
-            const finalPath = resolvedAssets[a.id];
-            if (finalPath !== undefined) a.godotPath = finalPath;
+            if (Object.prototype.hasOwnProperty.call(resolvedAssets, a.id)) {
+                a.godotPath = resolvedAssets[a.id];
+            }
         }
         for (const layer of tileLayersResult.tileLayers) {
             for (const src of layer.atlasSources) {
-                const finalPath = resolvedTilesets[src.tilesetId];
-                if (finalPath !== undefined) src.texturePath = finalPath;
+                if (Object.prototype.hasOwnProperty.call(resolvedTilesets, src.tilesetId)) {
+                    src.texturePath = resolvedTilesets[src.tilesetId];
+                }
             }
         }
         for (const prop of propsResult.props) {
-            const finalPath = resolvedProps[prop.propId];
-            if (finalPath !== undefined) prop.godotPath = finalPath;
+            if (Object.prototype.hasOwnProperty.call(resolvedProps, prop.propId)) {
+                prop.godotPath = resolvedProps[prop.propId];
+            }
         }
     }
 

@@ -25,7 +25,7 @@ export interface ConvertGatesResult {
 }
 
 export function convertGates(project: WorldProject): ConvertGatesResult {
-    const zoneGates: Record<string, GodotZoneGate> = {};
+    const zoneGates: Record<string, GodotZoneGate> = Object.create(null);
     let count = 0;
 
     for (const z of project.zones) {

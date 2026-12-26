@@ -108,7 +108,7 @@ export function canonicalize(
   const record = meta as unknown as Record<string, unknown>;
   const parts: string[] = [];
   for (const key of fields) {
-    const value = record[key];
+    const value = Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined;
     parts.push(JSON.stringify(key) + ':' + canonicalValue(value ?? null));
   }
   if (files !== undefined) {
@@ -444,7 +444,7 @@ export function verifyPackSignature(
       return { valid: false, reason: 'Signature.files manifest is malformed (expected an object).' };
     }
     const filesRecord = sig.files as Record<string, unknown>;
-    validatedFiles = {};
+    validatedFiles = Object.create(null);
     for (const [relPath, digest] of Object.entries(filesRecord)) {
       if (!isValidRelativePayloadPath(relPath) || typeof digest !== 'string' || !/^[0-9a-f]{64}$/i.test(digest)) {
         return { valid: false, reason: `Signature.files entry "${relPath}" is malformed.` };

@@ -125,7 +125,9 @@ export function convertAssets(project: WorldProject): ConvertAssetsResult {
     const claimedPaths = new Map<string, string>();
 
     for (const entry of project.assets) {
-        const knownDir = KIND_TO_DIR[entry.kind];
+        const knownDir = Object.prototype.hasOwnProperty.call(KIND_TO_DIR, entry.kind)
+            ? KIND_TO_DIR[entry.kind]
+            : undefined;
         const unknownKind = knownDir === undefined;
         const dir = knownDir ?? FALLBACK_ASSET_DIR;
         const godotPath = disambiguateAssetPath(dir, entry.id, entry.path, claimedPaths);

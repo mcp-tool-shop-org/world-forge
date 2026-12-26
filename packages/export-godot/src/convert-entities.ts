@@ -80,7 +80,7 @@ export function convertEntities(project: WorldProject): ConvertEntitiesResult {
     const tileSize = resolveTileSize(project);
     const fidelity: FidelityEntry[] = [];
     const zonesById = new Map<string, Zone>(project.zones.map((z) => [z.id, z]));
-    const byZone: Record<string, GodotEntityInstance[]> = {};
+    const byZone: Record<string, GodotEntityInstance[]> = Object.create(null);
     const all: GodotEntityInstance[] = [];
     const dropped: GodotDroppedEntity[] = [];
 
@@ -134,8 +134,9 @@ export function convertEntities(project: WorldProject): ConvertEntitiesResult {
         // Compute local position relative to zone origin.
         const localPosition = gridToGodot2D(gridX - zone.gridX, gridY - zone.gridY, tileSize);
 
-        const sceneTemplate = ROLE_TO_SCENE[placement.role] ?? FALLBACK_SCENE;
-        if (!(placement.role in ROLE_TO_SCENE)) {
+        const hasRoleScene = Object.prototype.hasOwnProperty.call(ROLE_TO_SCENE, placement.role);
+        const sceneTemplate = hasRoleScene ? ROLE_TO_SCENE[placement.role] : FALLBACK_SCENE;
+        if (!hasRoleScene) {
             fidelity.push({
                 level: 'approximated',
                 domain: 'entities',
@@ -180,7 +181,9 @@ export function convertEntities(project: WorldProject): ConvertEntitiesResult {
         }
 
         all.push(instance);
-        if (!byZone[placement.zoneId]) byZone[placement.zoneId] = [];
+        if (!Object.prototype.hasOwnProperty.call(byZone, placement.zoneId)) {
+            byZone[placement.zoneId] = [];
+        }
         byZone[placement.zoneId].push(instance);
     }
 

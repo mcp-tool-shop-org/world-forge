@@ -152,7 +152,7 @@ export function convertStrata(project: WorldProject): ConvertStrataResult {
 
     // zoneId → stratum, for z-band + metadata on the zone nodes. Only zones whose
     // stratumId resolves to a real stratum are banded.
-    const zoneStrata: Record<string, { stratumId: string; zBand: number }> = {};
+    const zoneStrata: Record<string, { stratumId: string; zBand: number }> = Object.create(null);
     const missingStratumIds: string[] = [];
     for (const z of project.zones) {
         if (z.stratumId === undefined) continue;

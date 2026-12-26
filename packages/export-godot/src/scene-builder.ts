@@ -255,7 +255,9 @@ export function buildWorldScene(input: SceneBuildInput): string {
         const ids = subResources.idsByZone.get(zone.id);
         const { w, h } = zoneExtent(zone);
 
-        const gate = input.zoneGates?.[zone.id];
+        const gate = input.zoneGates && Object.prototype.hasOwnProperty.call(input.zoneGates, zone.id)
+            ? input.zoneGates[zone.id]
+            : undefined;
         const zoneGroupAttr = gate ? ' groups=["wf_gated_zones"]' : '';
         lines.push(`[node name="${zone.nodeName}" type="Node2D" parent="."${zoneGroupAttr}]`);
         lines.push(`position = Vector2(${zone.position.x}, ${zone.position.y})`);
@@ -263,7 +265,9 @@ export function buildWorldScene(input: SceneBuildInput): string {
         // z_index: a stratum (if any) sets the coarse absolute band so cross-level
         // draw order is correct; elevation refines within the band. Without a
         // stratum we keep the legacy elevation-only behaviour untouched.
-        const zoneStratum = input.zoneStrata?.[zone.id];
+        const zoneStratum = input.zoneStrata && Object.prototype.hasOwnProperty.call(input.zoneStrata, zone.id)
+            ? input.zoneStrata[zone.id]
+            : undefined;
         const elevZ = zone.elevation !== undefined ? Math.round(zone.elevation) : 0;
         if (zoneStratum) {
             lines.push(`z_index = ${clampZ(zoneStratum.zBand + elevZ)}`);
@@ -325,7 +329,9 @@ export function buildWorldScene(input: SceneBuildInput): string {
         }
 
         // Entities container
-        const zoneEntities = input.entities.byZone[zone.id] ?? [];
+        const zoneEntities = Object.prototype.hasOwnProperty.call(input.entities.byZone, zone.id)
+            ? input.entities.byZone[zone.id]
+            : [];
         if (zoneEntities.length > 0) {
             lines.push(`[node name="Entities" type="Node2D" parent="${zone.nodeName}"]`);
             lines.push('');
@@ -1366,7 +1372,9 @@ function emitEntityPlaceholder(
     displayName: string | undefined,
     tileSize: number,
 ): void {
-    const hex = ENTITY_ROLE_COLOR[role] ?? ENTITY_ROLE_COLOR.npc;
+    const hex = Object.prototype.hasOwnProperty.call(ENTITY_ROLE_COLOR, role)
+        ? ENTITY_ROLE_COLOR[role]
+        : ENTITY_ROLE_COLOR.npc;
     const size = Number.isFinite(tileSize) && tileSize > 0 ? tileSize : DEFAULT_TILE_SIZE_PX;
     lines.push(`[node name="Placeholder" type="ColorRect" parent="${parentPath}"]`);
     lines.push(`offset_right = ${size}`);

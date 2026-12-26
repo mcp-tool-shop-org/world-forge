@@ -65,7 +65,7 @@ function convertDialogue(
     // emit the resource (and therefore do not stamp files[resourcePath]) —
     // callers that treat success:true as "dialogues can start" must not load
     // a .tres whose entry node does not exist.
-    if (!dlg.nodes[dlg.entryNodeId]) {
+    if (!Object.prototype.hasOwnProperty.call(dlg.nodes, dlg.entryNodeId)) {
         fidelity.push({
             level: 'dropped',
             domain: 'dialogues',
@@ -78,7 +78,7 @@ function convertDialogue(
         return null;
     }
 
-    const nodes: Record<string, GodotDialogueNode> = {};
+    const nodes: Record<string, GodotDialogueNode> = Object.create(null);
     for (const [nodeId, node] of Object.entries(dlg.nodes)) {
         nodes[nodeId] = convertNode(node);
     }
