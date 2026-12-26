@@ -172,10 +172,11 @@ function compileEntryGate(
   warnings?: string[],
   fidelity?: FidelityEntry[],
 ): ExportedEntryGate | undefined {
+  const rawConditions = Array.isArray(gate.conditions) ? gate.conditions : [];
   const compiled: Array<{ type: string; params: Record<string, string | number | boolean> }> = [];
   const failed: string[] = [];
 
-  for (const raw of gate.conditions ?? []) {
+  for (const raw of rawConditions) {
     const parsed = parseSpawnCondition(raw);
     if (!parsed) {
       failed.push(raw);
@@ -186,8 +187,8 @@ function compileEntryGate(
 
   if (compiled.length === 0) {
     const msg =
-      `Zone "${zoneId}" has an entryGate whose condition${gate.conditions.length === 1 ? '' : 's'} ` +
-      `(${gate.conditions.map((c) => `"${c}"`).join(', ')}) could not be compiled — the gate is NOT exported, ` +
+      `Zone "${zoneId}" has an entryGate whose condition${rawConditions.length === 1 ? '' : 's'} ` +
+      `(${rawConditions.map((c) => `"${c}"`).join(', ')}) could not be compiled — the gate is NOT exported, ` +
       `so the zone is UNGATED. An empty condition list would read as "no requirements" and silently unlock it. ` +
       `Valid forms include "item:<id>", "flag:<id>", "party-size:>=3", "member:<id>", "class:<id>".`;
     warnings?.push(msg);
@@ -205,7 +206,7 @@ function compileEntryGate(
 
   if (failed.length > 0) {
     const msg =
-      `Zone "${zoneId}" entryGate: ${failed.length} of ${gate.conditions.length} conditions ` +
+      `Zone "${zoneId}" entryGate: ${failed.length} of ${rawConditions.length} conditions ` +
       `(${failed.map((c) => `"${c}"`).join(', ')}) are not valid SpawnCondition grammar and were dropped. ` +
       `The gate is exported with the remaining ${compiled.length}, so it is WEAKER than authored.`;
     warnings?.push(msg);
