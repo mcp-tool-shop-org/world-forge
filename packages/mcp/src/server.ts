@@ -788,7 +788,7 @@ export function listExportTargets(): {
           'hism-instancing-hints',
           'vertical-strata',
           'typed-hazards',
-          'pack-migrations-1.0-to-1.4',
+          `pack-migrations-1.0-to-${UNREAL_PACK_FORMAT_VERSION}`,
           'in-memory-pack-diff',
           'fidelity-report',
         ],

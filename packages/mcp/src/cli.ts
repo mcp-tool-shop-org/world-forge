@@ -20,7 +20,7 @@ export interface ParsedCliArgs {
   exitCode: number;
 }
 
-export const CLI_HELP_TEXT = `${MCP_SERVER_NAME} v${MCP_SERVER_VERSION}
+export const CLI_HELP_TEXT = `${MCP_SERVER_NAME} ${MCP_SERVER_VERSION}
 
 Pure in-memory MCP stdio server for World Forge (zero filesystem writes,
 zero shell execution, zero network access).
@@ -32,13 +32,13 @@ Usage:
   world-forge-mcp --help             Print this help text and exit 0
 
 Registered read-only MCP tools (${WORLD_FORGE_MCP_TOOLS.length}):
-  - validate_world       Validate a WorldProject JSON via @world-forge/schema
-  - inspect_world        Summarize schemaVersion, mode, counts, IDs, and readiness
-  - list_export_targets  List ai-rpg, godot, and unreal targets and capabilities
-  - export_world         Compile a WorldProject in-memory to ai-rpg, godot, or unreal
-  - migrate_unreal_pack  Migrate an UnrealContentPack JSON forward to 1.4.0
-  - diff_unreal_packs    Diff two UnrealContentPack JSON objects in-memory
-  - create_starter_world Scaffold a schema-valid starter WorldProject for any mode
+  - validate_world        Validate a WorldProject JSON via @world-forge/schema
+  - inspect_world         Summarize schemaVersion, mode, counts, IDs, and readiness
+  - list_export_targets   List ai-rpg, godot, and unreal targets and capabilities
+  - export_world          Compile a WorldProject in-memory to ai-rpg, godot, or unreal
+  - migrate_unreal_pack   Migrate an UnrealContentPack JSON forward to 1.4.0
+  - diff_unreal_packs     Diff two UnrealContentPack JSON objects in-memory
+  - create_starter_world  Scaffold a schema-valid starter WorldProject for any mode
 
 Tip: Pairing World Forge with sibling MCP servers (Storyboard OS, Voice Soundboard,
 Sensor Humor, AI Jam Sessions, Ollama Intern)? Run "world-forge-mcp compass --help"

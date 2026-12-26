@@ -386,14 +386,27 @@ export function buildWorldForgeCompassClientConfig(
     );
   }
 
-  const configPath =
-    options.configPath && options.configPath.trim().length > 0
-      ? options.configPath.trim()
-      : './compass_config.json';
-  const serverName =
-    options.serverName && options.serverName.trim().length > 0
-      ? options.serverName.trim()
-      : 'tool-compass';
+  let configPath = './compass_config.json';
+  if (options.configPath !== undefined) {
+    const trimmed = options.configPath.trim();
+    if (trimmed.length === 0) {
+      throw new CompassOptionError(
+        'Invalid --config-path: path must not be empty or whitespace-only.',
+      );
+    }
+    configPath = trimmed;
+  }
+
+  let serverName = 'tool-compass';
+  if (options.serverName !== undefined) {
+    const trimmed = options.serverName.trim();
+    if (trimmed.length === 0) {
+      throw new CompassOptionError(
+        'Invalid --server-name: server name must not be empty or whitespace-only.',
+      );
+    }
+    serverName = trimmed;
+  }
 
   let serverEntry: Record<string, unknown>;
   if (runner === 'npx') {
@@ -455,16 +468,22 @@ snippet when --client is set) to stdout with zero disk writes.
 
 Options:
   --mode <creative-worlds|solo|full-creative>  Preset bundle (default: creative-worlds)
-  --servers <id1,id2,...>                      Explicit subset (${WORLD_STUDIO_SERVER_IDS.join(', ')})
-  --embedder <ollama|npu|openai-compatible|hash>  Embedding backend (default: ollama; npu uses 127.0.0.1:11491)
+  --servers <id1,id2,...>                      Explicit subset:
+                                               ${WORLD_STUDIO_SERVER_IDS.join(', ')}
+  --embedder <ollama|npu|openai-compatible|hash>
+                                               Embedding backend (default: ollama;
+                                               npu uses 127.0.0.1:11491)
   --embed-url <url>                            Override embedding endpoint URL
   --embed-model <model>                        Override embedding model name
   --inline-schemas <0..10>                     Top-N matches with inlined schemas (default: 2)
-  --local                                      Point world backend at local packages/mcp/dist/cli.js
+  --local                                      Resolve installed @world-forge/mcp dist/cli.js
   --local-server-path <path>                   Explicit path to local cli.js (implies --local)
-  --client <claude|antigravity|cursor|vscode>  Emit MCP client config snippet instead of gateway config
+  --client <claude|antigravity|cursor|vscode>  Emit MCP client config snippet instead of
+                                               gateway config
   --runner <npx|uvx|python|docker>             Tool Compass launcher for --client (default: npx)
-  --config-path <path>                         TOOL_COMPASS_CONFIG path for --client (default: ./compass_config.json)
+  --config-path <path>                         TOOL_COMPASS_CONFIG path for --client
+                                               (default: ./compass_config.json); --runner docker
+                                               resolves relative paths to an absolute host path
   --server-name <name>                         Server key for --client (default: tool-compass)
   -h, --help                                   Show this help text and exit 0
 `;

@@ -79,8 +79,12 @@ describe('@world-forge/mcp compiled CLI flags & registry metadata', () => {
         timeout: 15_000,
       });
       expect(stdout).toContain('world-forge-mcp');
+      expect(stdout.split(/\r?\n/, 1)[0]).toBe(`${MCP_SERVER_NAME} ${SCHEMA_VERSION}`);
       for (const toolName of WORLD_FORGE_MCP_TOOLS) {
         expect(stdout).toContain(toolName);
+        const toolLine = stdout.split(/\r?\n/).find((line) => line.startsWith(`  - ${toolName}`));
+        expect(toolLine, `Missing tool row for ${toolName}`).toBeDefined();
+        expect(toolLine).toMatch(new RegExp(`^  - ${toolName} {2,}\\S`));
       }
     }
     // Keep the Vitest ceiling above both instrumented CLI subprocess budgets.
@@ -197,6 +201,12 @@ describe('@world-forge/mcp live stdio JSON-RPC client-server round-trips', () =>
     expect(data.targets.map((t) => t.id)).toEqual(['ai-rpg', 'godot', 'unreal']);
     expect(data.targets.find((t) => t.id === 'godot')?.formatVersion).toBe(GODOT_PACK_FORMAT_VERSION);
     expect(data.targets.find((t) => t.id === 'unreal')?.formatVersion).toBe(UNREAL_PACK_FORMAT_VERSION);
+    expect(data.targets.find((t) => t.id === 'unreal')?.capabilities).toContain(
+      `pack-migrations-1.0-to-${UNREAL_PACK_FORMAT_VERSION}`,
+    );
+    expect(data.targets.find((t) => t.id === 'unreal')?.capabilities).not.toContain(
+      'pack-migrations-1.0-to-1.4',
+    );
     expect(data.targets.find((t) => t.id === 'ai-rpg')?.formatVersion).toBe('>=4.0.0 <5.0.0');
   });
 
