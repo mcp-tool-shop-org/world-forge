@@ -18,7 +18,35 @@ Options:
   --host <addr>   Host address to bind (default: 127.0.0.1)
   --no-open       Do not open a browser window automatically
   -h, --help      Show this help text and exit
-  -v, -V, --version  Print package version and exit`;
+  -v, -V, --version  Print package version and exit
+
+Environment:
+  WORLD_FORGE_EDITOR_DIST  Override path to the built editor dist/ directory`;
+
+/** F-675cc801: Format a bound host and port into a valid HTTP URL (bracketing IPv6 literals). */
+export function formatListenUrl(host, port) {
+  const displayHost = host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host;
+  const formattedHost = displayHost.includes(':') && !displayHost.startsWith('[')
+    ? `[${displayHost}]`
+    : displayHost;
+  return `http://${formattedHost}:${port}/`;
+}
+
+/** F-f76af079: Format server.listen() failures with actionable remediation hints. */
+export function formatListenError(err, { port, host } = {}) {
+  const code = err && typeof err === 'object' ? err.code : undefined;
+  const baseMsg = err instanceof Error ? err.message : String(err);
+  if (code === 'EADDRINUSE') {
+    return `Port ${port ?? '(requested)'} is already in use (${baseMsg}). Try a different port with --port <port> or --port 0 for an ephemeral port.`;
+  }
+  if (code === 'EACCES') {
+    return `Permission denied binding ${host ?? '127.0.0.1'}:${port ?? '(requested)'} (${baseMsg}). Try an unprivileged port (>= 1024) with --port <port> or --port 0.`;
+  }
+  if (code === 'EADDRNOTAVAIL') {
+    return `Host address "${host ?? ''}" is not available on this machine (${baseMsg}). Check --host or use --host 127.0.0.1.`;
+  }
+  return baseMsg;
+}
 
 const MIME_TYPES = new Map([
   ['.html', 'text/html; charset=utf-8'],
@@ -286,7 +314,7 @@ export async function startEditorServer({
   const addr = server.address();
   const boundPort = typeof addr === 'object' && addr ? addr.port : port;
   const displayHost = host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host;
-  const url = `http://${displayHost}:${boundPort}/`;
+  const url = formatListenUrl(host, boundPort);
 
   if (open) {
     openBrowserUrl(url);
@@ -329,7 +357,7 @@ export async function runCli(argv = process.argv.slice(2)) {
   try {
     handle = await startEditorServer({ port, host, open, distDir });
   } catch (err) {
-    console.error(`[world-forge-editor] ${err instanceof Error ? err.message : String(err)}`);
+    console.error(`[world-forge-editor] ${formatListenError(err, { port, host })}`);
     process.exit(1);
   }
 
@@ -339,7 +367,10 @@ export async function runCli(argv = process.argv.slice(2)) {
   const shutdown = () => {
     if (shuttingDown) return;
     shuttingDown = true;
-    const forceTimer = setTimeout(() => process.exit(0), 250);
+    const forceTimer = setTimeout(() => {
+      console.error('[world-forge-editor] Shutdown timed out waiting for open connections; exiting.');
+      process.exit(0);
+    }, 250);
     forceTimer.unref();
     void handle.close().then(() => {
       clearTimeout(forceTimer);
@@ -349,4 +380,5 @@ export async function runCli(argv = process.argv.slice(2)) {
 
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
+  process.on('SIGHUP', shutdown);
 }

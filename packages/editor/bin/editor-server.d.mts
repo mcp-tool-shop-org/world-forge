@@ -26,6 +26,8 @@ export interface EditorServerHandle {
   close: () => Promise<void>;
 }
 
+export function formatListenUrl(host: string, port: number): string;
+export function formatListenError(err: unknown, options?: { port?: number; host?: string }): string;
 export function getMimeType(filePath: string): string;
 export function parseCliArgs(argv: readonly string[]): ParseCliResult;
 export function resolveSafeAssetPath(distDir: string, rawUrl: string): ResolvedAssetResult;

@@ -91,10 +91,9 @@ export function computeTargetReadiness(project: WorldProject, precheckValid: boo
 
   let aiRpgReady = precheckValid && readiness.ready;
   if (aiRpgReady) {
-    // Run converters only when validation and blockers pass so throwing converters still block
-    // readiness; silence console.warn here so diagnostics stay on actual export/CLI runs.
-    const prevWarn = console.warn;
-    console.warn = () => {};
+    // F-1c1f9119: exportToEngine() collects all diagnostics into result.warnings /
+    // result.fidelity without emitting console.warn, so invoke it directly without
+    // mutating globalThis.console.warn during React render.
     try {
       const probe = exportToEngine(project);
       if (!probe.success) {
@@ -104,8 +103,6 @@ export function computeTargetReadiness(project: WorldProject, precheckValid: boo
     } catch (err) {
       aiRpgReady = false;
       aiRpgBlockers.push(err instanceof Error ? err.message : String(err));
-    } finally {
-      console.warn = prevWarn;
     }
   }
 
@@ -531,12 +528,14 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
         </div>
       )}
 
-      {/* ED-B-012: short help row so users can tell the export buttons apart
-            without hovering for tooltips. */}
+      {/* ED-B-012 / F-d4b26584: short help row distinguishing browser single-file
+            packs from CLI runnable project directory exports. */}
       <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 6, lineHeight: 1.4 }}>
         <div><strong style={{ color: 'var(--wf-text-primary)' }}>Export JSON:</strong> generic AI-RPG-Engine pack.</div>
         <div><strong style={{ color: 'var(--wf-text-primary)' }}>Export UE5:</strong> 2.5D-aware pack for Unreal Engine 5.</div>
-        <div><strong style={{ color: 'var(--wf-text-primary)' }}>Export Godot 4:</strong> .tscn scenes + resource pack for Godot.</div>
+        <div data-testid="wf-godot-export-help">
+          <strong style={{ color: 'var(--wf-text-primary)' }}>Export Godot 4:</strong> downloads a single JSON pack (<code style={{ color: 'var(--wf-accent-text)' }}>*-godot-pack.json</code>) containing serialized scenes &amp; resources. For a runnable Godot 4 project directory (<code style={{ color: 'var(--wf-accent-text)' }}>project.godot</code> + <code style={{ color: 'var(--wf-accent-text)' }}>world.tscn</code> + <code style={{ color: 'var(--wf-accent-text)' }}>scripts/</code>), run <code style={{ color: 'var(--wf-accent-text)', fontFamily: 'monospace' }}>npx @world-forge/export-godot my-world.json --out ./GodotPack</code>.
+        </div>
       </div>
 
       {/* 10B: Per-target export options */}
@@ -631,6 +630,13 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
                   <option value="manual">manual</option>
                 </select>
               </label>
+              <div
+                data-testid="wf-godot-cli-hint"
+                style={{ marginTop: 6, fontSize: 10, color: 'var(--wf-text-muted)', lineHeight: 1.4 }}
+              >
+                Browser export downloads a single <code style={{ color: 'var(--wf-accent-text)' }}>*-godot-pack.json</code> pack. To write a runnable Godot 4 project directory (<code style={{ color: 'var(--wf-accent-text)' }}>project.godot</code> + <code style={{ color: 'var(--wf-accent-text)' }}>world.tscn</code> + <code style={{ color: 'var(--wf-accent-text)' }}>scripts/</code>), run:{' '}
+                <code style={{ color: 'var(--wf-accent-text)', fontFamily: 'monospace' }}>npx @world-forge/export-godot my-world.json --out ./GodotPack</code>
+              </div>
             </div>
           </div>
         )}
@@ -674,7 +680,7 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
         <button
           type="button"
           onClick={handleExportGodot}
-          title="Export a Godot 4 content pack with .tscn scenes"
+          title="Download a single-file Godot 4 JSON pack (*-godot-pack.json). For a runnable project.godot directory with on-disk .tscn scenes, run npx @world-forge/export-godot."
           style={{
             ...buttonBase,
             background: precheck.valid && !exporting ? 'var(--wf-accent)' : 'var(--wf-bg-control)',
@@ -736,6 +742,11 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
                   {'\u00B7'} {r.fidelity}
                 </span>
               </div>
+              {r.target === 'godot' && (
+                <div data-testid="wf-godot-receipt-note" style={{ fontSize: 10, color: 'var(--wf-text-muted)', marginTop: 3 }}>
+                  Single-file JSON pack (<code style={{ color: 'var(--wf-accent-text)' }}>*-godot-pack.json</code>). For a runnable <code style={{ color: 'var(--wf-accent-text)' }}>project.godot</code> + <code style={{ color: 'var(--wf-accent-text)' }}>world.tscn</code> + <code style={{ color: 'var(--wf-accent-text)' }}>scripts/</code> directory, run <code style={{ color: 'var(--wf-accent-text)', fontFamily: 'monospace' }}>npx @world-forge/export-godot my-world.json --out ./GodotPack</code>.
+                </div>
+              )}
             </div>
           ))}
         </div>

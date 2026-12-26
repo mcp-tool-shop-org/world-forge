@@ -200,8 +200,22 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     viewport, setViewport, setShowSearch, setRightTab, setRightCollapsed,
     openSpeedPanel, showSpeedPanel, speedPanelContext, closeSpeedPanel,
     speedPanelPick, setSpeedPanelPick,
-    hiddenIds, showPerfStats, showElevation, setTool,
+    hiddenIds, showPerfStats, showRendererDiagnostics, showElevation, setTool,
   } = useEditorStore();
+
+  // F-bd86ec1b: Live Canvas2D diagnostics metrics updated on draw() when showRendererDiagnostics is enabled.
+  const [diagMetrics, setDiagMetrics] = useState<{
+    visibleZones: number;
+    totalZones: number;
+    visibleEntities: number;
+    totalEntities: number;
+    visibleTiles: number;
+    totalTiles: number;
+    backingWidth: number;
+    backingHeight: number;
+    tileCacheSize: number;
+    lastDrawMs: number;
+  } | null>(null);
 
   const tileSize = project.map.tileSize;
   const zonePaintStart = useRef<{ x: number; y: number } | null>(null);
@@ -462,6 +476,12 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
 
     let visibleCount = 0;
     let totalCount = 0;
+    let visibleZones = 0;
+    let totalZones = 0;
+    let visibleEntities = 0;
+    let totalEntities = 0;
+    let visibleTiles = 0;
+    let totalTiles = 0;
 
     // Drag preview offset (grid cells → world pixels)
     const isDragging = dragMove.current?.active ?? false;
@@ -541,6 +561,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
           if (stroke?.erasing && stroke.layerId === layer.id && stroke.cells.has(`${placement.gridX},${placement.gridY}`)) continue;
           const tid = tileHitId(layer.id, placement);
           totalCount++;
+          totalTiles++;
           if (hiddenIds.has(tid)) continue;
           const tileSelected = tileMatchesSelection(layer.id, placement, selectedTileSet);
           const gx = placement.gridX + (tileSelected && isDragging ? dragDX : 0);
@@ -549,6 +570,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
           const dy = gy * tileSize + elevationDrawOffset(zoneElevationAt(project.zones, gx, gy));
           if (!inViewport(dx, dy, tileSize, tileSize)) continue;
           visibleCount++;
+          visibleTiles++;
           drawTileCell(entry.def, entry.tileset, dx, dy);
           if (tileSelected) {
             ctx.strokeStyle = tokenAccent;
@@ -584,6 +606,8 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       }
 
       ctx.imageSmoothingEnabled = prevSmoothing;
+    } else if ((project.tileLayers?.length ?? 0) > 0) {
+      totalTiles = (project.tileLayers ?? []).reduce((sum, l) => sum + l.tiles.length, 0);
     }
 
     // Connections (edge-anchored with visual states)
@@ -675,6 +699,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     const colors = palette.zoneColors;
     for (const zone of project.zones) {
       totalCount++;
+      totalZones++;
       // FT-009: skip hidden zones
       if (hiddenIds.has(zone.id)) continue;
       const selected = selection.zones.includes(zone.id);
@@ -693,6 +718,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       // FT-010: viewport culling
       if (!inViewport(x, y, w, h)) continue;
       visibleCount++;
+      visibleZones++;
 
       const color = resolveZoneBaseHex(zone.parentDistrictId, project.districts, colors);
 
@@ -860,12 +886,15 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         }
       }
       ctx.imageSmoothingEnabled = prevSmoothing;
+    } else if ((project.tileLayers?.length ?? 0) > 0) {
+      totalTiles = (project.tileLayers ?? []).reduce((sum, l) => sum + l.tiles.length, 0);
     }
 
     // Entities
     if (showEntities) {
       for (const ep of project.entityPlacements) {
         totalCount++;
+        totalEntities++;
         if (hiddenIds.has(ep.entityId)) continue;
         const zone = zoneMap.get(ep.zoneId);
         if (!zone) continue;
@@ -875,6 +904,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         const y = ((ep.gridY ?? zone.gridY + 2) + (canDrag ? dragDY : 0)) * tileSize;
         if (!pointInViewport(x, y)) continue;
         visibleCount++;
+        visibleEntities++;
         ctx.fillStyle = palette.roleColors[ep.role] ?? tokenTextMuted;
         ctx.beginPath();
         const radius = (ep.role === 'boss' ? 8 : 5) / zoom;
@@ -901,6 +931,8 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         ctx.font = `${9 / zoom}px monospace`;
         fillLabelPill(ep.entityId, x + 10 / zoom, y + 3 / zoom, tokenTextMuted);
       }
+    } else {
+      totalEntities = project.entityPlacements.length;
     }
 
     // Landmarks
@@ -1172,8 +1204,9 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     }
 
     // FT-010: Performance stats overlay
+    const frameElapsedMs = Math.max(0, performance.now() - renderStart);
     if (showPerfStats) {
-      const renderMs = (performance.now() - renderStart).toFixed(1);
+      const renderMs = frameElapsedMs.toFixed(1);
       const lines = [
         `Visible: ${visibleCount} / ${totalCount}`,
         `Render: ${renderMs}ms`,
@@ -1193,11 +1226,42 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         ctx.fillText(lines[i], 14, statsY + 14 + i * lineH);
       }
     }
+
+    // F-bd86ec1b: Capture truthful Canvas2D diagnostics for the live HUD when enabled.
+    if (showRendererDiagnostics) {
+      const nextDiag = {
+        visibleZones,
+        totalZones,
+        visibleEntities,
+        totalEntities,
+        visibleTiles,
+        totalTiles,
+        backingWidth: canvas.width,
+        backingHeight: canvas.height,
+        tileCacheSize: tileImages.current.size,
+        lastDrawMs: Number(frameElapsedMs.toFixed(1)),
+      };
+      setDiagMetrics((prev) => (
+        prev &&
+        prev.visibleZones === nextDiag.visibleZones &&
+        prev.totalZones === nextDiag.totalZones &&
+        prev.visibleEntities === nextDiag.visibleEntities &&
+        prev.totalEntities === nextDiag.totalEntities &&
+        prev.visibleTiles === nextDiag.visibleTiles &&
+        prev.totalTiles === nextDiag.totalTiles &&
+        prev.backingWidth === nextDiag.backingWidth &&
+        prev.backingHeight === nextDiag.backingHeight &&
+        prev.tileCacheSize === nextDiag.tileCacheSize &&
+        prev.lastDrawMs === nextDiag.lastDrawMs
+          ? prev
+          : nextDiag
+      ));
+    }
     void tokenOverlay;
   // EU-007: All deps are reactive store slices or props that affect rendering.
   // project = zone/entity/connection data; show* = layer toggles; selection/hoveredZoneId = highlight state;
   // tileSize = grid scale; viewport = pan/zoom transform. All are necessary to redraw correctly.
-  }, [project, showGrid, showConnections, showEntities, showLandmarks, showSpawns, showTown, showTiles, showProps, showAmbient, selection, selectedConnection, hoveredZoneId, tileSize, viewport, activeTool, connectionStart, showSpeedPanel, speedPanelContext, speedPanelPick, hiddenIds, showPerfStats, showElevation, getTileImage, tileImageTick, tilePaintTick]);
+  }, [project, showGrid, showConnections, showEntities, showLandmarks, showSpawns, showTown, showTiles, showProps, showAmbient, selection, selectedConnection, hoveredZoneId, tileSize, viewport, activeTool, connectionStart, showSpeedPanel, speedPanelContext, speedPanelPick, hiddenIds, showPerfStats, showRendererDiagnostics, showElevation, getTileImage, tileImageTick, tilePaintTick]);
 
   useEffect(() => {
     draw();
@@ -2364,6 +2428,55 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
 
       {/* FT-014: Minimap overlay */}
       {renderMinimap()}
+
+      {/* F-bd86ec1b: Live Canvas2D renderer diagnostics HUD */}
+      {showRendererDiagnostics && (() => {
+        const dpr = typeof window !== 'undefined' && typeof window.devicePixelRatio === 'number'
+          ? window.devicePixelRatio
+          : 1;
+        const fallbackTotalTiles = (project.tileLayers ?? []).reduce((sum, l) => sum + l.tiles.length, 0);
+        const visibleZonesCount = diagMetrics?.visibleZones ?? project.zones.filter((z) => !hiddenIds.has(z.id)).length;
+        const totalZonesCount = diagMetrics?.totalZones ?? project.zones.length;
+        const visibleEntitiesCount = diagMetrics?.visibleEntities ?? (showEntities ? project.entityPlacements.filter((e) => !hiddenIds.has(e.entityId)).length : 0);
+        const totalEntitiesCount = diagMetrics?.totalEntities ?? project.entityPlacements.length;
+        const visibleTilesCount = diagMetrics?.visibleTiles ?? (showTiles ? fallbackTotalTiles : 0);
+        const totalTilesCount = diagMetrics?.totalTiles ?? fallbackTotalTiles;
+        const backingW = diagMetrics?.backingWidth ?? (canvasRef.current?.width ?? 0);
+        const backingH = diagMetrics?.backingHeight ?? (canvasRef.current?.height ?? 0);
+        const cacheCount = diagMetrics?.tileCacheSize ?? tileImages.current.size;
+        const drawMs = diagMetrics?.lastDrawMs ?? 0;
+
+        return (
+          <div
+            data-testid="wf-renderer-diagnostics"
+            role="status"
+            aria-label="Renderer diagnostics"
+            style={{
+              position: 'absolute',
+              top: 8,
+              right: 8,
+              pointerEvents: 'none',
+              zIndex: 50,
+              background: 'var(--wf-bg-elevated)',
+              color: 'var(--wf-text-primary)',
+              border: '1px solid var(--wf-border-default)',
+              borderRadius: 4,
+              padding: '6px 8px',
+              fontFamily: 'monospace',
+              fontSize: 10,
+              lineHeight: 1.45,
+              boxShadow: 'var(--wf-shadow-panel)',
+            }}
+          >
+            <div style={{ fontWeight: 600, color: 'var(--wf-accent-text)' }}>Renderer: Canvas2D</div>
+            <div>Zoom: {Math.round(viewport.zoom * 100)}% · Pan: ({Math.round(viewport.panX)}, {Math.round(viewport.panY)})</div>
+            <div>DPR: {dpr.toFixed(2)} · Backing: {backingW}×{backingH}</div>
+            <div>Zones: {visibleZonesCount} / {totalZonesCount} · Entities: {visibleEntitiesCount} / {totalEntitiesCount}</div>
+            <div>Tiles: {visibleTilesCount} / {totalTilesCount} · Cache: {cacheCount}</div>
+            <div>Last draw: {drawMs.toFixed(1)} ms</div>
+          </div>
+        );
+      })()}
 
       {/* Speed Panel active scope target highlight overlay */}
       {scopeHighlightBox && speedPanelContext && (
