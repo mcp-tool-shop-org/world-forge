@@ -51,3 +51,29 @@ export type {
 } from './encounter-types.js';
 export { listAiRpgDialogueSpeakerBlockers } from './convert-dialogues.js';
 export type { AiRpgDialogueSpeakerBlocker } from './convert-dialogues.js';
+export {
+  SEMANTIC_MAPPING_IDS,
+  SEMANTIC_POLICY_TIERS,
+  SEMANTIC_POLICY_PRESETS,
+  isSemanticMappingId,
+  isSemanticPolicyTier,
+  isSemanticPolicyPreset,
+  resolveSemanticPolicy,
+  resolveMappingAction,
+  evaluateSemanticPolicy,
+  summarizePolicyVerdicts,
+} from './semantic-policy.js';
+export type {
+  SemanticPolicyTier,
+  SemanticPolicyPreset,
+  SemanticPolicyMode,
+  SemanticMappingId,
+  SemanticPolicyConfig,
+  SemanticPolicyInput,
+  SemanticPolicyAction,
+  ResolvedSemanticPolicy,
+  SemanticPolicyVerdict,
+  SemanticPolicyBlocker,
+  SemanticPolicySummary,
+  SemanticPolicyEvaluation,
+} from './semantic-policy.js';

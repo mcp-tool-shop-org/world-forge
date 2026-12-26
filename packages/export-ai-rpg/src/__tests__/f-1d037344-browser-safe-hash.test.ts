@@ -33,6 +33,18 @@ describe('F-1d037344: exportToEngine is browser-safe (no node:crypto on the publ
     expect(exportSrc).not.toMatch(importRe);
   });
 
+  it('F-be4e4ebc & F-e6269d7d: default index.ts and semantic-policy.ts remain 100% browser-safe (no conformance, no node:*, no runtime content-schema)', () => {
+    const indexSrc = readFileSync(join(srcDir, '..', 'index.ts'), 'utf8');
+    const policySrc = readFileSync(join(srcDir, '..', 'semantic-policy.ts'), 'utf8');
+    const nodeImportRe = /(?:from|import)\s+['"]node:|require\(\s*['"]node:/;
+    const engineImportRe = /(?:from|import)\s+['"]@ai-rpg-engine\/|require\(\s*['"]@ai-rpg-engine\//;
+    expect(indexSrc).not.toMatch(/conformance/);
+    expect(indexSrc).not.toMatch(nodeImportRe);
+    expect(indexSrc).not.toMatch(engineImportRe);
+    expect(policySrc).not.toMatch(nodeImportRe);
+    expect(policySrc).not.toMatch(engineImportRe);
+  });
+
   it('the injection is live: node:crypto.createHash throws in this file', async () => {
     const crypto = await import('node:crypto');
     expect(() => crypto.createHash('sha256')).toThrow(/F-1d037344/);

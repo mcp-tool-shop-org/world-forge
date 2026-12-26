@@ -429,4 +429,34 @@ describe('watchProjectExport (AIR-FT-008)', () => {
     expect(afterVerbose).toContain('Profile: debug');
     expect(afterVerbose).toContain(`Error count: ${errorLinesBefore.length}`);
   });
+
+  it('F-2e971b53: watchProjectExport enforces semanticPolicy strict blockers and renders --allow-approximation escape hatches', async () => {
+    const projectPath = join(workDir, 'watch-strict-semantic.json');
+    const outDir = join(workDir, 'out-watch-strict-semantic');
+    await writeFile(projectPath, JSON.stringify(makeAiRpgValidProject(), null, 2));
+
+    const controller = new AbortController();
+    const errors: string[] = [];
+    const events: WatchRebuildEvent[] = [];
+
+    await watchProjectExport({
+      projectPath,
+      outDir,
+      signal: controller.signal,
+      debounceMs: 40,
+      semanticPolicy: 'strict',
+      log: () => {},
+      error: (...args) => errors.push(args.join(' ')),
+      onRebuild: (ev) => {
+        events.push(ev);
+        controller.abort();
+      },
+    });
+
+    expect(events).toHaveLength(1);
+    expect(events[0].success).toBe(false);
+    const errText = errors.join('\n');
+    expect(errText).toContain('[district.safety-to-surveillance]');
+    expect(errText).toContain('--allow-approximation district.safety-to-surveillance');
+  });
 });

@@ -4,6 +4,12 @@ import type { WorldProject, ItemPlacement } from '@world-forge/schema';
 import type { ItemDefinition } from '@ai-rpg-engine/equipment';
 import type { FidelityEntry } from './fidelity.js';
 import { sortRecord } from './json-clone.js';
+import {
+  resolveMappingAction,
+  resolveSemanticPolicy,
+  type ResolvedSemanticPolicy,
+  type SemanticPolicyTier,
+} from './semantic-policy.js';
 
 /**
  * AIR-A-004: Explicit allowlists for item slot and rarity values.
@@ -43,6 +49,7 @@ function narrowSlot(
   value: string | undefined,
   warnings?: string[],
   fidelity?: FidelityEntry[],
+  consumableTier?: SemanticPolicyTier,
 ): ItemDefinition['slot'] {
   if (value && VALID_ITEM_SLOTS.has(value as ItemDefinition['slot'])) {
     return value as ItemDefinition['slot'];
@@ -73,6 +80,12 @@ function narrowSlot(
     fieldPath: 'slot',
     message: msg,
     reason: isConsumable ? 'item-slot-no-engine-target' : 'item-slot-unrecognized-fallback',
+    ...(isConsumable
+      ? {
+          mappingId: 'item.consumable-to-trinket' as const,
+          policyTier: consumableTier,
+        }
+      : {}),
   });
   return 'trinket';
 }
@@ -153,8 +166,12 @@ export function convertItems(
   project: WorldProject,
   warnings?: string[],
   fidelity?: FidelityEntry[],
+  policy?: ResolvedSemanticPolicy,
 ): ItemDefinition[] {
   const emitConsoleWarn = !warnings && !fidelity;
+  const resolvedPolicy = policy ?? resolveSemanticPolicy('legacy');
+  const consumableAction = resolveMappingAction(resolvedPolicy, 'item.consumable-to-trinket');
+  const hiddenAction = resolveMappingAction(resolvedPolicy, 'item.hidden-to-contraband');
 
   // Group containers per itemId so a multi-placement item across different
   // containers without an explicit description synthesizes 'An item.' rather
@@ -196,6 +213,24 @@ export function convertItems(
 
     seenById.set(ip.itemId, ip);
     const label = ip.name || ip.itemId;
+    if (ip.slot === 'consumable' && consumableAction.effectiveAction === 'dropped') {
+      const msg = `Item "${ip.itemId}" (${label}) with slot 'consumable' omitted from ContentPack.items (semantic policy drop-with-ledger — @ai-rpg-engine/equipment has no consumable slot).`;
+      if (emitConsoleWarn) console.warn(`[convert-items] ${msg}`);
+      warnings?.push(msg);
+      fidelity?.push({
+        domain: 'items',
+        level: 'dropped',
+        severity: 'warning',
+        entityId: ip.itemId,
+        fieldPath: 'slot',
+        message: msg,
+        reason: 'item-consumable-dropped-by-policy',
+        mappingId: 'item.consumable-to-trinket',
+        policyTier: consumableAction.configuredTier,
+      });
+      continue;
+    }
+
     // F-06fd0fb3: when both description and container are authored, the
     // description wins and container is dropped (it is only folded in on the
     // empty-description branch). Report that drop instead of staying silent.
@@ -221,7 +256,7 @@ export function convertItems(
       id: ip.itemId,
       name: ip.name || ip.itemId,
       description: ip.description || (sharedContainer ? `Found in ${sharedContainer}` : 'An item.'),
-      slot: narrowSlot(ip.itemId, label, ip.slot, warnings, fidelity),
+      slot: narrowSlot(ip.itemId, label, ip.slot, warnings, fidelity, consumableAction.configuredTier),
       rarity: narrowRarity(ip.itemId, label, ip.rarity, warnings, fidelity),
     };
 
@@ -246,24 +281,42 @@ export function convertItems(
     }
 
     // Provenance for hidden/contraband items.
-    // F-06fd0fb3: map-visibility (`hidden`) is re-encoded as the engine's
-    // ECONOMIC legality flag `contraband`. Report that meaning-shift instead
-    // of staying silent — only the true case is written, and a hidden lantern
-    // becomes illegal goods at runtime.
+    // F-06fd0fb3 / F-00bb820e: map-visibility (`hidden`) is re-encoded as the
+    // engine's ECONOMIC legality flag `contraband` under legacy/consented mode,
+    // or omitted cleanly under semantic policy `drop-with-ledger`.
     if (ip.hidden) {
-      item.provenance = { flags: ['contraband' as const] };
-      const msg = `Item "${ip.itemId}" (${label}) has hidden:true, re-encoded as provenance flag 'contraband'. Map-visibility became an economic legality flag; the engine will treat this item as illegal goods.`;
-      if (emitConsoleWarn) console.warn(`[convert-items] ${msg}`);
-      warnings?.push(msg);
-      fidelity?.push({
-        domain: 'items',
-        level: 'approximated',
-        severity: 'warning',
-        entityId: ip.itemId,
-        fieldPath: 'hidden',
-        message: msg,
-        reason: 'hidden-reencoded-as-contraband',
-      });
+      if (hiddenAction.effectiveAction === 'dropped') {
+        const msg = `Item "${ip.itemId}" (${label}) has hidden:true — omitted provenance flag 'contraband' (semantic policy drop-with-ledger so a hidden item is not marked illegal goods).`;
+        if (emitConsoleWarn) console.warn(`[convert-items] ${msg}`);
+        warnings?.push(msg);
+        fidelity?.push({
+          domain: 'items',
+          level: 'dropped',
+          severity: 'warning',
+          entityId: ip.itemId,
+          fieldPath: 'hidden',
+          message: msg,
+          reason: 'item-hidden-contraband-dropped-by-policy',
+          mappingId: 'item.hidden-to-contraband',
+          policyTier: hiddenAction.configuredTier,
+        });
+      } else {
+        item.provenance = { flags: ['contraband' as const] };
+        const msg = `Item "${ip.itemId}" (${label}) has hidden:true, re-encoded as provenance flag 'contraband'. Map-visibility became an economic legality flag; the engine will treat this item as illegal goods.`;
+        if (emitConsoleWarn) console.warn(`[convert-items] ${msg}`);
+        warnings?.push(msg);
+        fidelity?.push({
+          domain: 'items',
+          level: 'approximated',
+          severity: 'warning',
+          entityId: ip.itemId,
+          fieldPath: 'hidden',
+          message: msg,
+          reason: 'hidden-reencoded-as-contraband',
+          mappingId: 'item.hidden-to-contraband',
+          policyTier: hiddenAction.configuredTier,
+        });
+      }
     }
 
     out.push(item);

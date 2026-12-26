@@ -65,6 +65,14 @@ import { computeContentHash } from './content-hash.js';
 import { cloneAndSortJson } from './json-clone.js';
 import { buildFidelityReport, type FidelityEntry, type FidelityReport } from './fidelity.js';
 import {
+  evaluateSemanticPolicy,
+  resolveMappingAction,
+  type SemanticPolicyBlocker,
+  type SemanticPolicyInput,
+  type SemanticPolicySummary,
+  type SemanticPolicyVerdict,
+} from './semantic-policy.js';
+import {
   convertEncounterAnchors,
   listAiRpgEncounterAdjustments,
   listAiRpgEncounterBlockers,
@@ -110,6 +118,13 @@ export interface ExportOptions {
    * `package.json`.
    */
   emitSchemaVersion?: boolean;
+  /**
+   * Scoped 4-tier semantic mapping policy (`'legacy'`, `'strict'`, or a
+   * fine-grained {@link SemanticPolicyConfig}). Defaults to `'legacy'` for
+   * 100% backward-compatible wire output while still recording structured
+   * `policyVerdicts` in `FidelityReport`.
+   */
+  semanticPolicy?: SemanticPolicyInput;
 }
 
 /**
@@ -306,6 +321,7 @@ export type ExportError = {
   errors: ValidationError[];
   encounterBlockers?: AiRpgEncounterBlocker[];
   speakerBlockers?: AiRpgDialogueSpeakerBlocker[];
+  semanticBlockers?: SemanticPolicyBlocker[];
 };
 
 export type AiRpgReadinessCheck = {
@@ -313,8 +329,11 @@ export type AiRpgReadinessCheck = {
   validationErrors: ValidationError[];
   encounterBlockers: AiRpgEncounterBlocker[];
   speakerBlockers: AiRpgDialogueSpeakerBlocker[];
+  semanticBlockers: SemanticPolicyBlocker[];
   blockerErrors: ValidationError[];
   encounterAdjustments: AiRpgEncounterAdjustment[];
+  policyVerdicts: SemanticPolicyVerdict[];
+  policySummary: SemanticPolicySummary;
 };
 
 function encounterBlockerToValidationError(b: AiRpgEncounterBlocker): ValidationError {
@@ -331,51 +350,77 @@ function speakerBlockerToValidationError(b: AiRpgDialogueSpeakerBlocker): Valida
   };
 }
 
+function semanticBlockerToValidationError(b: SemanticPolicyBlocker): ValidationError {
+  return {
+    path: b.fieldPath,
+    message: `[${b.mappingId}] ${b.message}`,
+  };
+}
+
 /**
- * Evaluate structural validation, engine blockers, and encounter translations/drops
- * without running domain converters or content hashing. Shared by `exportToEngine`
- * and the editor readiness banner so both enforce the exact same blocker rules.
+ * Evaluate structural validation, engine blockers, semantic policy blockers,
+ * and encounter translations/drops without running domain converters or content
+ * hashing. Shared by `exportToEngine` and the editor readiness banner so both
+ * enforce the exact same blocker rules.
  */
-export function checkAiRpgExportReadiness(project: WorldProject): AiRpgReadinessCheck {
+export function checkAiRpgExportReadiness(
+  project: WorldProject,
+  options?: Pick<ExportOptions, 'semanticPolicy'>,
+): AiRpgReadinessCheck {
   const validation = validateProject(project);
+  const policyEval = evaluateSemanticPolicy(project, options?.semanticPolicy);
   if (!project || typeof project !== 'object' || Array.isArray(project)) {
     return {
       ready: false,
       validationErrors: validation.errors,
       encounterBlockers: [],
       speakerBlockers: [],
+      semanticBlockers: [],
       blockerErrors: [],
       encounterAdjustments: [],
+      policyVerdicts: policyEval.verdicts,
+      policySummary: policyEval.summary,
     };
   }
   const encounterBlockers = listAiRpgEncounterBlockers(project);
   const speakerBlockers = listAiRpgDialogueSpeakerBlockers(project);
+  const semanticBlockers = policyEval.blockers;
   const blockerErrors: ValidationError[] = [
     ...encounterBlockers.map(encounterBlockerToValidationError),
     ...speakerBlockers.map(speakerBlockerToValidationError),
+    ...semanticBlockers.map(semanticBlockerToValidationError),
   ];
-  const ready = validation.valid && encounterBlockers.length === 0 && speakerBlockers.length === 0;
+  const ready =
+    validation.valid &&
+    encounterBlockers.length === 0 &&
+    speakerBlockers.length === 0 &&
+    semanticBlockers.length === 0;
   return {
     ready,
     validationErrors: validation.errors,
     encounterBlockers,
     speakerBlockers,
+    semanticBlockers,
     blockerErrors,
     encounterAdjustments: listAiRpgEncounterAdjustments(project),
+    policyVerdicts: policyEval.verdicts,
+    policySummary: policyEval.summary,
   };
 }
 
 /**
- * Separate schema/converter errors from typed encounter and dialogue speaker blockers
- * using `encounterBlockers` and `speakerBlockers` regardless of `result.errors` ordering.
+ * Separate schema/converter errors from typed encounter, dialogue speaker, and
+ * semantic policy blockers regardless of `result.errors` ordering.
  */
 export function splitExportFailureErrors(result: ExportError): {
   encounterBlockers: AiRpgEncounterBlocker[];
   speakerBlockers: AiRpgDialogueSpeakerBlocker[];
+  semanticBlockers: SemanticPolicyBlocker[];
   schemaOrConverterErrors: ValidationError[];
 } {
   const encounterBlockers = result.encounterBlockers ?? [];
   const speakerBlockers = result.speakerBlockers ?? [];
+  const semanticBlockers = result.semanticBlockers ?? [];
   const blockerCounts = new Map<string, number>();
   const keyOf = (path: string, message: string) => `${path}\0${message}`;
 
@@ -386,6 +431,11 @@ export function splitExportFailureErrors(result: ExportError): {
   }
   for (const b of speakerBlockers) {
     const err = speakerBlockerToValidationError(b);
+    const key = keyOf(err.path, err.message);
+    blockerCounts.set(key, (blockerCounts.get(key) ?? 0) + 1);
+  }
+  for (const b of semanticBlockers) {
+    const err = semanticBlockerToValidationError(b);
     const key = keyOf(err.path, err.message);
     blockerCounts.set(key, (blockerCounts.get(key) ?? 0) + 1);
   }
@@ -400,7 +450,7 @@ export function splitExportFailureErrors(result: ExportError): {
       schemaOrConverterErrors.push(err);
     }
   }
-  return { encounterBlockers, speakerBlockers, schemaOrConverterErrors };
+  return { encounterBlockers, speakerBlockers, semanticBlockers, schemaOrConverterErrors };
 }
 
 /**
@@ -531,17 +581,20 @@ export function exportToEngine(
   const profile: ExportProfile = options?.profile ?? 'release';
   const emitSchemaVersion = options?.emitSchemaVersion ?? true;
 
-  // 1. Validate the project and refuse engine-incompatible encounter/speaker blockers
-  const readiness = checkAiRpgExportReadiness(project);
+  // 1. Validate the project and refuse engine-incompatible encounter/speaker/semantic blockers
+  const readiness = checkAiRpgExportReadiness(project, options);
   if (!readiness.ready) {
     return {
       success: false,
       errors: [...readiness.validationErrors, ...readiness.blockerErrors],
       ...(readiness.encounterBlockers.length > 0 ? { encounterBlockers: readiness.encounterBlockers } : {}),
       ...(readiness.speakerBlockers.length > 0 ? { speakerBlockers: readiness.speakerBlockers } : {}),
+      ...(readiness.semanticBlockers.length > 0 ? { semanticBlockers: readiness.semanticBlockers } : {}),
     };
   }
 
+  const policyEval = evaluateSemanticPolicy(project, options?.semanticPolicy);
+  const resolvedPolicy = policyEval.policy;
   const warnings: string[] = [];
   const fidelityEntries: FidelityEntry[] = [];
 
@@ -568,13 +621,13 @@ export function exportToEngine(
   try {
     // 2. Convert zones (AIR-B-002: forward warnings for broken exit refs;
     // F-b372b7e0: interactable name-only collapse reports on warnings+fidelity)
-    zones = convertZones(project, warnings, fidelityEntries);
+    zones = convertZones(project, warnings, fidelityEntries, resolvedPolicy);
 
     // F-2d93b8d0: typed connections (kind / bidirectional / compiled condition / label)
     connections = convertConnections(project, warnings, fidelityEntries);
 
     // 3. Convert districts (F-6cd32f2d: safety->surveillance; F-229409a8: economyProfile)
-    districts = convertDistricts(project, warnings, fidelityEntries);
+    districts = convertDistricts(project, warnings, fidelityEntries, resolvedPolicy);
 
     // 4. Convert entities
     if (project.entityPlacements.length === 0) {
@@ -613,16 +666,24 @@ export function exportToEngine(
     // entities exist. The orphan check above already named any placement whose
     // zone was deleted; the engine's intake now REFUSES it rather than
     // narrating it.
-    placements = convertPlacements(project, fidelityEntries, warnings);
+    placements = convertPlacements(project, fidelityEntries, warnings, resolvedPolicy);
     // Note: convertEntities 1:1 maps project.entityPlacements, so if placements exist,
     // entities will exist. The earlier "no placements" warning above is sufficient.
 
     // 5. Convert items (F-1c1a6e56: warnings/fidelity report the slot/rarity fallback)
-    items = convertItems(project, warnings, fidelityEntries);
+    items = convertItems(project, warnings, fidelityEntries, resolvedPolicy);
     // Part B: write ContentPack.itemPlacements only where container names an
     // exported entity; zone-loose items are dropped to fidelity (gate.ts:91-110).
     const exportedEntityIds = new Set(entities.map((e) => e.id));
-    itemPlacements = convertItemPlacements(project, warnings, fidelityEntries, exportedEntityIds);
+    const exportedItemIds = new Set(items.map((i) => i.id));
+    itemPlacements = convertItemPlacements(
+      project,
+      warnings,
+      fidelityEntries,
+      exportedEntityIds,
+      resolvedPolicy,
+      exportedItemIds,
+    );
 
     // 6. Convert dialogues
     dialogues = convertDialogues(project);
@@ -762,6 +823,46 @@ export function exportToEngine(
     // `schemaVersion` goes FIRST (when present) so it is easy to spot at the top of
     // the JSON. Debug metadata stays out-of-pack on `ExportResult.debug` (F-7cbe757d)
     // so `runLoadGate` never rejects the pack for an unknown `_debug` key.
+    const hazardPassableAction = resolveMappingAction(resolvedPolicy, 'hazard.passable-uncalled-in-engine');
+    const exportedHazards: HazardDefinition[] = (project.hazardDefinitions ?? []).map((h) => {
+      if (h.passable === 'never' || h.passable === 'flying-only') {
+        if (hazardPassableAction.effectiveAction === 'dropped') {
+          const msg =
+            `Hazard "${h.id}" (${h.name}) stripped un-enforced passable:'${h.passable}' ` +
+            `(semantic policy drop-with-ledger: hazardBlocksEntry() has zero callers in ai-rpg-engine@4.0.0/4.1.1 traversal-core.ts).`;
+          warnings.push(msg);
+          fidelityEntries.push({
+            domain: 'zones',
+            level: 'dropped',
+            severity: 'warning',
+            entityId: h.id,
+            fieldPath: `hazardDefinitions.${h.id}.passable`,
+            message: msg,
+            reason: 'hazard-passable-dropped-by-policy',
+            mappingId: 'hazard.passable-uncalled-in-engine',
+            policyTier: hazardPassableAction.configuredTier,
+          });
+          const copy = { ...h } as Partial<HazardDefinition>;
+          delete copy.passable;
+          return copy as HazardDefinition;
+        }
+        fidelityEntries.push({
+          domain: 'zones',
+          level: 'approximated',
+          severity: 'warning',
+          entityId: h.id,
+          fieldPath: `hazardDefinitions.${h.id}.passable`,
+          message:
+            `Hazard "${h.id}" (${h.name}) declares passable:'${h.passable}', which is carried on wire ` +
+            `but UNCALLED during movement in ai-rpg-engine@4.0.0/4.1.1 (hazardBlocksEntry() has zero callers in traversal-core.ts).`,
+          reason: 'hazard-passable-uncalled-in-engine',
+          mappingId: 'hazard.passable-uncalled-in-engine',
+          policyTier: hazardPassableAction.configuredTier,
+        });
+      }
+      return h;
+    });
+
     const normalizedDomains = {
       entities: cloneAndSortJson(entities),
       placements: cloneAndSortJson(placements),
@@ -778,7 +879,7 @@ export function exportToEngine(
       encounterAnchors: cloneAndSortJson(encounterAnchors),
       factionPresences: cloneAndSortJson(project.factionPresences),
       pressureHotspots: cloneAndSortJson(project.pressureHotspots),
-      hazardDefinitions: cloneAndSortJson(project.hazardDefinitions ?? []),
+      hazardDefinitions: cloneAndSortJson(exportedHazards),
       lootTables: cloneAndSortJson(convertedLootTables),
       landmarks: cloneAndSortJson(landmarks),
       strata: cloneAndSortJson(project.strata ?? []),
@@ -846,7 +947,10 @@ export function exportToEngine(
       },
       packMeta,
       warnings,
-      fidelity: buildFidelityReport(fidelityEntries),
+      fidelity: buildFidelityReport(fidelityEntries, {
+        verdicts: policyEval.verdicts,
+        summary: policyEval.summary,
+      }),
       ...(debug ? { debug } : {}),
       assets,
       assetBindings,

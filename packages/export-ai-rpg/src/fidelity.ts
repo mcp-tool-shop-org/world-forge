@@ -27,6 +27,13 @@
  * @module fidelity
  */
 
+import type {
+  SemanticMappingId,
+  SemanticPolicySummary,
+  SemanticPolicyTier,
+  SemanticPolicyVerdict,
+} from './semantic-policy.js';
+
 /** How faithfully a field survived the export→import round-trip. */
 export type FidelityLevel = 'lossless' | 'approximated' | 'dropped';
 /** Severity of a fidelity observation. */
@@ -37,7 +44,7 @@ export type FidelityDomain =
   | 'dialogues' | 'player' | 'builds' | 'progression'
   | 'world' | 'assets' | 'packs';
 
-/** A single fidelity observation recorded during import. */
+/** A single fidelity observation recorded during import or export. */
 export interface FidelityEntry {
   level: FidelityLevel;
   domain: FidelityDomain;
@@ -46,6 +53,10 @@ export interface FidelityEntry {
   fieldPath?: string;
   message: string;
   reason: string;
+  /** Optional semantic policy mapping ID when this observation corresponds to a policy-governed mapping. */
+  mappingId?: SemanticMappingId;
+  /** Optional semantic policy tier active when this observation was produced. */
+  policyTier?: SemanticPolicyTier;
 }
 
 /** Per-domain count breakdown of fidelity levels. */
@@ -92,6 +103,10 @@ export interface FidelitySummary {
 export interface FidelityReport {
   entries: FidelityEntry[];
   summary: FidelitySummary;
+  /** Structured per-occurrence semantic policy verdicts (present on policy-evaluated exports). */
+  policyVerdicts?: SemanticPolicyVerdict[];
+  /** Aggregate summary of semantic policy verdicts (present on policy-evaluated exports). */
+  policySummary?: SemanticPolicySummary;
 }
 
 export function summarizeFidelity(entries: FidelityEntry[]): FidelitySummary {
@@ -127,6 +142,14 @@ export function summarizeFidelity(entries: FidelityEntry[]): FidelitySummary {
   };
 }
 
-export function buildFidelityReport(entries: FidelityEntry[]): FidelityReport {
-  return { entries, summary: summarizeFidelity(entries) };
+export function buildFidelityReport(
+  entries: FidelityEntry[],
+  policy?: { verdicts: SemanticPolicyVerdict[]; summary: SemanticPolicySummary },
+): FidelityReport {
+  const report: FidelityReport = { entries, summary: summarizeFidelity(entries) };
+  if (policy) {
+    report.policyVerdicts = policy.verdicts;
+    report.policySummary = policy.summary;
+  }
+  return report;
 }
