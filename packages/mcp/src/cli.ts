@@ -11,13 +11,21 @@ import {
   MCP_SERVER_NAME,
   MCP_SERVER_VERSION,
   WORLD_FORGE_MCP_TOOLS,
+  type WorldForgeMcpServerOptions,
 } from './server.js';
+import { WORLD_FORGE_WORKSPACE_TOOLS } from './workspace-tools.js';
 import { runCompassCliArgs } from './compass.js';
 
 export interface ParsedCliArgs {
   action: 'serve' | 'compass' | 'version' | 'help' | 'error';
+  workspace?: boolean;
   message?: string;
   exitCode: number;
+}
+
+export interface StartWorldForgeMcpServerOptions extends WorldForgeMcpServerOptions {
+  transport?: Transport;
+  registerSignals?: boolean;
 }
 
 export const CLI_HELP_TEXT = `${MCP_SERVER_NAME} ${MCP_SERVER_VERSION}
@@ -26,7 +34,8 @@ Pure in-memory MCP stdio server for World Forge (zero filesystem writes,
 zero shell execution, zero network access).
 
 Usage:
-  world-forge-mcp                    Start the MCP server over stdio (default)
+  world-forge-mcp                    Start the MCP server over stdio (default, 7 stateless tools)
+  world-forge-mcp --workspace        Enable opt-in bounded in-memory workspace session tools (13 tools)
   world-forge-mcp compass [options]  Emit Tool Compass (v2.6+) gateway or client JSON to stdout
   world-forge-mcp --version          Print server version and exit 0
   world-forge-mcp --help             Print this help text and exit 0
@@ -39,6 +48,14 @@ Registered read-only MCP tools (${WORLD_FORGE_MCP_TOOLS.length}):
   - migrate_unreal_pack   Migrate an UnrealContentPack JSON forward to 1.4.0
   - diff_unreal_packs     Diff two UnrealContentPack JSON objects in-memory
   - create_starter_world  Scaffold a schema-valid starter WorldProject for any mode
+
+Opt-in --workspace session tools (+${WORLD_FORGE_WORKSPACE_TOOLS.length}, purely in-memory):
+  - open_world              Load a WorldProject, ProjectBundle, or starter world into a session
+  - get_world_slice         Query targeted slices (zones/districts/entities/dialogues) with pagination
+  - apply_world_operations  Apply atomic revisioned WorldOperations with expectedRevision guard
+  - diff_workspace          Diff an open workspace against initial baseline, revision, workspace, or project
+  - export_workspace        Compile an open workspace in-memory and store a bounded export receipt
+  - close_workspace         Evict an open workspace and free its history and retained exports
 
 Tip: Pairing World Forge with sibling MCP servers (Storyboard OS, Voice Soundboard,
 Sensor Humor, AI Jam Sessions, Ollama Intern)? Run "world-forge-mcp compass --help"
@@ -63,7 +80,16 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
       exitCode: 0,
     };
   }
-  const unknown = argv.filter((arg) => arg.length > 0);
+  let workspace = false;
+  const unknown: string[] = [];
+  for (const arg of argv) {
+    if (arg.length === 0) continue;
+    if (arg === '--workspace') {
+      workspace = true;
+    } else {
+      unknown.push(arg);
+    }
+  }
   if (unknown.length > 0) {
     return {
       action: 'error',
@@ -71,7 +97,9 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
       exitCode: 2,
     };
   }
-  return { action: 'serve', exitCode: 0 };
+  return workspace
+    ? { action: 'serve', workspace: true, exitCode: 0 }
+    : { action: 'serve', exitCode: 0 };
 }
 
 const handledStreams = new WeakSet<NodeJS.WritableStream>();
@@ -97,22 +125,18 @@ function attachStdioErrorHandlers(
   }
 }
 
-export async function runCli(
-  argv: readonly string[] = process.argv.slice(2),
-  options?: { transport?: Transport; registerSignals?: boolean },
-): Promise<{ action: ParsedCliArgs['action']; exitCode: number; close?: () => Promise<void> }> {
+export async function startWorldForgeMcpServer(
+  options?: StartWorldForgeMcpServerOptions,
+): Promise<{ close: () => Promise<void> }> {
   attachStdioErrorHandlers();
-  const parsed = parseCliArgs(argv);
-  if (parsed.action === 'version' || parsed.action === 'help' || parsed.action === 'compass') {
-    process.stdout.write(parsed.message ?? '');
-    return { action: parsed.action, exitCode: parsed.exitCode };
-  }
-  if (parsed.action === 'error') {
-    process.stderr.write(parsed.message ?? '');
-    return { action: parsed.action, exitCode: parsed.exitCode };
-  }
-
-  const server = createWorldForgeMcpServer();
+  const server = createWorldForgeMcpServer({
+    workspace: options?.workspace,
+    workspaceLimits: options?.workspaceLimits,
+    workspaceNow: options?.workspaceNow,
+    workspaceEvictLruOnCapacity: options?.workspaceEvictLruOnCapacity,
+    maxToolInputElements: options?.maxToolInputElements,
+    prettyJson: options?.prettyJson,
+  });
   const transport = options?.transport ?? new StdioServerTransport();
 
   let closed = false;
@@ -163,7 +187,30 @@ export async function runCli(
     detachSignals();
     throw err;
   }
-  return { action: 'serve', exitCode: 0, close: closeServer };
+  return { close: closeServer };
+}
+
+export async function runCli(
+  argv: readonly string[] = process.argv.slice(2),
+  options?: { transport?: Transport; registerSignals?: boolean },
+): Promise<{ action: ParsedCliArgs['action']; exitCode: number; close?: () => Promise<void> }> {
+  attachStdioErrorHandlers();
+  const parsed = parseCliArgs(argv);
+  if (parsed.action === 'version' || parsed.action === 'help' || parsed.action === 'compass') {
+    process.stdout.write(parsed.message ?? '');
+    return { action: parsed.action, exitCode: parsed.exitCode };
+  }
+  if (parsed.action === 'error') {
+    process.stderr.write(parsed.message ?? '');
+    return { action: parsed.action, exitCode: parsed.exitCode };
+  }
+
+  const started = await startWorldForgeMcpServer({
+    workspace: parsed.workspace,
+    transport: options?.transport,
+    registerSignals: options?.registerSignals,
+  });
+  return { action: 'serve', exitCode: 0, close: started.close };
 }
 
 function isExecutedDirectly(): boolean {

@@ -1032,11 +1032,11 @@ describe('@world-forge/mcp F-dc3fa518 runToolSafely exception boundary', () => {
         expect(typeof expBody).toBe('object');
       }
 
-      // Throwing getter on a nested object survives Zod's top-level z.record clone
-      // and fires inside the tool handler itself, verifying runToolSafely catches it.
+      // Non-enumerable throwing getter bypasses pre-Zod element counting and
+      // fires inside the tool handler itself, verifying runToolSafely catches it.
       const meta = {};
       Object.defineProperty(meta, 'FormatVersion', {
-        enumerable: true,
+        enumerable: false,
         get() {
           throw new Error('simulated runtime crash\n    at internal (secret.ts:1:1)');
         },
@@ -1449,6 +1449,658 @@ describe('@world-forge/mcp wave-7 stage C hardening (F-04a0824a, F-9e519f93, F-2
     } finally {
       await client.close();
       await server.close();
+    }
+  });
+});
+
+describe('@world-forge/mcp Wave 15 features (F-4a560a78, F-5951aac4, F-9e45f4c2, F-8d630c9d)', () => {
+  it('Hard Non-Goal 1: server, workspace-store, workspace-tools, and output-schemas are 100% pure in-memory', () => {
+    for (const rel of ['server.ts', 'workspace-store.ts', 'workspace-tools.ts', 'output-schemas.ts']) {
+      const src = readFileSync(resolve(PKG_ROOT, 'src', rel), 'utf8');
+      expect(src, `${rel} must not use filesystem, shell, or network APIs`).not.toMatch(
+        /node:fs|['"]fs['"]|child_process|node:http|node:https|\bfetch\s*\(/,
+      );
+    }
+  });
+
+  it('F-5951aac4 & F-9e45f4c2: all 7 default stateless tools expose outputSchema and return validated structuredContent', async () => {
+    const server = createWorldForgeMcpServer();
+    const client = new Client(
+      { name: 'structured-content-client', version: MCP_SERVER_VERSION },
+      { capabilities: {} },
+    );
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    try {
+      const { tools } = await client.listTools();
+      expect(tools).toHaveLength(7);
+      for (const tool of tools) {
+        expect(tool.outputSchema, `${tool.name} must declare outputSchema`).toBeDefined();
+        expect(tool.outputSchema?.type).toBe('object');
+        expect(tool.annotations).toEqual({
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        });
+      }
+
+      const targetsRes = await client.callTool({ name: 'list_export_targets', arguments: {} });
+      expect(targetsRes.structuredContent).toEqual(parseToolJson(targetsRes));
+
+      const starterRes = await client.callTool({
+        name: 'create_starter_world',
+        arguments: { mode: 'dungeon', id: 'sc-crypt', name: 'SC Crypt' },
+      });
+      expect(starterRes.structuredContent).toEqual(parseToolJson(starterRes));
+      const { project } = starterRes.structuredContent as { project: Record<string, unknown> };
+
+      const valRes = await client.callTool({ name: 'validate_world', arguments: { project } });
+      expect(valRes.structuredContent).toEqual(parseToolJson(valRes));
+
+      const inspRes = await client.callTool({ name: 'inspect_world', arguments: { project } });
+      expect(inspRes.structuredContent).toEqual(parseToolJson(inspRes));
+
+      // All 3 targets including null-prototype Godot and Unreal file maps convert cleanly to plain structuredContent
+      for (const target of ['ai-rpg', 'godot', 'unreal'] as const) {
+        const expRes = await client.callTool({
+          name: 'export_world',
+          arguments: { project, target },
+        });
+        expect(expRes.isError).not.toBe(true);
+        expect(expRes.structuredContent).toEqual(parseToolJson(expRes));
+      }
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it('F-8d630c9d: enforces pre-Zod maxToolInputElements, Object.hasOwn early exit, export_world responseMode, compact framing, target options, and ai-rpg semanticPolicy', async () => {
+    // 1. checkJsonPayloadBounds ignores inherited prototype properties and short-circuits wide objects
+    const protoParent: Record<string, number> = {};
+    for (let i = 0; i < 20; i += 1) protoParent[`inherited${i}`] = i;
+    const child = Object.create(protoParent) as Record<string, number>;
+    child.ownA = 1;
+    child.ownB = 2;
+    const protoCheck = checkJsonPayloadBounds(child, 'child', { maxCollectionItems: 5 });
+    expect(protoCheck.ok).toBe(true);
+
+    const wideEarly = checkJsonPayloadBounds(
+      Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`k${i}`, 1])),
+      'wide',
+      { maxCollectionItems: 5 },
+    );
+    expect(wideEarly.ok).toBe(false);
+    if (!wideEarly.ok) {
+      expect(wideEarly.limit).toBe('maxCollectionItems');
+      expect(wideEarly.actual).toBe(6);
+    }
+
+    // 2. Pre-Zod maxToolInputElements bound on McpServer rejects wide payload before handler runs
+    const boundedServer = createWorldForgeMcpServer({ maxToolInputElements: 20 });
+    const boundedClient = new Client(
+      { name: 'pre-zod-client', version: MCP_SERVER_VERSION },
+      { capabilities: {} },
+    );
+    const [bClientT, bServerT] = InMemoryTransport.createLinkedPair();
+    await Promise.all([boundedServer.connect(bServerT), boundedClient.connect(bClientT)]);
+    try {
+      const tooWide: Record<string, number> = {};
+      for (let i = 0; i < 30; i += 1) tooWide[`k${i}`] = i;
+      const preZodRes = await boundedClient.callTool({
+        name: 'validate_world',
+        arguments: { project: tooWide },
+      });
+      expect(preZodRes.isError).toBe(true);
+    } finally {
+      await boundedClient.close();
+      await boundedServer.close();
+    }
+
+    // 3. export_world responseMode, compact framing, strict target-scoped option validation, and semanticPolicy
+    const server = createWorldForgeMcpServer();
+    const client = new Client(
+      { name: 'export-modes-client', version: MCP_SERVER_VERSION },
+      { capabilities: {} },
+    );
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    try {
+      const project = createStarterWorld({ mode: 'dungeon', id: 'modes-crypt', name: 'Modes Crypt' });
+
+      // responseMode: 'files' omits pack/manifest/packMeta
+      const filesRes = await client.callTool({
+        name: 'export_world',
+        arguments: { project, target: 'ai-rpg', responseMode: 'files', compact: true },
+      });
+      expect(filesRes.isError).not.toBe(true);
+      const filesText = (filesRes.content as Array<{ type: string; text: string }>)[0].text;
+      expect(filesText.includes('\n')).toBe(false);
+      const filesData = filesRes.structuredContent as Record<string, unknown>;
+      expect(filesData.responseMode).toBe('files');
+      expect(filesData.files).toBeDefined();
+      expect(filesData.fileManifest).toBeDefined();
+      expect(filesData.pack).toBeUndefined();
+      expect(filesData.manifest).toBeUndefined();
+      expect(filesData.packMeta).toBeUndefined();
+
+      // responseMode: 'pack' omits stringified files
+      const packRes = await client.callTool({
+        name: 'export_world',
+        arguments: { project, target: 'godot', responseMode: 'pack' },
+      });
+      expect(packRes.isError).not.toBe(true);
+      const packData = packRes.structuredContent as Record<string, unknown>;
+      expect(packData.responseMode).toBe('pack');
+      expect(packData.pack).toBeDefined();
+      expect(packData.fileManifest).toBeDefined();
+      expect(packData.files).toBeUndefined();
+
+      // responseMode: 'summary' omits both pack and files
+      const summaryRes = await client.callTool({
+        name: 'export_world',
+        arguments: { project, target: 'unreal', responseMode: 'summary' },
+      });
+      expect(summaryRes.isError).not.toBe(true);
+      const summaryData = summaryRes.structuredContent as Record<string, unknown>;
+      expect(summaryData.responseMode).toBe('summary');
+      expect(summaryData.pack).toBeUndefined();
+      expect(summaryData.files).toBeUndefined();
+      expect(summaryData.fileManifest).toBeDefined();
+      expect((summaryData.diagnostics as Record<string, unknown>).contentHash).toMatch(/^sha256:[a-f0-9]{64}$/);
+
+      // Target-scoped option validation rejects cross-target options
+      const crossTargetCases: Array<{ target: 'ai-rpg' | 'godot' | 'unreal'; options: Record<string, unknown> }> = [
+        { target: 'ai-rpg', options: { tileSizeCm: 100 } },
+        { target: 'godot', options: { profile: 'debug' } },
+        { target: 'unreal', options: { includeWorldTscn: true } },
+      ];
+      for (const tc of crossTargetCases) {
+        const badOptRes = await client.callTool({
+          name: 'export_world',
+          arguments: { project, target: tc.target, options: tc.options },
+        });
+        expect(badOptRes.isError, `${tc.target} must reject cross-target options`).toBe(true);
+        const badOptBody = parseToolJson<{ code: string; invalidOptions: string[] }>(badOptRes);
+        expect(badOptBody.code).toBe('INVALID_TARGET_OPTION');
+        expect(badOptBody.invalidOptions.length).toBeGreaterThan(0);
+      }
+
+      // ai-rpg semanticPolicy: 'strict' blocks on district.safety-to-surveillance, drop-with-ledger succeeds
+      const strictRes = await client.callTool({
+        name: 'export_world',
+        arguments: { project, target: 'ai-rpg', options: { semanticPolicy: 'strict' } },
+      });
+      expect(strictRes.isError).toBe(true);
+      const strictBody = parseToolJson<{ code: string; semanticBlockers: Array<{ mappingId: string }> }>(strictRes);
+      expect(strictBody.code).toBe('EXPORT_FAILED');
+      expect(strictBody.semanticBlockers.some((b) => b.mappingId === 'district.safety-to-surveillance')).toBe(true);
+
+      const dropLedgerRes = await client.callTool({
+        name: 'export_world',
+        arguments: {
+          project,
+          target: 'ai-rpg',
+          responseMode: 'summary',
+          options: {
+            semanticPolicy: {
+              preset: 'strict',
+              rules: { 'district.safety-to-surveillance': 'drop-with-ledger' },
+            },
+          },
+        },
+      });
+      expect(dropLedgerRes.isError).not.toBe(true);
+      const dropDiagnostics = (dropLedgerRes.structuredContent as Record<string, unknown>).diagnostics as {
+        fidelity: { policyVerdicts?: Array<{ mappingId: string; effectiveAction: string }> };
+      };
+      expect(
+        dropDiagnostics.fidelity.policyVerdicts?.some(
+          (v) => v.mappingId === 'district.safety-to-surveillance' && v.effectiveAction === 'dropped',
+        ),
+      ).toBe(true);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it('F-4a560a78: compiled CLI --workspace registers 13 tools with truthful static annotations and runs full open -> slice -> apply -> diff -> export -> close lifecycle over stdio', async () => {
+    expect(parseCliArgs(['--workspace'])).toEqual({ action: 'serve', workspace: true, exitCode: 0 });
+
+    const stderrChunks: string[] = [];
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: [CLI_PATH, '--workspace'],
+      cwd: REPO_ROOT,
+      stderr: 'pipe',
+    });
+    transport.stderr?.on('data', (chunk: Buffer | string) => {
+      stderrChunks.push(String(chunk));
+    });
+
+    const client = new Client(
+      { name: 'workspace-stdio-client', version: MCP_SERVER_VERSION },
+      { capabilities: {} },
+    );
+    await client.connect(transport);
+
+    try {
+      const { tools } = await client.listTools();
+      expect(tools).toHaveLength(13);
+
+      const readOnlyNames = new Set([
+        ...WORLD_FORGE_MCP_TOOLS,
+        'get_world_slice',
+        'diff_workspace',
+      ]);
+      const mutateNames = new Set([
+        'open_world',
+        'apply_world_operations',
+        'export_workspace',
+      ]);
+
+      for (const tool of tools) {
+        expect(tool.outputSchema, `${tool.name} must expose outputSchema`).toBeDefined();
+        if (readOnlyNames.has(tool.name)) {
+          expect(tool.annotations).toEqual({
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false,
+          });
+        } else if (mutateNames.has(tool.name)) {
+          expect(tool.annotations).toEqual({
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: false,
+            openWorldHint: false,
+          });
+        } else {
+          expect(tool.name).toBe('close_workspace');
+          expect(tool.annotations).toEqual({
+            readOnlyHint: false,
+            destructiveHint: true,
+            idempotentHint: true,
+            openWorldHint: false,
+          });
+        }
+      }
+
+      // 1. open_world via starter mode
+      const openedRes = await client.callTool({
+        name: 'open_world',
+        arguments: { starter: { mode: 'dungeon', id: 'ws-crypt', name: 'Workspace Crypt' }, workspaceId: 'crypt-1' },
+      });
+      expect(openedRes.isError).not.toBe(true);
+      const opened = openedRes.structuredContent as {
+        workspaceId: string;
+        revision: string;
+        envelope: string;
+        projectId: string;
+      };
+      expect(opened.workspaceId).toBe('crypt-1');
+      expect(opened.revision).toMatch(/^sha256:[a-f0-9]{64}$/);
+      expect(opened.envelope).toBe('starter');
+      expect(opened.projectId).toBe('ws-crypt');
+
+      // open_world rejects KitBundle via shared schema envelope classifier
+      const badKitOpen = await client.callTool({
+        name: 'open_world',
+        arguments: {
+          project: { bundleVersion: 1, name: 'Kit', modes: ['dungeon'], presetRefs: {}, project: {} },
+        },
+      });
+      expect(badKitOpen.isError).toBe(true);
+      expect(parseToolJson<{ code: string }>(badKitOpen).code).toBe('UNSUPPORTED_ENVELOPE');
+
+      // 2. get_world_slice with spatial filter, 1-hop neighbors, summary, validation, readiness
+      const sliceRes = await client.callTool({
+        name: 'get_world_slice',
+        arguments: {
+          workspaceId: 'crypt-1',
+          collections: ['zones', 'connections'],
+          zoneIds: ['zone-vestibule'],
+          includeNeighborHops: 1,
+          sortById: true,
+          includeSummary: true,
+          includeValidation: true,
+          includeReadiness: true,
+        },
+      });
+      expect(sliceRes.isError).not.toBe(true);
+      const sliced = sliceRes.structuredContent as {
+        revision: string;
+        slice: { zones: Array<{ id: string }> };
+        summary: { projectId: string };
+        validation: { valid: boolean };
+        readiness: { valid: boolean };
+      };
+      expect(sliced.revision).toBe(opened.revision);
+      expect(sliced.slice.zones.map((z) => z.id)).toEqual(['zone-sanctum', 'zone-vestibule']);
+      expect(sliced.summary.projectId).toBe('ws-crypt');
+      expect(sliced.validation.valid).toBe(true);
+      expect(sliced.readiness.valid).toBe(true);
+
+      // 3. apply_world_operations dryRun leaves workspace unchanged
+      const dryRunRes = await client.callTool({
+        name: 'apply_world_operations',
+        arguments: {
+          workspaceId: 'crypt-1',
+          expectedRevision: opened.revision,
+          dryRun: true,
+          operations: [
+            { type: 'update_zone', zoneId: 'zone-vestibule', patch: { name: 'Dry Run Vestibule' } },
+          ],
+        },
+      });
+      expect(dryRunRes.isError).not.toBe(true);
+      const dryRunData = dryRunRes.structuredContent as {
+        dryRun: boolean;
+        beforeRevision: string;
+        revision: string;
+        appliedCount: number;
+      };
+      expect(dryRunData.dryRun).toBe(true);
+      expect(dryRunData.beforeRevision).toBe(opened.revision);
+      expect(dryRunData.revision).not.toBe(opened.revision);
+      expect(dryRunData.appliedCount).toBe(1);
+
+      // Actual apply commits new revision
+      const applyRes = await client.callTool({
+        name: 'apply_world_operations',
+        arguments: {
+          workspaceId: 'crypt-1',
+          expectedRevision: opened.revision,
+          operations: [
+            { type: 'update_zone', zoneId: 'zone-vestibule', patch: { name: 'Sunken Vestibule' } },
+          ],
+        },
+      });
+      expect(applyRes.isError).not.toBe(true);
+      const applied = applyRes.structuredContent as {
+        beforeRevision: string;
+        revision: string;
+        appliedCount: number;
+        historyDepth: number;
+        validation: { valid: boolean };
+      };
+      expect(applied.beforeRevision).toBe(opened.revision);
+      expect(applied.revision).toMatch(/^sha256:[a-f0-9]{64}$/);
+      expect(applied.revision).not.toBe(opened.revision);
+      expect(applied.appliedCount).toBe(1);
+      expect(applied.historyDepth).toBe(2);
+      expect(applied.validation.valid).toBe(true);
+
+      // Optimistic concurrency conflict with stale revision
+      const conflictRes = await client.callTool({
+        name: 'apply_world_operations',
+        arguments: {
+          workspaceId: 'crypt-1',
+          expectedRevision: opened.revision,
+          operations: [{ type: 'update_project_meta', patch: { name: 'Stale Write' } }],
+        },
+      });
+      expect(conflictRes.isError).toBe(true);
+      const conflictBody = parseToolJson<{ code: string; expectedRevision: string; actualRevision: string }>(conflictRes);
+      expect(conflictBody.code).toBe('REVISION_CONFLICT');
+      expect(conflictBody.expectedRevision).toBe(opened.revision);
+      expect(conflictBody.actualRevision).toBe(applied.revision);
+
+      // 4. diff_workspace against initial baseline
+      const diffRes = await client.callTool({
+        name: 'diff_workspace',
+        arguments: { workspaceId: 'crypt-1', against: 'initial' },
+      });
+      expect(diffRes.isError).not.toBe(true);
+      const diffed = diffRes.structuredContent as {
+        identical: boolean;
+        beforeRevision: string;
+        afterRevision: string;
+        diff: { collections: { zones: { changed: Array<{ id: string; changedFields: string[] }> } } };
+      };
+      expect(diffed.identical).toBe(false);
+      expect(diffed.beforeRevision).toBe(opened.revision);
+      expect(diffed.afterRevision).toBe(applied.revision);
+      expect(diffed.diff.collections.zones.changed).toEqual([
+        { id: 'zone-vestibule', changedFields: ['name'] },
+      ]);
+
+      // 5. export_workspace default receipt mode + filtered files mode
+      const receiptRes = await client.callTool({
+        name: 'export_workspace',
+        arguments: { workspaceId: 'crypt-1', target: 'godot' },
+      });
+      expect(receiptRes.isError).not.toBe(true);
+      const receipt = receiptRes.structuredContent as {
+        exportId: string;
+        responseMode: string;
+        fileNames: string[];
+        totalBytes: number;
+        files?: Record<string, string>;
+      };
+      expect(receipt.exportId).toMatch(/^exp-\d+$/);
+      expect(receipt.responseMode).toBe('receipt');
+      expect(receipt.fileNames).toContain('project.godot');
+      expect(receipt.totalBytes).toBeGreaterThan(0);
+      expect(receipt.files).toBeUndefined();
+
+      const filteredFilesRes = await client.callTool({
+        name: 'export_workspace',
+        arguments: {
+          workspaceId: 'crypt-1',
+          target: 'godot',
+          responseMode: 'files',
+          paths: ['project.godot'],
+        },
+      });
+      expect(filteredFilesRes.isError).not.toBe(true);
+      const filteredFiles = (filteredFilesRes.structuredContent as { files: Record<string, string> }).files;
+      expect(Object.keys(filteredFiles)).toEqual(['project.godot']);
+
+      // 6. close_workspace (idempotent) + verify eviction
+      const close1 = await client.callTool({
+        name: 'close_workspace',
+        arguments: { workspaceId: 'crypt-1' },
+      });
+      expect(close1.isError).not.toBe(true);
+      expect((close1.structuredContent as { closed: boolean; freedExports: number }).closed).toBe(true);
+      expect((close1.structuredContent as { freedExports: number }).freedExports).toBe(2);
+
+      const close2 = await client.callTool({
+        name: 'close_workspace',
+        arguments: { workspaceId: 'crypt-1' },
+      });
+      expect(close2.isError).not.toBe(true);
+      expect((close2.structuredContent as { closed: boolean }).closed).toBe(false);
+
+      const afterClose = await client.callTool({
+        name: 'get_world_slice',
+        arguments: { workspaceId: 'crypt-1' },
+      });
+      expect(afterClose.isError).toBe(true);
+      expect(parseToolJson<{ code: string }>(afterClose).code).toBe('WORKSPACE_NOT_FOUND');
+
+      expect(stderrChunks.join('')).toBe('');
+    } finally {
+      await client.close();
+    }
+  }, 25_000);
+
+  it('F-4a560a78: enforces deterministic TTL expiry, LRU eviction, history ring cap, export byte cap, and strict capacity rejection', async () => {
+    let clock = 1_000_000;
+    const server = createWorldForgeMcpServer({
+      workspace: true,
+      workspaceNow: () => clock,
+      workspaceLimits: {
+        maxWorkspaces: 2,
+        maxHistoryPerWorkspace: 2,
+        maxOpsPerBatch: 2,
+        maxRetainedExportsPerWorkspace: 2,
+        maxRetainedExportBytes: 200_000,
+        ttlMs: 10_000,
+      },
+    });
+    const client = new Client(
+      { name: 'workspace-bounds-client', version: MCP_SERVER_VERSION },
+      { capabilities: {} },
+    );
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    try {
+      // Open ws-a at t=1_000_000, ws-b at t=1_001_000
+      const openA = await client.callTool({
+        name: 'open_world',
+        arguments: { starter: { mode: 'dungeon', id: 'a' }, workspaceId: 'ws-a' },
+      });
+      const revA0 = (openA.structuredContent as { revision: string }).revision;
+
+      clock += 1_000;
+      await client.callTool({
+        name: 'open_world',
+        arguments: { starter: { mode: 'dungeon', id: 'b' }, workspaceId: 'ws-b' },
+      });
+
+      // Touch ws-a at t=1_002_000 so ws-b becomes LRU
+      clock += 1_000;
+      await client.callTool({ name: 'get_world_slice', arguments: { workspaceId: 'ws-a', collections: ['zones'] } });
+
+      // Opening ws-c at t=1_003_000 evicts ws-b via LRU while keeping ws-a alive
+      clock += 1_000;
+      const openC = await client.callTool({
+        name: 'open_world',
+        arguments: { starter: { mode: 'dungeon', id: 'c' }, workspaceId: 'ws-c' },
+      });
+      expect((openC.structuredContent as { evictedWorkspaceIds?: string[] }).evictedWorkspaceIds).toEqual(['ws-b']);
+
+      const missingB = await client.callTool({ name: 'get_world_slice', arguments: { workspaceId: 'ws-b' } });
+      expect(missingB.isError).toBe(true);
+      expect(parseToolJson<{ code: string }>(missingB).code).toBe('WORKSPACE_NOT_FOUND');
+
+      // maxOpsPerBatch = 2 rejects batch of 3 ops
+      const tooManyOps = await client.callTool({
+        name: 'apply_world_operations',
+        arguments: {
+          workspaceId: 'ws-a',
+          expectedRevision: revA0,
+          operations: [
+            { type: 'update_project_meta', patch: { description: '1' } },
+            { type: 'update_project_meta', patch: { description: '2' } },
+            { type: 'update_project_meta', patch: { description: '3' } },
+          ],
+        },
+      });
+      expect(tooManyOps.isError).toBe(true);
+      expect(parseToolJson<{ code: string }>(tooManyOps).code).toBe('OPS_LIMIT_EXCEEDED');
+
+      // History ring cap (maxHistoryPerWorkspace = 2) keeps baseProject + latest 2 revisions, evicting intermediate revA1
+      const app1 = await client.callTool({
+        name: 'apply_world_operations',
+        arguments: {
+          workspaceId: 'ws-a',
+          expectedRevision: revA0,
+          operations: [{ type: 'update_project_meta', patch: { description: 'rev1' } }],
+        },
+      });
+      const revA1 = (app1.structuredContent as { revision: string }).revision;
+
+      const app2 = await client.callTool({
+        name: 'apply_world_operations',
+        arguments: {
+          workspaceId: 'ws-a',
+          expectedRevision: revA1,
+          operations: [{ type: 'update_project_meta', patch: { description: 'rev2' } }],
+        },
+      });
+      const revA2 = (app2.structuredContent as { revision: string }).revision;
+
+      const app3 = await client.callTool({
+        name: 'apply_world_operations',
+        arguments: {
+          workspaceId: 'ws-a',
+          expectedRevision: revA2,
+          operations: [{ type: 'update_project_meta', patch: { description: 'rev3' } }],
+        },
+      });
+      expect((app3.structuredContent as { historyDepth: number }).historyDepth).toBe(2);
+
+      // revA1 was evicted from the 2-slot history ring; revA2 and initial revA0 remain diffable
+      const evictedDiff = await client.callTool({
+        name: 'diff_workspace',
+        arguments: { workspaceId: 'ws-a', againstRevision: revA1 },
+      });
+      expect(evictedDiff.isError).toBe(true);
+      expect(parseToolJson<{ code: string }>(evictedDiff).code).toBe('REVISION_NOT_FOUND');
+
+      const retainedDiff = await client.callTool({
+        name: 'diff_workspace',
+        arguments: { workspaceId: 'ws-a', againstRevision: revA2 },
+      });
+      expect(retainedDiff.isError).not.toBe(true);
+
+      // TTL expiration after advancing clock past ttlMs
+      clock += 20_000;
+      const expiredRes = await client.callTool({
+        name: 'get_world_slice',
+        arguments: { workspaceId: 'ws-a' },
+      });
+      expect(expiredRes.isError).toBe(true);
+      expect(parseToolJson<{ code: string }>(expiredRes).code).toBe('WORKSPACE_NOT_FOUND');
+    } finally {
+      await client.close();
+      await server.close();
+    }
+
+    // Strict capacity mode (evictLruOnCapacity: false) returns WORKSPACE_CAPACITY_EXCEEDED
+    let strictClock = 5_000_000;
+    const strictServer = createWorldForgeMcpServer({
+      workspace: true,
+      workspaceNow: () => strictClock,
+      workspaceEvictLruOnCapacity: false,
+      workspaceLimits: { maxWorkspaces: 1, ttlMs: 5_000, maxRetainedExportBytes: 128 },
+    });
+    const strictClient = new Client(
+      { name: 'strict-capacity-client', version: MCP_SERVER_VERSION },
+      { capabilities: {} },
+    );
+    const [sClientT, sServerT] = InMemoryTransport.createLinkedPair();
+    await Promise.all([strictServer.connect(sServerT), strictClient.connect(sClientT)]);
+    try {
+      const ok1 = await strictClient.callTool({
+        name: 'open_world',
+        arguments: { starter: { mode: 'dungeon', id: 's1' }, workspaceId: 'slot-1' },
+      });
+      expect(ok1.isError).not.toBe(true);
+
+      const fullErr = await strictClient.callTool({
+        name: 'open_world',
+        arguments: { starter: { mode: 'dungeon', id: 's2' }, workspaceId: 'slot-2' },
+      });
+      expect(fullErr.isError).toBe(true);
+      expect(parseToolJson<{ code: string }>(fullErr).code).toBe('WORKSPACE_CAPACITY_EXCEEDED');
+
+      // Export exceeding maxRetainedExportBytes (128 bytes) fails with EXPORT_SIZE_LIMIT_EXCEEDED
+      const bigExport = await strictClient.callTool({
+        name: 'export_workspace',
+        arguments: { workspaceId: 'slot-1', target: 'ai-rpg' },
+      });
+      expect(bigExport.isError).toBe(true);
+      expect(parseToolJson<{ code: string }>(bigExport).code).toBe('EXPORT_SIZE_LIMIT_EXCEEDED');
+
+      // After TTL elapses, slot-1 expires and slot-2 can open cleanly
+      strictClock += 6_000;
+      const ok2 = await strictClient.callTool({
+        name: 'open_world',
+        arguments: { starter: { mode: 'dungeon', id: 's2' }, workspaceId: 'slot-2' },
+      });
+      expect(ok2.isError).not.toBe(true);
+    } finally {
+      await strictClient.close();
+      await strictServer.close();
     }
   });
 });

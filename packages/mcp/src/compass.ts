@@ -122,6 +122,8 @@ export interface BuildWorldForgeCompassConfigOptions {
   readonly local?: boolean;
   /** Explicit path to local `packages/mcp/dist/cli.js` when `local: true`. */
   readonly localServerPath?: string;
+  /** Enable opt-in `--workspace` bounded in-memory session mode on the `world` backend. Default: `false`. */
+  readonly workspace?: boolean;
 }
 
 export interface BuildWorldForgeCompassClientOptions {
@@ -133,6 +135,8 @@ export interface BuildWorldForgeCompassClientOptions {
   readonly configPath?: string;
   /** Server key registered in the client manifest. Default: `tool-compass`. */
   readonly serverName?: string;
+  /** Forward opt-in `--workspace` session mode into the emitted client config. Default: `false`. */
+  readonly workspace?: boolean;
 }
 
 export class CompassOptionError extends Error {
@@ -159,9 +163,10 @@ export const WORLD_FORGE_COMPASS_BACKEND: CompassStdioBackend = Object.freeze({
 function buildBackendCatalog(opts: {
   local: boolean;
   localServerPath?: string;
+  workspace?: boolean;
 }): Record<WorldStudioServerId, CompassStdioBackend> {
   const wfCommand = opts.local ? 'node' : WORLD_FORGE_COMPASS_BACKEND.command;
-  let wfArgs: readonly string[];
+  let wfArgs: string[];
   if (opts.local) {
     if (opts.localServerPath !== undefined) {
       const trimmed = opts.localServerPath.trim();
@@ -176,6 +181,9 @@ function buildBackendCatalog(opts: {
     }
   } else {
     wfArgs = [...WORLD_FORGE_COMPASS_BACKEND.args];
+  }
+  if (opts.workspace) {
+    wfArgs.push('--workspace');
   }
 
   return {
@@ -313,6 +321,7 @@ export function buildWorldForgeCompassConfig(
   const catalog = buildBackendCatalog({
     local: Boolean(options.local),
     localServerPath: options.localServerPath,
+    workspace: Boolean(options.workspace),
   });
 
   const backends: Record<string, CompassStdioBackend> = {};
@@ -408,24 +417,25 @@ export function buildWorldForgeCompassClientConfig(
     serverName = trimmed;
   }
 
+  const workspaceEnv = options.workspace ? { WORLD_FORGE_MCP_WORKSPACE: '1' } : {};
   let serverEntry: Record<string, unknown>;
   if (runner === 'npx') {
     serverEntry = {
       command: 'npx',
       args: ['-y', '@mcptoolshop/tool-compass', 'serve'],
-      env: { TOOL_COMPASS_CONFIG: configPath },
+      env: { TOOL_COMPASS_CONFIG: configPath, ...workspaceEnv },
     };
   } else if (runner === 'uvx') {
     serverEntry = {
       command: 'uvx',
       args: ['tool-compass', 'serve'],
-      env: { TOOL_COMPASS_CONFIG: configPath },
+      env: { TOOL_COMPASS_CONFIG: configPath, ...workspaceEnv },
     };
   } else if (runner === 'python') {
     serverEntry = {
       command: 'tool-compass',
       args: ['serve'],
-      env: { TOOL_COMPASS_CONFIG: configPath },
+      env: { TOOL_COMPASS_CONFIG: configPath, ...workspaceEnv },
     };
   } else {
     const dockerHostConfigPath = isAbsolute(configPath) ? configPath : resolve(configPath);
@@ -448,6 +458,7 @@ export function buildWorldForgeCompassClientConfig(
         `${dockerHostConfigPath}:/app/compass_config.json:ro`,
         '-e',
         'TOOL_COMPASS_CONFIG=/app/compass_config.json',
+        ...(options.workspace ? ['-e', 'WORLD_FORGE_MCP_WORKSPACE=1'] : []),
         'ghcr.io/mcp-tool-shop-org/tool-compass:gateway',
       ],
     };
@@ -478,6 +489,7 @@ Options:
   --inline-schemas <0..10>                     Top-N matches with inlined schemas (default: 2)
   --local                                      Resolve installed @world-forge/mcp dist/cli.js
   --local-server-path <path>                   Explicit path to local cli.js (implies --local)
+  --workspace                                  Enable opt-in --workspace session mode on world
   --client <claude|antigravity|cursor|vscode>  Emit MCP client config snippet instead of
                                                gateway config
   --runner <npx|uvx|python|docker>             Tool Compass launcher for --client (default: npx)
@@ -506,6 +518,7 @@ export function runCompassCliArgs(argv: readonly string[]): {
   let inlineSchemasTopN: number | undefined;
   let local = false;
   let localServerPath: string | undefined;
+  let workspace = false;
   let client: CompassClient | undefined;
   let runner: CompassRunner | undefined;
   let configPath: string | undefined;
@@ -528,6 +541,8 @@ export function runCompassCliArgs(argv: readonly string[]): {
       }
       if (arg === '--local') {
         local = true;
+      } else if (arg === '--workspace') {
+        workspace = true;
       } else if (arg === '--local-server-path') {
         localServerPath = takeValue(arg, i);
         local = true;
@@ -585,6 +600,7 @@ export function runCompassCliArgs(argv: readonly string[]): {
       inlineSchemasTopN,
       local,
       localServerPath,
+      workspace,
     });
 
     const payload = client
@@ -593,6 +609,7 @@ export function runCompassCliArgs(argv: readonly string[]): {
           runner,
           configPath,
           serverName,
+          workspace,
         })
       : gatewayConfig;
 
