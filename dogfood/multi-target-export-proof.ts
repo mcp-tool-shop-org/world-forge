@@ -16,7 +16,7 @@
  *   dogfood/output/DOGFOOD_MULTI_TARGET_EXPORT_<YYYY-MM-DD>.md  (dated per run)
  */
 
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -48,11 +48,52 @@ import {
 const __dirname = typeof import.meta.dirname === 'string'
     ? import.meta.dirname
     : dirname(fileURLToPath(import.meta.url));
-const outBase = resolve(__dirname, 'output');
+
+function parseCustomOutDir(argv: string[]): string | undefined {
+    let customOut: string | undefined;
+    for (let i = 0; i < argv.length; i++) {
+        const arg = argv[i];
+        if (arg === '--help' || arg === '-h') {
+            console.log('Usage: npx tsx dogfood/multi-target-export-proof.ts [--out <dir>]');
+            process.exit(0);
+        }
+        if (arg === '--out') {
+            const next = argv[i + 1];
+            if (!next || next.startsWith('-')) {
+                console.error('Error: --out requires a directory path');
+                process.exit(2);
+            }
+            customOut = resolve(next);
+            i++;
+            continue;
+        }
+        if (arg.startsWith('--out=')) {
+            const val = arg.slice('--out='.length);
+            if (!val) {
+                console.error('Error: --out requires a non-empty directory path');
+                process.exit(2);
+            }
+            customOut = resolve(val);
+            continue;
+        }
+        console.error(`Error: unknown argument "${arg}"`);
+        process.exit(2);
+    }
+    if (customOut && existsSync(customOut) && !statSync(customOut).isDirectory()) {
+        console.error(`Error: --out path "${customOut}" exists and is not a directory`);
+        process.exit(1);
+    }
+    return customOut;
+}
+
+const customOutDir = parseCustomOutDir(process.argv.slice(2));
+const outBase = customOutDir ?? resolve(__dirname, 'output');
 const outAiRpg = resolve(outBase, 'ai-rpg');
 const outGodot = resolve(outBase, 'godot');
 const outUnreal = resolve(outBase, 'unreal');
-const worldsDir = resolve(__dirname, 'worlds');
+// F-a490b775: when --out is supplied, write the canonical source snapshot under
+// <out>/worlds instead of overwriting tracked dogfood/worlds/multi-target-proof.worldforge.json.
+const worldsDir = customOutDir ? resolve(outBase, 'worlds') : resolve(__dirname, 'worlds');
 mkdirSync(outAiRpg, { recursive: true });
 mkdirSync(outGodot, { recursive: true });
 mkdirSync(outUnreal, { recursive: true });
@@ -674,7 +715,7 @@ ${productAssessment}
 `;
 
 writeFileSync(resolve(outBase, receiptFile), receipt);
-console.log(`Proof receipt: dogfood/output/${receiptFile}`);
+console.log(`Proof receipt: ${resolve(outBase, receiptFile)}`);
 // F-683e8222: `Done.` on a BLOCKED/NEEDS FOLLOW-UP run made a red CI log
 // look finished-successfully. Only print it when the invariants held.
 if (failCount === 0) {

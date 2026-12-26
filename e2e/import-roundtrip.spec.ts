@@ -1,12 +1,9 @@
 /**
- * Phase 8 — Import / Round-Trip UI (F-56ff55da)
+ * Phase 8 / F-1b3eaddd / F-609900a4 — Import / Round-Trip UI (F-56ff55da)
  *
- * Load Chapel Threshold → Export AI RPG JSON → Import the download via the
- * Import modal → Import Summary fidelity UI + Diff "No changes since import".
- *
- * Replaces the 2026-05-01 markdown-only PASS
- * (dogfood/DOGFOOD_IMPORT_ROUNDTRIP_UI_2026-05-01.md) with a browser spec.
- * Reuses write-chapel-fixture.ts chapel JSON (dogfood/output/chapel-project.json).
+ * Load Chapel Threshold → Export AI RPG JSON → Dirty the active project →
+ * Import the download via the Import modal → deterministically assert
+ * Confirm Import visibility → Import Summary fidelity UI + Diff "No changes since import".
  */
 import { rmSync } from 'node:fs';
 import {
@@ -20,7 +17,7 @@ import {
 test.describe('Import / round-trip UI (F-56ff55da)', () => {
   test.describe.configure({ timeout: 60_000 });
 
-  test('Load Chapel → Export JSON → Import → fidelity report and Diff unchanged', async ({ page }, testInfo) => {
+  test('Load Chapel → Export JSON → Dirty → Import (deterministic Confirm Import) → fidelity report and Diff unchanged', async ({ page }, testInfo) => {
     await loadChapelExportable(page);
     await openExportModal(page);
 
@@ -32,6 +29,11 @@ test.describe('Import / round-trip UI (F-56ff55da)', () => {
       await page.getByRole('dialog', { name: 'Export' }).getByRole('button', { name: 'Close', exact: true }).click();
       await expect(page.getByRole('dialog', { name: 'Export' })).toBeHidden();
 
+      // Deterministically dirty the loaded project so the Confirm Import guard MUST trigger
+      await page.getByTestId('wf-minimap-zone-chapel-alcove').click();
+      await page.locator('#wf-tab-panel-map').getByLabel('Name').first().fill('Chapel Alcove (Dirty)');
+      await expect(page.locator('[aria-label="Unsaved changes"]')).toBeVisible();
+
       await page.getByRole('button', { name: 'Import', exact: true }).click();
       const importDialog = page.getByRole('dialog', { name: 'Import Project' });
       await expect(importDialog).toBeVisible({ timeout: 3000 });
@@ -40,11 +42,9 @@ test.describe('Import / round-trip UI (F-56ff55da)', () => {
       await expect(importDialog.getByText('ExportResult (lossy)')).toBeVisible({ timeout: 10_000 });
 
       await importDialog.getByRole('button', { name: 'Import', exact: true }).click();
-      const confirm = importDialog.getByRole('button', { name: 'Confirm Import' });
-      await confirm.waitFor({ state: 'visible', timeout: 1500 }).catch(() => undefined);
-      if (await confirm.isVisible()) {
-        await confirm.click();
-      }
+      const confirm = importDialog.getByRole('button', { name: 'Confirm Import', exact: true });
+      await expect(confirm).toBeVisible({ timeout: 3000 });
+      await confirm.click();
       await expect(importDialog).toBeHidden({ timeout: 10_000 });
 
       const tabBar = page.locator('[data-testid="wf-tab-bar"]');

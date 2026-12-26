@@ -6,7 +6,7 @@
 // Each FORCE-env here is checked only by the script, never set in a normal run.
 
 import { describe, it, expect, beforeAll } from 'vitest';
-import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -72,42 +72,68 @@ describe('run-ai-rpg-smoke.ts exit gate (F-66a22d53 / F-9721d756)', () => {
         }
     });
 
-    it('exits 0 on a clean run', async () => {
-        const { code, stdout } = await runScript(
-            resolve(__dirname, '../run-ai-rpg-smoke.ts'),
-        );
-        expect(stdout).toContain('VERDICT: PASS');
-        expect(stdout).toContain('player_in_start_zone');
-        expect(stdout).toContain('player_moved_to_neighbor');
-        expect(stdout).toContain('player_returned_to_start');
-        expect(stdout).toContain('traversal_verb_registered');
-        const match = stdout.match(/Assertions: (\d+)\/(\d+) passed/);
-        expect(match, 'prints an Assertions: N/N passed line').toBeTruthy();
-        expect(Number(match![1])).toBe(Number(match![2]));
-        expect(Number(match![1])).toBeGreaterThanOrEqual(15);
-        expect(code).toBe(0);
+    it('exits 0 on a clean run in an isolated --out dir with full-pack conformance, authored zones, and Engine.deserialize', async () => {
+        const out = mkdtempSync(join(tmpdir(), 'wf-ai-rpg-smoke-'));
+        try {
+            const { code, stdout } = await runScript(
+                resolve(__dirname, '../run-ai-rpg-smoke.ts'),
+                {},
+                ['--out', out],
+            );
+            expect(stdout).toContain('VERDICT: PASS');
+            expect(stdout).toContain('checkContentPackConformance_ok');
+            expect(stdout).toContain('exported_entities_preserve_authored_zoneIds');
+            expect(stdout).toContain('player_entity_hydrated_matching_playerId');
+            expect(stdout).toContain('player_in_start_zone');
+            expect(stdout).toContain('player_moved_to_neighbor');
+            expect(stdout).toContain('player_returned_to_start');
+            expect(stdout).toContain('traversal_verb_registered');
+            expect(stdout).toContain('deserialize_restores_location');
+            expect(stdout).toContain('deserialize_restores_tick');
+            expect(stdout).toContain('entryGate_refuses_unmet_entry');
+            expect(stdout).toContain('hazardBlocksEntry_uncalled_in_traversalCore_confirmed');
+            const match = stdout.match(/Assertions: (\d+)\/(\d+) passed/);
+            expect(match, 'prints an Assertions: N/N passed line').toBeTruthy();
+            expect(Number(match![1])).toBe(Number(match![2]));
+            expect(Number(match![1])).toBeGreaterThanOrEqual(20);
+            expect(code).toBe(0);
+        } finally {
+            rmSync(out, { recursive: true, force: true });
+        }
     }, 60_000);
 
     it('exits non-zero when WORLD_FORGE_FORCE_AI_RPG_FAIL is set', async () => {
-        const { code, stdout } = await runScript(
-            resolve(__dirname, '../run-ai-rpg-smoke.ts'),
-            { WORLD_FORGE_FORCE_AI_RPG_FAIL: '1' },
-        );
-        expect(stdout).toMatch(/✗ test_injected_failure/);
-        expect(code).not.toBe(0);
+        const out = mkdtempSync(join(tmpdir(), 'wf-ai-rpg-fail-'));
+        try {
+            const { code, stdout } = await runScript(
+                resolve(__dirname, '../run-ai-rpg-smoke.ts'),
+                { WORLD_FORGE_FORCE_AI_RPG_FAIL: '1' },
+                [`--out=${out}`],
+            );
+            expect(stdout).toMatch(/✗ test_injected_failure/);
+            expect(code).not.toBe(0);
+        } finally {
+            rmSync(out, { recursive: true, force: true });
+        }
     }, 60_000);
 
     it('prints path: message per export error, not the raw errors array (F-b0172a8e)', async () => {
-        const { code, stderr } = await runScript(
-            resolve(__dirname, '../run-ai-rpg-smoke.ts'),
-            { WORLD_FORGE_FORCE_AI_RPG_EXPORT_FAIL: '1' },
-        );
-        expect(stderr).toContain('Export failed:');
-        expect(stderr).toMatch(/forced-export-fail: WORLD_FORGE_FORCE_AI_RPG_EXPORT_FAIL/);
-        // util.inspect of `{path, message}[]` quotes the path as a field, not `path: message`.
-        expect(stderr).not.toMatch(/path:\s*'forced-export-fail'/);
-        expect(stderr).not.toMatch(/\[\s*\{/);
-        expect(code).not.toBe(0);
+        const out = mkdtempSync(join(tmpdir(), 'wf-ai-rpg-err-'));
+        try {
+            const { code, stderr } = await runScript(
+                resolve(__dirname, '../run-ai-rpg-smoke.ts'),
+                { WORLD_FORGE_FORCE_AI_RPG_EXPORT_FAIL: '1' },
+                ['--out', out],
+            );
+            expect(stderr).toContain('Export failed:');
+            expect(stderr).toMatch(/forced-export-fail: WORLD_FORGE_FORCE_AI_RPG_EXPORT_FAIL/);
+            // util.inspect of `{path, message}[]` quotes the path as a field, not `path: message`.
+            expect(stderr).not.toMatch(/path:\s*'forced-export-fail'/);
+            expect(stderr).not.toMatch(/\[\s*\{/);
+            expect(code).not.toBe(0);
+        } finally {
+            rmSync(out, { recursive: true, force: true });
+        }
     }, 60_000);
 });
 
