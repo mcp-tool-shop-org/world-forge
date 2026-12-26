@@ -3,7 +3,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   buildWorldForgeCompassClientConfig,
@@ -249,5 +250,62 @@ describe('@world-forge/mcp Tool Compass (v2.6+) integration', () => {
     };
     expect(binConfig.ollama_url).toBe('http://127.0.0.1:11491');
     expect(binConfig.backends.world.args).toEqual(['-y', '@world-forge/mcp']);
+  });
+
+  it('F-1c82c6be & F-9a8f9c0b: resolves --local relative to module URL, rejects blank localServerPath, and resolves Docker bind mounts', () => {
+    // F-1c82c6be: default local path resolves to this package's dist/cli.js regardless of cwd
+    const fromTmp = execFileSync(
+      process.execPath,
+      [CLI_PATH, 'compass', '--mode', 'solo', '--local'],
+      { cwd: tmpdir(), encoding: 'utf8', timeout: 15_000 },
+    );
+    const fromTmpConfig = JSON.parse(fromTmp) as {
+      backends: { world: { command: string; args: string[] } };
+    };
+    expect(fromTmpConfig.backends.world.command).toBe('node');
+    expect(fromTmpConfig.backends.world.args).toEqual([CLI_PATH]);
+
+    // Blank / whitespace-only explicit localServerPath is rejected
+    expect(() =>
+      buildWorldForgeCompassConfig({ mode: 'solo', local: true, localServerPath: '' }),
+    ).toThrow(CompassOptionError);
+    expect(() =>
+      buildWorldForgeCompassConfig({ mode: 'solo', local: true, localServerPath: '   \t  ' }),
+    ).toThrow(/--local-server-path/);
+
+    // Whitespace around explicit localServerPath is trimmed
+    const trimmedLocal = buildWorldForgeCompassConfig({
+      mode: 'solo',
+      local: true,
+      localServerPath: '  /opt/world-forge/cli.js  ',
+    });
+    expect(trimmedLocal.backends.world.args).toEqual(['/opt/world-forge/cli.js']);
+
+    // F-9a8f9c0b: Docker runner resolves default and relative configPath to absolute host paths
+    for (const relPath of [undefined, './my-compass.json', 'compass_config.json']) {
+      const snippet = buildWorldForgeCompassClientConfig({
+        client: 'claude',
+        runner: 'docker',
+        configPath: relPath,
+      });
+      const entry = (snippet.mcpServers as Record<string, { args: string[] }>)['tool-compass'];
+      const vIdx = entry.args.indexOf('-v');
+      expect(vIdx).toBeGreaterThan(-1);
+      const mountSpec = entry.args[vIdx + 1];
+      const suffix = ':/app/compass_config.json:ro';
+      expect(mountSpec.endsWith(suffix)).toBe(true);
+      const hostPath = mountSpec.slice(0, -suffix.length);
+      expect(isAbsolute(hostPath)).toBe(true);
+      expect(hostPath).toBe(resolve(relPath ?? './compass_config.json'));
+    }
+
+    // Embedded colon outside Windows drive prefix is rejected
+    const badColonPath =
+      process.platform === 'win32'
+        ? 'C:\\bad:dir\\compass_config.json'
+        : '/tmp/bad:dir/compass_config.json';
+    expect(() =>
+      buildWorldForgeCompassClientConfig({ runner: 'docker', configPath: badColonPath }),
+    ).toThrow(/cannot contain ":"/);
   });
 });

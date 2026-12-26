@@ -96,6 +96,17 @@ function errorResult(payload: unknown) {
   };
 }
 
+function summarizeValidationErrors(
+  errors: ReadonlyArray<{ path?: string; message?: string }>,
+  fallback: string,
+): string {
+  const first = errors[0];
+  if (!first) return fallback;
+  const loc = first.path ? `${first.path}: ` : '';
+  const detail = `${loc}${first.message ?? fallback}`;
+  return errors.length > 1 ? `${detail} (+${errors.length - 1} more error(s))` : detail;
+}
+
 const WINDOWS_RESERVED_DEVICE_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i;
 const FORBIDDEN_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const STRICT_SEMVER_RE =
@@ -730,7 +741,13 @@ export function listExportTargets(): {
           'fidelity-report',
           'debug-and-release-profiles',
         ],
-        artifacts: ['content-pack.json', 'manifest.json', 'pack-meta.json', 'fidelity.json'],
+        artifacts: [
+          'content-pack.json',
+          'manifest.json',
+          'pack-meta.json',
+          'fidelity.json',
+          'debug.json (optional, profile: debug)',
+        ],
       },
       {
         id: 'godot',
@@ -800,6 +817,10 @@ export function inspectWorldProject(rawProject: Record<string, unknown>) {
   const project = rawProject as unknown as WorldProject;
   const snapshot = buildReviewSnapshot(project, { suppressUnknownPrefixWarnings: true });
   const aiRpgReadiness = checkAiRpgExportReadiness(project);
+  const godotCheck = snapshot.validation.valid ? exportToGodot(project) : null;
+  const unrealCheck = snapshot.validation.valid ? exportToUnreal(project) : null;
+  const godotExporterErrors = godotCheck && !godotCheck.success ? godotCheck.errors : [];
+  const unrealExporterErrors = unrealCheck && !unrealCheck.success ? unrealCheck.errors : [];
   const declaredSchemaVersion =
     typeof rawProject.schemaVersion === 'string' && rawProject.schemaVersion.trim().length > 0
       ? rawProject.schemaVersion.trim()
@@ -854,12 +875,16 @@ export function inspectWorldProject(rawProject: Record<string, unknown>) {
           encounterAdjustmentCount: aiRpgReadiness.encounterAdjustments.length,
         },
         godot: {
-          ready: snapshot.validation.valid,
+          ready: godotCheck ? godotCheck.success : false,
           validationErrorCount: snapshot.validation.errorCount,
+          exporterErrorCount: godotExporterErrors.length,
+          ...(godotExporterErrors.length > 0 ? { errors: godotExporterErrors } : {}),
         },
         unreal: {
-          ready: snapshot.validation.valid,
+          ready: unrealCheck ? unrealCheck.success : false,
           validationErrorCount: snapshot.validation.errorCount,
+          exporterErrorCount: unrealExporterErrors.length,
+          ...(unrealExporterErrors.length > 0 ? { errors: unrealExporterErrors } : {}),
         },
       },
     },
@@ -972,10 +997,14 @@ export function createWorldForgeMcpServer(): McpServer {
         'Inspect a WorldProject JSON object in-memory and return schemaVersion, authoring mode, counts and IDs across zones/districts/connections/entities/encounters/dialogues/regions, and per-target export readiness.',
       inputSchema: {
         project: z.record(z.string(), z.unknown()).describe('WorldProject or v1 .wfproject.json ProjectBundle JSON object to inspect.'),
+        normalize: z
+          .boolean()
+          .optional()
+          .describe('When true, backfill omitted post-v4.0 required arrays and stamp schemaVersion before inspecting (default: false).'),
       },
       annotations: PURE_READ_ONLY_ANNOTATIONS,
     },
-    async ({ project }) =>
+    async ({ project, normalize }) =>
       runToolSafely('inspect_world', () => {
         const bounds = checkJsonPayloadBounds(project, 'project');
         if (!bounds.ok) {
@@ -997,10 +1026,13 @@ export function createWorldForgeMcpServer(): McpServer {
             hint: unwrapped.hint,
           });
         }
+        const target = normalize
+          ? (stampProjectSchemaVersion(unwrapped.project as unknown as WorldProject) as unknown as Record<string, unknown>)
+          : unwrapped.project;
         return okResult({
           envelope: unwrapped.envelope,
           ...(unwrapped.bundleVersion !== undefined ? { bundleVersion: unwrapped.bundleVersion } : {}),
-          ...inspectWorldProject(unwrapped.project),
+          ...inspectWorldProject(target),
         });
       }),
   );
@@ -1030,6 +1062,10 @@ export function createWorldForgeMcpServer(): McpServer {
       inputSchema: {
         project: z.record(z.string(), z.unknown()).describe('WorldProject or v1 .wfproject.json ProjectBundle JSON object to export.'),
         target: z.enum(['ai-rpg', 'godot', 'unreal']).describe('Target engine exporter lane.'),
+        normalize: z
+          .boolean()
+          .optional()
+          .describe('When true, backfill omitted post-v4.0 required arrays and stamp schemaVersion before exporting (default: false).'),
         options: z
           .object({
             profile: z.enum(['release', 'debug']).optional().describe('AI RPG export profile (default: release).'),
@@ -1064,7 +1100,7 @@ export function createWorldForgeMcpServer(): McpServer {
       },
       annotations: PURE_READ_ONLY_ANNOTATIONS,
     },
-    async ({ project, target, options }) =>
+    async ({ project, target, normalize, options }) =>
       runToolSafely('export_world', () => {
         const bounds = checkJsonPayloadBounds(project, 'project');
         if (!bounds.ok) {
@@ -1086,7 +1122,9 @@ export function createWorldForgeMcpServer(): McpServer {
             hint: unwrapped.hint,
           });
         }
-        const worldProject = unwrapped.project as unknown as WorldProject;
+        const worldProject = normalize
+          ? stampProjectSchemaVersion(unwrapped.project as unknown as WorldProject)
+          : (unwrapped.project as unknown as WorldProject);
         const envelopeMeta = {
           envelope: unwrapped.envelope,
           ...(unwrapped.bundleVersion !== undefined ? { bundleVersion: unwrapped.bundleVersion } : {}),
@@ -1099,7 +1137,15 @@ export function createWorldForgeMcpServer(): McpServer {
           });
           if (!result.success) {
             return errorResult({
+              ok: false,
               success: false,
+              tool: 'export_world',
+              code: 'EXPORT_FAILED',
+              message: summarizeValidationErrors(
+                result.errors,
+                `AI RPG export failed with ${result.errors.length} error(s).`,
+              ),
+              hint: 'Run validate_world (or pass normalize: true for pre-v4.x projects) and resolve all reported errors, encounterBlockers, and speakerBlockers before retrying export_world.',
               target,
               ...envelopeMeta,
               errors: result.errors,
@@ -1135,7 +1181,15 @@ export function createWorldForgeMcpServer(): McpServer {
           });
           if (!result.success) {
             return errorResult({
+              ok: false,
               success: false,
+              tool: 'export_world',
+              code: 'EXPORT_FAILED',
+              message: summarizeValidationErrors(
+                result.errors,
+                `Godot export failed with ${result.errors.length} error(s).`,
+              ),
+              hint: 'Run validate_world (or pass normalize: true for pre-v4.x projects) and fix the reported errors before retrying Godot export.',
               target,
               ...envelopeMeta,
               errors: result.errors,
@@ -1165,7 +1219,15 @@ export function createWorldForgeMcpServer(): McpServer {
         });
         if (!result.success) {
           return errorResult({
+            ok: false,
             success: false,
+            tool: 'export_world',
+            code: 'EXPORT_FAILED',
+            message: summarizeValidationErrors(
+              result.errors,
+              `Unreal export failed with ${result.errors.length} error(s).`,
+            ),
+            hint: 'Run validate_world (or pass normalize: true for pre-v4.x projects) and fix the reported errors before retrying Unreal export.',
             target,
             ...envelopeMeta,
             errors: result.errors,
@@ -1221,11 +1283,16 @@ export function createWorldForgeMcpServer(): McpServer {
           });
         }
         if (!pack.Meta || typeof pack.Meta !== 'object' || Array.isArray(pack.Meta)) {
+          const message = 'Unreal pack must contain a Meta object with a valid FormatVersion string.';
           return errorResult({
             ok: false,
+            tool: 'migrate_unreal_pack',
+            code: 'INVALID_PACK',
+            message,
+            hint: 'Pass a valid UnrealContentPack JSON object containing a "Meta" object with a semver "FormatVersion" field (e.g. "1.0.0").',
             error: {
               code: 'invalid-pack',
-              message: 'Unreal pack must contain a Meta object with a valid FormatVersion string.',
+              message,
             },
           });
         }
@@ -1238,6 +1305,10 @@ export function createWorldForgeMcpServer(): McpServer {
         if (isMigrationError(result)) {
           return errorResult({
             ok: false,
+            tool: 'migrate_unreal_pack',
+            code: result.code || 'MIGRATION_FAILED',
+            message: result.message,
+            hint: `Ensure Meta.FormatVersion is a supported semver in the same major version as ${targetVersion ?? UNREAL_PACK_FORMAT_VERSION}, or re-export from WorldProject using export_world.`,
             error: result,
           });
         }
@@ -1316,8 +1387,13 @@ export function createWorldForgeMcpServer(): McpServer {
         if ('error' in diff) {
           return errorResult({
             ok: false,
+            tool: 'diff_unreal_packs',
+            code: 'DIFF_FAILED',
+            message: diff.error,
+            hint:
+              diff.hint ??
+              'Pass two valid UnrealContentPack JSON objects containing Meta.FormatVersion (use migrate_unreal_pack first if versions differ).',
             error: diff.error,
-            ...(diff.hint ? { hint: diff.hint } : {}),
           });
         }
         return okResult({
@@ -1353,9 +1429,14 @@ export function createWorldForgeMcpServer(): McpServer {
     async ({ mode, id, name, genre }) =>
       runToolSafely('create_starter_world', () => {
         if (genre !== undefined && !isValidGenre(genre.trim())) {
+          const message = `Unsupported genre "${genre}". Supported genres: ${VALID_GENRES.join(', ')}.`;
           return errorResult({
             ok: false,
-            error: `Unsupported genre "${genre}". Supported genres: ${VALID_GENRES.join(', ')}.`,
+            tool: 'create_starter_world',
+            code: 'INVALID_GENRE',
+            message,
+            hint: `Choose one of the supported genres (${VALID_GENRES.join(', ')}) or omit "genre" to use the mode default.`,
+            error: message,
           });
         }
         const project = createStarterWorld({

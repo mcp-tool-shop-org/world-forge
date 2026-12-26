@@ -1274,3 +1274,171 @@ describe('@world-forge/mcp wave-4 hardening (F-66856d35, F-1fb4e034, F-da4fe8b0,
     }
   });
 });
+
+describe('@world-forge/mcp wave-7 stage C hardening (F-04a0824a, F-9e519f93, F-2e308dfd, F-d5e6036d)', () => {
+  it('F-04a0824a & F-9e519f93: runCli returns action, handles EPIPE safely, detaches signals, and logs close errors', async () => {
+    const outSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const errSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const beforeSigInt = process.listenerCount('SIGINT');
+    const beforeSigTerm = process.listenerCount('SIGTERM');
+    const beforeOutErr = process.stdout.listenerCount('error');
+    const beforeErrErr = process.stderr.listenerCount('error');
+
+    try {
+      expect((await runCli(['--version'])).action).toBe('version');
+      expect((await runCli(['--help'])).action).toBe('help');
+      expect((await runCli(['compass', '--mode', 'solo', '--embedder', 'hash'])).action).toBe('compass');
+      expect((await runCli(['--bogus'])).action).toBe('error');
+
+      // Error handlers attached once (idempotent across repeated runCli calls)
+      expect(process.stdout.listenerCount('error')).toBeLessThanOrEqual(beforeOutErr + 1);
+      expect(process.stderr.listenerCount('error')).toBeLessThanOrEqual(beforeErrErr + 1);
+
+      // EPIPE on stdout does not crash
+      const epipe = Object.assign(new Error('broken pipe'), { code: 'EPIPE' });
+      expect(() => process.stdout.emit('error', epipe)).not.toThrow();
+
+      // Signal listeners attach on serve and detach on close (idempotent)
+      const [, serverT1] = InMemoryTransport.createLinkedPair();
+      const s1 = await runCli([], { transport: serverT1, registerSignals: true });
+      expect(s1.action).toBe('serve');
+      expect(process.listenerCount('SIGINT')).toBe(beforeSigInt + 1);
+      expect(process.listenerCount('SIGTERM')).toBe(beforeSigTerm + 1);
+      await s1.close?.();
+      await s1.close?.();
+      expect(process.listenerCount('SIGINT')).toBe(beforeSigInt);
+      expect(process.listenerCount('SIGTERM')).toBe(beforeSigTerm);
+
+      // close() logs concise stderr warning if underlying transport.close throws
+      const [, serverT2] = InMemoryTransport.createLinkedPair();
+      const origClose = serverT2.close.bind(serverT2);
+      serverT2.close = async () => {
+        await origClose();
+        throw new Error('simulated close failure');
+      };
+      const s2 = await runCli([], { transport: serverT2, registerSignals: true });
+      await s2.close?.();
+      expect(process.listenerCount('SIGINT')).toBe(beforeSigInt);
+      expect(process.listenerCount('SIGTERM')).toBe(beforeSigTerm);
+      const stderrText = errSpy.mock.calls.map((c) => String(c[0])).join('');
+      expect(stderrText).toContain('simulated close failure');
+    } finally {
+      outSpy.mockRestore();
+      errSpy.mockRestore();
+    }
+  });
+
+  it('F-2e308dfd & F-d5e6036d: normalize flag across inspect/export, truthful readiness fields, debug.json artifact, and standardized error envelopes', async () => {
+    const server = createWorldForgeMcpServer();
+    const client = new Client(
+      { name: 'wave7-test-client', version: MCP_SERVER_VERSION },
+      { capabilities: {} },
+    );
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    try {
+      // list_export_targets mentions optional debug.json for ai-rpg
+      const targets = parseToolJson<{
+        targets: Array<{ id: string; artifacts: string[] }>;
+      }>(await client.callTool({ name: 'list_export_targets', arguments: {} }));
+      const aiRpgTarget = targets.targets.find((t) => t.id === 'ai-rpg');
+      expect(aiRpgTarget?.artifacts.some((a) => a.includes('debug.json'))).toBe(true);
+
+      // Pre-v4.x project omitting schemaVersion/tilesets/craftingStations
+      const base = createStarterWorld({ mode: 'dungeon', id: 'legacy-w7', name: 'Legacy W7' }) as unknown as Record<string, unknown>;
+      const legacyProject = structuredClone(base);
+      delete legacyProject.schemaVersion;
+      delete legacyProject.tilesets;
+      delete legacyProject.craftingStations;
+
+      const inspNorm = parseToolJson<{
+        readiness: {
+          valid: boolean;
+          targets: {
+            godot: { ready: boolean; exporterErrorCount: number };
+            unreal: { ready: boolean; exporterErrorCount: number };
+          };
+        };
+      }>(await client.callTool({ name: 'inspect_world', arguments: { project: legacyProject, normalize: true } }));
+      expect(inspNorm.readiness.valid).toBe(true);
+      expect(inspNorm.readiness.targets.godot.ready).toBe(true);
+      expect(inspNorm.readiness.targets.godot.exporterErrorCount).toBe(0);
+      expect(inspNorm.readiness.targets.unreal.ready).toBe(true);
+      expect(inspNorm.readiness.targets.unreal.exporterErrorCount).toBe(0);
+
+      for (const target of ['ai-rpg', 'godot', 'unreal'] as const) {
+        const expNorm = parseToolJson<{ success: boolean }>(
+          await client.callTool({ name: 'export_world', arguments: { project: legacyProject, target, normalize: true } }),
+        );
+        expect(expNorm.success, `export_world(${target}, normalize: true) should succeed`).toBe(true);
+      }
+
+      // Standardized isError envelope across all failing tool paths
+      const errorCases: Array<{ name: string; args: Record<string, unknown>; check?: (b: Record<string, unknown>) => void }> = [
+        {
+          name: 'export_world',
+          args: { project: { id: 'bad', zones: [] }, target: 'ai-rpg' },
+          check: (b) => {
+            expect(b.success).toBe(false);
+            expect(Array.isArray(b.errors)).toBe(true);
+          },
+        },
+        {
+          name: 'export_world',
+          args: { project: { id: 'bad', zones: [] }, target: 'godot' },
+          check: (b) => {
+            expect(b.success).toBe(false);
+            expect(Array.isArray(b.errors)).toBe(true);
+          },
+        },
+        {
+          name: 'export_world',
+          args: { project: { id: 'bad', zones: [] }, target: 'unreal' },
+          check: (b) => {
+            expect(b.success).toBe(false);
+            expect(Array.isArray(b.errors)).toBe(true);
+          },
+        },
+        {
+          name: 'migrate_unreal_pack',
+          args: { pack: {} },
+          check: (b) => expect(b.error).toBeDefined(),
+        },
+        {
+          name: 'migrate_unreal_pack',
+          args: { pack: { Meta: { FormatVersion: '9.0.0' } } },
+          check: (b) => expect(b.error).toBeDefined(),
+        },
+        {
+          name: 'diff_unreal_packs',
+          args: { prevPack: {}, nextPack: {} },
+          check: (b) => expect(typeof b.error).toBe('string'),
+        },
+        {
+          name: 'create_starter_world',
+          args: { mode: 'dungeon', genre: 'not-a-real-genre' },
+          check: (b) => expect(typeof b.error).toBe('string'),
+        },
+      ];
+
+      for (const tc of errorCases) {
+        const res = await client.callTool({ name: tc.name, arguments: tc.args });
+        expect(res.isError, `${tc.name} should return isError: true`).toBe(true);
+        const body = parseToolJson<Record<string, unknown>>(res);
+        expect(body.ok).toBe(false);
+        expect(body.tool).toBe(tc.name);
+        expect(typeof body.code).toBe('string');
+        expect((body.code as string).length).toBeGreaterThan(0);
+        expect(typeof body.message).toBe('string');
+        expect((body.message as string).length).toBeGreaterThan(0);
+        expect(typeof body.hint).toBe('string');
+        expect((body.hint as string).length).toBeGreaterThan(0);
+        tc.check?.(body);
+      }
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+});
