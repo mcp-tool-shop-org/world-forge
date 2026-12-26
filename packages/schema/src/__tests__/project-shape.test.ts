@@ -3,6 +3,11 @@ import { describe, it, expect } from 'vitest';
 import {
   createEmptyProject,
   normalizeProjectShape,
+  hasWorldProjectEvidence,
+  isDangerousObjectKey,
+  MAX_MAP_GRID_DIM,
+  MAX_MAP_TILE_SIZE,
+  FOREIGN_MANIFEST_KEYS,
   stampProjectSchemaVersion,
   validateProject,
   WORLD_PROJECT_REQUIRED_ARRAY_FIELDS,
@@ -156,5 +161,114 @@ describe('F-581f740f: v4.0 omitted arrays vs present-but-wrong types', () => {
     const result = validateProject(stamped);
     expect(result.valid).toBe(false);
     expect(result.errors.some((e) => e.path === 'craftingStations')).toBe(true);
+  });
+});
+
+describe('F-362fc238: hardened deep normalizeProjectShape & hasWorldProjectEvidence', () => {
+  it('rejects {}, package.json, and tsconfig.json unless allowBareObject: true', () => {
+    expect(hasWorldProjectEvidence({})).toBe(false);
+    expect(normalizeProjectShape({})).toBeNull();
+    expect(normalizeProjectShape({}, { allowBareObject: true })).not.toBeNull();
+
+    const pkgJson = { id: 'pkg', name: 'my-pkg', scripts: { test: 'vitest' }, dependencies: {} };
+    expect(hasWorldProjectEvidence(pkgJson)).toBe(false);
+    expect(normalizeProjectShape(pkgJson)).toBeNull();
+
+    const tsconfig = { id: 'ts', name: 'tsconfig', compilerOptions: { strict: true } };
+    expect(hasWorldProjectEvidence(tsconfig)).toBe(false);
+    expect(normalizeProjectShape(tsconfig)).toBeNull();
+
+    expect(FOREIGN_MANIFEST_KEYS).toContain('compilerOptions');
+    expect(FOREIGN_MANIFEST_KEYS).toContain('dependencies');
+  });
+
+  it('clamps extreme map dimensions and coerces NaN/Infinity coordinates', () => {
+    const raw = {
+      id: 'clamp-world',
+      name: 'Clamp World',
+      map: { gridWidth: 999999, gridHeight: 50000, tileSize: 4096 },
+      zones: [
+        null,
+        'not-an-object',
+        {
+          id: 'z1',
+          name: 'Z1',
+          gridX: Number.NaN,
+          gridY: Number.POSITIVE_INFINITY,
+          gridWidth: Number.NEGATIVE_INFINITY,
+          gridHeight: 4,
+          tags: ['ok', 123, null],
+          neighbors: ['z2', false],
+        },
+      ],
+      districts: [
+        {
+          id: 'd1',
+          name: 'D1',
+          baseMetrics: { commerce: Number.NaN, morale: 80 },
+          economyProfile: { supplyCategories: ['food', 99], scarcityDefaults: { food: 0.4, bad: Number.NaN } },
+        },
+      ],
+      buildCatalog: {
+        statBudget: Number.NaN,
+        archetypes: [{ id: 'a1', name: 'Warrior', statPriorities: { vigor: 2, nope: Number.POSITIVE_INFINITY }, startingTags: ['melee', 7] }],
+        backgrounds: 'corrupted',
+      },
+    };
+
+    const normalized = normalizeProjectShape(raw);
+    expect(normalized).not.toBeNull();
+    if (!normalized) return;
+
+    expect(normalized.map.gridWidth).toBe(MAX_MAP_GRID_DIM);
+    expect(normalized.map.gridHeight).toBe(MAX_MAP_GRID_DIM);
+    expect(normalized.map.tileSize).toBe(MAX_MAP_TILE_SIZE);
+
+    expect(normalized.zones).toHaveLength(1);
+    expect(normalized.zones[0].gridX).toBe(0);
+    expect(normalized.zones[0].gridY).toBe(0);
+    expect(normalized.zones[0].gridWidth).toBe(1);
+    expect(normalized.zones[0].tags).toEqual(['ok']);
+    expect(normalized.zones[0].neighbors).toEqual(['z2']);
+
+    expect(normalized.districts[0].baseMetrics).toEqual({
+      commerce: 50,
+      morale: 80,
+      safety: 50,
+      stability: 50,
+    });
+    expect(normalized.districts[0].economyProfile).toEqual({
+      supplyCategories: ['food'],
+      scarcityDefaults: { food: 0.4 },
+    });
+
+    expect(normalized.buildCatalog?.statBudget).toBe(0);
+    expect(normalized.buildCatalog?.archetypes[0].statPriorities).toEqual({ vigor: 2 });
+    expect(normalized.buildCatalog?.archetypes[0].startingTags).toEqual(['melee']);
+    expect(normalized.buildCatalog?.backgrounds).toEqual([]);
+  });
+
+  it('blocks prototype pollution from JSON.parse payloads with __proto__/constructor/prototype keys', () => {
+    expect(isDangerousObjectKey('__proto__')).toBe(true);
+    expect(isDangerousObjectKey('constructor')).toBe(true);
+    expect(isDangerousObjectKey('prototype')).toBe(true);
+    expect(isDangerousObjectKey('greet')).toBe(false);
+
+    const hostile = JSON.parse(
+      '{"id":"p1","name":"Proto Test","zones":[],"dialogues":[{"id":"d1","speakers":["npc"],"entryNodeId":"greet","nodes":{"__proto__":{"id":"evil","speaker":"X","text":"Y"},"constructor":{"id":"c","speaker":"X","text":"Y"},"greet":{"id":"greet","speaker":"NPC","text":"Hello"}}}],"districts":[{"id":"dist","name":"Dist","economyProfile":{"supplyCategories":[],"scarcityDefaults":{"__proto__":99,"food":0.5}}}],"playerTemplate":{"name":"Hero","baseStats":{"__proto__":999,"vigor":5},"baseResources":{"hp":10}}}',
+    );
+
+    const normalized = normalizeProjectShape(hostile);
+    expect(normalized).not.toBeNull();
+    if (!normalized) return;
+
+    expect(Object.hasOwn(normalized.dialogues[0].nodes, '__proto__')).toBe(false);
+    expect(Object.hasOwn(normalized.dialogues[0].nodes, 'constructor')).toBe(false);
+    expect(normalized.dialogues[0].nodes.greet.text).toBe('Hello');
+    expect(Object.hasOwn(normalized.districts[0].economyProfile.scarcityDefaults, '__proto__')).toBe(false);
+    expect(normalized.districts[0].economyProfile.scarcityDefaults.food).toBe(0.5);
+    expect(Object.hasOwn(normalized.playerTemplate!.baseStats, '__proto__')).toBe(false);
+    expect(normalized.playerTemplate!.baseStats.vigor).toBe(5);
+    expect(({} as { polluted?: unknown; vigor?: unknown }).vigor).toBeUndefined();
   });
 });

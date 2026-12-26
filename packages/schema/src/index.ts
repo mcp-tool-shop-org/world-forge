@@ -106,7 +106,119 @@ export {
   WORLD_PROJECT_REQUIRED_ARRAY_FIELDS,
   WORLD_PROJECT_OPTIONAL_ARRAY_FIELDS,
 } from './project.js';
-export { createEmptyProject, normalizeProjectShape, backfillOmittedRequiredArrays } from './project-shape.js';
+export type { NormalizeProjectOptions } from './project-shape.js';
+export {
+  createEmptyProject,
+  normalizeProjectShape,
+  backfillOmittedRequiredArrays,
+  hasWorldProjectEvidence,
+  isDangerousObjectKey,
+  MAX_MAP_GRID_DIM,
+  MAX_MAP_TILE_SIZE,
+  FOREIGN_MANIFEST_KEYS,
+} from './project-shape.js';
+
+export type {
+  ProjectBundleSummary,
+  ProjectBundleDependencies,
+  ProjectBundle,
+  SerializeProjectOptions,
+  ParseProjectResult,
+  ParseProjectError,
+  ImportProjectResult,
+  ProjectBundleDependencyReport,
+} from './project-bundle.js';
+export {
+  PROJECT_BUNDLE_VERSION,
+  PROJECT_BUNDLE_FORMAT_TAG,
+  serializeProject,
+  parseProjectBundle,
+  migrateBundle,
+  projectFilename,
+  prepareProjectImport,
+  extractDependencies,
+} from './project-bundle.js';
+
+export type {
+  KitPresetRefs,
+  KitGuideHint,
+  KitGuideHints,
+  StarterKitCore,
+  KitBundleEnvelope,
+  KitBundleCore,
+  SpeedPanelPresetsSanitizerResult,
+  ParseKitBundleOptions,
+  ParseKitBundleResult,
+  ParseKitBundleCoreResult,
+  ParseKitBundleError,
+  ParseKitBundleCoreError,
+  SerializeKitCoreOptions,
+} from './kit-bundle.js';
+export {
+  KIT_BUNDLE_VERSION,
+  MIN_SUPPORTED_KIT_BUNDLE_VERSION,
+  KIT_BUNDLE_FORMAT_TAG,
+  isKitBundleCandidate,
+  migrateKitBundle,
+  migrateKitBundleCore,
+  parseKitBundleCore,
+  serializeKitCore,
+  kitFilename,
+} from './kit-bundle.js';
+
+export type {
+  WorldForgeEnvelopeFormat,
+  WorldForgeEnvelopeKind,
+  EnvelopeClassification,
+  ClassifyEnvelopeOptions,
+  UnwrapWorldProjectOptions,
+  UnwrapWorldProjectErrorCode,
+  UnwrapWorldProjectResult,
+} from './wire-envelope.js';
+export {
+  WORLD_FORGE_WIRE_FORMATS,
+  WORLD_FORGE_ENVELOPE_FORMATS,
+  classifyWorldForgeEnvelope,
+  isWorldProjectEnvelope,
+  isProjectBundleEnvelope,
+  isKitBundleEnvelope,
+  getEnvelopeLoadGuidanceError,
+  unwrapWorldProjectEnvelope,
+} from './wire-envelope.js';
+
+export type {
+  EntityFieldDelta,
+  DialogueDiffEntry,
+  CollectionDiff,
+  WorldProjectDiffCollections,
+  WorldProjectDiff,
+} from './world-revision.js';
+export {
+  WORLD_REVISION_PREFIX,
+  encodeUtf8Bytes,
+  sha256Hex,
+  canonicalizeJsonValue,
+  computeWorldRevision,
+  diffWorldProjects,
+} from './world-revision.js';
+
+export type {
+  ProjectMetaPatch,
+  WorldOperation,
+  WorldOperationErrorCode,
+  ApplyWorldOperationsOptions,
+  ApplyWorldOperationsResult,
+} from './world-operations.js';
+export { applyWorldOperations } from './world-operations.js';
+
+export type {
+  WorldSliceCollection,
+  WorldSliceMeta,
+  WorldSliceQuery,
+  WorldSliceData,
+  WorldSliceResult,
+} from './world-slice.js';
+export { WORLD_SLICE_CORE_COLLECTIONS, getWorldSlice } from './world-slice.js';
 
 export type {
   PresentationView, PresentationFacing, PresentationCell,
