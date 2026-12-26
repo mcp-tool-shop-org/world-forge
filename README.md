@@ -24,7 +24,7 @@
 <p align="center">2D / 2.5D world authoring studio with peer export lanes for <a href="https://github.com/mcp-tool-shop-org/ai-rpg-engine">AI RPG Engine</a>, <a href="https://www.unrealengine.com/">Unreal Engine 5</a>, and <a href="https://godotengine.org/">Godot 4</a>.<br>One editor, many modes — paint zones, place entities, define districts, export a complete content pack for your engine of choice.</p>
 
 <!-- version:start -->
-<p align="center"><strong>v5.3.0</strong> — 4031 tests, 7 shipping packages, 7 authoring modes, a pure in-memory MCP stdio server (<code>@world-forge/mcp</code>), tiles + interiors + town authoring + world modeling (vertical strata, typed hazards, party-gated zones), three export targets (AI RPG Engine, Unreal Engine 5, Godot 4), a measured Forge→Engine content contract, and an authored drawing contract for 2.5D clients</p>
+<p align="center"><strong>v5.4.0</strong> — 4330 tests, 7 shipping packages, 7 authoring modes, a pure in-memory MCP stdio server (<code>@world-forge/mcp</code>), tiles + interiors + town authoring + world modeling (vertical strata, typed hazards, party-gated zones), three export targets (AI RPG Engine, Unreal Engine 5, Godot 4), a measured Forge→Engine content contract, and an authored drawing contract for 2.5D clients</p>
 <!-- version:end -->
 
 ## Architecture
@@ -35,7 +35,7 @@ packages/
   export-ai-rpg/   @world-forge/export-ai-rpg  — AI RPG Engine export pipeline + CLI
   export-unreal/   @world-forge/export-unreal  — Unreal Engine 5 export pipeline + CLI (2.5D aware)
   export-godot/    @world-forge/export-godot   — Godot 4 export pipeline + .tscn scene generation
-  mcp/             @world-forge/mcp            — pure in-memory MCP stdio server (7 read-only tools)
+  mcp/             @world-forge/mcp            — pure in-memory MCP stdio server (7 stateless + 6 opt-in --workspace tools)
   renderer-2d/     @world-forge/renderer-2d    — PixiJS 2D canvas renderer
   editor/          @world-forge/editor         — React web authoring app
 ```
@@ -75,13 +75,15 @@ Open `http://localhost:5173` to launch the local Vite dev server.
 ### CLI Export
 
 ```bash
-# AI RPG Engine
+# AI RPG Engine (accepts WorldProject .json or .wfproject.json bundles)
 npx world-forge-export project.json --out ./my-pack
+npx world-forge-export project.json --out ./my-pack --conformance
+npx world-forge-export project.json --out ./my-pack --semantic-policy strict
 npx world-forge-export project.json --out ./my-pack --watch
 npx world-forge-export project.json --validate-only
 npx world-forge-export --import ./my-pack --out ./round-trip
 
-# Unreal Engine 5
+# Unreal Engine 5 (accepts WorldProject .json or .wfproject.json bundles)
 npx world-forge-export-unreal project.json --out ./UnrealPack --sign
 npx world-forge-export-unreal project.json --out ./UnrealPack --watch
 npx world-forge-export-unreal --summary ./UnrealPack
@@ -98,11 +100,13 @@ Run World Forge as a pure in-memory [Model Context Protocol (MCP)](https://model
 
 ```bash
 npx @world-forge/mcp
+npx @world-forge/mcp --workspace
 npx @world-forge/mcp --version
 npx @world-forge/mcp --help
 
 # Optional: emit a @mcptoolshop/tool-compass (v2.6+) progressive gateway config or client snippet to stdout
 npx @world-forge/mcp compass > compass_config.json
+npx @world-forge/mcp compass --workspace > compass_config.json
 npx @world-forge/mcp compass --embedder npu > compass_config.json
 npx @world-forge/mcp compass --client antigravity --config-path ./compass_config.json
 ```
@@ -124,6 +128,7 @@ Core TypeScript types and validation for world authoring.
 - **Presentation** — optional `WorldPresentation` on `WorldProject`: dimetric view, tile footprint, zone anchor cells, floor plates, and an occupancy row per actor. `presentationAdvisories()` runs eight advisory rules over it, including the one that matters — a person drawn in a room the simulation places them outside of
 - **Validation** — `validateProject()` (89 structural checks with Map-based O(n) lookups, `warningCount`), `advisoryValidation()` (mode-specific suggestions, metadata completeness, asset naming). v4.0 JSON that omits later required arrays is accepted after `normalizeProjectShape()` / `stampProjectSchemaVersion()`.
 - **Closed unions on the barrel** — `VALID_CONNECTION_KINDS`, `VALID_ASSET_KINDS`, `VALID_ENTITY_ROLES`, `VALID_ITEM_SLOTS`, and the rest of the `VALID_*` sets export from `@world-forge/schema`.
+- **Wire envelopes, revisions, patches & slices** — zero-dependency `.wfproject.json` (`ProjectBundle`) and `.wfkit.json` (`KitBundleCore`) codecs, `classifyWorldForgeEnvelope()` / `unwrapWorldProjectEnvelope()` / `hasWorldProjectEvidence()`, browser-safe synchronous SHA-256 `computeWorldRevision()` and `diffWorldProjects()`, transactional `applyWorldOperations()` (with optional `expectedRevision` optimistic concurrency), and `getWorldSlice()`.
 - **Utilities** — `assembleSceneData()` (visual bindings with missing-asset detection), `scanDependencies()` (reference graph analysis), `buildReviewSnapshot()` (health classification)
 
 ### @world-forge/export-unreal
@@ -156,21 +161,23 @@ Converts a `WorldProject` into ai-rpg-engine's `ContentPack` format.
 
 - **Export** — zones, districts, entities, items, dialogues, player template, build catalog, progression trees, encounters (translating World Forge encounter types to the engine's four), factions, hotspots, manifest, and pack metadata
 - **Import** — 8 reverse converters reconstruct a WorldProject from exported JSON; CLI `--import` / `--from-pack` write `world-project.json` (or stdout)
-- **Fidelity reporting** — structured tracking of what was lossless, approximated, or dropped during conversion; `--out` writes `fidelity.json` beside the pack
+- **Fidelity reporting & semantic policy** — structured tracking of what was lossless, approximated, or dropped during conversion (`--out` writes `fidelity.json` beside the pack, and `--profile debug` writes `debug.json` without polluting `ContentPack`), plus a 4-tier `SemanticMappingPolicy` (`legacy` default and `strict` fail-closed preset across 7 semantic mapping IDs) and Node `@world-forge/export-ai-rpg/conformance` (`checkContentPackConformance`, `--conformance`)
 - **Format detection** — auto-detects WorldProject, ExportResult, ContentPack, and ProjectBundle formats
-- **CLI** — `world-forge-export` with `--out`, `--watch`, `--import`, `--from-pack`, `--validate-only`, `--dry-run`, `--strict`, and `--verbose`
+- **CLI** — `world-forge-export` with `--out`, `--watch`, `--import`, `--from-pack`, `--validate-only`, `--dry-run`, `--semantic-policy`, `--allow-approximation`, `--drop-approximation`, `--conformance`, `--strict`, and `--verbose`
 
 ### @world-forge/mcp
 
-Pure in-memory MCP stdio server (`world-forge-mcp` / `npx @world-forge/mcp`) exposing 7 read-only, idempotent, closed-world tools (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`):
+Pure in-memory MCP stdio server (`world-forge-mcp` / `npx @world-forge/mcp`) declaring Zod v4 `outputSchema` + typed `structuredContent` across every tool. Ships 7 stateless read-only tools by default (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`):
 
-- **`create_starter_world`** — scaffolds a schema-valid, three-exporter-ready `WorldProject` JSON for any authoring mode (`dungeon`, `overworld`/`world`, `space`, `wilderness`, `ocean`, `district`, `interior`)
-- **`validate_world`** — validates a `WorldProject` JSON via `@world-forge/schema` (`validateProject`) with structured errors, advisory/presentation warnings, and health summary
-- **`inspect_world`** — summarizes `schemaVersion`, authoring `mode`, counts and IDs across zones/districts/connections/entities/encounters/dialogues/regions, and per-target export readiness
+- **`create_starter_world`** — scaffolds a schema-valid, three-exporter-ready `WorldProject` JSON (with SHA-256 `revision`) for any authoring mode (`dungeon`, `overworld`/`world`, `space`, `wilderness`, `ocean`, `district`, `interior`)
+- **`validate_world`** — validates a `WorldProject` (or `ProjectBundle`) JSON via `@world-forge/schema` (`validateProject`) with structured errors, advisory/presentation warnings, and health summary
+- **`inspect_world`** — summarizes `schemaVersion`, `revision`, authoring `mode`, counts and IDs across zones/districts/connections/entities/encounters/dialogues/regions, and per-target export readiness
 - **`list_export_targets`** — reports supported targets (`ai-rpg`, `godot`, `unreal`), package/format versions, capabilities, and artifact shapes
-- **`export_world`** — compiles a `WorldProject` JSON purely in-memory to `ai-rpg`, `godot`, or `unreal`, returning generated file maps, pack JSON, warnings, and fidelity diagnostics
+- **`export_world`** — compiles a `WorldProject` JSON purely in-memory to `ai-rpg`, `godot`, or `unreal`, supporting `responseMode` (`full | files | pack | summary`) and AI RPG `semanticPolicy`
 - **`migrate_unreal_pack`** — migrates an `UnrealContentPack` JSON forward in-memory to `1.4.0` via `migrateUnrealPack`
 - **`diff_unreal_packs`** — diffs two `UnrealContentPack` JSON objects in-memory via `diffPacks`
+
+Pass `--workspace` (`createWorldForgeMcpServer({ workspace: true })`) to enable 6 bounded in-memory session tools (`open_world`, `get_world_slice`, `apply_world_operations`, `diff_workspace`, `export_workspace`, `close_workspace`; up to 16 LRU workspaces, still zero disk/subprocess/network I/O).
 
 ### @world-forge/renderer-2d
 
@@ -190,10 +197,10 @@ React 19 + Vite web app with Zustand state management, undo/redo with action lab
 | Player | Player template with stats, inventory, equipment, spawn |
 | Builds | Archetypes, backgrounds, traits, disciplines, combos |
 | Trees | Progression nodes with requirements and effects |
-| Dialogue | Node editing, choice linking, broken-ref detection |
+| Dialogue | Node editing, choice linking, starter templates, broken-ref detection |
 | Objects | Hierarchical tree: districts → zones → entities/landmarks/spawns |
-| Presets | Region and encounter preset browser with merge/overwrite |
-| Assets | Asset library with kind-filtered search, orphan detection, asset packs |
+| Presets | Region, encounter, and zone-layout preset browser with merge/overwrite |
+| Assets | Asset library with kind-filtered search, drag-to-zone binding, orphan detection, asset packs |
 | Issues | Live grouped validation with click-to-focus navigation |
 | Deps | Dependency scanner with inline repair buttons |
 | Review | Health dashboard, content overview, summary export |
@@ -217,7 +224,7 @@ React 19 + Vite web app with Zustand state management, undo/redo with action lab
 - **Viewport culling** — only renders objects within visible bounds (64px margin)
 - **Performance stats** — toggle FPS/object count/render time overlay
 - **Per-object visibility** — hide/show individual objects (persisted in localStorage)
-- **Layers** — visibility toggles (grid, connections, entities, landmarks, spawns, backgrounds, tiles, props, ambient, elevation; items hit-test with the item layer), plus toggles for the minimap, snap-to-objects, performance stats and renderer diagnostics
+- **Layers** — visibility toggles (grid, connections, entities, landmarks, spawns, backgrounds, tiles, props, town structures, ambient, elevation; items hit-test with the item layer), plus toggles for the minimap, snap-to-objects, performance stats and renderer diagnostics
 
 #### Navigation & Shortcuts
 
@@ -225,7 +232,7 @@ React 19 + Vite web app with Zustand state management, undo/redo with action lab
 - **Search** — Ctrl+K opens overlay to find any object by name/ID with fuzzy matching, keyboard navigation, and recent search history (localStorage)
 - **Speed Panel** — press `Q` (configurable in Options) with the pointer over the canvas (or with the canvas focused, anchored at the selection or centre) or double-right-click to grow the instant single-right-click compact menu in place into the floating command palette, featuring overlapping-target scope chips when two or more visible objects sit under the pointer (`Tab`/`Shift+Tab` on empty search, `ArrowLeft`/`ArrowRight`, or click, with `Canvas` last, a non-mutating canvas highlight outline cleared on close/`Esc`, and polite live-region announcements), a fixed four-band layout on open (an optional per-object **Quick Fix** row displayed visually above Band 1 when problems exist on the target—highlight still starts on Band 1 slot 1 so `Enter` on open runs slot 1, `ArrowDown` order is unchanged, and `Alt+1`–`Alt+5` never shift; reach Quick Fix via `ArrowUp` from slot 1 or by clicking—above a fixed context deck per hit type, copied reorderable pins & macros, toggleable frecency recents, and fixed catalogue groups), tiered search with RPG synonyms, initials, typo tolerance, character highlighting, explained `"Unavailable here"` actions, live hotkey or editor-location badges, inline multi-step pickers (`Quick Fix` repairs and **Show in Issues/Deps/Review** navigation cached per project state, `Assign District` with inline `+ Create District` carrying filter text, `Apply Preset` with `Merge`/`Overwrite`, and `Place Encounter Here` with live AI RPG export compatibility badges; `Backspace` on empty filter or input steps goes Back), `Tab`-activated inline scalar value editing for `Set Elevation`, canvas-delegated spatial picking (`Connect From Here`, typed connections with `Tab` kind cycling and `Shift+Click` target chaining, single-zone `Merge Zones` with `Shift+Click` multi-pick and off-screen zone name search, and `Esc` cancel preserving prior selection untouched), single-entry atomic undo with descriptive labels, **Create Macro from Recent Actions…** from up to 8 in-session replayable steps with atomic single-undo macro execution and inline missing-reference replacement prompts, and **Repeat Last Action Here**
 - **Hotkeys** — 31 keyboard shortcuts including tool switching (V/Z/C/E/L/S/T/O/N/I), `[` / `]` canvas zone cycling, Enter (open properties in the Map tab and expand the right sidebar), P (apply preset), Shift+P (save preset), Ctrl+C/V (copy/paste), arrow nudge (Shift = 5×)
-- **Accessibility** — modal focus traps with Escape-to-close, ARIA labels on all icon-only buttons, keyboard-navigable object tree, screen-reader-announced dirty indicator. Spatial canvas operations (placement, box-select, resize, connection drawing, panning) remain pointer-based
+- **Accessibility** — modal focus traps with Escape-to-close, ARIA labels on all icon-only buttons, keyboard-navigable object tree, screen-reader-announced dirty indicator, `prefers-reduced-motion` support, and pointer-free `+ New Zone` / `+ New Spawn` creation with numeric `X`/`Y`/`W`/`H` grid geometry inputs. Freehand canvas drag operations (box-select, handle resize, connection rubber-band, panning) remain pointer-based
 
 #### Import & Export
 
@@ -234,7 +241,7 @@ React 19 + Vite web app with Zustand state management, undo/redo with action lab
 - **Kit bundles** — `.wfkit.json` export/import with validation, collision handling, and provenance tracking
 - **Import** — auto-detects 4 formats with structured fidelity reporting
 - **Diff** — semantic change tracking since import
-- **Scene preview** — inline HTML/CSS composition of all zone visual bindings
+- **Scene preview** — inline HTML/CSS composition of all zone visual bindings with live image thumbnails and broken/missing-asset repair notices
 
 ## Authoring Modes
 
@@ -297,8 +304,8 @@ Mode is set when creating a project and stored as `mode?: AuthoringMode` on `Wor
 - Region presets (9 built-in, mode-filtered) and encounter presets (10 built-in) with merge/overwrite application and custom preset CRUD
 - Starter kits (7 built-in, mode-specific) with kit export/import (`.wfkit.json`), optional Speed Panel pin & macro presets (`speedPanelPresets`) merged without overwriting existing user presets, collision handling, and provenance tracking
 - Zone merge from the Speed Panel (including interactive canvas zone picking when fewer than 2 zones are selected)
-- Layout templates, dialogue templates and batch entity placement (grid/random/circle) exist in the code but are not yet reachable from the editor UI
-- Auto-save with 30-second throttle and 3-version recovery history
+- Layout templates (`Presets → Layouts`), dialogue starter templates (`Dialogue → From Template…`), batch entity placement (`Entity Properties → Batch Place…` across grid/random/circle patterns), and `Assets → Canvas` drag-and-drop background binding
+- Hardened auto-save with 30-second throttle, 3-slot recovery history restoration, cross-tab collision detection, and raw-rescue JSON download
 - Ctrl+K search across all object types with fuzzy matching and recent history
 - Speed Panel command palette with overlapping-target scope chips (`Tab`/`Shift+Tab` on empty search, non-mutating canvas highlight, and polite live-region announcements), fixed context decks (and contextual **Quick Fix** row when problems exist on the hit object), copied reorderable favorites, toggleable exponential-decay frecency recents, fixed catalogue groups, tiered RPG synonym/typo search, live keybinding badges, parameterized and recent-action macros (`Create Macro from Recent Actions…` with atomic single undo and missing-ID replacement prompts), custom groups, mode suggestions, inline multi-step and `Tab`-pill inputs, canvas spatial picking with off-screen zone filter and `Tab` connection-kind cycling, AI RPG export advisories, descriptive atomic undo, and **Repeat Last Action Here** (`wf.speedPanel.v2`)
 - 29 centralized keyboard shortcuts (including 10 tool-switching keys)

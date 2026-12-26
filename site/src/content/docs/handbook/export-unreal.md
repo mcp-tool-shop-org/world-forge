@@ -60,7 +60,7 @@ npx world-forge-export-unreal --diff ./my-pack-v1 ./my-pack-v2
 npx world-forge-export-unreal --diff ./my-pack-v1 ./my-pack-v2 --detailed
 ```
 
-`--summary`, `--verify`, and `--diff` short-circuit before the export pipeline, so they don't need a `project.json` argument.
+`--summary`, `--verify`, and `--diff` short-circuit before the export pipeline, so they don't need a `project.json` argument. When exporting, `<project.json>` accepts either a raw `WorldProject` `.json` file or a `.wfproject.json` `ProjectBundle` (unwrapped automatically), and `--diff` compares all `1.0`–`1.4` pack categories (`zones`, `districts`, `actors`, `spawns`, `parallax`, `transitions`, `connections`, `strata`, `tiles`, `props`, `hazards`, `worldPartition`).
 
 ### Emitted Files (`--out`)
 

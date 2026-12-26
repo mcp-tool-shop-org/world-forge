@@ -9,7 +9,7 @@
 
 # @world-forge/export-godot
 
-Godot 4 export pipeline for World Forge — converts a `WorldProject` into a structured content pack with `.tscn` scene generation.
+Godot 4 export pipeline for World Forge — converts a `WorldProject` (or `.wfproject.json` `ProjectBundle`, automatically unwrapped by the CLI) into a structured content pack with `.tscn` scene generation.
 
 ## Install
 

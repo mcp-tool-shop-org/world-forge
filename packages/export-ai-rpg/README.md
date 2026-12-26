@@ -37,9 +37,10 @@ if (!readiness.ready) {
 
 // 2. Full export (deterministic sorted JSON, isolated deep-cloned output):
 const result = exportToEngine(myProject, {
-  profile: 'release',      // 'release' (default) | 'debug' (adds _debug block)
+  profile: 'release',        // 'release' (default) | 'debug' (attaches result.debug / debug.json)
   debugTimestamp: undefined, // optional fixed ISO timestamp when profile === 'debug'
-  emitSchemaVersion: true, // include ContentPack.schemaVersion (default: true)
+  emitSchemaVersion: true,   // include ContentPack.schemaVersion (default: true)
+  semanticPolicy: 'legacy',  // 'legacy' (default) | 'strict' | custom SemanticMappingPolicy
 });
 
 if (!result.success) {
@@ -53,6 +54,7 @@ if (!result.success) {
     packMeta,      // PackMetadata (genre, tones, difficulty, mode:<mode> tag)
     warnings,
     fidelity,      // FidelityReport (entries + summary; losslessPercent is number | null)
+    debug,         // ExportDebugBlock when profile === 'debug' (kept off ContentPack)
     assets,        // present when project.assets is non-empty
     assetBindings, // sorted binding map for zones / entities / items / landmarks
     assetPacks,    // present when project.assetPacks is non-empty
@@ -103,6 +105,8 @@ const fromPack = importFromContentPack(contentPack, 'Pack Name', packMeta, manif
 ```bash
 # Export a WorldProject to a pack directory
 npx world-forge-export project.json --out ./my-pack
+npx world-forge-export project.json --out ./my-pack --conformance
+npx world-forge-export project.json --out ./my-pack --semantic-policy strict --allow-approximation district.safety-to-surveillance
 npx world-forge-export project.json --out ./my-pack --watch
 npx world-forge-export project.json --validate-only
 npx world-forge-export project.json --dry-run --profile=debug
@@ -122,7 +126,7 @@ npx world-forge-export --help
 ### Directory, streaming, and `--strict` behavior
 
 - **`--out <dir>` always takes a directory path** (never a `.json` file path; existing regular files are rejected).
-  - On **export**, `--out` atomically writes `content-pack.json`, `manifest.json`, `pack-meta.json`, `fidelity.json`, and—when present—`assets.json`, `asset-bindings.json`, and `asset-packs.json`. Re-exporting into an existing directory automatically removes stale optional asset sidecars when the new export has no assets or asset packs.
+  - On **export**, `--out` atomically writes `content-pack.json`, `manifest.json`, `pack-meta.json`, `fidelity.json`, `debug.json` (when `--profile debug`), and—when present—`assets.json`, `asset-bindings.json`, and `asset-packs.json`. Re-exporting into an existing directory automatically removes stale optional sidecars when the new export omits them.
   - On **import**, `--out` atomically writes `<dir>/world-project.json`.
   - When `--out` is **omitted** on `--import` or `--from-pack`, clean `WorldProject` JSON is streamed to `stdout` and all warnings / fidelity lines are routed to `stderr` so pipes (`jq`, redirects) receive valid JSON.
 - **`--import <file-or-dir>` vs `--from-pack <dir>`:** `--import` auto-detects a single JSON file (`WorldProject`, `ProjectBundle`, `ExportResult`, or standalone `ContentPack`) or a pack directory. `--from-pack` requires an exported pack directory containing `content-pack.json`, `manifest.json`, and `pack-meta.json` (plus optional asset sidecars) and runs `importFromExportResult`.
@@ -137,7 +141,11 @@ npx world-forge-export --help
 | `--from-pack <dir>` | Import a pack directory (`content-pack.json` + `pack-meta.json` + `manifest.json`) via `importFromExportResult`, recovering optional `assets.json` / `asset-bindings.json` / `asset-packs.json` sidecars. |
 | `--validate-only` | Validate without writing files. Mutually exclusive with `--out`, `--dry-run`, and `--watch`. |
 | `--dry-run` | Validate and report byte sizes without writing files. Mutually exclusive with `--out`, `--validate-only`, and `--watch`. |
-| `--profile release\|debug` | Export-only profile. `debug` adds `_debug` (`timestamp`, `schemaVersion`, `sourceProjectId`, `fidelityVerbose`). Default: `release`. Rejected with `--import` / `--from-pack`. |
+| `--profile release\|debug` | Export-only profile. `debug` attaches `ExportResult.debug` and writes `debug.json` beside `content-pack.json` (`timestamp`, `schemaVersion`, `sourceProjectId`, `fidelityVerbose`), keeping `ContentPack` strictly within `ALLOWED_PACK_KEYS`. Default: `release`. Rejected with `--import` / `--from-pack`. |
+| `--semantic-policy <mode>` | Export-only scoped 4-tier semantic mapping policy: `legacy` (default), `strict`, `preserve`, `approximate-with-scoped-consent`, `drop-with-ledger`, or `block`. |
+| `--allow-approximation <id>` | Export-only scoped consent for one or more of the 7 `SEMANTIC_MAPPING_IDS` (repeatable or comma-separated). |
+| `--drop-approximation <id>` | Export-only `drop-with-ledger` override for one or more `SEMANTIC_MAPPING_IDS` (repeatable or comma-separated). |
+| `--conformance` | Run Node `@ai-rpg-engine/content-schema` pre-boot conformance checks (`@world-forge/export-ai-rpg/conformance` `checkContentPackConformance`: load gate, schema validation, cross-refs, `contentHash` parity, and `ALLOWED_PACK_KEYS` routing). Works on export, `--validate-only`, `--dry-run`, and `--from-pack`. |
 | `--verbose` | Detailed diagnostics on every export and import path (write, stdout, `--validate-only`, `--dry-run`, `--watch`, and failure, including `err.stack` on errors). |
 | `--strict` | Exit `1` when warnings or `dropped` / `approximated` fidelity entries are present (CI-friendly; in `--watch` mode logs strict status per rebuild without exiting). |
 | `--emit-schema-version` | Export-only: force-on `ContentPack.schemaVersion`. Wins over `--no-emit-schema-version` and `WORLD_FORGE_EMIT_SCHEMA_VERSION`. |
@@ -146,7 +154,7 @@ npx world-forge-export --help
 | `--version, -V, -v` | Print installed package version and exit `0`. |
 | `--help, -h` | Print usage and exit `0`. |
 
-Exit codes: `0` on success (including `--validate-only`, `--dry-run`, `--watch` stopped cleanly via `SIGINT`/`SIGTERM`, `--help`, `--version`); `1` on bad arguments, unreadable input, invalid JSON, schema validation errors, AI RPG encounter/speaker readiness blockers, import failures, `--strict` warning/fidelity failures, or write errors.
+Exit codes: `0` on success (including `--validate-only`, `--dry-run`, `--watch` stopped cleanly via `SIGINT`/`SIGTERM`, `--help`, `--version`); `1` on bad arguments, unreadable input, invalid JSON, schema validation errors, AI RPG encounter/speaker/semantic-policy readiness blockers, conformance failures, import failures, `--strict` warning/fidelity failures, or write errors; `2` on invalid semantic-policy CLI flag combinations or unknown mapping IDs.
 
 ## Which exporter?
 

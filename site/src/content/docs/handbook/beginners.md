@@ -11,14 +11,15 @@ This guide walks you through creating your first world in World Forge -- from in
 
 World Forge is a 2D / 2.5D world authoring studio that produces content packs for [ai-rpg-engine](https://github.com/mcp-tool-shop-org/ai-rpg-engine), [Unreal Engine 5](https://www.unrealengine.com/), and [Godot 4](https://godotengine.org/). You design worlds visually -- painting zones on a canvas, layering elevation and vertical strata, connecting areas, placing entities with stats and AI profiles, writing branching dialogues -- then export validated packs tailored to your runtime.
 
-World Forge is a monorepo with six packages:
+World Forge is a monorepo with seven packages:
 
 | Package | What it does |
 |---------|-------------|
-| `@world-forge/schema` | TypeScript types, validation (89 structural checks), and the `WorldProject` container |
-| `@world-forge/export-ai-rpg` | Converts projects to ai-rpg-engine format; includes a CLI tool |
+| `@world-forge/schema` | TypeScript types, validation (89 structural checks), wire envelopes, SHA-256 revisions, and the `WorldProject` container |
+| `@world-forge/export-ai-rpg` | Converts projects to ai-rpg-engine format; includes semantic policy, conformance checks, and CLI |
 | `@world-forge/export-unreal` | Converts projects to Unreal Engine 5 format with 2.5D support; includes CLI |
 | `@world-forge/export-godot` | Converts projects to Godot 4 format with `.tscn` scene generation |
+| `@world-forge/mcp` | Pure in-memory MCP stdio server for AI agents (7 stateless + 6 opt-in `--workspace` session tools) |
 | `@world-forge/renderer-2d` | PixiJS 2D canvas with pan, zoom, overlays, and minimap |
 | `@world-forge/editor` | React 19 web app with Zustand state management and undo/redo |
 
@@ -62,7 +63,7 @@ npm install
 npm run build
 ```
 
-The build step runs `tsc --build`, which compiles all six packages in dependency order: schema first, then renderer-2d / export-ai-rpg / export-unreal / export-godot (all depend on schema), then editor (depends on all five).
+The build step runs `tsc --build`, which compiles all seven packages in dependency order: schema first, then renderer-2d / export-ai-rpg / export-unreal / export-godot (all depend on schema), then mcp and editor.
 
 Launch the dev server from source:
 
@@ -241,7 +242,7 @@ Clicking an export button in the browser downloads a single JSON bundle (`<id>-g
 | **Zone** | A rectangular area on the canvas representing a distinct location (room, territory, sector) with spatial coordinates and environmental properties. |
 
 :::tip[Accessibility]
-World Forge supports keyboard-driven navigation, tool switching (V/Z/C/E/L/S/T/O/N/I), object-tree selection, validation, review, import, export, and modal workflows. Spatial canvas operations such as placement, box-select, resize, drawing connections, and panning remain pointer-based.
+World Forge supports keyboard-driven navigation, tool switching (V/Z/C/E/L/S/T/O/N/I), pointer-free zone/spawn creation and numeric grid geometry editing (`X`/`Y`/`W`/`H`), object-tree selection, validation, review, import, export, and modal workflows. Freehand canvas drag operations such as box-select, handle resize, connection rubber-band drawing, and panning remain pointer-based.
 :::
 
 ## 8. Where to Go Next

@@ -99,24 +99,32 @@
     "fileCounts": {
       "added": 0,
       "assigned": 0,
-      "changed": 3,
+      "changed": 36,
       "moved": 0,
-      "parts": 2,
+      "parts": 10,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
+        "kind": "landing",
+        "sentence": "site/ is now read by CHANGELOG.md.",
+        "subjects": [
+          "site/",
+          "CHANGELOG.md"
+        ]
+      },
+      {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-12-26; 3 files changed content.",
+        "sentence": "36 files changed content, across 10 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "2694ba4f8f0c6a44347ae8ff20fd75e37d7bc6c9",
-      "generatedAt": "2026-12-26T01:22:22.286Z"
+      "commit": "fb1a8c57bb99bef368ce58c6acac95de1bb28611",
+      "generatedAt": "2026-12-26T01:27:34.560Z"
     },
-    "unchanged": true
+    "unchanged": false
   },
   "changesTogether": [
     {
@@ -150,21 +158,6 @@
       "shared": 4
     },
     {
-      "a": "packages/editor/src/panels/ToolPalette.tsx",
-      "b": "packages/editor/src/panels/ZoneProperties.tsx",
-      "either": 8,
-      "partLabels": [
-        "editor",
-        "editor"
-      ],
-      "parts": [
-        "editor",
-        "editor"
-      ],
-      "relation": "inside",
-      "shared": 5
-    },
-    {
       "a": "packages/export-godot/src/convert-tile-layers.ts",
       "b": "packages/export-godot/src/export.ts",
       "either": 8,
@@ -193,6 +186,21 @@
       ],
       "relation": "inside",
       "shared": 4
+    },
+    {
+      "a": "packages/editor/src/panels/SpeedPanel.tsx",
+      "b": "packages/editor/src/speed-panel-ui.ts",
+      "either": 9,
+      "partLabels": [
+        "editor",
+        "editor"
+      ],
+      "parts": [
+        "editor",
+        "editor"
+      ],
+      "relation": "inside",
+      "shared": 5
     }
   ],
   "changesTogetherNote": [
@@ -201,7 +209,7 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 9 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 6,
-  "commit": "fb1a8c57bb99bef368ce58c6acac95de1bb28611",
+  "commit": "6e1cf64d370c175da3e6dbbccd4adf52a204335a",
   "defaultBranch": "main",
   "derived": "17 parts, mostly TypeScript (633 files), JavaScript (7), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
@@ -1294,7 +1302,7 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-26T01:27:34.560Z",
+  "generatedAt": "2026-12-26T02:01:51.927Z",
   "limits": [
     "16 imports could not be resolved: `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/core`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/modules`, which is not declared; `dogfood/__tests__/dogfood-runner-exit-codes.test.ts` loads `@ai-rpg-engine/content-schema` when it is installed, which is not declared; and 13 more.",
     "23 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 20 more), so what they import is not known.",

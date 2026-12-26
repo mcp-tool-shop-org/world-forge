@@ -72,7 +72,7 @@ npx world-forge-export-godot project.json --out ./GodotPack --no-world-tscn
 npx world-forge-export-godot project.json --out ./GodotPack --watch
 ```
 
-`--include-world-tscn` emits `world.tscn` (the default); `--no-world-tscn` skips `.tscn` generation while still writing `pack.json`, `.tres` resources, and `project.godot`.
+`--include-world-tscn` emits `world.tscn` (the default); `--no-world-tscn` skips `.tscn` generation while still writing `pack.json`, `.tres` resources, and `project.godot`. `<project.json>` accepts either a raw `WorldProject` `.json` file or a `.wfproject.json` `ProjectBundle` (unwrapped automatically; `.wfkit.json` starter kits and already-exported engine packs are rejected with guidance).
 
 All three exporter CLIs (`world-forge-export` `AIR-FT-008`, `world-forge-export-unreal` `UE-FT-009`, and `world-forge-export-godot`) share debounced `--watch` mode: watching the parent directory of `<project.json>` (~120 ms debounce, resilient across atomic rename-on-save editors), performing an immediate initial export, staging writes atomically so engine scanners never see partial files, surviving transient `ENOENT` / JSON / validation errors without pruning last-known-good outputs, and exiting `0` cleanly on `SIGINT` / `SIGTERM`.
 

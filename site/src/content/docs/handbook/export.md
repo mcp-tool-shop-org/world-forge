@@ -34,7 +34,6 @@ The export produces a `ContentPack` with all authored domains plus manifest and 
 
 ```typescript
 type ContentPack = {
-  _debug?: ExportDebugBlock;          // only with --profile debug
   schemaVersion?: string;             // default-on; --no-emit-schema-version strips it
   entities: EntityBlueprint[];
   placements: ExportedPlacement[];    // where entities stand (not on the blueprint)
@@ -80,8 +79,12 @@ npx world-forge-export project.json --validate-only
 # Dry-run: validate + report sizes, never write (--out is mutually exclusive)
 npx world-forge-export project.json --dry-run
 
-# Debug profile (adds _debug block, keeps every fidelity entry)
+# Debug profile (writes debug.json sidecar + attaches ExportResult.debug; keeps ContentPack clean)
 npx world-forge-export project.json --out ./my-pack --profile debug
+
+# Scoped 4-tier semantic policy & pre-boot runtime conformance
+npx world-forge-export project.json --out ./my-pack --semantic-policy strict --allow-approximation district.safety-to-surveillance
+npx world-forge-export project.json --out ./my-pack --conformance
 
 # Strip ContentPack.schemaVersion (default is to emit it)
 npx world-forge-export project.json --out ./my-pack --no-emit-schema-version
@@ -102,10 +105,11 @@ When exporting (`world-forge-export <project.json> [--out <dir>]`, default `./ex
 
 | File | Emitted When | Contents |
 |------|--------------|----------|
-| `content-pack.json` | Always on export | Engine `ContentPack` (adds `_debug` with `--profile debug`; omits `schemaVersion` with `--no-emit-schema-version` or `WORLD_FORGE_EMIT_SCHEMA_VERSION=0`) |
+| `content-pack.json` | Always on export | Engine `ContentPack` (strictly limited to `ALLOWED_PACK_KEYS`; omits `schemaVersion` with `--no-emit-schema-version` or `WORLD_FORGE_EMIT_SCHEMA_VERSION=0`) |
 | `manifest.json` | Always on export | `GameManifest` (`engineVersion`, content-gated `modules`, `contentHash`) |
 | `pack-meta.json` | Always on export | `PackMetadata` (genres, tones, difficulty, narrator tone, `mode:<mode>` tag) |
 | `fidelity.json` | Always on export | `FidelityReport` (lossless / approximated / dropped entries) |
+| `debug.json` | `--profile debug` | `ExportDebugBlock` (`timestamp`, `schemaVersion`, `sourceProjectId`, `fidelityVerbose`), kept off `content-pack.json` |
 | `assets.json` | `project.assets` is non-empty | `AssetEntry[]` sidecar for lossless round-trip import |
 | `asset-bindings.json` | Any zone, entity, item, or landmark binds an asset | Asset reference map preserved across round-trip import |
 | `asset-packs.json` | `project.assetPacks` is non-empty | `AssetPack[]` sidecar definitions |
@@ -121,7 +125,16 @@ When exporting (`world-forge-export <project.json> [--out <dir>]`, default `./ex
 | Exit Code | Condition |
 |-----------|-----------|
 | `0` | Export, import, `--validate-only`, `--dry-run`, or `--watch` (clean `SIGINT`/`SIGTERM` shutdown after initial compile) succeeded (and under `--strict`, `warnings.length === 0` with zero `dropped` or `approximated` fidelity entries; under `--watch`, `--strict` logs per-rebuild status without exiting) |
-| `1` | Conflicting flags (`--dry-run` with `--out`, `--validate-only` with `--out`, `--import` with `--from-pack`, `<project.json>` combined with `--import`/`--from-pack`, or `--watch` combined with `--import`, `--from-pack`, `--validate-only`, `--dry-run`, `--stdin`, or missing `--out` / `<project.json>`), unknown flags, invalid `--profile`, missing/unreadable input or required pack file (`content-pack.json`, `manifest.json`, `pack-meta.json`), invalid JSON (prints file name and parser offset on `stderr`), `validateProject()` errors, AI RPG blockers (unmapped custom encounter types or unresolved dialogue speakers), write failures, or `--strict` tripped by warnings / `dropped` / `approximated` fidelity entries |
+| `1` | Conflicting flags (`--dry-run` with `--out`, `--validate-only` with `--out`, `--import` with `--from-pack`, `<project.json>` combined with `--import`/`--from-pack`, or `--watch` combined with `--import`, `--from-pack`, `--validate-only`, `--dry-run`, or missing `--out` / `<project.json>`), unknown flags, invalid `--profile`, missing/unreadable input or required pack file (`content-pack.json`, `manifest.json`, `pack-meta.json`), invalid JSON (prints file name and parser offset on `stderr`), `validateProject()` errors, AI RPG blockers (unmapped custom encounter types, unresolved dialogue speakers, or `semanticPolicy` blockers), `--conformance` failures, write failures, or `--strict` tripped by warnings / `dropped` / `approximated` fidelity entries |
+| `2` | Invalid semantic-policy CLI usage (unknown `--semantic-policy` mode, unknown semantic mapping ID on `--allow-approximation` / `--drop-approximation`, conflicting policy flags, or semantic-policy flags combined with `--import` / `--from-pack`) |
+
+### Scoped 4-Tier Semantic Mapping Policy & Conformance (`v5.4.0`)
+
+`ExportOptions.semanticPolicy` (and CLI `--semantic-policy`, `--allow-approximation <id>`, `--drop-approximation <id>`) governs how authored concepts without 1:1 runtime parity cross into `ContentPack` across 7 `SEMANTIC_MAPPING_IDS` (`district.safety-to-surveillance`, `item.hidden-to-contraband`, `item.hidden-spawn-condition-ignored`, `item.consumable-to-trinket`, `zone.gated-edge-in-neighbors`, `hazard.passable-uncalled-in-engine`, `entity.spawn-condition-ignored`):
+
+- **`legacy` (default):** Backward-compatible approximations and ledger entries matching prior `5.x` exports.
+- **`strict`:** Fails closed (`block`) on semantic inversions or gated-neighbor bypasses unless explicitly consented per mapping ID via `--allow-approximation <id>`, and records `drop-with-ledger` on runtime-ignored spawn conditions.
+- **Pre-boot runtime conformance (`--conformance`, `@world-forge/export-ai-rpg/conformance`):** `checkContentPackConformance(result)` verifies `ALLOWED_PACK_KEYS` cleanliness, `validateGameContent()`, `loadContent()` cross-references, `computeContentHash()` parity with `manifest.contentHash`, and semantic-policy invariants against `@ai-rpg-engine/content-schema` without booting a duplicate simulation runtime.
 
 All three exporter CLIs (`world-forge-export`, `world-forge-export-unreal`, and `world-forge-export-godot`) share debounced `--watch` mode (`~120 ms` parent-directory watching resilient to atomic rename-on-save editors, single-flight atomic rebuilds, transient error survival, and clean `SIGINT`/`SIGTERM` exit `0`). Programmatically, `@world-forge/export-ai-rpg` exports `watchProjectExport` driven by an `AbortSignal`.
 

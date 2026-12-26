@@ -31,11 +31,13 @@ Connect AI agents and MCP clients to World Forge over stdio with zero disk write
 
 ```bash
 npx @world-forge/mcp
+npx @world-forge/mcp --workspace
 npx @world-forge/mcp --version
 npx @world-forge/mcp --help
 
 # Multi-server discovery with @mcptoolshop/tool-compass (v2.6+): prints JSON to stdout (zero disk writes)
 npx @world-forge/mcp compass > compass_config.json
+npx @world-forge/mcp compass --workspace > compass_config.json
 npx @world-forge/mcp compass --client antigravity --config-path ./compass_config.json
 ```
 

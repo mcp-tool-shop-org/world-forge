@@ -145,11 +145,11 @@
           "path": "docs/c0-alignment/README.md"
         },
         {
-          "hash": "98dba3197fe0b1e6718985888d46447621f777aee4c999e228bdee06f6e10079",
+          "hash": "3b8e02c2b3be97dd28e3953c84d41c14bd710b6485064b7ac658095c210b29dc",
           "path": "docs/c0-alignment/export-table.json"
         },
         {
-          "hash": "1388180ba307cb998c4993b69e022af144461527396d43561939dd3498d78b12",
+          "hash": "332f86be8300cbb321ce52ad79681e49f11dff1156b95de70bbc3375af853907",
           "path": "docs/c0-alignment/export-table.md"
         },
         {
@@ -157,7 +157,7 @@
           "path": "docs/c0-alignment/fixture-manifest.json"
         },
         {
-          "hash": "879e892cbe73ffab48342e4e13e4d4dc3dbbc3bd5f2a48198c101048ab899779",
+          "hash": "22b21df0ccda779dbb52b6d5583bd03ff11028ad6851feb86ca6b4054a37bdf2",
           "path": "docs/c0-alignment/fixture-pack.json"
         },
         {
@@ -1865,7 +1865,7 @@
           "path": "packages/editor/LICENSE"
         },
         {
-          "hash": "802868299470824d3b2159de43ec6f0707dc82ee45121933feb07b4f1e517186",
+          "hash": "4c3f02095425d3df8c2c0597052d6f2a6d8b53342bd90c3dd1c43f9f638d5c0c",
           "path": "packages/editor/README.md"
         },
         {
@@ -1955,7 +1955,7 @@
           "path": "packages/editor/logo.png"
         },
         {
-          "hash": "768e83f987616671f11c41c849fb8991549055ebf8b35a7f7ec6f5dedce7892f",
+          "hash": "ac1aacbab6eaf14466024e69585f09ecaf3423fbbc8eaa63db6b8b40942f69c8",
           "path": "packages/editor/package.json"
         },
         {
@@ -18324,7 +18324,7 @@
           "path": "packages/export-ai-rpg/LICENSE"
         },
         {
-          "hash": "b6b4553fef90eed191a392d02668b4be076002e8d9f4e2e07382e2d487e84466",
+          "hash": "0648a10b6a21df12abfb9d5e1f153de4abd7a65c975091c28eb2338638fa914b",
           "path": "packages/export-ai-rpg/README.md"
         },
         {
@@ -18332,7 +18332,7 @@
           "path": "packages/export-ai-rpg/logo.png"
         },
         {
-          "hash": "786149791afc163c20a2b98f9cb65808eff4dee1b5e513ec4ace3ed6ec3d883f",
+          "hash": "8316b9d78936034d1a72a7ca6e57f946fa808976730f3c575a8222973564ff73",
           "path": "packages/export-ai-rpg/package.json"
         },
         {
@@ -25067,7 +25067,7 @@
           "path": "packages/export-godot/LICENSE"
         },
         {
-          "hash": "0c8be6e7eb8fa98685811bd0504e74e356a13deeda5c2b716b6d3d65866d6532",
+          "hash": "e092106deabf8cdd6e91e0c41dedcafe66adbe29ab7078f771a6e40f4c43132b",
           "path": "packages/export-godot/README.md"
         },
         {
@@ -25075,7 +25075,7 @@
           "path": "packages/export-godot/logo.png"
         },
         {
-          "hash": "1fc64b2b7a8338fa45958d387a485402ad7aeaa65ff9dbe65a6b364a39808a87",
+          "hash": "50cb7fbbd91a06ef54fff4daf20e964a34ac64e7f1d9073e65aeacb862eb1146",
           "path": "packages/export-godot/package.json"
         },
         {
@@ -28960,7 +28960,7 @@
           "path": "packages/export-unreal/LICENSE"
         },
         {
-          "hash": "a6c73f7d6683c411ae22319ff198bb0633c163534f5f12c4661a3d54d7315340",
+          "hash": "5f148f7b43db30061466ab78c3e4f1d4b43462a3473fc5bfdf1a7fa5e3b614bd",
           "path": "packages/export-unreal/README.md"
         },
         {
@@ -28968,7 +28968,7 @@
           "path": "packages/export-unreal/logo.png"
         },
         {
-          "hash": "cd795c1256d9efabf09676c90ffabe47d9452d43107a1e5c8584183966a7e764",
+          "hash": "f1c670ee8d45b841af2a6079ae3c768ab05fc5ddb5ca0fb124d00d8367718585",
           "path": "packages/export-unreal/package.json"
         },
         {
@@ -32428,11 +32428,11 @@
           "path": "packages/mcp/LICENSE"
         },
         {
-          "hash": "2786ca18261578d92d82b88caed2693296d352d016f8810ed501711bbd59e5ce",
+          "hash": "9f9e94029213f4ae4f25ef8d9bc5ec4f3503e2c1f3ae9ff3b37ffad4ce87f7e3",
           "path": "packages/mcp/README.md"
         },
         {
-          "hash": "5e9eab4ffd6cd2058cf10a63e73f8decd08f379ca2875d0823010c216531849e",
+          "hash": "377c13dac39a3de08ffcfdbf368fe54d07e1b84909ec2f77757842f36741eab1",
           "path": "packages/mcp/package.json"
         },
         {
@@ -33713,7 +33713,7 @@
           "path": "packages/renderer-2d/logo.png"
         },
         {
-          "hash": "2809dcf418d215fd2b60a9392c07ce1db1b5204b301fa8af68c33fd6ecf200db",
+          "hash": "abbfd968bb34925490990cc549d0c82c0b90ffa851191be0f46af4d622ba72d8",
           "path": "packages/renderer-2d/package.json"
         },
         {
@@ -34951,7 +34951,7 @@
           "path": "AUDIT_PASS_2026-04-30.md"
         },
         {
-          "hash": "c8ba94f32aca2f2db8ecb2d8fe782b1d722c724ef7fd8b4b66cfee1dfad37587",
+          "hash": "94aefe3a524f913e1c4e52aee5a2aba60c7b6a79e7f428cee2d03f2b9749a66f",
           "path": "CHANGELOG.md"
         },
         {
@@ -34983,7 +34983,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "c5d30bb8d5edb603219dec72cd963845ba77ca6b029e811fa929a566bc25442c",
+          "hash": "00baf8faf07e9d971c814a90d914c5e21ae037b00b66b6b444f14eb97f7ee755",
           "path": "README.md"
         },
         {
@@ -34995,7 +34995,7 @@
           "path": "README.zh.md"
         },
         {
-          "hash": "5bd66d06f3450d16b6c3eef97d404ab6ee3238115a9aca30b59b186273d00267",
+          "hash": "d4940450c428fa31e2b99f839a4caba65789928312f44ca0e451221599f0ece3",
           "path": "SCORECARD.md"
         },
         {
@@ -35003,7 +35003,7 @@
           "path": "SECURITY.md"
         },
         {
-          "hash": "4be319e8e4b2afbe116690918b063ae90f0390c7127e0e33527e4b764467954c",
+          "hash": "ab5aa5a626095f3efd8b7363034f94db9a9b6c1550af82b4efc5b9c28c07e5bd",
           "path": "SHIP_GATE.md"
         },
         {
@@ -35019,11 +35019,11 @@
           "path": "multitask.md"
         },
         {
-          "hash": "c802a3b9dec9209441820ba007f8229a12d35a288f579360b5b1d9cfc66b65b6",
+          "hash": "072d97c5b6a6adb2ab538e3a7831b474142aa6892819afa72bebf7e8eb3c7922",
           "path": "package-lock.json"
         },
         {
-          "hash": "fd78790c29881aa25238f2a76a954311237291354db76dcc0a7024ae0294c47d",
+          "hash": "975ce1dd7b79b3838863ccb068f19d253cc774ecd12aea564b3e55c92c7fe2f2",
           "path": "package.json"
         },
         {
@@ -35051,7 +35051,7 @@
           "path": "playwright.config.ts"
         },
         {
-          "hash": "dd2439f82036493a732c3347afb375d6c819852eb1b6e2356bd7870a56b3df63",
+          "hash": "5e1589ea033133339a80b2c8f20440bdb633fedd283158317bbf13a27413d33b",
           "path": "server.json"
         },
         {
@@ -35133,7 +35133,7 @@
           "path": "packages/schema/LICENSE"
         },
         {
-          "hash": "ee4ad9942a9044605d51c741f0d763037868143bfc28f2c527d1789aaaa7a834",
+          "hash": "ae01a9274cc1e999498a55494a6cf3de3641819c3d296403336b34406aede747",
           "path": "packages/schema/README.md"
         },
         {
@@ -35141,7 +35141,7 @@
           "path": "packages/schema/logo.png"
         },
         {
-          "hash": "9da9fff2c9785697ad70e3872d458c983a092932792a1cd98ae792cfac528998",
+          "hash": "5c4eb02159ae8782eedc9b24fd00efa550a86c89602871d4abbf688429661ee6",
           "path": "packages/schema/package.json"
         },
         {
@@ -37235,7 +37235,7 @@
               "line": 271
             }
           ],
-          "hash": "17aabc09e8d2cc8e6fa23cd3097a5e83e5a0d88a5138a4094f77d144b220b321",
+          "hash": "e9ad1feec3d1ca8b5931f7d350d9190b70d593e9006496777618f6e829076736",
           "importOrder": [
             "packages/schema/src/project.ts",
             "packages/schema/src/spatial.ts",
@@ -37789,39 +37789,39 @@
           "path": "site/src/content/docs/404.md"
         },
         {
-          "hash": "5a07e3acfe2eb045d2b7bc204243151002e5832b891d41430505af8d6839faec",
+          "hash": "531a7272d746638a34f381554190a881266388e35346c26b673c7a625ee439a0",
           "path": "site/src/content/docs/handbook/accessibility.md"
         },
         {
-          "hash": "90e5b882f54a87f1b4e3f8606746575e393d80ba9b20990429410ed79d40c1d9",
+          "hash": "5054ce72c5c72a5cbc48a622bcff8bdfeb571bcff44720e1cf90abb0b1ce6215",
           "path": "site/src/content/docs/handbook/architecture.md"
         },
         {
-          "hash": "9e62d9cb1c86842b23eab528e505b7a7225d6d1596635e04c80fa726521210f5",
+          "hash": "22463f4bfd47b57f3ecaeba8232be75fe8af94c3694253727c3d37d895293a39",
           "path": "site/src/content/docs/handbook/beginners.md"
         },
         {
-          "hash": "157fcf3e97f806b26f135250e675c8fad2342f0b971096b34581b221a7a14e6e",
+          "hash": "02fed7b48f0da28b207022a6e144c9f7c2659158200cc02da00192cdd10efba2",
           "path": "site/src/content/docs/handbook/editor-workflow.md"
         },
         {
-          "hash": "eed3567ca953927754b43e9c3fb717110c08671ddfb49283cb8c76442ce3b83d",
+          "hash": "1f9952996a9dc96d34b2880d385608da73df58f6a3050a798bd0a018b9ccf72a",
           "path": "site/src/content/docs/handbook/export-godot.md"
         },
         {
-          "hash": "aea2942f3a8b5f5395e549ba868072c55602421506e070c89f3e2d1959dc016e",
+          "hash": "bb19830f1a09c1091b0a6bed2e4da5b104902787414e0f249178f42ad3995dec",
           "path": "site/src/content/docs/handbook/export-unreal.md"
         },
         {
-          "hash": "1bce74a75919717987e261398d63e177d20b32a21d9674de0a5b95e7ec8822ce",
+          "hash": "29769d13db3c573779fc695886e464209c276974f5b574b9963feb3f4d7ee756",
           "path": "site/src/content/docs/handbook/export.md"
         },
         {
-          "hash": "a3ae69b31d4c7cf5107cff2fea5659f4b9c118ac03dccc011d78e9afac8ab9ab",
+          "hash": "01f8165172cba19268b55c26521ad4a80631021edded600dc0f5eb23ec74cd07",
           "path": "site/src/content/docs/handbook/getting-started.md"
         },
         {
-          "hash": "b058c9ae5dad40b218de86b572d71f603e2c629425519493457445c63677cd05",
+          "hash": "fcb4399584be5bfe8495eb08718d7159218a12af1ec9bb492a75e0c896582af9",
           "path": "site/src/content/docs/handbook/index.md"
         },
         {
@@ -37829,11 +37829,11 @@
           "path": "site/src/content/docs/handbook/levers.md"
         },
         {
-          "hash": "51bdd12ce6b98073cfcba8cb1b364e41decb3f192e2e583d47615eed21b1dc6a",
+          "hash": "f1b26facd3bba772ab596ba660fb3bfb14ae7cc63d8d23b9a7802c0d42aac275",
           "path": "site/src/content/docs/handbook/schema.md"
         },
         {
-          "hash": "e8c91bac2076b44c1293222322d1cf961d0edbcd1d27662bcc68af5ad62714e1",
+          "hash": "208a280ae770a6da9148ffebd8428f457738e17116865e1c7e7237af5aa30926",
           "path": "site/src/content/docs/handbook/security.md"
         },
         {
@@ -37950,7 +37950,7 @@
           "path": "site/src/pages/index.astro"
         },
         {
-          "hash": "3caad790232f69ef215a522cea9ff5eaf9d3b3d86d2bac2636498419d7eb2c0b",
+          "hash": "bd2ce394ea253f9cdc875fe78f80499dc4ae7464da83bc83d435f26f48fbe3b1",
           "importNames": [
             {
               "form": "import",
@@ -42042,7 +42042,7 @@
   ],
   "engine": "1.29.0",
   "generatedFrom": {
-    "commit": "fb1a8c57bb99bef368ce58c6acac95de1bb28611",
+    "commit": "6e1cf64d370c175da3e6dbbccd4adf52a204335a",
     "tracked": 777
   },
   "landings": [
@@ -44399,6 +44399,17 @@
     {
       "readers": [
         {
+          "by": "CHANGELOG.md",
+          "call": "--prefix",
+          "confidence": "text"
+        }
+      ],
+      "target": "site",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
           "by": "site/astro.config.mjs",
           "call": "content-collection",
           "confidence": "ast"
@@ -44491,56 +44502,56 @@
       "private": true,
       "role": "root",
       "roleFrom": "the root manifest",
-      "version": "5.3.0"
+      "version": "5.4.0"
     },
     {
       "name": "@world-forge/editor",
       "path": "packages/editor/package.json",
       "role": "member",
       "roleFrom": "workspaces in package.json",
-      "version": "5.3.0"
+      "version": "5.4.0"
     },
     {
       "name": "@world-forge/export-ai-rpg",
       "path": "packages/export-ai-rpg/package.json",
       "role": "member",
       "roleFrom": "workspaces in package.json",
-      "version": "5.3.0"
+      "version": "5.4.0"
     },
     {
       "name": "@world-forge/export-godot",
       "path": "packages/export-godot/package.json",
       "role": "member",
       "roleFrom": "workspaces in package.json",
-      "version": "5.3.0"
+      "version": "5.4.0"
     },
     {
       "name": "@world-forge/export-unreal",
       "path": "packages/export-unreal/package.json",
       "role": "member",
       "roleFrom": "workspaces in package.json",
-      "version": "5.3.0"
+      "version": "5.4.0"
     },
     {
       "name": "@world-forge/mcp",
       "path": "packages/mcp/package.json",
       "role": "member",
       "roleFrom": "workspaces in package.json",
-      "version": "5.3.0"
+      "version": "5.4.0"
     },
     {
       "name": "@world-forge/renderer-2d",
       "path": "packages/renderer-2d/package.json",
       "role": "member",
       "roleFrom": "workspaces in package.json",
-      "version": "5.3.0"
+      "version": "5.4.0"
     },
     {
       "name": "@world-forge/schema",
       "path": "packages/schema/package.json",
       "role": "member",
       "roleFrom": "workspaces in package.json",
-      "version": "5.3.0"
+      "version": "5.4.0"
     },
     {
       "name": "site",
@@ -45008,7 +45019,7 @@
       "name": "@world-forge/editor",
       "purl": "pkg:npm/%40world-forge/editor",
       "repository": "https://github.com/mcp-tool-shop-org/world-forge",
-      "version": "5.3.0"
+      "version": "5.4.0"
     },
     {
       "doors": [
@@ -45019,7 +45030,7 @@
       "name": "@world-forge/export-ai-rpg",
       "purl": "pkg:npm/%40world-forge/export-ai-rpg",
       "repository": "https://github.com/mcp-tool-shop-org/world-forge",
-      "version": "5.3.0"
+      "version": "5.4.0"
     },
     {
       "doors": [
@@ -45030,7 +45041,7 @@
       "name": "@world-forge/export-godot",
       "purl": "pkg:npm/%40world-forge/export-godot",
       "repository": "https://github.com/mcp-tool-shop-org/world-forge",
-      "version": "5.3.0"
+      "version": "5.4.0"
     },
     {
       "doors": [
@@ -45041,7 +45052,7 @@
       "name": "@world-forge/export-unreal",
       "purl": "pkg:npm/%40world-forge/export-unreal",
       "repository": "https://github.com/mcp-tool-shop-org/world-forge",
-      "version": "5.3.0"
+      "version": "5.4.0"
     },
     {
       "doors": [
@@ -45052,7 +45063,7 @@
       "name": "@world-forge/mcp",
       "purl": "pkg:npm/%40world-forge/mcp",
       "repository": "https://github.com/mcp-tool-shop-org/world-forge",
-      "version": "5.3.0"
+      "version": "5.4.0"
     },
     {
       "doors": [
@@ -45063,7 +45074,7 @@
       "name": "@world-forge/renderer-2d",
       "purl": "pkg:npm/%40world-forge/renderer-2d",
       "repository": "https://github.com/mcp-tool-shop-org/world-forge",
-      "version": "5.3.0"
+      "version": "5.4.0"
     },
     {
       "doors": [
@@ -45074,7 +45085,7 @@
       "name": "@world-forge/schema",
       "purl": "pkg:npm/%40world-forge/schema",
       "repository": "https://github.com/mcp-tool-shop-org/world-forge",
-      "version": "5.3.0"
+      "version": "5.4.0"
     }
   ],
   "submodules": [],
