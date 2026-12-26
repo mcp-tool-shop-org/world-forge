@@ -424,7 +424,11 @@ export function SearchOverlay() {
       if (hits.length === 0) {
         pushToast(`'${item.term}' no longer matches any object.`, 'warning', 3000);
         const pruned = recentSearches.filter((s) => s !== item.term);
-        try { localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(pruned)); } catch { /* ignore */ }
+        safePersistLocalStorage(RECENT_SEARCHES_KEY, JSON.stringify(pruned), {
+          contextLabel: 'recent searches',
+          warnOnceKey: RECENT_SEARCHES_KEY,
+          onWarning: (msg) => useEditorStore.getState().setStorageWarning(msg),
+        });
         setRecentSearches(pruned);
         return;
       }

@@ -4,6 +4,8 @@ import { create } from 'zustand';
 import { isValidMode, type AuthoringMode } from '@world-forge/schema';
 import type { RegionPreset, EncounterPreset } from './types.js';
 import { BUILTIN_REGION_PRESETS, BUILTIN_ENCOUNTER_PRESETS } from './built-ins.js';
+import { useEditorStore } from '../store/editor-store.js';
+import { safePersistLocalStorage, type PersistResult } from '../storage-safety.js';
 
 const STORAGE_KEY = 'world-forge-presets';
 
@@ -25,14 +27,15 @@ function nextPresetId(prefix: string): string {
   return `${prefix}-${Date.now()}-${_presetIdCounter}`;
 }
 
-function persist(data: StoredPresets): boolean {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    return true;
-  } catch (e) {
-    console.warn('Failed to save presets to localStorage:', e);
-    return false;
+function persist(data: StoredPresets): PersistResult {
+  const res = safePersistLocalStorage(STORAGE_KEY, JSON.stringify(data), {
+    contextLabel: 'presets',
+    warnOnceKey: STORAGE_KEY,
+  });
+  if (!res.ok) {
+    useEditorStore.getState().setStorageWarning(res.message);
   }
+  return res;
 }
 
 export interface StorageLoadResult<T> {
@@ -211,7 +214,7 @@ function userEncounterPresets(all: EncounterPreset[]): EncounterPreset[] {
 }
 
 /** Persist user-created presets (excluding built-ins) to localStorage. */
-function persistUserPresets(regionPresets: RegionPreset[], encounterPresets: EncounterPreset[]): boolean {
+function persistUserPresets(regionPresets: RegionPreset[], encounterPresets: EncounterPreset[]): PersistResult {
   return persist({
     regionPresets: userRegionPresets(regionPresets),
     encounterPresets: userEncounterPresets(encounterPresets),
@@ -242,9 +245,10 @@ export const usePresetStore = create<PresetState>((set, get) => ({
     const prev = get().regionPresets;
     const regionPresets = [...prev, preset];
     set({ regionPresets });
-    if (!persistUserPresets(regionPresets, get().encounterPresets)) {
+    const persisted = persistUserPresets(regionPresets, get().encounterPresets);
+    if (!persisted.ok) {
       set({ regionPresets: prev });
-      throw new StoragePersistError();
+      throw new StoragePersistError(persisted.message);
     }
     return preset;
   },
@@ -255,9 +259,10 @@ export const usePresetStore = create<PresetState>((set, get) => ({
       p.id === id && !p.builtIn ? { ...p, ...updates } : p,
     );
     set({ regionPresets });
-    if (!persistUserPresets(regionPresets, get().encounterPresets)) {
+    const persisted = persistUserPresets(regionPresets, get().encounterPresets);
+    if (!persisted.ok) {
       set({ regionPresets: prev });
-      throw new StoragePersistError();
+      throw new StoragePersistError(persisted.message);
     }
   },
 
@@ -265,9 +270,10 @@ export const usePresetStore = create<PresetState>((set, get) => ({
     const prev = get().regionPresets;
     const regionPresets = prev.filter((p) => !(p.id === id && !p.builtIn));
     set({ regionPresets });
-    if (!persistUserPresets(regionPresets, get().encounterPresets)) {
+    const persisted = persistUserPresets(regionPresets, get().encounterPresets);
+    if (!persisted.ok) {
       set({ regionPresets: prev });
-      throw new StoragePersistError();
+      throw new StoragePersistError(persisted.message);
     }
   },
 
@@ -283,9 +289,10 @@ export const usePresetStore = create<PresetState>((set, get) => ({
     const prev = get().regionPresets;
     const regionPresets = [...prev, copy];
     set({ regionPresets });
-    if (!persistUserPresets(regionPresets, get().encounterPresets)) {
+    const persisted = persistUserPresets(regionPresets, get().encounterPresets);
+    if (!persisted.ok) {
       set({ regionPresets: prev });
-      throw new StoragePersistError();
+      throw new StoragePersistError(persisted.message);
     }
     return copy;
   },
@@ -301,9 +308,10 @@ export const usePresetStore = create<PresetState>((set, get) => ({
     const prev = get().encounterPresets;
     const encounterPresets = [...prev, preset];
     set({ encounterPresets });
-    if (!persistUserPresets(get().regionPresets, encounterPresets)) {
+    const persisted = persistUserPresets(get().regionPresets, encounterPresets);
+    if (!persisted.ok) {
       set({ encounterPresets: prev });
-      throw new StoragePersistError();
+      throw new StoragePersistError(persisted.message);
     }
     return preset;
   },
@@ -314,9 +322,10 @@ export const usePresetStore = create<PresetState>((set, get) => ({
       p.id === id && !p.builtIn ? { ...p, ...updates } : p,
     );
     set({ encounterPresets });
-    if (!persistUserPresets(get().regionPresets, encounterPresets)) {
+    const persisted = persistUserPresets(get().regionPresets, encounterPresets);
+    if (!persisted.ok) {
       set({ encounterPresets: prev });
-      throw new StoragePersistError();
+      throw new StoragePersistError(persisted.message);
     }
   },
 
@@ -324,9 +333,10 @@ export const usePresetStore = create<PresetState>((set, get) => ({
     const prev = get().encounterPresets;
     const encounterPresets = prev.filter((p) => !(p.id === id && !p.builtIn));
     set({ encounterPresets });
-    if (!persistUserPresets(get().regionPresets, encounterPresets)) {
+    const persisted = persistUserPresets(get().regionPresets, encounterPresets);
+    if (!persisted.ok) {
       set({ encounterPresets: prev });
-      throw new StoragePersistError();
+      throw new StoragePersistError(persisted.message);
     }
   },
 
@@ -342,9 +352,10 @@ export const usePresetStore = create<PresetState>((set, get) => ({
     const prev = get().encounterPresets;
     const encounterPresets = [...prev, copy];
     set({ encounterPresets });
-    if (!persistUserPresets(get().regionPresets, encounterPresets)) {
+    const persisted = persistUserPresets(get().regionPresets, encounterPresets);
+    if (!persisted.ok) {
       set({ encounterPresets: prev });
-      throw new StoragePersistError();
+      throw new StoragePersistError(persisted.message);
     }
     return copy;
   },
