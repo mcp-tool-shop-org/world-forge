@@ -444,13 +444,14 @@ export function verifyPackSignature(
       return { valid: false, reason: 'Signature.files manifest is malformed (expected an object).' };
     }
     const filesRecord = sig.files as Record<string, unknown>;
-    validatedFiles = Object.create(null);
+    const map: Record<string, string> = Object.create(null);
     for (const [relPath, digest] of Object.entries(filesRecord)) {
       if (!isValidRelativePayloadPath(relPath) || typeof digest !== 'string' || !/^[0-9a-f]{64}$/i.test(digest)) {
         return { valid: false, reason: `Signature.files entry "${relPath}" is malformed.` };
       }
-      validatedFiles[relPath] = digest;
+      map[relPath] = digest;
     }
+    validatedFiles = map;
   }
 
   const canonical = canonicalize(meta, sig.signedFields, validatedFiles);
