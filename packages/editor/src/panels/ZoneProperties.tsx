@@ -8,7 +8,8 @@ import { MissingAssetNotice, PanelHeader, VisibilityToggle, prefersReducedMotion
 import { labelText, inputCompact, buttonDangerFull as deleteBtnStyle } from '../ui/styles.js';
 import { toSafeCssImageUrl } from '../ui/safe-css-url.js';
 import type { ParallaxLayer, Zone } from '@world-forge/schema';
-import { validateSpawnCondition } from '@world-forge/schema';
+import { MAX_MAP_GRID_DIM, validateSpawnCondition } from '@world-forge/schema';
+import { parseClampedGridInt, createSpawnInZoneForProject } from '../geometry-authoring.js';
 import {
   validateElevationRange,
   parseElevation,
@@ -21,8 +22,8 @@ import {
 } from './zone-2d5-helpers.js';
 
 export function ZoneProperties() {
-  const { project, updateProject, updateZone, removeZone, setZoneStratum, setZoneHazardRefs, setZoneEntryGate } = useProjectStore();
-  const { selection, setSelectedZone, clearSelection, setFocusTarget } = useEditorStore();
+  const { project, updateProject, updateZone, removeZone, addSpawnPoint, setZoneStratum, setZoneHazardRefs, setZoneEntryGate } = useProjectStore();
+  const { selection, setSelectedZone, selectSpawn, clearSelection, setFocusTarget } = useEditorStore();
   const jumpToWorldSection = (domain: 'strata' | 'hazards') => {
     clearSelection();
     setFocusTarget({ domain, timestamp: Date.now() });
@@ -45,6 +46,94 @@ export function ZoneProperties() {
         <input style={inputStyle} value={zone.name}
           onChange={(e) => updateZone(zone.id, { name: e.target.value })} />
       </label>
+      <fieldset
+        data-testid="wf-zone-geometry"
+        style={{
+          border: '1px solid var(--wf-border-default)',
+          borderRadius: 4,
+          padding: '6px 8px',
+          margin: '0 0 8px',
+        }}
+      >
+        <legend style={{ fontSize: 11, color: 'var(--wf-text-muted)', padding: '0 4px' }}>
+          Geometry
+        </legend>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 6 }}>
+          <label style={{ ...labelStyle, marginBottom: 0 }}>Grid X
+            <input
+              data-testid="wf-zone-grid-x"
+              aria-label="Zone Grid X"
+              style={inputStyle}
+              type="number"
+              step={1}
+              value={zone.gridX}
+              onChange={(e) => {
+                const v = parseClampedGridInt(e.target.value, { min: -MAX_MAP_GRID_DIM, max: MAX_MAP_GRID_DIM });
+                if (v !== null) updateZone(zone.id, { gridX: v });
+              }}
+            />
+          </label>
+          <label style={{ ...labelStyle, marginBottom: 0 }}>Grid Y
+            <input
+              data-testid="wf-zone-grid-y"
+              aria-label="Zone Grid Y"
+              style={inputStyle}
+              type="number"
+              step={1}
+              value={zone.gridY}
+              onChange={(e) => {
+                const v = parseClampedGridInt(e.target.value, { min: -MAX_MAP_GRID_DIM, max: MAX_MAP_GRID_DIM });
+                if (v !== null) updateZone(zone.id, { gridY: v });
+              }}
+            />
+          </label>
+          <label style={{ ...labelStyle, marginBottom: 0 }}>Width
+            <input
+              data-testid="wf-zone-grid-width"
+              aria-label="Zone Grid Width"
+              style={inputStyle}
+              type="number"
+              min={1}
+              max={MAX_MAP_GRID_DIM}
+              step={1}
+              value={zone.gridWidth}
+              onChange={(e) => {
+                const v = parseClampedGridInt(e.target.value, { min: 1, max: MAX_MAP_GRID_DIM });
+                if (v !== null) updateZone(zone.id, { gridWidth: v });
+              }}
+            />
+          </label>
+          <label style={{ ...labelStyle, marginBottom: 0 }}>Height
+            <input
+              data-testid="wf-zone-grid-height"
+              aria-label="Zone Grid Height"
+              style={inputStyle}
+              type="number"
+              min={1}
+              max={MAX_MAP_GRID_DIM}
+              step={1}
+              value={zone.gridHeight}
+              onChange={(e) => {
+                const v = parseClampedGridInt(e.target.value, { min: 1, max: MAX_MAP_GRID_DIM });
+                if (v !== null) updateZone(zone.id, { gridHeight: v });
+              }}
+            />
+          </label>
+        </div>
+        <button
+          type="button"
+          data-testid="wf-zone-add-spawn-btn"
+          style={{ ...chipStyle, marginTop: 6, width: '100%' }}
+          onClick={() => {
+            const sp = createSpawnInZoneForProject(project, zone.id);
+            if (!sp) return;
+            addSpawnPoint(sp);
+            selectSpawn(sp.id, false);
+          }}
+        >
+          + Add Spawn in Zone
+        </button>
+      </fieldset>
       {(project.strata ?? []).length > 0 ? (
         <div style={{ marginBottom: 6 }}>
           <label style={labelStyle}>Stratum (vertical layer)

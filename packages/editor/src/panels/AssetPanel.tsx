@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import { useProjectStore } from '../store/project-store.js';
+import { useEditorStore } from '../store/editor-store.js';
 import type { AssetKind } from '@world-forge/schema';
+import { WF_ASSET_MIME } from '../canvas-asset-drop.js';
 import { sectionHeader as sectionTitle, inputBase as inputStyle, buttonFullWidth as addBtnStyle, buttonCompact as smallBtnStyle, labelText } from '../ui/styles.js';
 import { pushToast } from '../ui/Toast.js';
 import { checkInlineAssetPath } from '../file-load.js';
@@ -20,6 +22,7 @@ const labelStyle: React.CSSProperties = labelText;
 
 export function AssetPanel() {
   const { project, addAsset, updateAsset, removeAsset, addAssetPack, updateAssetPack, removeAssetPack } = useProjectStore();
+  const setDraggingAsset = useEditorStore((s) => s.setDraggingAsset);
   const [filterKind, setFilterKind] = useState<AssetKind | ''>('');
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -83,13 +86,22 @@ export function AssetPanel() {
     return (
       <div
         key={a.id}
+        data-testid={`wf-asset-card-${a.id}`}
+        data-asset-id={a.id}
+        data-asset-kind={a.kind}
         draggable
         onDragStart={(e) => {
-          e.dataTransfer.setData('application/x-wf-asset', a.id);
+          const payload = JSON.stringify({ id: a.id, kind: a.kind });
+          e.dataTransfer.setData(WF_ASSET_MIME, payload);
+          e.dataTransfer.setData('text/plain', a.id);
           e.dataTransfer.effectAllowed = 'copy';
           setDraggingAssetId(a.id);
+          setDraggingAsset({ id: a.id, kind: a.kind });
         }}
-        onDragEnd={() => setDraggingAssetId(null)}
+        onDragEnd={() => {
+          setDraggingAssetId(null);
+          setDraggingAsset(null);
+        }}
         style={{
           border: draggingAssetId === a.id ? '1px solid var(--wf-accent)' : '1px solid var(--wf-border-default)',
           borderRadius: 4, padding: 8, marginBottom: 4,

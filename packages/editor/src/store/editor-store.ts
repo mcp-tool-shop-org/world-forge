@@ -5,6 +5,7 @@ import type { FidelityReport, ImportFormat } from '@world-forge/export-ai-rpg';
 import type {
   WorldProject, Zone, EntityPlacement, Landmark, SpawnPoint, EncounterAnchor, ZoneConnection, ConnectionKind,
   ItemPlacement, PropPlacement, MarketNode, CraftingStation, Building, Hub, Stronghold, PressureHotspot,
+  AssetKind,
 } from '@world-forge/schema';
 import { DEFAULT_VIEWPORT, sanitizeViewport } from '../viewport.js';
 import type { ViewportState } from '../viewport.js';
@@ -292,6 +293,10 @@ interface EditorState {
   // Interiors: active prop definition for the prop-place tool.
   activePropId: string | null;
   setActiveProp: (id: string | null) => void;
+
+  // F-dd30045a: active asset being dragged from AssetPanel onto Canvas (available during dragover).
+  draggingAsset: { id: string; kind: AssetKind } | null;
+  setDraggingAsset: (asset: { id: string; kind: AssetKind } | null) => void;
 
   // Speed panel (double-right-click command palette)
   showSpeedPanel: boolean;
@@ -670,6 +675,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         activeTileLayerId: null,
         tileEraseMode: false,
         activePropId: null,
+        draggingAsset: null,
         activeKitId: null,
         hasExported: false,
         importFidelity: null,
@@ -714,6 +720,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   activePropId: null,
   setActiveProp: (id) => set({ activePropId: id }),
+
+  draggingAsset: null,
+  setDraggingAsset: (asset) => set({ draggingAsset: asset }),
 
   showSpeedPanel: false,
   speedPanelPosition: null,

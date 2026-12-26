@@ -10,6 +10,8 @@ import { getModeProfile } from '../mode-profiles.js';
 import { EmptyState, VisibilityToggle } from './shared.js';
 import { findOrphanedEncounters, reassignEncounterZone, deleteEncounter } from '../orphans.js';
 import { pushToast } from '../ui/Toast.js';
+import { runCommand } from '../command-registry.js';
+import { productionExecuteStores } from './speed-panel-stores.js';
 
 /** Build the empty-state message for the object list. Pure, exported for testing. */
 export function emptyStateMessage(mode: import('@world-forge/schema').AuthoringMode | undefined): string {
@@ -408,17 +410,37 @@ export function ObjectListPanel() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <input
-        aria-label="Filter objects"
-        value={filter}
-        onChange={(e) => setFilter(e.target.value)}
-        placeholder="Filter objects..."
-        style={{
-          width: '100%', background: 'var(--wf-bg-app)', border: '1px solid var(--wf-border-default)',
-          borderRadius: 4, padding: '6px 8px', color: 'var(--wf-text-primary)', fontSize: 12,
-          marginBottom: 6, boxSizing: 'border-box',
-        }}
-      />
+      <div style={{ display: 'flex', gap: 4, marginBottom: 6 }}>
+        <input
+          aria-label="Filter objects"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          placeholder="Filter objects..."
+          style={{
+            flex: 1, minWidth: 0, background: 'var(--wf-bg-app)', border: '1px solid var(--wf-border-default)',
+            borderRadius: 4, padding: '6px 8px', color: 'var(--wf-text-primary)', fontSize: 12,
+            boxSizing: 'border-box',
+          }}
+        />
+        <button
+          type="button"
+          data-testid="wf-object-list-add-zone"
+          onClick={() => {
+            const size = getCanvasSize();
+            const stores = productionExecuteStores();
+            runCommand('create-zone', {
+              stores: size ? { ...stores, canvasSize: { w: size.cw, h: size.ch } } : stores,
+            });
+          }}
+          style={{
+            background: 'var(--wf-bg-control)', border: '1px solid var(--wf-border-default)',
+            borderRadius: 4, padding: '4px 8px', color: 'var(--wf-text-primary)', fontSize: 11,
+            cursor: 'pointer', flexShrink: 0,
+          }}
+        >
+          + Zone
+        </button>
+      </div>
       <div
         ref={listRef}
         role="tree"

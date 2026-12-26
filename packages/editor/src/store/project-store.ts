@@ -15,7 +15,14 @@ import type {
   PropDefinition, PropPlacement,
   AuthoringMode,
 } from '@world-forge/schema';
-import { DEFAULT_MODE, isValidMode, validateProject } from '@world-forge/schema';
+import {
+  DEFAULT_MODE,
+  MAX_MAP_GRID_DIM,
+  MAX_MAP_TILE_SIZE,
+  normalizeProjectShape,
+  type NormalizeProjectOptions,
+  validateProject,
+} from '@world-forge/schema';
 import { duplicateSelected as doDuplicate } from '../duplicate.js';
 import { pasteFromClipboard as doPaste } from '../paste.js';
 import { alignSelected as doAlign, distributeSelected as doDistribute, type AlignAxis, type DistributeAxis } from '../layout.js';
@@ -33,8 +40,10 @@ import {
 import { appendConnectionToProject, translateAttachedByZones, zoneContainsCell } from '../zone-attached.js';
 import { clearSavedFileHandle } from '../save-project.js';
 import { tileMatchesSelection } from '../hit-testing.js';
-import { hasWorldProjectEvidence } from '../file-load.js';
-import { getTabSessionId, isDangerousObjectKey, isQuotaExceededError } from '../storage-safety.js';
+import { getTabSessionId, isQuotaExceededError } from '../storage-safety.js';
+
+export { MAX_MAP_GRID_DIM, MAX_MAP_TILE_SIZE, normalizeProjectShape };
+export type { NormalizeProjectOptions };
 
 /** F-d94458a6: name the visible top-bar controls (there is no File menu). */
 export const AUTOSAVE_SAVE_HINT = 'Click Save in the top bar (Ctrl+S)';
@@ -84,472 +93,10 @@ export function createEmptyProject(mode?: AuthoringMode): WorldProject {
 }
 
 /**
- * F-b7d3a887: exhaustive shape-normalizer for a project about to be loaded.
- *
- * loadProject() previously backfilled only 7 hand-picked array fields via
- * `?? []` (assets, assetPacks, dialogues, progressionTrees, landmarks,
- * lootTables, transitions) — it never guarded `zones`, `connections`,
- * `districts`, `entityPlacements`, `spawnPoints`, `encounterAnchors`, or a
- * dozen other fields the rest of the app assumes exist. Canvas.tsx reads
- * `project.zones.length` unconditionally in its very first render effect, so
- * loading ANY JSON missing (or with a wrong-typed) `zones` — a legacy
- * export, a hand-edited file, a corrupted transfer — crashed the whole app
- * on the next render. Because that crash happens during React's render
- * phase (not inside loadProject's own synchronous call), the try/catch
- * App.tsx wraps around loadProject never catches it.
- *
- * This backfills EVERY array field WorldProject declares (not a hand-picked
- * subset) so nothing downstream can ever see something other than an array
- * where it expects one — `?? []` alone isn't enough for this either, since
- * `??` only replaces `null`/`undefined`, not a present-but-wrong-typed value
- * like a string or object smuggled in by a corrupted file. `map` (an object)
- * and scalar identity fields fall back to createEmptyProject()'s shape.
- * Optional-in-schema fields (author, license, playerTemplate, buildCatalog,
- * ...) are left untouched when absent — `undefined` is already their valid,
- * expected state throughout the app — but are still guarded against a
- * present-but-wrong-typed value for the array-shaped ones among them.
- *
- * Returns `null` when `raw` isn't even a plausible project object (`null`,
- * an array, a primitive) — the caller MUST treat that as a hard failure and
- * leave the current project untouched, never half-apply.
- *
- * This intentionally does NOT replace validateProject() and does NOT gate
- * the load on full semantic validity (spawn points present, no dangling
- * references, ...) — createEmptyProject() itself has zero spawn points, so
- * gating loadProject on validateProject().valid would make "New Project"
- * impossible and reject every legitimate in-progress or imported project
- * with an open issue. validateProject() stays the job of the reactive
- * Issues tab (already wired to run on every project change); this function
- * only guards the narrower, crash-causing case: a field the renderer
- * dereferences unconditionally not being an array at all.
+ * F-b7d3a887 / F-9d19f946: `normalizeProjectShape`, `MAX_MAP_GRID_DIM`, and
+ * `MAX_MAP_TILE_SIZE` are re-exported directly from `@world-forge/schema` above
+ * so Studio, CLI, and external consumers share one hardened normalizer.
  */
-/** F-e88cd381: upper bounds for imported map dimensions to prevent main-thread hangs. */
-export const MAX_MAP_GRID_DIM = 4096;
-export const MAX_MAP_TILE_SIZE = 512;
-
-export function normalizeProjectShape(
-  raw: unknown,
-  options?: { allowBareObject?: boolean },
-): WorldProject | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  if (!options?.allowBareObject && !hasWorldProjectEvidence(raw)) return null;
-  const r = raw as Record<string, unknown>;
-  const mode = typeof r.mode === 'string' && isValidMode(r.mode) ? r.mode : undefined;
-  const empty = createEmptyProject(mode);
-
-  function isPlainObj(v: unknown): v is Record<string, unknown> {
-    return Boolean(v && typeof v === 'object' && !Array.isArray(v));
-  }
-  function str(v: unknown, fallback: string): string {
-    return typeof v === 'string' ? v : fallback;
-  }
-  function finiteNum(v: unknown, fallback: number): number {
-    return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
-  }
-  function finitePositive(v: unknown): number | null {
-    return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
-  }
-  function strArr(v: unknown, fallback: string[] = []): string[] {
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : fallback;
-  }
-  function objArr<T>(v: unknown, fallback: T[] = []): T[] {
-    return Array.isArray(v) ? (v.filter(isPlainObj) as unknown as T[]) : fallback;
-  }
-  // F-ecf96761: safely copy finite numeric dictionaries from untrusted JSON without prototype pollution.
-  function safeNumericRecord(v: unknown): Record<string, number> {
-    const out: Record<string, number> = {};
-    if (!isPlainObj(v)) return out;
-    for (const [k, val] of Object.entries(v)) {
-      if (isDangerousObjectKey(k)) continue;
-      if (typeof val === 'number' && Number.isFinite(val)) {
-        Object.defineProperty(out, k, { value: val, enumerable: true, writable: true, configurable: true });
-      }
-    }
-    return out;
-  }
-  // F-d3c285f0 / F-e88cd381: require finite positives and clamp grid dimensions
-  // to MAX_MAP_GRID_DIM so extreme imported dimensions cannot hang the UI thread.
-  function normalizeMap(rawMap: unknown): WorldProject['map'] {
-    if (!isPlainObj(rawMap)) return empty.map;
-    const rawTileSize = finitePositive(rawMap.tileSize) ?? empty.map.tileSize;
-    const rawGridW = finitePositive(rawMap.gridWidth) ?? empty.map.gridWidth;
-    const rawGridH = finitePositive(rawMap.gridHeight) ?? empty.map.gridHeight;
-    const tileSize = Math.min(MAX_MAP_TILE_SIZE, rawTileSize);
-    const gridWidth = Math.min(MAX_MAP_GRID_DIM, Math.max(1, Math.floor(rawGridW)));
-    const gridHeight = Math.min(MAX_MAP_GRID_DIM, Math.max(1, Math.floor(rawGridH)));
-    return {
-      ...empty.map,
-      ...(rawMap as unknown as WorldProject['map']),
-      id: str(rawMap.id, empty.map.id),
-      name: str(rawMap.name, empty.map.name),
-      description: str(rawMap.description, empty.map.description),
-      tileSize,
-      gridWidth,
-      gridHeight,
-    };
-  }
-
-  return {
-    ...empty,
-    ...(r as unknown as WorldProject),
-    mode: mode ?? empty.mode,
-    id: str(r.id, empty.id),
-    name: str(r.name, empty.name),
-    description: str(r.description, empty.description),
-    version: str(r.version, empty.version),
-    genre: str(r.genre, empty.genre),
-    difficulty: str(r.difficulty, empty.difficulty),
-    narratorTone: str(r.narratorTone, empty.narratorTone),
-    map: normalizeMap(r.map),
-    tones: strArr(r.tones, empty.tones),
-    // F-dfc0fcf0: filter non-plain-object elements and backfill required nested arrays / finite coords
-    zones: objArr<Zone>(r.zones, empty.zones).map((z) => {
-      const zr = z as unknown as Record<string, unknown>;
-      return {
-        ...z,
-        id: str(zr.id, ''),
-        name: str(zr.name, ''),
-        description: str(zr.description, ''),
-        tags: strArr(zr.tags),
-        gridX: finiteNum(zr.gridX, 0),
-        gridY: finiteNum(zr.gridY, 0),
-        gridWidth: finiteNum(zr.gridWidth, 1),
-        gridHeight: finiteNum(zr.gridHeight, 1),
-        neighbors: strArr(zr.neighbors),
-        exits: objArr(zr.exits) as Zone['exits'],
-        hazards: strArr(zr.hazards),
-        interactables: objArr(zr.interactables) as Zone['interactables'],
-        ...(zr.parallaxLayers !== undefined ? { parallaxLayers: objArr(zr.parallaxLayers) as Zone['parallaxLayers'] } : {}),
-      };
-    }),
-    connections: objArr<ZoneConnection>(r.connections, empty.connections).map((c) => {
-      const cr = c as unknown as Record<string, unknown>;
-      return {
-        ...c,
-        fromZoneId: str(cr.fromZoneId, ''),
-        toZoneId: str(cr.toZoneId, ''),
-        bidirectional: Boolean(cr.bidirectional),
-      };
-    }),
-    districts: objArr<District>(r.districts, empty.districts).map((d) => {
-      const dr = d as unknown as Record<string, unknown>;
-      const ep = isPlainObj(dr.economyProfile) ? dr.economyProfile : undefined;
-      const rawMetrics = isPlainObj(dr.baseMetrics) ? dr.baseMetrics : {};
-      // F-cac67acf + F-ecf96761: always backfill baseMetrics and economyProfile safely.
-      return {
-        ...d,
-        id: str(dr.id, ''),
-        name: str(dr.name, ''),
-        zoneIds: strArr(dr.zoneIds),
-        tags: strArr(dr.tags),
-        baseMetrics: {
-          commerce: finiteNum(rawMetrics.commerce, 50),
-          morale: finiteNum(rawMetrics.morale, 50),
-          safety: finiteNum(rawMetrics.safety, 50),
-          stability: finiteNum(rawMetrics.stability, 50),
-        } as District['baseMetrics'],
-        economyProfile: {
-          supplyCategories: ep ? strArr(ep.supplyCategories) : [],
-          scarcityDefaults: ep ? safeNumericRecord(ep.scarcityDefaults) : {},
-        } as District['economyProfile'],
-      };
-    }),
-    landmarks: objArr<Landmark>(r.landmarks, empty.landmarks).map((l) => {
-      const lr = l as unknown as Record<string, unknown>;
-      return {
-        ...l,
-        id: str(lr.id, ''),
-        name: str(lr.name, ''),
-        zoneId: str(lr.zoneId, ''),
-        description: str(lr.description, ''),
-        gridX: finiteNum(lr.gridX, 0),
-        gridY: finiteNum(lr.gridY, 0),
-        tags: strArr(lr.tags),
-      };
-    }),
-    factionPresences: objArr<FactionPresence>(r.factionPresences, empty.factionPresences).map((f) => {
-      const fr = f as unknown as Record<string, unknown>;
-      return {
-        ...f,
-        factionId: str(fr.factionId, ''),
-        districtIds: strArr(fr.districtIds),
-      };
-    }),
-    pressureHotspots: objArr<PressureHotspot>(r.pressureHotspots, empty.pressureHotspots).map((h) => {
-      const hr = h as unknown as Record<string, unknown>;
-      return {
-        ...h,
-        id: str(hr.id, ''),
-        zoneId: str(hr.zoneId, ''),
-        pressureType: str(hr.pressureType, ''),
-        tags: strArr(hr.tags),
-      };
-    }),
-    dialogues: objArr<DialogueDefinition>(r.dialogues, empty.dialogues).map((dl) => {
-      const dlr = dl as unknown as Record<string, unknown>;
-      const rawNodes = isPlainObj(dlr.nodes) ? dlr.nodes : {};
-      const nodes: Record<string, DialogueNode> = {};
-      for (const [k, v] of Object.entries(rawNodes)) {
-        // F-ecf96761: reject reserved prototype keys so JSON.parse'd "__proto__" cannot mutate prototype chain.
-        if (isDangerousObjectKey(k) || !isPlainObj(v)) continue;
-        const normalizedNode: DialogueNode = {
-          ...(v as unknown as DialogueNode),
-          id: str(v.id, k),
-          speaker: str(v.speaker, ''),
-          text: str(v.text, ''),
-          choices: objArr<DialogueChoice>(v.choices),
-        };
-        Object.defineProperty(nodes, k, {
-          value: normalizedNode,
-          enumerable: true,
-          writable: true,
-          configurable: true,
-        });
-      }
-      return {
-        ...dl,
-        id: str(dlr.id, ''),
-        speakers: strArr(dlr.speakers),
-        entryNodeId: str(dlr.entryNodeId, ''),
-        nodes,
-      };
-    }),
-    progressionTrees: objArr<ProgressionTreeDefinition>(r.progressionTrees, empty.progressionTrees).map((tr) => {
-      const trr = tr as unknown as Record<string, unknown>;
-      return {
-        ...tr,
-        id: str(trr.id, ''),
-        name: str(trr.name, ''),
-        currency: str(trr.currency, ''),
-        nodes: objArr<ProgressionNode>(trr.nodes).map((n) => {
-          const nr = n as unknown as Record<string, unknown>;
-          return {
-            ...n,
-            id: str(nr.id, ''),
-            name: str(nr.name, ''),
-            ...(nr.requires !== undefined ? { requires: strArr(nr.requires) } : {}),
-            effects: (Array.isArray(nr.effects) ? objArr(nr.effects) : []) as ProgressionNode['effects'],
-          };
-        }),
-      };
-    }),
-    entityPlacements: objArr<EntityPlacement>(r.entityPlacements, empty.entityPlacements).map((e) => {
-      const er = e as unknown as Record<string, unknown>;
-      return {
-        ...e,
-        entityId: str(er.entityId, ''),
-        zoneId: str(er.zoneId, ''),
-        role: str(er.role, 'npc') as EntityPlacement['role'],
-        ...(er.tags !== undefined ? { tags: strArr(er.tags) } : {}),
-      };
-    }),
-    itemPlacements: objArr<ItemPlacement>(r.itemPlacements, empty.itemPlacements).map((it) => {
-      const ir = it as unknown as Record<string, unknown>;
-      return {
-        ...it,
-        itemId: str(ir.itemId, ''),
-        zoneId: str(ir.zoneId, ''),
-      };
-    }),
-    encounterAnchors: objArr<EncounterAnchor>(r.encounterAnchors, empty.encounterAnchors).map((enc) => {
-      const er = enc as unknown as Record<string, unknown>;
-      return {
-        ...enc,
-        id: str(er.id, ''),
-        zoneId: str(er.zoneId, ''),
-        encounterType: str(er.encounterType, ''),
-        enemyIds: strArr(er.enemyIds),
-        probability: finiteNum(er.probability, 0.5),
-        cooldownTurns: finiteNum(er.cooldownTurns, 0),
-        tags: strArr(er.tags),
-      };
-    }),
-    spawnPoints: objArr<SpawnPoint>(r.spawnPoints, empty.spawnPoints).map((sp) => {
-      const sr = sp as unknown as Record<string, unknown>;
-      return {
-        ...sp,
-        id: str(sr.id, ''),
-        zoneId: str(sr.zoneId, ''),
-        gridX: finiteNum(sr.gridX, 0),
-        gridY: finiteNum(sr.gridY, 0),
-        isDefault: Boolean(sr.isDefault),
-      };
-    }),
-    craftingStations: objArr<CraftingStation>(r.craftingStations, empty.craftingStations).map((cs) => {
-      const cr = cs as unknown as Record<string, unknown>;
-      return {
-        ...cs,
-        id: str(cr.id, ''),
-        zoneId: str(cr.zoneId, ''),
-        name: str(cr.name, ''),
-        tags: strArr(cr.tags),
-      };
-    }),
-    marketNodes: objArr<MarketNode>(r.marketNodes, empty.marketNodes).map((mn) => {
-      const mr = mn as unknown as Record<string, unknown>;
-      return {
-        ...mn,
-        id: str(mr.id, ''),
-        zoneId: str(mr.zoneId, ''),
-        name: str(mr.name, ''),
-        tags: strArr(mr.tags),
-      };
-    }),
-    tilesets: objArr<Tileset>(r.tilesets, empty.tilesets).map((ts) => {
-      const tsr = ts as unknown as Record<string, unknown>;
-      return {
-        ...ts,
-        id: str(tsr.id, ''),
-        name: str(tsr.name, ''),
-        tileWidth: finitePositive(tsr.tileWidth) ?? 32,
-        tileHeight: finitePositive(tsr.tileHeight) ?? 32,
-        tiles: objArr(tsr.tiles).map((t) => {
-          const tr = t as Record<string, unknown>;
-          return {
-            ...tr,
-            id: str(tr.id, ''),
-            row: finiteNum(tr.row, 0),
-            col: finiteNum(tr.col, 0),
-            opacity: finiteNum(tr.opacity, 1),
-            tags: strArr(tr.tags),
-          };
-        }) as Tileset['tiles'],
-      };
-    }),
-    tileLayers: objArr<TileLayer>(r.tileLayers, empty.tileLayers).map((tl) => {
-      const tlr = tl as unknown as Record<string, unknown>;
-      return {
-        ...tl,
-        id: str(tlr.id, ''),
-        name: str(tlr.name, ''),
-        zIndex: finiteNum(tlr.zIndex, 0),
-        tiles: objArr<TilePlacement>(tlr.tiles).map((tp) => {
-          const tpr = tp as unknown as Record<string, unknown>;
-          return {
-            ...tp,
-            tileId: str(tpr.tileId, ''),
-            gridX: finiteNum(tpr.gridX, 0),
-            gridY: finiteNum(tpr.gridY, 0),
-          };
-        }),
-      };
-    }),
-    props: objArr<PropDefinition>(r.props, empty.props).map((pr) => {
-      const prr = pr as unknown as Record<string, unknown>;
-      return {
-        ...pr,
-        id: str(prr.id, ''),
-        name: str(prr.name, ''),
-        width: finitePositive(prr.width) ?? 1,
-        height: finitePositive(prr.height) ?? 1,
-        tags: strArr(prr.tags),
-        walkable: Boolean(prr.walkable),
-        interactable: Boolean(prr.interactable),
-      };
-    }),
-    propPlacements: objArr<PropPlacement>(r.propPlacements, empty.propPlacements).map((pp) => {
-      const ppr = pp as unknown as Record<string, unknown>;
-      return {
-        ...pp,
-        id: str(ppr.id, ''),
-        propId: str(ppr.propId, ''),
-        zoneId: str(ppr.zoneId, ''),
-        gridX: finiteNum(ppr.gridX, 0),
-        gridY: finiteNum(ppr.gridY, 0),
-      };
-    }),
-    ambientLayers: objArr(r.ambientLayers, empty.ambientLayers).map((al) => {
-      const alr = al as unknown as Record<string, unknown>;
-      return {
-        ...al,
-        id: str(alr.id, ''),
-        name: str(alr.name, ''),
-        zoneIds: strArr(alr.zoneIds),
-      };
-    }) as WorldProject['ambientLayers'],
-    assets: objArr<AssetEntry>(r.assets, empty.assets).map((a) => {
-      const ar = a as unknown as Record<string, unknown>;
-      return {
-        ...a,
-        id: str(ar.id, ''),
-        label: str(ar.label, ''),
-        path: str(ar.path, ''),
-        tags: strArr(ar.tags),
-      };
-    }),
-    assetPacks: objArr<AssetPack>(r.assetPacks, empty.assetPacks).map((ap) => {
-      const apr = ap as unknown as Record<string, unknown>;
-      return {
-        ...ap,
-        id: str(apr.id, ''),
-        label: str(apr.label, ''),
-        version: str(apr.version, '1.0.0'),
-        tags: strArr(apr.tags),
-      };
-    }),
-    // Optional-in-schema array fields: undefined is valid when the field was
-    // never present, but a present-and-wrong-typed value (e.g. a string)
-    // must still be coerced — `?? []` alone would let it through unguarded.
-    projectTags: r.projectTags === undefined ? undefined : strArr(r.projectTags),
-    buildings: r.buildings === undefined ? undefined : objArr<Building>(r.buildings).map((b) => {
-      const br = b as unknown as Record<string, unknown>;
-      return { ...b, id: str(br.id, ''), name: str(br.name, ''), zoneId: str(br.zoneId, ''), tags: strArr(br.tags) };
-    }),
-    hubs: r.hubs === undefined ? undefined : objArr<Hub>(r.hubs).map((h) => {
-      const hr = h as unknown as Record<string, unknown>;
-      return {
-        ...h,
-        id: str(hr.id, ''),
-        name: str(hr.name, ''),
-        zoneId: str(hr.zoneId, ''),
-        tags: strArr(hr.tags),
-        ...(hr.buildingIds !== undefined ? { buildingIds: strArr(hr.buildingIds) } : {}),
-        ...(hr.services !== undefined ? { services: strArr(hr.services) } : {}),
-      };
-    }),
-    strongholds: r.strongholds === undefined ? undefined : objArr<Stronghold>(r.strongholds).map((sh) => {
-      const shr = sh as unknown as Record<string, unknown>;
-      return {
-        ...sh,
-        id: str(shr.id, ''),
-        name: str(shr.name, ''),
-        zoneId: str(shr.zoneId, ''),
-        tags: strArr(shr.tags),
-        ...(shr.facilities !== undefined ? { facilities: strArr(shr.facilities) } : {}),
-      };
-    }),
-    strata: r.strata === undefined ? undefined : objArr<Stratum>(r.strata).map((st) => {
-      const strRec = st as unknown as Record<string, unknown>;
-      return {
-        ...st,
-        id: str(strRec.id, ''),
-        name: str(strRec.name, ''),
-        zoneIds: strArr(strRec.zoneIds),
-        ...(strRec.tags !== undefined ? { tags: strArr(strRec.tags) } : {}),
-      };
-    }),
-    stratumLinks: r.stratumLinks === undefined ? undefined : objArr<StratumLink>(r.stratumLinks),
-    hazardDefinitions: r.hazardDefinitions === undefined ? undefined : objArr<HazardDefinition>(r.hazardDefinitions).map((hz) => {
-      const hzr = hz as unknown as Record<string, unknown>;
-      return { ...hz, id: str(hzr.id, ''), name: str(hzr.name, ''), ...(hzr.tags !== undefined ? { tags: strArr(hzr.tags) } : {}) };
-    }),
-    lootTables: r.lootTables === undefined ? undefined : (objArr(r.lootTables).map((lt) => {
-      const ltr = lt as Record<string, unknown>;
-      return { ...ltr, id: str(ltr.id, ''), entries: objArr(ltr.entries) };
-    }) as WorldProject['lootTables']),
-    transitions: r.transitions === undefined ? undefined : (objArr(r.transitions).map((tr) => {
-      const trr = tr as Record<string, unknown>;
-      return { ...trr, id: str(trr.id, ''), zoneId: str(trr.zoneId, ''), targetZoneId: str(trr.targetZoneId, '') };
-    }) as WorldProject['transitions']),
-    ...(isPlainObj(r.playerTemplate) ? {
-      playerTemplate: {
-        ...(r.playerTemplate as unknown as PlayerTemplate),
-        ...(isPlainObj(r.playerTemplate.baseStats) ? { baseStats: safeNumericRecord(r.playerTemplate.baseStats) } : {}),
-        ...(isPlainObj(r.playerTemplate.baseResources) ? { baseResources: safeNumericRecord(r.playerTemplate.baseResources) } : {}),
-      },
-    } : {}),
-  };
-}
 
 /** Entry in the undo/redo stack: snapshot + human-readable label. */
 export interface UndoEntry {
@@ -2403,33 +1950,44 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     return preview.mergedId;
   },
 
-  // ── FT-015: Bulk Entity Spawner ────────────────────────────────
+  // ── FT-015 / F-54437a46: Bulk Entity Spawner ───────────────────
   batchPlaceEntities: (config) => {
     const { project } = get();
     const zone = project.zones.find((z) => z.id === config.zoneId);
     if (!zone) return;
 
+    const safeCount = Math.min(100, Math.max(1, Math.floor(Number.isFinite(config.count) ? config.count : 1)));
+    const safeSpacing = Math.min(10, Math.max(1, Math.floor(Number.isFinite(config.spacing) ? config.spacing : 1)));
+    const safeW = Math.max(1, Math.floor(zone.gridWidth));
+    const safeH = Math.max(1, Math.floor(zone.gridHeight));
+    const minX = zone.gridX;
+    const minY = zone.gridY;
+    const maxX = zone.gridX + safeW - 1;
+    const maxY = zone.gridY + safeH - 1;
+    const clampX = (v: number) => Math.min(maxX, Math.max(minX, Math.floor(v)));
+    const clampY = (v: number) => Math.min(maxY, Math.max(minY, Math.floor(v)));
+
     const entities: EntityPlacement[] = [];
-    for (let i = 0; i < config.count; i++) {
-      let gx = zone.gridX;
-      let gy = zone.gridY;
+    for (let i = 0; i < safeCount; i++) {
+      let gx = minX;
+      let gy = minY;
 
       if (config.pattern === 'grid') {
-        const cols = Math.max(1, Math.floor(zone.gridWidth / Math.max(1, config.spacing)));
+        const cols = Math.max(1, Math.floor(safeW / safeSpacing));
         const col = i % cols;
         const row = Math.floor(i / cols);
-        gx = zone.gridX + col * config.spacing;
-        gy = zone.gridY + row * config.spacing;
+        gx = clampX(minX + col * safeSpacing);
+        gy = clampY(minY + row * safeSpacing);
       } else if (config.pattern === 'random') {
-        gx = zone.gridX + Math.floor(Math.random() * zone.gridWidth);
-        gy = zone.gridY + Math.floor(Math.random() * zone.gridHeight);
+        gx = clampX(minX + Math.floor(Math.random() * safeW));
+        gy = clampY(minY + Math.floor(Math.random() * safeH));
       } else if (config.pattern === 'circle') {
-        const cx = zone.gridX + zone.gridWidth / 2;
-        const cy = zone.gridY + zone.gridHeight / 2;
-        const radius = Math.min(zone.gridWidth, zone.gridHeight) / 2 - 1;
-        const angle = (2 * Math.PI * i) / config.count;
-        gx = Math.round(cx + radius * Math.cos(angle));
-        gy = Math.round(cy + radius * Math.sin(angle));
+        const cx = minX + (safeW - 1) / 2;
+        const cy = minY + (safeH - 1) / 2;
+        const radius = Math.max(0, Math.min(safeW - 1, safeH - 1) / 2);
+        const angle = (2 * Math.PI * i) / safeCount;
+        gx = clampX(Math.round(cx + radius * Math.cos(angle)));
+        gy = clampY(Math.round(cy + radius * Math.sin(angle)));
       }
 
       entities.push({
@@ -2445,6 +2003,6 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     get().updateProject((p) => ({
       ...p,
       entityPlacements: [...p.entityPlacements, ...entities],
-    }), `Place ${config.count} entities`);
+    }), `Place ${safeCount} entities`);
   },
 }));
