@@ -4,15 +4,89 @@ export {
   buildAiRpgFileMap,
   buildGodotFileMap,
   buildUnrealFileMap,
+  checkJsonPayloadBounds,
   createWorldForgeMcpServer,
+  DEFAULT_JSON_PAYLOAD_LIMITS,
+  EXPORT_RESPONSE_MODES,
   inspectWorldProject,
   listExportTargets,
+  MAX_COLLECTION_ITEMS,
+  MAX_INPUT_BYTES,
+  MAX_OBJECT_DEPTH,
+  MAX_STRING_ARG_LENGTH,
+  MAX_TOTAL_NODES,
   MCP_SERVER_NAME,
   MCP_SERVER_VERSION,
   PURE_READ_ONLY_ANNOTATIONS,
+  runToolSafely,
+  SUPPORTED_PROJECT_BUNDLE_VERSION,
+  TARGET_ALLOWED_OPTIONS,
+  unwrapProjectInput,
+  WORLD_FORGE_ALL_MCP_TOOLS,
   WORLD_FORGE_MCP_TOOLS,
+  WORKSPACE_DESTRUCTIVE_ANNOTATIONS,
+  WORKSPACE_MUTATE_ANNOTATIONS,
 } from './server.js';
-export type { ExportTargetDescriptor, WorldForgeMcpToolName } from './server.js';
+export type {
+  ExportResponseMode,
+  ExportTargetDescriptor,
+  JsonPayloadBoundsResult,
+  JsonPayloadLimits,
+  ProjectEnvelopeKind,
+  UnwrapProjectResult,
+  WorldForgeAnyMcpToolName,
+  WorldForgeMcpServerOptions,
+  WorldForgeMcpToolName,
+} from './server.js';
+
+export {
+  DEFAULT_WORKSPACE_LIMITS,
+  HARD_MAX_WORKSPACES,
+  WorkspaceStore,
+} from './workspace-store.js';
+export type {
+  CloseWorkspaceResult,
+  OpenWorkspaceInput,
+  RetainedExportRecord,
+  StoreExportInput,
+  WorkspaceErrorCode,
+  WorkspaceRecord,
+  WorkspaceResult,
+  WorkspaceRevisionEntry,
+  WorkspaceStoreLimits,
+  WorkspaceStoreOptions,
+} from './workspace-store.js';
+
+export {
+  registerWorkspaceTools,
+  WORLD_FORGE_WORKSPACE_TOOLS,
+  WORKSPACE_EXPORT_RESPONSE_MODES,
+} from './workspace-tools.js';
+export type {
+  CompiledExportArtifacts,
+  CompiledExportFailure,
+  CompiledExportResult,
+  WorkspaceExportResponseMode,
+  WorkspaceToolContext,
+  WorldForgeWorkspaceToolName,
+} from './workspace-tools.js';
+
+export {
+  applyWorldOperationsOutputSchema,
+  closeWorkspaceOutputSchema,
+  createStarterWorldOutputSchema,
+  diffUnrealPacksOutputSchema,
+  diffWorkspaceOutputSchema,
+  exportWorldOutputSchema,
+  exportWorkspaceOutputSchema,
+  getWorldSliceOutputSchema,
+  inspectWorldOutputSchema,
+  listExportTargetsOutputSchema,
+  migrateUnrealPackOutputSchema,
+  openWorldOutputSchema,
+  TOOL_OUTPUT_SCHEMAS,
+  validateWorldOutputSchema,
+} from './output-schemas.js';
 
 export {
   createStarterWorld,
@@ -21,8 +95,13 @@ export {
 } from './starter-world.js';
 export type { CreateStarterWorldOptions, StarterModeInput } from './starter-world.js';
 
-export { CLI_HELP_TEXT, parseCliArgs, runCli } from './cli.js';
-export type { ParsedCliArgs } from './cli.js';
+export {
+  CLI_HELP_TEXT,
+  parseCliArgs,
+  runCli,
+  startWorldForgeMcpServer,
+} from './cli.js';
+export type { ParsedCliArgs, StartWorldForgeMcpServerOptions } from './cli.js';
 
 export {
   buildWorldForgeCompassClientConfig,

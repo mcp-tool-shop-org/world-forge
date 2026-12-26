@@ -376,4 +376,41 @@ describe('@world-forge/mcp Tool Compass (v2.6+) integration', () => {
     expect(COMPASS_HELP_TEXT).toContain('--runner docker');
     expect(COMPASS_HELP_TEXT).toContain('absolute host path');
   });
+
+  it('F-4a560a78: forwards --workspace into gateway backend args and client snippets', () => {
+    const gwNpx = buildWorldForgeCompassConfig({ mode: 'solo', workspace: true });
+    expect(gwNpx.backends.world.args).toEqual(['-y', '@world-forge/mcp', '--workspace']);
+
+    const gwLocal = buildWorldForgeCompassConfig({
+      mode: 'solo',
+      local: true,
+      localServerPath: '/opt/wf/cli.js',
+      workspace: true,
+    });
+    expect(gwLocal.backends.world.args).toEqual(['/opt/wf/cli.js', '--workspace']);
+
+    const clientNpx = buildWorldForgeCompassClientConfig({
+      client: 'claude',
+      runner: 'npx',
+      workspace: true,
+    });
+    const npxEntry = (clientNpx.mcpServers as Record<string, { env: Record<string, string> }>)['tool-compass'];
+    expect(npxEntry.env.WORLD_FORGE_MCP_WORKSPACE).toBe('1');
+
+    const clientDocker = buildWorldForgeCompassClientConfig({
+      client: 'vscode',
+      runner: 'docker',
+      workspace: true,
+    });
+    const dockerEntry = (
+      (clientDocker.mcp as Record<string, unknown>).servers as Record<string, { args: string[] }>
+    )['tool-compass'];
+    expect(dockerEntry.args).toContain('WORLD_FORGE_MCP_WORKSPACE=1');
+
+    const cliGw = parseCliArgs(['compass', '--mode', 'solo', '--workspace']);
+    expect(cliGw.action).toBe('compass');
+    expect(cliGw.exitCode).toBe(0);
+    const parsedGw = JSON.parse(cliGw.message ?? '{}') as { backends: { world: { args: string[] } } };
+    expect(parsedGw.backends.world.args).toEqual(['-y', '@world-forge/mcp', '--workspace']);
+  });
 });
