@@ -70,16 +70,22 @@ test.describe('Editor browser smoke', () => {
     // Click the Export button in the top bar
     await page.locator('button', { hasText: 'Export' }).first().click();
 
-    // All three export buttons should be visible
-    await expect(page.locator('button', { hasText: 'Export JSON' })).toBeVisible({ timeout: 3000 });
-    await expect(page.locator('button', { hasText: 'Export Unreal Engine 5' })).toBeVisible();
-    await expect(page.locator('button', { hasText: 'Export Godot 4' })).toBeVisible();
+    const dialog = page.getByRole('dialog', { name: 'Export' });
+    await expect(dialog).toBeVisible({ timeout: 3000 });
+
+    // All three export buttons should be visible inside the Export dialog
+    await expect(dialog.getByRole('button', { name: 'Export JSON', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Export Unreal Engine 5', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Export Godot 4', exact: true })).toBeVisible();
   });
 
   test('Export modal shows pre-export advisories when applicable', async ({ page }) => {
     await loadChapel(page);
 
     await page.locator('button', { hasText: 'Export' }).first().click();
+
+    const dialog = page.getByRole('dialog', { name: 'Export' });
+    await expect(dialog).toBeVisible({ timeout: 3000 });
 
     // Chapel Threshold's fixture (dogfood/output/chapel-project.json) has zero
     // zones with `elevation`/`elevationRange` and zero zones with
@@ -89,11 +95,61 @@ test.describe('Editor browser smoke', () => {
     // a `.catch(() => false)` soft-check here (as this test previously had)
     // means a fully broken advisory renderer would still pass, because the
     // conditional body simply never runs. See F-002.
-    const advisories = page.getByText('Advisories', { exact: true }).first();
+    const advisories = dialog.getByText('Advisories', { exact: true }).first();
     await expect(advisories).toBeVisible({ timeout: 3000 });
 
     // Modal still renders correctly alongside the advisories section.
-    await expect(page.locator('button', { hasText: 'Export JSON' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Export JSON', exact: true })).toBeVisible();
+  });
+
+  test('layout and theme tokens render without horizontal overflow at 1280x720', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await loadChapel(page);
+
+    const overflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
+
+    const canvasBox = await page.locator('canvas').boundingBox();
+    expect(canvasBox).not.toBeNull();
+    expect(canvasBox!.width).toBeGreaterThan(0);
+    expect(canvasBox!.height).toBeGreaterThan(0);
+
+    const leftSidebarBox = await page
+      .getByRole('button', { name: /(?:Collapse|Expand) left sidebar/ })
+      .locator('..')
+      .boundingBox();
+    expect(leftSidebarBox).not.toBeNull();
+    expect(leftSidebarBox!.width).toBeGreaterThan(0);
+    expect(leftSidebarBox!.height).toBeGreaterThan(0);
+
+    const rightSidebarBox = await page
+      .getByRole('button', { name: /(?:Collapse|Expand) right sidebar/ })
+      .locator('..')
+      .boundingBox();
+    expect(rightSidebarBox).not.toBeNull();
+    expect(rightSidebarBox!.width).toBeGreaterThan(0);
+    expect(rightSidebarBox!.height).toBeGreaterThan(0);
+
+    const theme = await page.evaluate(() => {
+      const rootStyle = getComputedStyle(document.documentElement);
+      const bodyStyle = getComputedStyle(document.body);
+      return {
+        bgToken: rootStyle.getPropertyValue('--wf-bg-app').trim(),
+        textToken: rootStyle.getPropertyValue('--wf-text-primary').trim(),
+        bodyBg: bodyStyle.backgroundColor,
+        bodyColor: bodyStyle.color,
+      };
+    });
+    const transparentPattern = /^(?:transparent|rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\))$/i;
+    expect(theme.bgToken).not.toBe('');
+    expect(theme.bgToken).not.toMatch(transparentPattern);
+    expect(theme.textToken).not.toBe('');
+    expect(theme.textToken).not.toMatch(transparentPattern);
+    expect(theme.bodyBg).not.toMatch(transparentPattern);
+    expect(theme.bodyColor).not.toMatch(transparentPattern);
   });
 });
 

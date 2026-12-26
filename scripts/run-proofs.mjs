@@ -94,6 +94,18 @@ function runOne(tsxBin, runner) {
   return { id: evaluated.id, verdict: evaluated.verdict, detail: evaluated.detail };
 }
 
+export function formatProofTable(rows) {
+  const lines = [`${'id'.padEnd(16)} ${'verdict'.padEnd(8)} detail`];
+  for (const r of rows) {
+    lines.push(
+      r.detail
+        ? `${r.id.padEnd(16)} ${r.verdict.padEnd(8)} ${r.detail}`
+        : `${r.id.padEnd(16)} ${r.verdict}`,
+    );
+  }
+  return lines;
+}
+
 function runCli() {
   const argv = process.argv.slice(2);
   if (argv.includes('--help') || argv.includes('-h')) {
@@ -114,9 +126,8 @@ function runCli() {
 
   const tsxBin = resolveTsxBin();
   const rows = runners.map((r) => runOne(tsxBin, r));
-  console.log('id'.padEnd(16), 'verdict');
-  for (const r of rows) {
-    console.log(r.id.padEnd(16), r.verdict, r.detail);
+  for (const line of formatProofTable(rows)) {
+    console.log(line);
   }
   if (rows.some((r) => r.verdict === 'FAIL')) process.exit(1);
   process.exit(0);
