@@ -130,12 +130,12 @@
         "importsAndCoChanges": [],
         "importsOnly": []
       },
-      "cohesion": 0.866146,
+      "cohesion": 0.849375,
       "cohesionDropped": false,
       "confidence": "full",
       "highWater": null,
       "name": "editor",
-      "qualifyingSourceCommits": 41,
+      "qualifyingSourceCommits": 42,
       "rebaseline": null
     },
     {
@@ -457,8 +457,8 @@
         "path": "assets/logo.png"
       },
       {
-        "commits": 39,
-        "lines": 1443,
+        "commits": 40,
+        "lines": 1455,
         "path": "atlas/README.md"
       },
       {
@@ -467,18 +467,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 39,
-        "lines": 7469,
+        "commits": 40,
+        "lines": 7534,
         "path": "atlas/page.json"
       },
       {
-        "commits": 39,
-        "lines": 26828,
+        "commits": 40,
+        "lines": 26878,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 39,
-        "lines": 97240,
+        "commits": 40,
+        "lines": 97252,
         "path": "atlas/structure.json"
       },
       {
@@ -1182,8 +1182,8 @@
         "path": "packages/editor/src/__tests__/speed-panel-d3-handlers.test.ts"
       },
       {
-        "commits": 2,
-        "lines": 1008,
+        "commits": 3,
+        "lines": 1010,
         "path": "packages/editor/src/__tests__/speed-panel-d3-quick-fix.test.ts"
       },
       {
@@ -1282,8 +1282,8 @@
         "path": "packages/editor/src/__tests__/wave-w7-editor-stage-c.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 667,
+        "commits": 2,
+        "lines": 669,
         "path": "packages/editor/src/__tests__/wave15-stage-d-polish.test.ts"
       },
       {
@@ -1312,8 +1312,8 @@
         "path": "packages/editor/src/canvas-placement.ts"
       },
       {
-        "commits": 9,
-        "lines": 1827,
+        "commits": 10,
+        "lines": 1831,
         "path": "packages/editor/src/command-registry.ts"
       },
       {
@@ -1582,8 +1582,8 @@
         "path": "packages/editor/src/panels/SelectionActionsPanel.tsx"
       },
       {
-        "commits": 5,
-        "lines": 363,
+        "commits": 6,
+        "lines": 373,
         "path": "packages/editor/src/panels/SpawnProperties.tsx"
       },
       {
@@ -3827,9 +3827,9 @@
     "level": "low",
     "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2026-12-26T01:22:22.286Z",
+  "generatedAt": "2026-12-26T01:27:34.560Z",
   "generatedFrom": {
-    "commit": "2694ba4f8f0c6a44347ae8ff20fd75e37d7bc6c9"
+    "commit": "fb1a8c57bb99bef368ce58c6acac95de1bb28611"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -3997,43 +3997,43 @@
     {
       "a": "atlas/README.md",
       "b": "atlas/page.json",
-      "either": 30,
-      "shared": 30,
+      "either": 31,
+      "shared": 31,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/statistics.json",
-      "either": 30,
-      "shared": 30,
+      "either": 31,
+      "shared": 31,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/structure.json",
-      "either": 30,
-      "shared": 30,
+      "either": 31,
+      "shared": 31,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/statistics.json",
-      "either": 30,
-      "shared": 30,
+      "either": 31,
+      "shared": 31,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/structure.json",
-      "either": 30,
-      "shared": 30,
+      "either": 31,
+      "shared": 31,
       "strength": 1
     },
     {
       "a": "atlas/statistics.json",
       "b": "atlas/structure.json",
-      "either": 30,
-      "shared": 30,
+      "either": 31,
+      "shared": 31,
       "strength": 1
     },
     {
@@ -4298,23 +4298,9 @@
     {
       "a": "packages/editor/src/command-registry.ts",
       "b": "packages/editor/src/panels/speed-panel-stores.ts",
-      "either": 10,
+      "either": 11,
       "shared": 6,
-      "strength": 0.6
-    },
-    {
-      "a": "packages/editor/src/command-registry.ts",
-      "b": "packages/editor/src/speed-panel-ui.ts",
-      "either": 8,
-      "shared": 4,
-      "strength": 0.5
-    },
-    {
-      "a": "packages/editor/src/command-registry.ts",
-      "b": "site/src/content/docs/handbook/editor-workflow.md",
-      "either": 12,
-      "shared": 6,
-      "strength": 0.5
+      "strength": 0.545455
     },
     {
       "a": "packages/editor/src/panels/SearchOverlay.tsx",
@@ -4586,16 +4572,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "revision-depth",
-    "headDate": "2026-12-25T20:18:35-05:00",
+    "headDate": "2026-12-25T20:22:23-05:00",
     "inScopeFiles": 782,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 181,
+    "qualifyingCommits": 182,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-06-29T01:18:35.000Z",
+    "since": "2026-06-29T01:22:23.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

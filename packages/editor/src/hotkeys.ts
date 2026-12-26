@@ -57,6 +57,10 @@ export function dispatchHotkey(e: KeyboardEvent, ctx: HotkeyContext): HotkeyResu
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
     return { handled: false };
   }
+  // Do not hijack Enter activation from focused buttons, links, tabs, or menuitems.
+  if ((e.code === 'Enter' || e.code === 'NumpadEnter' || e.key === 'Enter') && isActivatingControl(e.target)) {
+    return { handled: false };
+  }
 
   const action = matchHotkey(e);
   if (!action) return { handled: false };

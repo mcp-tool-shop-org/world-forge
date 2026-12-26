@@ -1,14 +1,14 @@
 # world-forge: how it works
 
-Mapped at 2026-12-26 from commit 2694ba4 by Atlas 1.29.0.
+Mapped at 2026-12-26 from commit fb1a8c5 by Atlas 1.29.0.
 
 ## What this is
 
 17 parts, mostly TypeScript (633 files), JavaScript (7), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.
 
-## What changed since 2026-12-26 (00e080d)
+## What changed since 2026-12-26 (2694ba4)
 
-Nothing structural changed since 2026-12-26; 4 files changed content.
+Nothing structural changed since 2026-12-26; 3 files changed content.
 
 ## What comes in
 
@@ -87,7 +87,7 @@ Nothing structural changed since 2026-12-26; 4 files changed content.
 - **e2e/speed-panel-multi-step.spec.ts** and **packages/editor/src/speed-panel-ui.ts** changed together in 4 of 6 commits, though neither part imports the other.
 - **packages/editor/src/panels/ToolPalette.tsx** and **packages/editor/src/panels/ZoneProperties.tsx** changed together in 5 of 8 commits, inside the editor part.
 - **packages/export-godot/src/convert-tile-layers.ts** and **packages/export-godot/src/export.ts** changed together in 5 of 8 commits, inside the export-godot part.
-- **packages/editor/src/command-registry.ts** and **packages/editor/src/panels/speed-panel-stores.ts** changed together in 6 of 10 commits, inside the editor part.
+- **packages/schema/src/dependencies.ts** and **packages/schema/src/review.ts** changed together in 4 of 7 commits, inside the schema part.
 
 6 files changed together with their own tests, as expected.
 

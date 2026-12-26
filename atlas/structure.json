@@ -1650,7 +1650,7 @@
       "externals": 0,
       "files": [
         {
-          "hash": "a0b719a84ab0624b18832e10c38aa9283bab1a83fd55707680cb1cc6429d6c5f",
+          "hash": "dc76dd97d2a977d3be5c29e706f749ff8955da1aa9bae1d2ec80be9742b4b17c",
           "importNames": [
             {
               "form": "import",
@@ -9459,10 +9459,10 @@
             {
               "in": "isActivatingControl",
               "kind": "catch",
-              "line": 98
+              "line": 102
             }
           ],
-          "hash": "9ad30b14c5460ee63d88157b6abd7e17b9fb4105aa7c5c3e1f4b0dd39213db0e",
+          "hash": "bc9d378403f99d960b8442f4e638f137bbce6ced26ff23aea6f988080d318005",
           "importsFiles": [
             "packages/editor/src/command-registry.ts"
           ],
@@ -13359,7 +13359,7 @@
           "exports": [
             "ZoneProperties"
           ],
-          "hash": "b5dc49776610e5d42050975fefcb91de8ece36e016fd1d350ef3ced04a994692",
+          "hash": "fb9bda596c71c76adcb2e1a92333e80eb2811260ec635a33693a4461c32dae95",
           "importNames": [
             {
               "form": "import",
@@ -42042,7 +42042,7 @@
   ],
   "engine": "1.29.0",
   "generatedFrom": {
-    "commit": "2694ba4f8f0c6a44347ae8ff20fd75e37d7bc6c9",
+    "commit": "fb1a8c57bb99bef368ce58c6acac95de1bb28611",
     "tracked": 777
   },
   "landings": [

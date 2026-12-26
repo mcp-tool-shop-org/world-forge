@@ -100,7 +100,7 @@ test.describe('Asset drag-and-drop onto canvas zones (F-64efbf2f)', () => {
     // Verify asset starts as unused in Assets tab
     const tabBar = page.locator('[data-testid="wf-tab-bar"]');
     await tabBar.getByRole('tab', { name: /Assets/ }).click();
-    const assetCardBtn = page.getByRole('button', { name: new RegExp(DRAG_ASSET_LABEL) });
+    const assetCardBtn = page.locator('button[aria-expanded]', { hasText: DRAG_ASSET_LABEL });
     await expect(assetCardBtn).toBeVisible({ timeout: 5000 });
     await expect(assetCardBtn).toContainText('unused');
 
@@ -111,9 +111,11 @@ test.describe('Asset drag-and-drop onto canvas zones (F-64efbf2f)', () => {
     const backgroundSelect = page.locator('#wf-tab-panel-map').getByLabel('Background');
     await expect(backgroundSelect).toHaveValue('');
 
-    // 1. Drop background asset directly onto Chapel Nave's fitted screen coordinates
-    const anchor = computeFittedChapelZoneAnchor(TARGET_ZONE_ID, box);
-    await dispatchAssetDropOnCanvas(page, box.x + anchor.sx, box.y + anchor.sy, {
+    // 1. Re-fit viewport (minimap click centered on Chapel Nave) and drop onto Chapel Nave's fitted coordinates
+    await page.getByRole('button', { name: 'Fit', exact: true }).click();
+    const fitBox = await waitForCanvasReady(page);
+    const anchor = computeFittedChapelZoneAnchor(TARGET_ZONE_ID, fitBox);
+    await dispatchAssetDropOnCanvas(page, fitBox.x + anchor.sx, fitBox.y + anchor.sy, {
       id: DRAG_ASSET_ID,
       kind: 'background',
     });
@@ -133,8 +135,10 @@ test.describe('Asset drag-and-drop onto canvas zones (F-64efbf2f)', () => {
     await page.getByTestId(`wf-minimap-zone-${TARGET_ZONE_ID}`).click();
     await expect(backgroundSelect).toHaveValue('');
 
-    // 3. Dropping onto an empty canvas corner outside all zones is a clean no-op
-    await dispatchAssetDropOnCanvas(page, box.x + 4, box.y + 4, {
+    // 3. Re-fit viewport and verify dropping onto an empty canvas corner outside all zones is a clean no-op
+    await page.getByRole('button', { name: 'Fit', exact: true }).click();
+    const cornerBox = await waitForCanvasReady(page);
+    await dispatchAssetDropOnCanvas(page, cornerBox.x + 4, cornerBox.y + 4, {
       id: DRAG_ASSET_ID,
       kind: 'background',
     });

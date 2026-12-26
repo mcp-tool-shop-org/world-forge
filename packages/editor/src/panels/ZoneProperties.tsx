@@ -46,6 +46,27 @@ export function ZoneProperties() {
         <input style={inputStyle} value={zone.name}
           onChange={(e) => updateZone(zone.id, { name: e.target.value })} />
       </label>
+      {(project.strata ?? []).length > 0 ? (
+        <div style={{ marginBottom: 6 }}>
+          <label style={labelStyle}>Stratum (vertical layer)
+            <select style={inputStyle} value={zone.stratumId ?? ''} data-testid="wf-zone-stratum-select"
+              onChange={(e) => setZoneStratum(zone.id, e.target.value || undefined)}>
+              <option value="">— none —</option>
+              {(project.strata ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </label>
+          <button type="button" data-testid="wf-manage-strata-btn" style={inlineLinkBtnStyle} onClick={() => jumpToWorldSection('strata')}>
+            Manage strata (Esc)
+          </button>
+        </div>
+      ) : (
+        <div style={{ marginBottom: 6, fontSize: 11, color: 'var(--wf-text-muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }} data-testid="wf-zone-strata-empty">
+          <span>Stratum: none defined</span>
+          <button type="button" data-testid="wf-manage-strata-btn" style={inlineLinkBtnStyle} onClick={() => jumpToWorldSection('strata')}>
+            + Define strata
+          </button>
+        </div>
+      )}
       <fieldset
         data-testid="wf-zone-geometry"
         style={{
@@ -134,27 +155,6 @@ export function ZoneProperties() {
           + Add Spawn in Zone
         </button>
       </fieldset>
-      {(project.strata ?? []).length > 0 ? (
-        <div style={{ marginBottom: 6 }}>
-          <label style={labelStyle}>Stratum (vertical layer)
-            <select style={inputStyle} value={zone.stratumId ?? ''} data-testid="wf-zone-stratum-select"
-              onChange={(e) => setZoneStratum(zone.id, e.target.value || undefined)}>
-              <option value="">— none —</option>
-              {(project.strata ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
-          </label>
-          <button type="button" data-testid="wf-manage-strata-btn" style={inlineLinkBtnStyle} onClick={() => jumpToWorldSection('strata')}>
-            Manage strata (Esc)
-          </button>
-        </div>
-      ) : (
-        <div style={{ marginBottom: 6, fontSize: 11, color: 'var(--wf-text-muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }} data-testid="wf-zone-strata-empty">
-          <span>Stratum: none defined</span>
-          <button type="button" data-testid="wf-manage-strata-btn" style={inlineLinkBtnStyle} onClick={() => jumpToWorldSection('strata')}>
-            + Define strata
-          </button>
-        </div>
-      )}
       {(project.hazardDefinitions ?? []).length > 0 ? (
         <div style={{ marginBottom: 6 }} data-testid="wf-zone-hazards">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
