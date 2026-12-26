@@ -24,6 +24,18 @@ export type ExportClass =
   | 'carried-garbled'
   | 'no-channel';
 
+/**
+ * Runtime execution truth in `ai-rpg-engine@4.0.0/4.1.1`, separated from wire
+ * carriage (`ExportClass`) so `carried-lossless` is never misread as enforced.
+ */
+export type RuntimeStatus =
+  | 'enforced'
+  | 'uncalled-in-engine'
+  | 'ignored-at-intake'
+  | 'semantic-mismatch'
+  | 'raw-passthrough'
+  | 'session-scoped';
+
 export type ExportChannel =
   | 'contentPack'
   | 'manifest'
@@ -85,6 +97,8 @@ export interface CarriedRow {
    * values exactly (multiset comparison), which the differ enforces.
    */
   transform?: string;
+  /** Source-verified `ai-rpg-engine@4.0.0/4.1.1` runtime execution status, distinct from wire carriage. */
+  runtimeStatus?: RuntimeStatus;
   note: string;
 }
 
@@ -157,30 +171,31 @@ export const DROPPED_CONTAINERS: Record<string, string> = {
  */
 const HAZARD_DEFINITION_ROWS: ExportRow[] = (
   [
-    ['id', 'The hazard identity `Zone.hazardRefs` binds to.'],
-    ['name', 'Player-facing name, used in the hazard.damage.applied payload.'],
-    ['trigger', 'on-enter / per-turn / on-exit / timed. The interpreter refuses an unknown trigger rather than defaulting.'],
-    ['effects[].kind', 'The CLOSED effect union — damage / status / instakill / ignite. An unknown kind is REFUSED at intake: content selects a kind, it never defines one (RG-C1 Lane 2, Bethesda CTDA).'],
-    ['effects[].amount', 'Flat damage, or a fraction of maxHp when amountIsPercentMaxHp.'],
-    ['effects[].amountIsPercentMaxHp', 'FFT poison’s fraction form.'],
-    ['effects[].tickOn', 'turn-start / turn-end.'],
-    ['effects[].durationTicks', 'Present ⇒ applied through status-core’s EXISTING periodic (DoT) machinery, not a bespoke timer.'],
-    ['effects[].statusId', 'Bound to the real status system via applyStatus — FFT’s tile-poison === spell-poison rule, which is the forge’s own docstring.'],
-    ['effects[].chance', 'Proc chance, compared against a PURE hash of (seed, tick, hazard, entity) — never Math.random, so byte-identical replay survives.'],
-    ['effects[].stacking', 'refresh / stack / ignore. `ignore` has no applyStatus counterpart and is mapped explicitly rather than silently aliased.'],
-    ['effects[].igniteChance', 'Ignite proc chance. The burn status id comes from a `burn:<id>` tag; absent that, ignite is REFUSED with what to declare.'],
-    ['moveCostDelta', 'Carried and REPORTED INERT: the engine has no movement-cost economy to spend into.'],
-    ['passable', 'yes / flying-only / never. Enforced in the move handler beside entry gates — one refusal mechanism, two reasons.'],
-    ['blocksVision', 'Carried and REPORTED INERT: no perception reader consumes a per-zone vision block yet.'],
-    ['weatherConditions[]', 'Gated on `globals.weather`. No weather source exists, so the hazard is treated ACTIVE and the gate is reported UNEVALUABLE — fail-OPEN here, unlike a gate’s fail-closed, because a hazard that silently stops existing is a floor the player crosses safely by accident.'],
-    ['immuneTags[]', 'Checked against EntityState.tags before any effect. `tags` is the richest carried entity field in the lane.'],
-    ['tags[]', 'Free tags; also carries the `burn:<statusId>` convention ignite reads.'],
+    ['id', 'enforced', 'The hazard identity `Zone.hazardRefs` binds to.'],
+    ['name', 'enforced', 'Player-facing name, used in the hazard.damage.applied payload.'],
+    ['trigger', 'enforced', 'on-enter / per-turn / on-exit / timed. The interpreter refuses an unknown trigger rather than defaulting.'],
+    ['effects[].kind', 'enforced', 'The CLOSED effect union — damage / status / instakill / ignite. An unknown kind is REFUSED at intake: content selects a kind, it never defines one (RG-C1 Lane 2, Bethesda CTDA).'],
+    ['effects[].amount', 'enforced', 'Flat damage, or a fraction of maxHp when amountIsPercentMaxHp.'],
+    ['effects[].amountIsPercentMaxHp', 'enforced', 'FFT poison’s fraction form.'],
+    ['effects[].tickOn', 'enforced', 'turn-start / turn-end.'],
+    ['effects[].durationTicks', 'enforced', 'Present ⇒ applied through status-core’s EXISTING periodic (DoT) machinery, not a bespoke timer.'],
+    ['effects[].statusId', 'enforced', 'Bound to the real status system via applyStatus — FFT’s tile-poison === spell-poison rule, which is the forge’s own docstring.'],
+    ['effects[].chance', 'enforced', 'Proc chance, compared against a PURE hash of (seed, tick, hazard, entity) — never Math.random, so byte-identical replay survives.'],
+    ['effects[].stacking', 'enforced', 'refresh / stack / ignore. `ignore` has no applyStatus counterpart and is mapped explicitly rather than silently aliased.'],
+    ['effects[].igniteChance', 'enforced', 'Ignite proc chance. The burn status id comes from a `burn:<id>` tag; absent that, ignite is REFUSED with what to declare.'],
+    ['moveCostDelta', 'ignored-at-intake', 'Carried and REPORTED INERT: the engine has no movement-cost economy to spend into.'],
+    ['passable', 'uncalled-in-engine', 'yes / flying-only / never. Carried on wire, but UNCALLED in ai-rpg-engine@4.1.1: hazardBlocksEntry() exists in @ai-rpg-engine/modules (hazard-interpreter.ts:204) with zero production callers in traversal-core.ts (moveHandler checks only zones[].neighbors[] and ZoneState.entryGate).'],
+    ['blocksVision', 'ignored-at-intake', 'Carried and REPORTED INERT: no perception reader consumes a per-zone vision block yet.'],
+    ['weatherConditions[]', 'ignored-at-intake', 'Gated on `globals.weather`. No weather source exists, so the hazard is treated ACTIVE and the gate is reported UNEVALUABLE — fail-OPEN here, unlike a gate’s fail-closed, because a hazard that silently stops existing is a floor the player crosses safely by accident.'],
+    ['immuneTags[]', 'enforced', 'Checked against EntityState.tags before any effect. `tags` is the richest carried entity field in the lane.'],
+    ['tags[]', 'enforced', 'Free tags; also carries the `burn:<statusId>` convention ignite reads.'],
   ] as const
-).map(([field, note]) => ({
+).map(([field, runtimeStatus, note]) => ({
   path: `hazardDefinitions[].${field}`,
   class: 'carried-lossless' as const,
   channel: 'contentPack' as const,
   packPath: `hazardDefinitions[].${field}`,
+  runtimeStatus,
   note: `CLOSED BY C3/P3. ${note}`,
 }));
 
@@ -227,6 +242,7 @@ const LOOT_TABLE_ROWS: ExportRow[] = (
   class: 'carried-lossless' as const,
   channel: 'contentPack' as const,
   packPath: `lootTables[].${field}`,
+  runtimeStatus: 'raw-passthrough' as const,
   note: `CLOSED BY swarm wave-2 (F-ee46a52c). ${note}`,
 }));
 
@@ -262,6 +278,7 @@ const CRAFTING_STATION_ROWS: ExportRow[] = (
   class: 'carried-lossless' as const,
   channel: 'contentPack' as const,
   packPath: `craftingStations[].${field}`,
+  runtimeStatus: 'raw-passthrough' as const,
   note: `CLOSED BY swarm wave-4 (F-f216da1a). ${note}`,
 }));
 
@@ -279,6 +296,7 @@ const MARKET_NODE_ROWS: ExportRow[] = (
   class: 'carried-lossless' as const,
   channel: 'contentPack' as const,
   packPath: `marketNodes[].${field}`,
+  runtimeStatus: 'raw-passthrough' as const,
   note: `CLOSED BY swarm wave-4 (F-f216da1a). ${note}`,
 }));
 
@@ -296,6 +314,7 @@ const CONNECTION_ROWS: ExportRow[] = [
     class: 'carried-lossless' as const,
     channel: 'contentPack' as const,
     packPath: `connections[].${field}`,
+    runtimeStatus: 'raw-passthrough' as const,
     note: `CLOSED BY swarm wave-32 (F-2d93b8d0). ${note}`,
   })),
   {
@@ -304,7 +323,8 @@ const CONNECTION_ROWS: ExportRow[] = [
     channel: 'contentPack',
     packPath: 'connections[].condition.type',
     transform: 'compiled-through-parseSpawnCondition',
-    note: 'CLOSED BY swarm wave-32 (F-2d93b8d0). The grammar string COMPILES into a ConditionSpec ({type, params}) — the same ink pattern as zone exits and entity spawnCondition.',
+    runtimeStatus: 'ignored-at-intake',
+    note: 'CLOSED BY swarm wave-32 (F-2d93b8d0). Carried on wire as compiled ConditionSpec ({type, params}), but NOT enforced at runtime in ai-rpg-engine@4.1.1: traversal-core.ts:58-77 walks only flat unconditional zones[].neighbors[] plus zone-wide ZoneState.entryGate, never per-edge connections[].condition (F-6e92770a).',
   },
 ];
 
@@ -321,6 +341,7 @@ const SPAWN_POINT_ROWS: ExportRow[] = (
   class: 'carried-lossless' as const,
   channel: 'contentPack' as const,
   packPath: `spawnPoints[].${field}`,
+  runtimeStatus: 'raw-passthrough' as const,
   note: `CLOSED BY swarm wave-32 (F-0e432e10). ${note}`,
 }));
 
@@ -342,6 +363,7 @@ const BUILDING_ROWS: ExportRow[] = (
   class: 'carried-lossless' as const,
   channel: 'contentPack' as const,
   packPath: `buildings[].${field}`,
+  runtimeStatus: 'raw-passthrough' as const,
   note: `CLOSED BY swarm wave-32 (F-5f16cf2e). Raw pass-through. ${note}`,
 }));
 
@@ -360,6 +382,7 @@ const HUB_ROWS: ExportRow[] = (
   class: 'carried-lossless' as const,
   channel: 'contentPack' as const,
   packPath: `hubs[].${field}`,
+  runtimeStatus: 'raw-passthrough' as const,
   note: `CLOSED BY swarm wave-32 (F-5f16cf2e). Raw pass-through. ${note}`,
 }));
 
@@ -378,6 +401,7 @@ const STRONGHOLD_ROWS: ExportRow[] = (
   class: 'carried-lossless' as const,
   channel: 'contentPack' as const,
   packPath: `strongholds[].${field}`,
+  runtimeStatus: 'raw-passthrough' as const,
   note: `CLOSED BY swarm wave-32 (F-5f16cf2e). Raw pass-through. ${note}`,
 }));
 
@@ -396,6 +420,7 @@ const STRATA_ROWS: ExportRow[] = (
   class: 'carried-lossless' as const,
   channel: 'contentPack' as const,
   packPath: `strata[].${field}`,
+  runtimeStatus: 'raw-passthrough' as const,
   note: `CLOSED BY leftover F-5dcb8b8a. Raw pass-through. ${note}`,
 }));
 
@@ -414,6 +439,7 @@ const STRATUM_LINK_ROWS: ExportRow[] = (
   class: 'carried-lossless' as const,
   channel: 'contentPack' as const,
   packPath: `stratumLinks[].${field}`,
+  runtimeStatus: 'raw-passthrough' as const,
   note: `CLOSED BY leftover F-5dcb8b8a. Raw pass-through. ${note}`,
 }));
 
@@ -435,6 +461,7 @@ const TRANSITION_ROWS: ExportRow[] = (
   class: 'carried-lossless' as const,
   channel: 'contentPack' as const,
   packPath: `transitions[].${field}`,
+  runtimeStatus: 'raw-passthrough' as const,
   note: `CLOSED BY leftover F-5dcb8b8a. Raw pass-through. ${note}`,
 }));
 
@@ -479,10 +506,10 @@ export const EXPLICIT_ROWS: ExportRow[] = [
   { path: 'zones[].name', class: 'carried-lossless', channel: 'contentPack', packPath: 'zones[].name', note: '' },
   { path: 'zones[].tags[]', class: 'carried-lossless', channel: 'contentPack', packPath: 'zones[].tags[]', note: 'The single richest carried zone field — the engine reads tags as spawn, chokepoint, ambush and safe-zone gates.' },
   { path: 'zones[].description', class: 'carried-lossless', channel: 'contentPack', packPath: 'zones[].description[].text', transform: 'wrapped-in-textblock', note: 'A plain string becomes `[{ text }]`. The conditional TextBlock form the engine schema allows is never produced.' },
-  { path: 'zones[].neighbors[]', class: 'carried-lossless', channel: 'contentPack', packPath: 'zones[].neighbors[]', note: 'The one zone field that gates movement at runtime (traversal-core.ts:46).' },
+  { path: 'zones[].neighbors[]', class: 'carried-lossless', channel: 'contentPack', packPath: 'zones[].neighbors[]', runtimeStatus: 'enforced', note: 'The primary zone graph field enforced at runtime (traversal-core.ts:58-77 checks currentZone.neighbors.includes(targetId) and target ZoneState.entryGate).' },
   { path: 'zones[].light', class: 'carried-lossless', channel: 'contentPack', packPath: 'zones[].light', note: '' },
   { path: 'zones[].noise', class: 'carried-lossless', channel: 'contentPack', packPath: 'zones[].noise', note: '' },
-  { path: 'zones[].hazards[]', class: 'carried-lossless', channel: 'contentPack', packPath: 'zones[].hazards[]', note: 'The LEGACY free-text hazard list. Carried verbatim; the typed `hazardDefinitions` + `hazardRefs` pair is not.' },
+  { path: 'zones[].hazards[]', class: 'carried-lossless', channel: 'contentPack', packPath: 'zones[].hazards[]', runtimeStatus: 'ignored-at-intake', note: 'The legacy free-text hazard list. Carried verbatim alongside the typed `hazardDefinitions` + `hazardRefs` pair (closed by C3/P3); free-text strings remain inert without pack closures.' },
   { path: 'zones[].interactables[].name', class: 'carried-lossless', channel: 'contentPack', packPath: 'zones[].interactables[]', transform: 'name-only-projection', note: 'The Interactable object collapses to its name string (convert-zones.ts:42).' },
   { path: 'zones[].interactables[].type', class: 'no-channel', absence: { kind: 'key-absent', key: 'type', scope: [{ channel: 'contentPack', packPath: 'zones[].interactables[]' }] }, note: 'Interaction type is lost in the name-only projection: the exported `interactables` is a bare string[], so no `type` key exists beneath it. Scoped because `type` is common elsewhere in the pack (EntityBlueprint.type, effect.type).' },
   { path: 'zones[].interactables[].description', class: 'no-channel', absence: { kind: 'value-absent' }, note: 'Interactable descriptions are lost in the name-only projection.' },
@@ -508,7 +535,7 @@ export const EXPLICIT_ROWS: ExportRow[] = [
   // reason a row's PROSE is not self-verifying. Worth carrying: a table that
   // mechanically verifies 377 of 377 rows can still be wrong about what a row
   // MEANS, and `verified: true` is not `correct: true`.
-  { path: 'zones[].exits[].condition', class: 'carried-approximated', channel: 'contentPack', packPath: 'zones[].exits[].condition.type', transform: 'compiled-through-parseSpawnCondition', note: 'CLOSED BY C1/P2 (row flipped by C3/P1). The grammar string COMPILES into a ConditionSpec — `item:rope` → `{type:"has-item", params:{id:"rope"}}` — so `type` names a condition KIND and the operands live in `params`, which was C0\'s exact complaint. Decompiled back by formatConditionSpec on import (C3/P1); the round-trip is pinned over all thirteen operand families.' },
+  { path: 'zones[].exits[].condition', class: 'carried-approximated', channel: 'contentPack', packPath: 'zones[].exits[].condition.type', transform: 'compiled-through-parseSpawnCondition', runtimeStatus: 'ignored-at-intake', note: 'CLOSED BY C1/P2 (row flipped by C3/P1). Compiles on wire into ConditionSpec ({type, params}) and decompiles on import, but NOT enforced at runtime in ai-rpg-engine@4.1.1: traversal-core.ts:58-77 walks only flat unconditional zones[].neighbors[] plus zone-wide ZoneState.entryGate, never per-edge exits[].condition (F-6e92770a).' },
   { path: 'zones[].backgroundId', class: 'carried-lossless', channel: 'assetBindings', packPath: 'zones{}.backgroundId', note: 'Survives only in the World-Forge-side asset binding map, which is NOT part of the ContentPack the engine loads.' },
   { path: 'zones[].tilesetId', class: 'carried-lossless', channel: 'assetBindings', packPath: 'zones{}.tilesetId', note: 'Same channel caveat as backgroundId.' },
 
@@ -536,9 +563,9 @@ export const EXPLICIT_ROWS: ExportRow[] = [
   // `conditions[]` is `carried-approximated` for the same reason the placement
   // and exit conditions are: the authored STRING compiles to a ConditionSpec.
   // `mode` and `reason` cross verbatim.
-  { path: 'zones[].entryGate.conditions[]', class: 'carried-approximated', channel: 'contentPack', packPath: 'zones[].entryGate.conditions[].type', transform: 'compiled-through-parseSpawnCondition', note: 'CLOSED BY C3/P2. Each grammar string compiles to a ConditionSpec; the engine evaluates the AND-array at traversal time. An all-unparseable gate exports as NO GATE (an empty AND-array is vacuously TRUE and would silently unlock the zone).' },
-  { path: 'zones[].entryGate.mode', class: 'carried-lossless', channel: 'contentPack', packPath: 'zones[].entryGate.mode', note: 'CLOSED BY C3/P2. hard REFUSES the move (world.zone.gate.refused); soft warns and permits (world.zone.gate.warned). Both render in the terminal.' },
-  { path: 'zones[].entryGate.reason', class: 'carried-lossless', channel: 'contentPack', packPath: 'zones[].entryGate.reason', note: 'CLOSED BY C3/P2. The authored "show the lock" message, carried verbatim and rendered verbatim — charter Pillar 2: access stays rule-bound, and the client has to be TOLD why.' },
+  { path: 'zones[].entryGate.conditions[]', class: 'carried-approximated', channel: 'contentPack', packPath: 'zones[].entryGate.conditions[].type', transform: 'compiled-through-parseSpawnCondition', runtimeStatus: 'enforced', note: 'CLOSED BY C3/P2. Each grammar string compiles to a ConditionSpec; traversal-core.ts evaluates the AND-array as zone-wide ZoneState.entryGate at move time. An all-unparseable gate exports as NO GATE (an empty AND-array is vacuously TRUE and would silently unlock the zone).' },
+  { path: 'zones[].entryGate.mode', class: 'carried-lossless', channel: 'contentPack', packPath: 'zones[].entryGate.mode', runtimeStatus: 'enforced', note: 'CLOSED BY C3/P2. Enforced by traversal-core.ts: hard REFUSES the move (world.zone.gate.refused); soft warns and permits (world.zone.gate.warned). Both render in the terminal.' },
+  { path: 'zones[].entryGate.reason', class: 'carried-lossless', channel: 'contentPack', packPath: 'zones[].entryGate.reason', runtimeStatus: 'enforced', note: 'CLOSED BY C3/P2. The authored "show the lock" message, carried verbatim and rendered verbatim by traversal-core.ts when entryGate refuses or warns.' },
   { path: 'zones[].parallaxLayers[].id', class: 'no-channel', absence: { kind: 'key-absent', key: 'parallaxLayers' }, note: '2.5D parallax: no channel.' },
   { path: 'zones[].parallaxLayers[].depth', class: 'no-channel', absence: { kind: 'key-absent', key: 'parallaxLayers' }, note: '2.5D parallax: no channel.' },
   { path: 'zones[].parallaxLayers[].assetRef', class: 'no-channel', absence: { kind: 'key-absent', key: 'parallaxLayers' }, note: '2.5D parallax: no channel. (The referenced asset itself still appears in the `assets` manifest, which is why value-absence would not prove this.)' },
@@ -569,7 +596,7 @@ export const EXPLICIT_ROWS: ExportRow[] = [
   { path: 'districts[].baseMetrics.commerce', class: 'carried-lossless', channel: 'contentPack', packPath: 'districts[].baseMetrics.commerce', note: '' },
   { path: 'districts[].baseMetrics.morale', class: 'carried-lossless', channel: 'contentPack', packPath: 'districts[].baseMetrics.morale', note: '' },
   { path: 'districts[].baseMetrics.stability', class: 'carried-lossless', channel: 'contentPack', packPath: 'districts[].baseMetrics.stability', note: '' },
-  { path: 'districts[].baseMetrics.safety', class: 'carried-approximated', channel: 'contentPack', packPath: 'districts[].baseMetrics.surveillance', transform: 'safety-renamed-to-surveillance', note: 'convert-districts.ts:26 assigns authored SAFETY to engine SURVEILLANCE. They are not synonyms — a heavily-surveilled district is not a safe one; in the engine\'s own doctrine high surveillance drives heat and pursuit. The value crosses; the meaning inverts.' },
+  { path: 'districts[].baseMetrics.safety', class: 'carried-approximated', channel: 'contentPack', packPath: 'districts[].baseMetrics.surveillance', transform: 'safety-renamed-to-surveillance', runtimeStatus: 'semantic-mismatch', note: 'F-c0812070: convert-districts.ts assigns authored SAFETY to engine SURVEILLANCE under legacy mode (dropped cleanly under semantic policy drop-with-ledger, blocked under strict). They are not synonyms — high surveillance drives heat and pursuit in district-core, inverting authored safety.' },
   { path: 'districts[].economyProfile.supplyCategories[]', class: 'carried-lossless', channel: 'contentPack', packPath: 'districts[].economyProfile.supplyCategories[]', note: 'CLOSED BY swarm wave-32 (F-229409a8). Copied onto the exported district; unrecognized strings warn and are omitted from DistrictEconomy.baseline but kept here for round-trip.' },
   { path: 'districts[].economyProfile.scarcityDefaults{}', class: 'carried-lossless', channel: 'contentPack', packPath: 'districts[].economyProfile.scarcityDefaults{}', note: 'CLOSED BY swarm wave-32 (F-229409a8). Full authored map copies; recognized SupplyCategory keys also land on economyProfile.baseline for economy-core.' },
 
@@ -633,7 +660,7 @@ export const EXPLICIT_ROWS: ExportRow[] = [
   { path: 'dialogues[].nodes{}.choices[].id', class: 'carried-lossless', channel: 'contentPack', packPath: 'dialogues[].nodes{}.choices[].id', note: '' },
   { path: 'dialogues[].nodes{}.choices[].text', class: 'carried-lossless', channel: 'contentPack', packPath: 'dialogues[].nodes{}.choices[].text', note: '' },
   { path: 'dialogues[].nodes{}.choices[].nextNodeId', class: 'carried-lossless', channel: 'contentPack', packPath: 'dialogues[].nodes{}.choices[].nextNodeId', note: '' },
-  { path: 'dialogues[].nodes{}.choices[].condition.type', class: 'carried-lossless', channel: 'contentPack', packPath: 'dialogues[].nodes{}.choices[].condition.type', note: 'A properly-shaped ConditionSpec — the shape zone exits fail to produce.' },
+  { path: 'dialogues[].nodes{}.choices[].condition.type', class: 'carried-lossless', channel: 'contentPack', packPath: 'dialogues[].nodes{}.choices[].condition.type', note: 'A properly-shaped ConditionSpec (same wire shape zone exits now compile to via parseSpawnCondition).' },
   { path: 'dialogues[].nodes{}.choices[].condition.params{}', class: 'carried-lossless', channel: 'contentPack', packPath: 'dialogues[].nodes{}.choices[].condition.params{}', note: '' },
   { path: 'dialogues[].nodes{}.choices[].effects[].type', class: 'carried-lossless', channel: 'contentPack', packPath: 'dialogues[].nodes{}.choices[].effects[].type', note: '' },
   { path: 'dialogues[].nodes{}.choices[].effects[].target', class: 'carried-lossless', channel: 'contentPack', packPath: 'dialogues[].nodes{}.choices[].effects[].target', note: '' },
@@ -647,7 +674,7 @@ export const EXPLICIT_ROWS: ExportRow[] = [
   { path: 'playerTemplate.baseResources{}', class: 'carried-lossless', channel: 'contentPack', packPath: 'playerTemplate.baseResources{}', note: '' },
   { path: 'playerTemplate.startingInventory[]', class: 'carried-lossless', channel: 'contentPack', packPath: 'playerTemplate.startingInventory[]', note: '' },
   { path: 'playerTemplate.startingEquipment{}', class: 'carried-lossless', channel: 'contentPack', packPath: 'playerTemplate.startingEquipment{}', note: '' },
-  { path: 'playerTemplate.spawnPointId', class: 'carried-lossless', channel: 'contentPack', packPath: 'playerTemplate.spawnPointId', note: 'Crosses as a bare id whose referent (the SpawnPoint record) is dropped — a dangling reference by construction.' },
+  { path: 'playerTemplate.spawnPointId', class: 'carried-lossless', channel: 'contentPack', packPath: 'playerTemplate.spawnPointId', runtimeStatus: 'raw-passthrough', note: 'Pointer into contentPack.spawnPoints[] (closed by swarm wave-32 F-0e432e10); spawnPoints[] crosses as a raw pass-through channel rather than a dangling id.' },
   { path: 'playerTemplate.tags[]', class: 'carried-lossless', channel: 'contentPack', packPath: 'playerTemplate.tags[]', note: '' },
   { path: 'playerTemplate.custom{}', class: 'carried-lossless', channel: 'contentPack', packPath: 'playerTemplate.custom{}', note: '' },
 
@@ -749,7 +776,7 @@ export const EXPLICIT_ROWS: ExportRow[] = [
   // intended (a rich authoring grammar compiling to a closed engine-owned
   // format), and the class records the transform honestly rather than claiming
   // the value crossed unchanged.
-  { path: 'entityPlacements[].spawnCondition', class: 'carried-approximated', channel: 'contentPack', packPath: 'placements[].spawnCondition.type', transform: 'compiled-through-parseSpawnCondition', note: 'CLOSED BY C3/P1. The grammar string COMPILES into a ConditionSpec ({type, params}) — the engine never parses author syntax. Decompiled back by formatConditionSpec on import; the round-trip is pinned over all thirteen operand families.' },
+  { path: 'entityPlacements[].spawnCondition', class: 'carried-approximated', channel: 'contentPack', packPath: 'placements[].spawnCondition.type', transform: 'compiled-through-parseSpawnCondition', runtimeStatus: 'ignored-at-intake', note: 'CLOSED BY C3/P1. Compiles on wire into ConditionSpec ({type, params}) and decompiles on import, but IGNORED at runtime intake in ai-rpg-engine@4.1.1: intake.ts:709-720 places every placements[] record unconditionally at boot.' },
   { path: 'entityPlacements[].dialogueId', class: 'carried-lossless', channel: 'contentPack', packPath: 'placements[].dialogueId', note: 'CLOSED BY swarm wave-32 (F-c2cdc36d). Carried on ExportedPlacement (same channel as zoneId) and encoded as a dialogue:<id> tag on the blueprint.' },
   { path: 'entityPlacements[].ai.goals[]', class: 'no-channel', absence: { kind: 'value-absent', scope: [{ channel: 'contentPack', packPath: 'entities[]' }] }, note: 'Authored AI goals do not cross.' },
   { path: 'entityPlacements[].ai.fears[]', class: 'no-channel', absence: { kind: 'value-absent', scope: [{ channel: 'contentPack', packPath: 'entities[]' }] }, note: 'Authored AI fears do not cross. Scoped: an authored fear ("flooding") collides with an unrelated `pressureHotspots[].pressureType` value, which an unscoped proof reads as carriage.' },
@@ -772,13 +799,13 @@ export const EXPLICIT_ROWS: ExportRow[] = [
   // 'item-slot-no-engine-target'), the same reporting discipline
   // convertEntities/convertPlacements/convertZones/convertPlayerTemplate
   // already had.
-  { path: 'itemPlacements[].slot', class: 'carried-approximated', channel: 'contentPack', packPath: 'items[].slot', transform: 'narrowSlot-fallback-with-warning', note: 'CLOSED BY swarm wave-2 (F-1c1a6e56). The schema declares SIX slots; the engine\'s EquipmentSlot set has five, with no consumable-equivalent. `consumable` — a legal authored slot — narrows to `trinket`, now WITH a warning and a fidelity entry (reason `item-slot-no-engine-target`). The fixture authors a consumable to prove it.' },
+  { path: 'itemPlacements[].slot', class: 'carried-approximated', channel: 'contentPack', packPath: 'items[].slot', transform: 'narrowSlot-fallback-with-warning', runtimeStatus: 'semantic-mismatch', note: 'CLOSED BY swarm wave-2 (F-1c1a6e56) / F-89674a94. The schema declares SIX slots; the engine\'s EquipmentSlot set has five, with no consumable-equivalent. `consumable` narrows to `trinket` under legacy mode (with warning + fidelity entry `item-slot-no-engine-target`, blocked under strict semantic policy).' },
   { path: 'itemPlacements[].rarity', class: 'carried-approximated', channel: 'contentPack', packPath: 'items[].rarity', transform: 'narrowRarity-fallback-with-warning', note: 'Same reporting fix as slot (F-1c1a6e56): an unrecognized rarity now warns and gets a fidelity entry. The four schema rarities happen to match the engine set today, so this fixture never exercises the fallback — nothing is lost YET, but the channel to report it now exists.' },
   { path: 'itemPlacements[].statModifiers{}', class: 'carried-lossless', channel: 'contentPack', packPath: 'items[].statModifiers{}', note: 'Omitted entirely when empty.' },
   { path: 'itemPlacements[].resourceModifiers{}', class: 'carried-lossless', channel: 'contentPack', packPath: 'items[].resourceModifiers{}', note: 'Omitted entirely when empty.' },
   { path: 'itemPlacements[].grantedTags[]', class: 'carried-lossless', channel: 'contentPack', packPath: 'items[].grantedTags[]', note: 'Omitted entirely when empty.' },
   { path: 'itemPlacements[].grantedVerbs[]', class: 'carried-lossless', channel: 'contentPack', packPath: 'items[].grantedVerbs[]', note: 'Omitted entirely when empty.' },
-  { path: 'itemPlacements[].hidden', class: 'carried-approximated', channel: 'contentPack', packPath: 'items[].provenance.flags[]', transform: 'boolean-reencoded-as-contraband-flag', note: 'Part B omitted non-entity itemPlacements (gate.ts:91-110); hidden:true still re-encodes as contraband provenance flag on items[] (F-06fd0fb3).' },
+  { path: 'itemPlacements[].hidden', class: 'carried-approximated', channel: 'contentPack', packPath: 'items[].provenance.flags[]', transform: 'boolean-reencoded-as-contraband-flag', runtimeStatus: 'semantic-mismatch', note: 'F-00bb820e: on items[], hidden:true re-encodes map visibility as economic legality flag `contraband` under legacy mode (F-06fd0fb3); on entity-container itemPlacements[], emitted spawnCondition:{type:"never"} is ignored by ai-rpg-engine@4.1.1 intake.ts:805-845 which grants the item unconditionally at boot.' },
   { path: 'itemPlacements[].iconId', class: 'carried-lossless', channel: 'assetBindings', packPath: 'items{}.iconId', note: 'Binding-map channel only; not in the ContentPack.' },
   { path: 'itemPlacements[].zoneId', class: 'no-channel', absence: { kind: 'key-absent', key: 'zoneId', scope: [{ channel: 'contentPack', packPath: 'items[]' }] }, note: 'Part B (gate.ts:91-110): engine has no zone-item vocabulary, so non-entity placements are dropped with fidelity reason engine-has-no-zone-items rather than written to ContentPack.itemPlacements.' },
   { path: 'itemPlacements[].gridX', class: 'no-channel', absence: { kind: 'key-absent', key: 'gridX', scope: [{ channel: 'contentPack', packPath: 'items[]' }] }, note: 'Scoped to items[] because Part B drops non-entity itemPlacements (gate.ts:91-110) while spawnPoints/buildings keep gridX.' },

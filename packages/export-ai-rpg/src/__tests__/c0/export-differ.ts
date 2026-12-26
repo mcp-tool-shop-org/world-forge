@@ -231,17 +231,21 @@ export interface TableTally {
   total: number;
   byClass: Record<string, number>;
   byChannel: Record<string, number>;
+  byRuntimeStatus: Record<string, number>;
 }
 
 export function tally(rows: ExportRow[]): TableTally {
   const byClass: Record<string, number> = {};
   const byChannel: Record<string, number> = {};
+  const byRuntimeStatus: Record<string, number> = {};
   for (const r of rows) {
     byClass[r.class] = (byClass[r.class] ?? 0) + 1;
     const ch = r.class === 'no-channel' ? 'none' : (r as CarriedRow).channel;
     byChannel[ch] = (byChannel[ch] ?? 0) + 1;
+    const rs = r.class === 'no-channel' ? 'none' : ((r as CarriedRow).runtimeStatus ?? 'unclassified');
+    byRuntimeStatus[rs] = (byRuntimeStatus[rs] ?? 0) + 1;
   }
-  return { total: rows.length, byClass, byChannel };
+  return { total: rows.length, byClass, byChannel, byRuntimeStatus };
 }
 
 /** The machine-readable artifact written to `docs/c0-alignment/export-table.json`. */
@@ -254,6 +258,7 @@ export function buildArtifact(
   const rows = verdicts.map(({ row, ok, evidence }) => ({
     path: row.path,
     class: row.class,
+    runtimeStatus: row.class === 'no-channel' ? null : ((row as CarriedRow).runtimeStatus ?? null),
     channel: row.class === 'no-channel' ? 'none' : (row as CarriedRow).channel,
     packPath: row.class === 'no-channel' ? null : (row as CarriedRow).packPath,
     transform: row.class === 'no-channel' ? null : ((row as CarriedRow).transform ?? null),
@@ -281,12 +286,13 @@ export function buildArtifact(
 /** Human-readable Markdown rendering of the same table. */
 export function renderMarkdown(artifact: ReturnType<typeof buildArtifact>): string {
   const lines: string[] = [];
-  lines.push('| Field | Class | Channel | Image | Note |');
-  lines.push('|---|---|---|---|---|');
+  lines.push('| Field | Class | Runtime | Channel | Image | Note |');
+  lines.push('|---|---|---|---|---|---|');
   for (const r of artifact.rows) {
     const img = r.packPath ? `\`${r.packPath}\`${r.transform ? ` *(${r.transform})*` : ''}` : '—';
+    const runtime = r.runtimeStatus ?? '—';
     lines.push(
-      `| \`${r.path}\` | ${r.class} | ${r.channel} | ${img} | ${r.note.replace(/\|/g, '\\|')} |`,
+      `| \`${r.path}\` | ${r.class} | ${runtime} | ${r.channel} | ${img} | ${r.note.replace(/\|/g, '\\|')} |`,
     );
   }
   return lines.join('\n');

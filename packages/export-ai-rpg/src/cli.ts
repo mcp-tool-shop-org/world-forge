@@ -13,6 +13,18 @@ import {
 import type { WorldProject } from '@world-forge/schema';
 import { buildFidelityReport, type FidelityEntry } from './fidelity.js';
 import { computeContentHash } from './content-hash.js';
+import { checkContentPackConformance, formatConformanceReport } from './conformance.js';
+import {
+  SEMANTIC_MAPPING_IDS,
+  SEMANTIC_POLICY_PRESETS,
+  SEMANTIC_POLICY_TIERS,
+  isSemanticMappingId,
+  isSemanticPolicyPreset,
+  isSemanticPolicyTier,
+  type SemanticMappingId,
+  type SemanticPolicyInput,
+  type SemanticPolicyTier,
+} from './semantic-policy.js';
 import {
   MAX_JSON_INPUT_BYTES,
   OPTIONAL_EXPORT_SIDECARS,
@@ -73,6 +85,25 @@ Options:
   --strict                  Exit 1 when warnings.length > 0 or fidelity has
                             dropped/approximated entries (CI-friendly; in --watch mode
                             logs strict status per rebuild without exiting)
+  --semantic-policy <mode>  Scoped 4-tier semantic mapping policy (export-only):
+                            legacy (default, backward compatible), strict (fail-closed on
+                            semantic inversions/bypass edges; drop-with-ledger on ignored
+                            spawn conditions), preserve, approximate-with-scoped-consent,
+                            drop-with-ledger, or block.
+  --allow-approximation <id>
+                            Grant scoped consent for a specific semantic mapping ID
+                            (export-only; repeatable or comma-separated). Valid IDs:
+                            district.safety-to-surveillance, item.hidden-to-contraband,
+                            item.hidden-spawn-condition-ignored, item.consumable-to-trinket,
+                            zone.gated-edge-in-neighbors, hazard.passable-uncalled-in-engine,
+                            entity.spawn-condition-ignored.
+                            Cannot be combined with --semantic-policy block or preserve.
+  --drop-approximation <id> Configure drop-with-ledger for a specific semantic mapping ID
+                            (export-only; repeatable or comma-separated).
+  --conformance             Run thin @ai-rpg-engine/content-schema pre-boot conformance
+                            checks (load gate, schema load, cross-refs, hash parity,
+                            semantic-policy invariants, and key-routing inventory).
+                            Works on export, --validate-only, --dry-run, and --from-pack.
   --version, -V, -v         Print package version and exit
   --help, -h                Show this help
 
@@ -95,9 +126,11 @@ and exits 1. This tool has no --pretty flag.
 
 Exit codes:
   0  success (or --validate-only / --dry-run / --watch stopped cleanly / --help / --version passed)
-  1  any error (bad args, unreadable input, invalid JSON, schema validation failure,
-     AI RPG readiness blocker, import failure, --strict warning/fidelity failure,
-     or write failure)
+  1  runtime/export error (bad args, unreadable input, invalid JSON, schema validation failure,
+     AI RPG readiness blocker or semantic policy blocker, conformance failure, import failure,
+     --strict failure, or write failure)
+  2  invalid semantic-policy CLI usage (unknown mapping ID, unknown --semantic-policy value,
+     conflicting policy flags, or semantic-policy flags combined with --import/--from-pack)
 
 See also: world-forge-export-godot (for Godot 4 2D RPGs),
           world-forge-export-unreal (for Unreal Engine 5 2.5D games).`;
@@ -113,10 +146,13 @@ const FLAGS_NO_VALUE = new Set([
   '--dry-run',
   '--strict',
   '--watch',
+  '--conformance',
   '--no-emit-schema-version',
   '--emit-schema-version',
 ]);
-const FLAGS_WITH_VALUE = new Set(['--out', '--profile', '--import', '--from-pack']);
+const FLAGS_WITH_VALUE = new Set(['--out', '--profile', '--import', '--from-pack', '--semantic-policy']);
+const REPEATABLE_FLAGS_WITH_VALUE = new Set(['--allow-approximation', '--drop-approximation']);
+const VALID_SEMANTIC_POLICY_VALUES = [...SEMANTIC_POLICY_PRESETS, ...SEMANTIC_POLICY_TIERS] as const;
 
 /** Column width for filenames and the Total label in `--dry-run` size tables. */
 const DRY_RUN_NAME_COL = 22;
@@ -418,13 +454,30 @@ async function runImport(opts: {
   dryRun: boolean;
   verbose: boolean;
   strict: boolean;
+  conformance: boolean;
 }): Promise<void> {
-  const { importPath, forcePackDir, outDir, hasOut, validateOnly, dryRun, verbose, strict } = opts;
+  const { importPath, forcePackDir, outDir, hasOut, validateOnly, dryRun, verbose, strict, conformance } = opts;
   let imported: ImportResult | ImportError;
   try {
     const asDir = forcePackDir || await isDirectory(importPath);
+    if (conformance && !asDir) {
+      console.error('Error: --conformance with --import requires a pack directory (or use --from-pack <pack-dir> --conformance).');
+      process.exitCode = 1;
+      return;
+    }
     if (asDir) {
       const pack = await loadPackDirectory(importPath);
+      if (conformance) {
+        const confReport = checkContentPackConformance(pack);
+        console.log(formatConformanceReport(confReport));
+        if (!confReport.ok) {
+          for (const err of confReport.errors) {
+            console.error(`  ${err}`);
+          }
+          process.exitCode = 1;
+          return;
+        }
+      }
       imported = importFromExportResult(pack);
       if (imported.success && (pack.warnings.length > 0 || pack.fidelity.entries.length > 0)) {
         const extraFidelity = pack.fidelity.entries.filter(
@@ -621,6 +674,7 @@ async function main(): Promise<void> {
   let leadingFlag: string | undefined;
   const present = new Set<string>();
   const values = new Map<string, string>();
+  const multiValues = new Map<string, string[]>();
 
   for (let i = 0; i < args.length; i++) {
     const tok = args[i];
@@ -631,6 +685,35 @@ async function main(): Promise<void> {
       const inlineVal = eqIdx > 0 ? tok.slice(eqIdx + 1) : undefined;
       if (inlineVal === undefined && FLAGS_NO_VALUE.has(tok)) {
         present.add(tok);
+        continue;
+      }
+      if (REPEATABLE_FLAGS_WITH_VALUE.has(flagName)) {
+        const val = inlineVal !== undefined ? inlineVal : args[i + 1];
+        if (!val || val.startsWith('-')) {
+          const displayVal = val && val.length > 0 ? val : '(missing)';
+          console.error(
+            `Error: ${flagName} requires a semantic mapping ID that does not start with '-' (got '${displayVal}')` +
+              (val?.startsWith('-') ? ` — '${val}' looks like a swallowed flag, not a mapping ID` : '') +
+              `. Valid mapping IDs: ${SEMANTIC_MAPPING_IDS.join(', ')}`,
+          );
+          process.exitCode = 2;
+          return;
+        }
+        present.add(flagName);
+        const bucket = multiValues.get(flagName) ?? [];
+        for (const piece of val.split(',')) {
+          const trimmed = piece.trim();
+          if (trimmed.length === 0) {
+            console.error(
+              `Error: ${flagName} received an empty mapping ID in '${val}'. Valid mapping IDs: ${SEMANTIC_MAPPING_IDS.join(', ')}`,
+            );
+            process.exitCode = 2;
+            return;
+          }
+          bucket.push(trimmed);
+        }
+        multiValues.set(flagName, bucket);
+        if (inlineVal === undefined) i++;
         continue;
       }
       if (FLAGS_WITH_VALUE.has(flagName)) {
@@ -647,6 +730,13 @@ async function main(): Promise<void> {
               `Error: ${flagName} requires a path value that does not start with '-' (got '${displayVal}')` +
                 (val?.startsWith('-') ? ` — '${val}' looks like a swallowed flag, not a path` : ''),
             );
+          } else if (flagName === '--semantic-policy') {
+            console.error(
+              `Error: --semantic-policy requires a value: ${VALID_SEMANTIC_POLICY_VALUES.join(' | ')} (got '${displayVal}')` +
+                (val?.startsWith('-') ? ` — '${val}' looks like a swallowed flag, not a policy` : ''),
+            );
+            process.exitCode = 2;
+            return;
           } else {
             console.error(
               `Error: --profile requires a value: release | debug (got '${displayVal}')` +
@@ -684,6 +774,7 @@ async function main(): Promise<void> {
   const dryRun = present.has('--dry-run');
   const strict = present.has('--strict');
   const watchMode = present.has('--watch');
+  const conformance = present.has('--conformance');
   const hasOut = present.has('--out');
   const hasImport = present.has('--import');
   const hasFromPack = present.has('--from-pack');
@@ -728,6 +819,11 @@ async function main(): Promise<void> {
       process.exitCode = 1;
       return;
     }
+    if (conformance) {
+      console.error('Error: --watch and --conformance cannot be combined (run --conformance on one-shot export, --validate-only, --dry-run, or --from-pack).');
+      process.exitCode = 1;
+      return;
+    }
   }
 
   if (projectPath && (hasImport || hasFromPack)) {
@@ -759,6 +855,20 @@ async function main(): Promise<void> {
   }
 
   if (hasImport || hasFromPack) {
+    const semanticExportOnlyFlags = [
+      '--semantic-policy',
+      '--allow-approximation',
+      '--drop-approximation',
+    ].filter((f) => present.has(f));
+    if (semanticExportOnlyFlags.length > 0) {
+      const modeFlag = hasFromPack ? '--from-pack' : '--import';
+      console.error(
+        `Error: ${semanticExportOnlyFlags.join(', ')} cannot be used with ${modeFlag} (export-only option${semanticExportOnlyFlags.length === 1 ? '' : 's'})`,
+      );
+      process.exitCode = 2;
+      return;
+    }
+
     const exportOnlyFlags = ['--profile', '--emit-schema-version', '--no-emit-schema-version'].filter((f) =>
       present.has(f),
     );
@@ -769,6 +879,99 @@ async function main(): Promise<void> {
       );
       process.exitCode = 1;
       return;
+    }
+  }
+
+  // Validate semantic-policy flags (F-2e971b53)
+  const semanticPolicyRaw = values.get('--semantic-policy');
+  if (
+    semanticPolicyRaw !== undefined &&
+    !isSemanticPolicyPreset(semanticPolicyRaw) &&
+    !isSemanticPolicyTier(semanticPolicyRaw)
+  ) {
+    console.error(
+      `Error: --semantic-policy must be one of ${VALID_SEMANTIC_POLICY_VALUES.join(', ')} (got '${semanticPolicyRaw}')`,
+    );
+    process.exitCode = 2;
+    return;
+  }
+
+  const allowRaw = multiValues.get('--allow-approximation') ?? [];
+  const dropRaw = multiValues.get('--drop-approximation') ?? [];
+  const allowApproximations: SemanticMappingId[] = [];
+  const dropApproximations: SemanticMappingId[] = [];
+
+  for (const id of allowRaw) {
+    if (!isSemanticMappingId(id)) {
+      console.error(
+        `Error: unknown mapping ID '${id}' for --allow-approximation. Valid mapping IDs: ${SEMANTIC_MAPPING_IDS.join(', ')}`,
+      );
+      process.exitCode = 2;
+      return;
+    }
+    if (!allowApproximations.includes(id)) allowApproximations.push(id);
+  }
+  for (const id of dropRaw) {
+    if (!isSemanticMappingId(id)) {
+      console.error(
+        `Error: unknown mapping ID '${id}' for --drop-approximation. Valid mapping IDs: ${SEMANTIC_MAPPING_IDS.join(', ')}`,
+      );
+      process.exitCode = 2;
+      return;
+    }
+    if (!dropApproximations.includes(id)) dropApproximations.push(id);
+  }
+
+  if (
+    allowApproximations.length > 0 &&
+    (semanticPolicyRaw === 'block' || semanticPolicyRaw === 'preserve')
+  ) {
+    console.error(
+      `Error: --allow-approximation cannot be combined with --semantic-policy ${semanticPolicyRaw}. ` +
+        `Use --semantic-policy strict or --semantic-policy approximate-with-scoped-consent to grant scoped consent.`,
+    );
+    process.exitCode = 2;
+    return;
+  }
+
+  const conflictingMappingIds = allowApproximations.filter((id) => dropApproximations.includes(id));
+  if (conflictingMappingIds.length > 0) {
+    console.error(
+      `Error: mapping ID(s) ${conflictingMappingIds.join(', ')} cannot appear in both --allow-approximation and --drop-approximation.`,
+    );
+    process.exitCode = 2;
+    return;
+  }
+
+  let semanticPolicy: SemanticPolicyInput | undefined;
+  if (
+    semanticPolicyRaw !== undefined ||
+    allowApproximations.length > 0 ||
+    dropApproximations.length > 0
+  ) {
+    const rules: Partial<Record<SemanticMappingId, SemanticPolicyTier>> = {};
+    for (const id of dropApproximations) {
+      rules[id] = 'drop-with-ledger';
+    }
+    if (
+      semanticPolicyRaw !== undefined &&
+      isSemanticPolicyPreset(semanticPolicyRaw) &&
+      allowApproximations.length === 0 &&
+      dropApproximations.length === 0
+    ) {
+      semanticPolicy = semanticPolicyRaw;
+    } else if (semanticPolicyRaw !== undefined && isSemanticPolicyTier(semanticPolicyRaw)) {
+      semanticPolicy = {
+        defaultTier: semanticPolicyRaw,
+        ...(Object.keys(rules).length > 0 ? { rules } : {}),
+        ...(allowApproximations.length > 0 ? { allowApproximations } : {}),
+      };
+    } else {
+      semanticPolicy = {
+        preset: semanticPolicyRaw && isSemanticPolicyPreset(semanticPolicyRaw) ? semanticPolicyRaw : 'legacy',
+        ...(Object.keys(rules).length > 0 ? { rules } : {}),
+        ...(allowApproximations.length > 0 ? { allowApproximations } : {}),
+      };
     }
   }
 
@@ -799,6 +1002,7 @@ async function main(): Promise<void> {
       dryRun,
       verbose,
       strict,
+      conformance,
     });
     return;
   }
@@ -825,6 +1029,7 @@ async function main(): Promise<void> {
       signal: controller.signal,
       profile,
       emitSchemaVersion,
+      semanticPolicy,
       verbose,
       strict,
     });
@@ -856,12 +1061,13 @@ async function main(): Promise<void> {
     return;
   }
 
-  // Export (single source of truth for schema validation plus encounter & speaker blockers)
-  const result = exportToEngine(project, { profile, emitSchemaVersion });
+  // Export (single source of truth for schema validation plus encounter, speaker, & semantic policy blockers)
+  const result = exportToEngine(project, { profile, emitSchemaVersion, semanticPolicy });
 
   if (!result.success) {
-    const { encounterBlockers, speakerBlockers, schemaOrConverterErrors } = splitExportFailureErrors(result);
-    const blockerCount = encounterBlockers.length + speakerBlockers.length;
+    const { encounterBlockers, speakerBlockers, semanticBlockers, schemaOrConverterErrors } =
+      splitExportFailureErrors(result);
+    const blockerCount = encounterBlockers.length + speakerBlockers.length + semanticBlockers.length;
 
     if (schemaOrConverterErrors.length > 0) {
       // F-3b0e3f5f: converter throws are not schema validation.
@@ -871,7 +1077,7 @@ async function main(): Promise<void> {
         console.error(`  [${e.path}] ${e.message}`);
       }
       if (blockerCount > 0) {
-        printAiRpgBlockers(validateOnly, encounterBlockers, speakerBlockers);
+        printAiRpgBlockers(validateOnly, encounterBlockers, speakerBlockers, semanticBlockers);
       }
       // F-f54a9f8b: --verbose must fire on the failure path, not only after a write.
       if (verbose) {
@@ -889,13 +1095,13 @@ async function main(): Promise<void> {
       return;
     }
 
-    printAiRpgBlockers(validateOnly, encounterBlockers, speakerBlockers);
+    printAiRpgBlockers(validateOnly, encounterBlockers, speakerBlockers, semanticBlockers);
     if (verbose) {
       const unresolvedSpeakerCount = speakerBlockers.filter((b) => !b.nodeId).length;
       const emptyNodeSpeakerCount = speakerBlockers.filter((b) => Boolean(b.nodeId)).length;
       console.error('\n--- Verbose Diagnostics ---');
       console.error(
-        `  AI RPG readiness blocked by ${encounterBlockers.length} encounter anchor(s), ${unresolvedSpeakerCount} unresolved speaker entry/entries, and ${emptyNodeSpeakerCount} empty node speaker(s).`,
+        `  AI RPG readiness blocked by ${encounterBlockers.length} encounter anchor(s), ${unresolvedSpeakerCount} unresolved speaker entry/entries, ${emptyNodeSpeakerCount} empty node speaker(s), and ${semanticBlockers.length} semantic policy blocker(s).`,
       );
     }
     process.exitCode = 1;
@@ -903,6 +1109,18 @@ async function main(): Promise<void> {
   }
 
   const exportResult = result; // narrowed to ExportResult
+
+  if (conformance) {
+    const confReport = checkContentPackConformance(exportResult);
+    console.log(formatConformanceReport(confReport));
+    if (!confReport.ok) {
+      for (const err of confReport.errors) {
+        console.error(`  ${err}`);
+      }
+      process.exitCode = 1;
+      return;
+    }
+  }
 
   if (validateOnly) {
     console.log('Validation passed.');

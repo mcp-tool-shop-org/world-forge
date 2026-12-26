@@ -5,6 +5,13 @@ import { parseSpawnCondition } from '@world-forge/schema';
 import type { ZoneDefinition } from '@ai-rpg-engine/content-schema';
 import type { FidelityEntry } from './fidelity.js';
 import { sortRecord } from './json-clone.js';
+import {
+  findGatedEdgeFindings,
+  resolveMappingAction,
+  resolveSemanticPolicy,
+  type GatedEdgeFinding,
+  type ResolvedSemanticPolicy,
+} from './semantic-policy.js';
 
 /**
  * A compiled entry gate, as the engine's `EntryGateDefinition` shape.
@@ -250,8 +257,18 @@ export function convertZones(
   project: WorldProject,
   warnings?: string[],
   fidelity?: FidelityEntry[],
+  policy?: ResolvedSemanticPolicy,
 ): ExportedZone[] {
   const zoneIds = new Set(project.zones.map((z) => z.id));
+  const resolvedPolicy = policy ?? resolveSemanticPolicy('legacy');
+  const gatedEdgeAction = resolveMappingAction(resolvedPolicy, 'zone.gated-edge-in-neighbors');
+  const gatedFindingsByZone = new Map<string, GatedEdgeFinding[]>();
+  for (const finding of findGatedEdgeFindings(project)) {
+    const list = gatedFindingsByZone.get(finding.fromZoneId) ?? [];
+    list.push(finding);
+    gatedFindingsByZone.set(finding.fromZoneId, list);
+  }
+
   return project.zones.map((z) => {
     if (z.exits.length > 0) {
       for (const e of z.exits) {
@@ -298,12 +315,72 @@ export function convertZones(
         });
       }
     }
+    const zoneGatedFindings = gatedFindingsByZone.get(z.id) ?? [];
+    const prunedTargets = new Set<string>();
+    for (const f of zoneGatedFindings) {
+      if (gatedEdgeAction.effectiveAction === 'dropped') {
+        if (f.failOpenBypass && f.gatedOnly && !prunedTargets.has(f.targetZoneId)) {
+          prunedTargets.add(f.targetZoneId);
+          const msg =
+            `Zone "${z.id}" pruned unguarded gated target "${f.targetZoneId}" from neighbors[] ` +
+            `(semantic policy drop-with-ledger: traversal-core.ts walks flat neighbors[] without evaluating per-edge ${f.sourceKind} condition "${f.condition}").`;
+          warnings?.push(msg);
+          fidelity?.push({
+            domain: 'zones',
+            level: 'dropped',
+            severity: 'warning',
+            entityId: z.id,
+            fieldPath: f.fieldPath,
+            message: msg,
+            reason: 'zone-gated-neighbor-pruned-by-policy',
+            mappingId: 'zone.gated-edge-in-neighbors',
+            policyTier: gatedEdgeAction.configuredTier,
+          });
+        } else if (!prunedTargets.has(f.targetZoneId)) {
+          const msg =
+            `Zone "${z.id}" gated ${f.sourceKind} to "${f.targetZoneId}" (condition "${f.condition}") is not enforced by traversal-core.ts (semantic policy drop-with-ledger).`;
+          warnings?.push(msg);
+          fidelity?.push({
+            domain: 'zones',
+            level: 'dropped',
+            severity: 'warning',
+            entityId: z.id,
+            fieldPath: f.fieldPath,
+            message: msg,
+            reason: 'zone-gated-edge-not-enforced-by-engine',
+            mappingId: 'zone.gated-edge-in-neighbors',
+            policyTier: gatedEdgeAction.configuredTier,
+          });
+        }
+      } else {
+        fidelity?.push({
+          domain: 'zones',
+          level: 'approximated',
+          severity: 'warning',
+          entityId: z.id,
+          fieldPath: f.fieldPath,
+          message:
+            f.failOpenBypass
+              ? `Zone "${z.id}" keeps "${f.targetZoneId}" in unconditional neighbors[] despite per-edge ${f.sourceKind} condition "${f.condition}" — traversal-core.ts:58-77 ignores per-edge conditions.`
+              : `Zone "${z.id}" gated ${f.sourceKind} to "${f.targetZoneId}" (condition "${f.condition}") is absent from neighbors[] and unreachable in traversal-core.ts:58-77.`,
+          reason: 'zone-gated-edge-unforced-by-neighbors',
+          mappingId: 'zone.gated-edge-in-neighbors',
+          policyTier: gatedEdgeAction.configuredTier,
+        });
+      }
+    }
+
+    const exportedNeighbors =
+      prunedTargets.size > 0
+        ? z.neighbors.filter((n) => !prunedTargets.has(n))
+        : [...z.neighbors];
+
     return {
       id: z.id,
       name: z.name,
       tags: [...z.tags],
       description: z.description ? [{ text: z.description }] : undefined,
-      neighbors: [...z.neighbors],
+      neighbors: exportedNeighbors,
       light: z.light,
       noise: z.noise,
       hazards: z.hazards.length > 0 ? [...z.hazards] : undefined,

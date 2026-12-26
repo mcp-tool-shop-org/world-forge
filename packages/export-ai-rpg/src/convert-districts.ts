@@ -8,6 +8,11 @@ import type { WorldProject } from '@world-forge/schema';
 import type { DistrictDefinition, SupplyCategory } from '@ai-rpg-engine/modules';
 import type { FidelityEntry } from './fidelity.js';
 import { sortRecord } from './json-clone.js';
+import {
+  resolveMappingAction,
+  resolveSemanticPolicy,
+  type ResolvedSemanticPolicy,
+} from './semantic-policy.js';
 
 /** The eight engine SupplyCategory values economy-core actually keys on. */
 export const ENGINE_SUPPLY_CATEGORIES: readonly SupplyCategory[] = [
@@ -51,8 +56,13 @@ export function convertDistricts(
   project: WorldProject,
   warnings?: string[],
   fidelity?: FidelityEntry[],
+  policy?: ResolvedSemanticPolicy,
 ): ExportedDistrict[] {
-  if (warnings && project.districts.length > 0) {
+  const resolvedPolicy = policy ?? resolveSemanticPolicy('legacy');
+  const safetyAction = resolveMappingAction(resolvedPolicy, 'district.safety-to-surveillance');
+  const dropSafety = safetyAction.effectiveAction === 'dropped';
+
+  if (warnings && project.districts.length > 0 && !dropSafety) {
     warnings.push(
       `${project.districts.length} district(s) map authored 'safety' directly onto the engine's ` +
         `'surveillance' metric (convert-districts.ts) — these are NOT synonyms: a heavily-surveilled ` +
@@ -114,22 +124,54 @@ export function convertDistricts(
       });
     }
 
+    if (typeof d.baseMetrics.safety === 'number') {
+      if (dropSafety) {
+        const msg =
+          `District '${d.id}' (${d.name}) dropped baseMetrics.safety (${d.baseMetrics.safety}) instead of ` +
+          `inverting it onto engine baseMetrics.surveillance (semantic policy drop-with-ledger).`;
+        warnings?.push(msg);
+        fidelity?.push({
+          domain: 'districts',
+          level: 'dropped',
+          severity: 'warning',
+          entityId: d.id,
+          fieldPath: 'baseMetrics.safety',
+          message: msg,
+          reason: 'district-safety-dropped-by-policy',
+          mappingId: 'district.safety-to-surveillance',
+          policyTier: safetyAction.configuredTier,
+        });
+      } else {
+        fidelity?.push({
+          domain: 'districts',
+          level: 'approximated',
+          severity: 'warning',
+          entityId: d.id,
+          fieldPath: 'baseMetrics.safety',
+          message:
+            `District '${d.id}' (${d.name}) mapped baseMetrics.safety (${d.baseMetrics.safety}) onto ` +
+            `engine baseMetrics.surveillance (semantic inversion: high surveillance drives heat/pursuit).`,
+          reason: 'district-safety-mapped-to-surveillance',
+          mappingId: 'district.safety-to-surveillance',
+          policyTier: safetyAction.configuredTier,
+        });
+      }
+    }
+
+    const baseMetrics: DistrictDefinition['baseMetrics'] = {
+      commerce: d.baseMetrics.commerce,
+      morale: d.baseMetrics.morale,
+      stability: d.baseMetrics.stability,
+      ...(dropSafety ? {} : { surveillance: d.baseMetrics.safety }),
+    };
+
     return {
       id: d.id,
       name: d.name,
       zoneIds: [...d.zoneIds],
       tags: [...d.tags],
       controllingFaction: d.controllingFaction,
-      baseMetrics: {
-        commerce: d.baseMetrics.commerce,
-        morale: d.baseMetrics.morale,
-        stability: d.baseMetrics.stability,
-        // Engine uses alertPressure/rumorDensity/intruderLikelihood/surveillance too,
-        // but those are runtime values. We map safety → surveillance as a baseline —
-        // see the function docstring above; this is a KNOWN-UNVERIFIED approximation,
-        // now reported via `warnings` rather than silent.
-        surveillance: d.baseMetrics.safety,
-      },
+      baseMetrics,
       economyProfile: {
         supplyCategories,
         scarcityDefaults,

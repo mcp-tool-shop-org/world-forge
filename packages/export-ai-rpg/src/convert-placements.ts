@@ -22,6 +22,11 @@
 import type { WorldProject } from '@world-forge/schema';
 import { parseSpawnCondition } from '@world-forge/schema';
 import type { FidelityEntry } from './fidelity.js';
+import {
+  resolveMappingAction,
+  resolveSemanticPolicy,
+  type ResolvedSemanticPolicy,
+} from './semantic-policy.js';
 
 /** One entity, placed in one zone, optionally gated. Mirrors the engine's `EntityPlacementRecord`. */
 export interface ExportedPlacement {
@@ -52,8 +57,13 @@ export function convertPlacements(
   project: WorldProject,
   fidelity?: FidelityEntry[],
   warnings?: string[],
+  policy?: ResolvedSemanticPolicy,
 ): ExportedPlacement[] {
-  return project.entityPlacements.map((ep) => {
+  const resolvedPolicy = policy ?? resolveSemanticPolicy('legacy');
+  const spawnAction = resolveMappingAction(resolvedPolicy, 'entity.spawn-condition-ignored');
+  const out: ExportedPlacement[] = [];
+
+  for (const ep of project.entityPlacements) {
     const record: ExportedPlacement = {
       entityId: ep.entityId,
       zoneId: ep.zoneId,
@@ -81,11 +91,47 @@ export function convertPlacements(
             `grammar and was dropped; the placement itself was kept.`,
           reason: 'spawn-condition-unparseable',
         });
+      } else if (parsed.type !== 'always' && spawnAction.effectiveAction === 'dropped') {
+        const label = ep.name || ep.entityId;
+        const msg =
+          `Entity "${ep.entityId}" (${label}) placement omitted from ContentPack.placements[] ` +
+          `(semantic policy drop-with-ledger: ai-rpg-engine intake.ts:709-720 ignores spawnCondition "${ep.spawnCondition}" and would place the entity unconditionally at boot).`;
+        warnings?.push(msg);
+        fidelity?.push({
+          domain: 'entities',
+          level: 'dropped',
+          severity: 'warning',
+          entityId: ep.entityId,
+          fieldPath: 'spawnCondition',
+          message: msg,
+          reason: 'entity-spawn-condition-dropped-by-policy',
+          mappingId: 'entity.spawn-condition-ignored',
+          policyTier: spawnAction.configuredTier,
+        });
+        continue;
       } else {
         record.spawnCondition = { type: parsed.type, params: parsed.params ?? {} };
+        if (parsed.type !== 'always') {
+          const label = ep.name || ep.entityId;
+          fidelity?.push({
+            domain: 'entities',
+            level: 'approximated',
+            severity: 'warning',
+            entityId: ep.entityId,
+            fieldPath: 'spawnCondition',
+            message:
+              `Entity "${ep.entityId}" (${label}) spawnCondition "${ep.spawnCondition}" compiled to wire, ` +
+              `but ai-rpg-engine@4.0.0/4.1.1 intake.ts:709-720 places entities unconditionally at boot.`,
+            reason: 'entity-spawn-condition-ignored-at-boot',
+            mappingId: 'entity.spawn-condition-ignored',
+            policyTier: spawnAction.configuredTier,
+          });
+        }
       }
     }
 
-    return record;
-  });
+    out.push(record);
+  }
+
+  return out;
 }
