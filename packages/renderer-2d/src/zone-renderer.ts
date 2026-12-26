@@ -156,6 +156,7 @@ export class ZoneOverlayRenderer {
     const removed = this.container.removeChildren();
     for (const child of removed) child.destroy({ children: true });
     const { tileSize, selectedZoneId, hoveredZoneId } = this.opts;
+    if (!Number.isFinite(tileSize) || tileSize <= 0) return;
 
     // F-96ea65a1: Render normal zones first, then hovered, then selected so
     // active focus borders and label chips are never occluded by neighbor drop shadows.
@@ -174,10 +175,25 @@ export class ZoneOverlayRenderer {
     const orderedZones = [...normalZones, ...hoveredZones, ...selectedZones];
 
     for (const zone of orderedZones) {
+      if (
+        !zone
+        || !Number.isFinite(zone.gridX) || !Number.isFinite(zone.gridY)
+        || !Number.isFinite(zone.gridWidth) || !Number.isFinite(zone.gridHeight)
+        || zone.gridWidth <= 0 || zone.gridHeight <= 0
+      ) {
+        continue;
+      }
       const x = zone.gridX * tileSize;
       const y = zone.gridY * tileSize;
       const w = zone.gridWidth * tileSize;
       const h = zone.gridHeight * tileSize;
+      if (
+        !Number.isFinite(x) || !Number.isFinite(y)
+        || !Number.isFinite(w) || !Number.isFinite(h)
+        || w <= 0 || h <= 0
+      ) {
+        continue;
+      }
       const color = this.getDistrictColor(zone);
       const isSelected = zone.id === selectedZoneId;
       const isHovered = zone.id === hoveredZoneId;
@@ -190,7 +206,10 @@ export class ZoneOverlayRenderer {
         ? zone.elevation
         : 0;
       const range = zone.elevationRange;
-      const isMultiLevel = !!range && range.floor !== range.ceiling;
+      const isMultiLevel = !!range
+        && typeof range.floor === 'number' && Number.isFinite(range.floor)
+        && typeof range.ceiling === 'number' && Number.isFinite(range.ceiling)
+        && range.floor !== range.ceiling;
 
       if (this.showElevation) {
         if (elevation > 0) {
@@ -267,13 +286,20 @@ export class ZoneOverlayRenderer {
         this.container.addChild(sky);
       }
 
-      // F-aa244e3b: Single-line label chip sized from real measured text width so
+      // F-aa244e3b / F-3892c291: Single-line label chip sized from real measured text width so
       // labels never wrap below chipH, with >=4.5:1 text contrast on dark backdrop.
+      // Trim whitespace and omit the chip entirely for blank/empty names.
+      const rawName = typeof zone.name === 'string'
+        ? zone.name
+        : zone.name == null
+          ? ''
+          : String(zone.name);
+      const zoneName = rawName.trim();
       const chipH = LABEL_FONT_SIZE + CHIP_PAD_Y * 2 + 2;
       const maxTextW = w - 8;
-      const showLabel = h >= chipH + 2 && maxTextW > LABEL_FONT_SIZE * LABEL_CHAR_ADVANCE;
+      const showLabel = zoneName.length > 0 && h >= chipH + 2 && maxTextW > LABEL_FONT_SIZE * LABEL_CHAR_ADVANCE;
       if (showLabel) {
-        let display = ellipsizeLabel(zone.name, maxTextW, LABEL_FONT_SIZE);
+        let display = ellipsizeLabel(zoneName, maxTextW, LABEL_FONT_SIZE);
         if (display) {
           const label = new Text({
             text: display,
@@ -284,7 +310,7 @@ export class ZoneOverlayRenderer {
               wordWrap: false,
             },
           });
-          let trimmedChars = display === zone.name ? zone.name.length : Math.max(0, display.length - 1);
+          let trimmedChars = display === zoneName ? zoneName.length : Math.max(0, display.length - 1);
           while (display.length > 0 && measureLabelWidth(label) > maxTextW) {
             if (trimmedChars <= 1) {
               display = '';
@@ -292,7 +318,7 @@ export class ZoneOverlayRenderer {
               break;
             }
             trimmedChars -= 1;
-            display = `${zone.name.slice(0, trimmedChars)}…`;
+            display = `${zoneName.slice(0, trimmedChars)}…`;
             label.text = display;
           }
           if (display) {
@@ -322,10 +348,11 @@ function measureLabelWidth(label: Text): number {
 }
 
 function ellipsizeLabel(name: string, maxPx: number, fontSize: number): string {
-  if (maxPx <= 0) return '';
+  const safeName = typeof name === 'string' ? name.trim() : name == null ? '' : String(name).trim();
+  if (!safeName || !Number.isFinite(maxPx) || maxPx <= 0 || !Number.isFinite(fontSize) || fontSize <= 0) return '';
   const charW = fontSize * LABEL_CHAR_ADVANCE;
   const maxChars = Math.max(0, Math.floor(maxPx / charW));
-  if (name.length <= maxChars) return name;
+  if (safeName.length <= maxChars) return safeName;
   if (maxChars <= 1) return '…'.slice(0, maxChars);
-  return `${name.slice(0, maxChars - 1)}…`;
+  return `${safeName.slice(0, maxChars - 1)}…`;
 }

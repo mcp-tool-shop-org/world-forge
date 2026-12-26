@@ -51,6 +51,7 @@ export class TileLayerRenderer {
     // removeChildren() detaches but does not destroy — we must destroy each child recursively.
     const removed = this.container.removeChildren();
     for (const child of removed) (child as { destroy: (opts: { children: boolean }) => void }).destroy({ children: true });
+    if (!Number.isFinite(this.tileSize) || this.tileSize <= 0) return;
 
     // Build tile lookup
     const tileDefs = new Map<string, TileDefinition>();
@@ -114,10 +115,11 @@ export class TileLayerRenderer {
         if (!Number.isFinite(placement.gridX) || !Number.isFinite(placement.gridY)) continue;
 
         // Without actual tileset images, render colored rectangles based on tags
-        const g = new Graphics();
         const x = placement.gridX * this.tileSize;
         const elev = zoneElevationAt(zones, placement.gridX, placement.gridY);
         const y = placement.gridY * this.tileSize - Math.min(Math.max(elev, -10), 10) * 0.8;
+        if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+        const g = new Graphics();
 
         let color = 0x333333; // default floor
         // F-4cfcd60a: omitted/non-array tags must not throw; treat as [].
@@ -175,6 +177,12 @@ function zoneElevationAt(
   if (!Array.isArray(zones)) return 0;
   for (const z of zones) {
     if (!isObjectRecord(z)) continue;
+    if (
+      !Number.isFinite(z.gridX) || !Number.isFinite(z.gridY)
+      || !Number.isFinite(z.gridWidth) || !Number.isFinite(z.gridHeight)
+    ) {
+      continue;
+    }
     if (gx >= z.gridX && gx < z.gridX + z.gridWidth && gy >= z.gridY && gy < z.gridY + z.gridHeight) {
       return typeof z.elevation === 'number' && Number.isFinite(z.elevation) ? z.elevation : 0;
     }

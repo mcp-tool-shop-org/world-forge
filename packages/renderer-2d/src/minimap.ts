@@ -83,7 +83,14 @@ export class MinimapRenderer {
 
     // Zone blocks
     for (const zone of zones) {
-      const g = new Graphics();
+      if (
+        !zone
+        || !Number.isFinite(zone.gridX) || !Number.isFinite(zone.gridY)
+        || !Number.isFinite(zone.gridWidth) || !Number.isFinite(zone.gridHeight)
+        || zone.gridWidth <= 0 || zone.gridHeight <= 0
+      ) {
+        continue;
+      }
       const x = offsetX + zone.gridX * scale;
       const elev = typeof zone.elevation === 'number' && Number.isFinite(zone.elevation)
         ? zone.elevation
@@ -91,6 +98,13 @@ export class MinimapRenderer {
       const y = offsetY + zone.gridY * scale - Math.sign(elev) * Math.min(Math.abs(elev), 8) * 0.4;
       const w = zone.gridWidth * scale;
       const h = zone.gridHeight * scale;
+      if (
+        !Number.isFinite(x) || !Number.isFinite(y)
+        || !Number.isFinite(w) || !Number.isFinite(h)
+      ) {
+        continue;
+      }
+      const g = new Graphics();
 
       let color = 0x888888;
       if (zone.parentDistrictId) {
@@ -105,16 +119,26 @@ export class MinimapRenderer {
     }
 
     // Viewport indicator — filled hairline so it reads on mid-luminance fills.
-    if (viewportRect) {
-      const vg = new Graphics();
-      vg.label = 'viewportRect';
+    if (
+      viewportRect
+      && Number.isFinite(viewportRect.x) && Number.isFinite(viewportRect.y)
+      && Number.isFinite(viewportRect.w) && Number.isFinite(viewportRect.h)
+      && viewportRect.w > 0 && viewportRect.h > 0
+    ) {
       const vx = offsetX + viewportRect.x * scale;
       const vy = offsetY + viewportRect.y * scale;
       const vw = viewportRect.w * scale;
       const vh = viewportRect.h * scale;
-      vg.rect(vx, vy, vw, vh).fill({ color: 0xffffff, alpha: 0.12 });
-      vg.rect(vx, vy, vw, vh).stroke({ width: 1, color: 0x4a9eff, alpha: 1 });
-      this.container.addChild(vg);
+      if (
+        Number.isFinite(vx) && Number.isFinite(vy)
+        && Number.isFinite(vw) && Number.isFinite(vh)
+      ) {
+        const vg = new Graphics();
+        vg.label = 'viewportRect';
+        vg.rect(vx, vy, vw, vh).fill({ color: 0xffffff, alpha: 0.12 });
+        vg.rect(vx, vy, vw, vh).stroke({ width: 1, color: 0x4a9eff, alpha: 1 });
+        this.container.addChild(vg);
+      }
     }
   }
 }
