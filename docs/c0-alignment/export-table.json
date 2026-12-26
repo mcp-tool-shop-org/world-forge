@@ -27,33 +27,42 @@
       "packMeta": 6,
       "assetBindings": 6,
       "manifest": 3
+    },
+    "byRuntimeStatus": {
+      "none": 92,
+      "unclassified": 191,
+      "raw-passthrough": 77,
+      "ignored-at-intake": 7,
+      "semantic-mismatch": 3,
+      "enforced": 18,
+      "uncalled-in-engine": 1
     }
   },
   "exporterSelfReport": {
     "fidelitySummary": {
-      "total": 26,
+      "total": 33,
       "lossless": 10,
-      "approximated": 11,
+      "approximated": 18,
       "dropped": 5,
-      "losslessPercent": 38,
+      "losslessPercent": 30,
       "observed": true,
       "byDomain": {
         "zones": {
-          "total": 5,
+          "total": 7,
           "lossless": 0,
-          "approximated": 5,
+          "approximated": 7,
           "dropped": 0
         },
         "districts": {
-          "total": 4,
+          "total": 6,
           "lossless": 0,
-          "approximated": 4,
+          "approximated": 6,
           "dropped": 0
         },
         "entities": {
-          "total": 1,
+          "total": 4,
           "lossless": 1,
-          "approximated": 0,
+          "approximated": 3,
           "dropped": 0
         },
         "items": {
@@ -103,6 +112,7 @@
     {
       "path": "ambientLayers[].color",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -114,6 +124,7 @@
     {
       "path": "ambientLayers[].id",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -125,6 +136,7 @@
     {
       "path": "ambientLayers[].intensity",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -136,6 +148,7 @@
     {
       "path": "ambientLayers[].name",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -147,6 +160,7 @@
     {
       "path": "ambientLayers[].type",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -158,6 +172,7 @@
     {
       "path": "ambientLayers[].zoneIds[]",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -169,6 +184,7 @@
     {
       "path": "assetPacks[].author",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assetPacks",
       "packPath": "assetPacks[].author",
       "transform": null,
@@ -180,6 +196,7 @@
     {
       "path": "assetPacks[].compatibility.engineVersion",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assetPacks",
       "packPath": "assetPacks[].compatibility.engineVersion",
       "transform": null,
@@ -191,6 +208,7 @@
     {
       "path": "assetPacks[].compatibility.minSchemaVersion",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assetPacks",
       "packPath": "assetPacks[].compatibility.minSchemaVersion",
       "transform": null,
@@ -202,6 +220,7 @@
     {
       "path": "assetPacks[].description",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assetPacks",
       "packPath": "assetPacks[].description",
       "transform": null,
@@ -213,6 +232,7 @@
     {
       "path": "assetPacks[].id",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assetPacks",
       "packPath": "assetPacks[].id",
       "transform": null,
@@ -224,6 +244,7 @@
     {
       "path": "assetPacks[].label",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assetPacks",
       "packPath": "assetPacks[].label",
       "transform": null,
@@ -235,6 +256,7 @@
     {
       "path": "assetPacks[].license",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assetPacks",
       "packPath": "assetPacks[].license",
       "transform": null,
@@ -246,6 +268,7 @@
     {
       "path": "assetPacks[].source",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assetPacks",
       "packPath": "assetPacks[].source",
       "transform": null,
@@ -257,6 +280,7 @@
     {
       "path": "assetPacks[].tags[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assetPacks",
       "packPath": "assetPacks[].tags[]",
       "transform": null,
@@ -268,6 +292,7 @@
     {
       "path": "assetPacks[].theme",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assetPacks",
       "packPath": "assetPacks[].theme",
       "transform": null,
@@ -279,6 +304,7 @@
     {
       "path": "assetPacks[].version",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assetPacks",
       "packPath": "assetPacks[].version",
       "transform": null,
@@ -290,6 +316,7 @@
     {
       "path": "assets[].id",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assets",
       "packPath": "assets[].id",
       "transform": null,
@@ -301,6 +328,7 @@
     {
       "path": "assets[].kind",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assets",
       "packPath": "assets[].kind",
       "transform": null,
@@ -312,6 +340,7 @@
     {
       "path": "assets[].label",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assets",
       "packPath": "assets[].label",
       "transform": null,
@@ -323,6 +352,7 @@
     {
       "path": "assets[].packId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assets",
       "packPath": "assets[].packId",
       "transform": null,
@@ -334,6 +364,7 @@
     {
       "path": "assets[].path",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assets",
       "packPath": "assets[].path",
       "transform": null,
@@ -345,6 +376,7 @@
     {
       "path": "assets[].provenance.author",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assets",
       "packPath": "assets[].provenance.author",
       "transform": null,
@@ -356,6 +388,7 @@
     {
       "path": "assets[].provenance.createdAt",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assets",
       "packPath": "assets[].provenance.createdAt",
       "transform": null,
@@ -367,6 +400,7 @@
     {
       "path": "assets[].provenance.license",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assets",
       "packPath": "assets[].provenance.license",
       "transform": null,
@@ -378,6 +412,7 @@
     {
       "path": "assets[].provenance.source",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assets",
       "packPath": "assets[].provenance.source",
       "transform": null,
@@ -389,6 +424,7 @@
     {
       "path": "assets[].tags[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assets",
       "packPath": "assets[].tags[]",
       "transform": null,
@@ -400,6 +436,7 @@
     {
       "path": "assets[].version",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assets",
       "packPath": "assets[].version",
       "transform": null,
@@ -411,6 +448,7 @@
     {
       "path": "author",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -422,6 +460,7 @@
     {
       "path": "buildCatalog.archetypes[].description",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.archetypes[].description",
       "transform": null,
@@ -433,6 +472,7 @@
     {
       "path": "buildCatalog.archetypes[].grantedVerbs[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.archetypes[].grantedVerbs[]",
       "transform": null,
@@ -444,6 +484,7 @@
     {
       "path": "buildCatalog.archetypes[].id",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.archetypes[].id",
       "transform": null,
@@ -455,6 +496,7 @@
     {
       "path": "buildCatalog.archetypes[].name",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.archetypes[].name",
       "transform": null,
@@ -466,6 +508,7 @@
     {
       "path": "buildCatalog.archetypes[].progressionTreeId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.archetypes[].progressionTreeId",
       "transform": null,
@@ -477,6 +520,7 @@
     {
       "path": "buildCatalog.archetypes[].resourceOverrides{}",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.archetypes[].resourceOverrides{}",
       "transform": null,
@@ -488,6 +532,7 @@
     {
       "path": "buildCatalog.archetypes[].startingInventory[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.archetypes[].startingInventory[]",
       "transform": null,
@@ -499,6 +544,7 @@
     {
       "path": "buildCatalog.archetypes[].startingTags[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.archetypes[].startingTags[]",
       "transform": null,
@@ -510,6 +556,7 @@
     {
       "path": "buildCatalog.archetypes[].statPriorities{}",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.archetypes[].statPriorities{}",
       "transform": null,
@@ -521,6 +568,7 @@
     {
       "path": "buildCatalog.backgrounds[].description",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.backgrounds[].description",
       "transform": null,
@@ -532,6 +580,7 @@
     {
       "path": "buildCatalog.backgrounds[].factionModifiers{}",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.backgrounds[].factionModifiers{}",
       "transform": null,
@@ -543,6 +592,7 @@
     {
       "path": "buildCatalog.backgrounds[].id",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.backgrounds[].id",
       "transform": null,
@@ -554,6 +604,7 @@
     {
       "path": "buildCatalog.backgrounds[].name",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.backgrounds[].name",
       "transform": null,
@@ -565,6 +616,7 @@
     {
       "path": "buildCatalog.backgrounds[].startingInventory[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.backgrounds[].startingInventory[]",
       "transform": null,
@@ -576,6 +628,7 @@
     {
       "path": "buildCatalog.backgrounds[].startingTags[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.backgrounds[].startingTags[]",
       "transform": null,
@@ -587,6 +640,7 @@
     {
       "path": "buildCatalog.backgrounds[].statModifiers{}",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.backgrounds[].statModifiers{}",
       "transform": null,
@@ -598,6 +652,7 @@
     {
       "path": "buildCatalog.crossTitles[].archetypeId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.crossTitles[].archetypeId",
       "transform": null,
@@ -609,6 +664,7 @@
     {
       "path": "buildCatalog.crossTitles[].disciplineId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.crossTitles[].disciplineId",
       "transform": null,
@@ -620,6 +676,7 @@
     {
       "path": "buildCatalog.crossTitles[].tags[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.crossTitles[].tags[]",
       "transform": null,
@@ -631,6 +688,7 @@
     {
       "path": "buildCatalog.crossTitles[].title",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.crossTitles[].title",
       "transform": null,
@@ -642,6 +700,7 @@
     {
       "path": "buildCatalog.disciplines[].description",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.disciplines[].description",
       "transform": null,
@@ -653,6 +712,7 @@
     {
       "path": "buildCatalog.disciplines[].drawback.amount",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.disciplines[].drawback.amount",
       "transform": null,
@@ -664,6 +724,7 @@
     {
       "path": "buildCatalog.disciplines[].drawback.stat",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.disciplines[].drawback.stat",
       "transform": null,
@@ -675,6 +736,7 @@
     {
       "path": "buildCatalog.disciplines[].drawback.type",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.disciplines[].drawback.type",
       "transform": null,
@@ -686,6 +748,7 @@
     {
       "path": "buildCatalog.disciplines[].grantedVerb",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.disciplines[].grantedVerb",
       "transform": null,
@@ -697,6 +760,7 @@
     {
       "path": "buildCatalog.disciplines[].id",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.disciplines[].id",
       "transform": null,
@@ -708,6 +772,7 @@
     {
       "path": "buildCatalog.disciplines[].name",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.disciplines[].name",
       "transform": null,
@@ -719,6 +784,7 @@
     {
       "path": "buildCatalog.disciplines[].passive.amount",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.disciplines[].passive.amount",
       "transform": null,
@@ -730,6 +796,7 @@
     {
       "path": "buildCatalog.disciplines[].passive.resource",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.disciplines[].passive.resource",
       "transform": null,
@@ -741,6 +808,7 @@
     {
       "path": "buildCatalog.disciplines[].passive.type",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.disciplines[].passive.type",
       "transform": null,
@@ -752,6 +820,7 @@
     {
       "path": "buildCatalog.disciplines[].requiredTags[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.disciplines[].requiredTags[]",
       "transform": null,
@@ -763,6 +832,7 @@
     {
       "path": "buildCatalog.entanglements[].archetypeId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.entanglements[].archetypeId",
       "transform": null,
@@ -774,6 +844,7 @@
     {
       "path": "buildCatalog.entanglements[].description",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.entanglements[].description",
       "transform": null,
@@ -785,6 +856,7 @@
     {
       "path": "buildCatalog.entanglements[].disciplineId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.entanglements[].disciplineId",
       "transform": null,
@@ -796,6 +868,7 @@
     {
       "path": "buildCatalog.entanglements[].effects[].tag",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.entanglements[].effects[].tag",
       "transform": null,
@@ -807,6 +880,7 @@
     {
       "path": "buildCatalog.entanglements[].effects[].type",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.entanglements[].effects[].type",
       "transform": null,
@@ -818,6 +892,7 @@
     {
       "path": "buildCatalog.entanglements[].id",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.entanglements[].id",
       "transform": null,
@@ -829,6 +904,7 @@
     {
       "path": "buildCatalog.maxTraits",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.maxTraits",
       "transform": null,
@@ -840,6 +916,7 @@
     {
       "path": "buildCatalog.requiredFlaws",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.requiredFlaws",
       "transform": null,
@@ -851,6 +928,7 @@
     {
       "path": "buildCatalog.statBudget",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.statBudget",
       "transform": null,
@@ -862,6 +940,7 @@
     {
       "path": "buildCatalog.traits[].category",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.traits[].category",
       "transform": null,
@@ -873,6 +952,7 @@
     {
       "path": "buildCatalog.traits[].description",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.traits[].description",
       "transform": null,
@@ -884,6 +964,7 @@
     {
       "path": "buildCatalog.traits[].effects[].amount",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.traits[].effects[].amount",
       "transform": null,
@@ -895,6 +976,7 @@
     {
       "path": "buildCatalog.traits[].effects[].stat",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.traits[].effects[].stat",
       "transform": null,
@@ -906,6 +988,7 @@
     {
       "path": "buildCatalog.traits[].effects[].type",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.traits[].effects[].type",
       "transform": null,
@@ -917,6 +1000,7 @@
     {
       "path": "buildCatalog.traits[].id",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.traits[].id",
       "transform": null,
@@ -928,6 +1012,7 @@
     {
       "path": "buildCatalog.traits[].incompatibleWith[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.traits[].incompatibleWith[]",
       "transform": null,
@@ -939,6 +1024,7 @@
     {
       "path": "buildCatalog.traits[].name",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "buildCatalog.traits[].name",
       "transform": null,
@@ -950,6 +1036,7 @@
     {
       "path": "buildings[].buildingType",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "buildings[].buildingType",
       "transform": null,
@@ -961,6 +1048,7 @@
     {
       "path": "buildings[].gridX",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "buildings[].gridX",
       "transform": null,
@@ -972,6 +1060,7 @@
     {
       "path": "buildings[].gridY",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "buildings[].gridY",
       "transform": null,
@@ -983,6 +1072,7 @@
     {
       "path": "buildings[].height",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "buildings[].height",
       "transform": null,
@@ -994,6 +1084,7 @@
     {
       "path": "buildings[].id",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "buildings[].id",
       "transform": null,
@@ -1005,6 +1096,7 @@
     {
       "path": "buildings[].interiorZoneId",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "buildings[].interiorZoneId",
       "transform": null,
@@ -1016,6 +1108,7 @@
     {
       "path": "buildings[].name",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "buildings[].name",
       "transform": null,
@@ -1027,6 +1120,7 @@
     {
       "path": "buildings[].tags[]",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "buildings[].tags[]",
       "transform": null,
@@ -1038,6 +1132,7 @@
     {
       "path": "buildings[].width",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "buildings[].width",
       "transform": null,
@@ -1049,6 +1144,7 @@
     {
       "path": "buildings[].zoneId",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "buildings[].zoneId",
       "transform": null,
@@ -1060,6 +1156,7 @@
     {
       "path": "category",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -1071,6 +1168,7 @@
     {
       "path": "connections[].bidirectional",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "connections[].bidirectional",
       "transform": null,
@@ -1082,17 +1180,19 @@
     {
       "path": "connections[].condition",
       "class": "carried-approximated",
+      "runtimeStatus": "ignored-at-intake",
       "channel": "contentPack",
       "packPath": "connections[].condition.type",
       "transform": "compiled-through-parseSpawnCondition",
       "absenceProof": null,
       "verified": true,
       "evidence": "transform \"compiled-through-parseSpawnCondition\" → contentPack:connections[].condition.type (2 values); semantics asserted separately",
-      "note": "CLOSED BY swarm wave-32 (F-2d93b8d0). The grammar string COMPILES into a ConditionSpec ({type, params}) — the same ink pattern as zone exits and entity spawnCondition."
+      "note": "CLOSED BY swarm wave-32 (F-2d93b8d0). Carried on wire as compiled ConditionSpec ({type, params}), but NOT enforced at runtime in ai-rpg-engine@4.1.1: traversal-core.ts:58-77 walks only flat unconditional zones[].neighbors[] plus zone-wide ZoneState.entryGate, never per-edge connections[].condition (F-6e92770a)."
     },
     {
       "path": "connections[].fromZoneId",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "connections[].fromZoneId",
       "transform": null,
@@ -1104,6 +1204,7 @@
     {
       "path": "connections[].kind",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "connections[].kind",
       "transform": null,
@@ -1115,6 +1216,7 @@
     {
       "path": "connections[].label",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "connections[].label",
       "transform": null,
@@ -1126,6 +1228,7 @@
     {
       "path": "connections[].toZoneId",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "connections[].toZoneId",
       "transform": null,
@@ -1137,6 +1240,7 @@
     {
       "path": "craftingStations[].availableRecipes[]",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "craftingStations[].availableRecipes[]",
       "transform": null,
@@ -1148,6 +1252,7 @@
     {
       "path": "craftingStations[].id",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "craftingStations[].id",
       "transform": null,
@@ -1159,6 +1264,7 @@
     {
       "path": "craftingStations[].stationType",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "craftingStations[].stationType",
       "transform": null,
@@ -1170,6 +1276,7 @@
     {
       "path": "craftingStations[].zoneId",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "craftingStations[].zoneId",
       "transform": null,
@@ -1181,6 +1288,7 @@
     {
       "path": "description",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "packMeta",
       "packPath": "description",
       "transform": null,
@@ -1192,6 +1300,7 @@
     {
       "path": "dialogues[].entryNodeId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "dialogues[].entryNodeId",
       "transform": null,
@@ -1203,6 +1312,7 @@
     {
       "path": "dialogues[].id",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "dialogues[].id",
       "transform": null,
@@ -1214,6 +1324,7 @@
     {
       "path": "dialogues[].nodes{}.choices[].condition.params{}",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "dialogues[].nodes{}.choices[].condition.params{}",
       "transform": null,
@@ -1225,17 +1336,19 @@
     {
       "path": "dialogues[].nodes{}.choices[].condition.type",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "dialogues[].nodes{}.choices[].condition.type",
       "transform": null,
       "absenceProof": null,
       "verified": true,
       "evidence": "1 authored values match contentPack:dialogues[].nodes{}.choices[].condition.type exactly",
-      "note": "A properly-shaped ConditionSpec — the shape zone exits fail to produce."
+      "note": "A properly-shaped ConditionSpec (same wire shape zone exits now compile to via parseSpawnCondition)."
     },
     {
       "path": "dialogues[].nodes{}.choices[].effects[].params{}",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "dialogues[].nodes{}.choices[].effects[].params{}",
       "transform": null,
@@ -1247,6 +1360,7 @@
     {
       "path": "dialogues[].nodes{}.choices[].effects[].target",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "dialogues[].nodes{}.choices[].effects[].target",
       "transform": null,
@@ -1258,6 +1372,7 @@
     {
       "path": "dialogues[].nodes{}.choices[].effects[].type",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "dialogues[].nodes{}.choices[].effects[].type",
       "transform": null,
@@ -1269,6 +1384,7 @@
     {
       "path": "dialogues[].nodes{}.choices[].id",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "dialogues[].nodes{}.choices[].id",
       "transform": null,
@@ -1280,6 +1396,7 @@
     {
       "path": "dialogues[].nodes{}.choices[].nextNodeId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "dialogues[].nodes{}.choices[].nextNodeId",
       "transform": null,
@@ -1291,6 +1408,7 @@
     {
       "path": "dialogues[].nodes{}.choices[].text",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "dialogues[].nodes{}.choices[].text",
       "transform": null,
@@ -1302,6 +1420,7 @@
     {
       "path": "dialogues[].nodes{}.effects[].params{}",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "dialogues[].nodes{}.effects[].params{}",
       "transform": null,
@@ -1313,6 +1432,7 @@
     {
       "path": "dialogues[].nodes{}.effects[].target",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "dialogues[].nodes{}.effects[].target",
       "transform": null,
@@ -1324,6 +1444,7 @@
     {
       "path": "dialogues[].nodes{}.effects[].type",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "dialogues[].nodes{}.effects[].type",
       "transform": null,
@@ -1335,6 +1456,7 @@
     {
       "path": "dialogues[].nodes{}.id",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "dialogues[].nodes{}.id",
       "transform": null,
@@ -1346,6 +1468,7 @@
     {
       "path": "dialogues[].nodes{}.nextNodeId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "dialogues[].nodes{}.nextNodeId",
       "transform": null,
@@ -1357,6 +1480,7 @@
     {
       "path": "dialogues[].nodes{}.speaker",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "dialogues[].nodes{}.speaker",
       "transform": null,
@@ -1368,6 +1492,7 @@
     {
       "path": "dialogues[].nodes{}.text",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "dialogues[].nodes{}.text",
       "transform": null,
@@ -1379,6 +1504,7 @@
     {
       "path": "dialogues[].speakers[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "dialogues[].speakers[]",
       "transform": null,
@@ -1390,6 +1516,7 @@
     {
       "path": "difficulty",
       "class": "carried-approximated",
+      "runtimeStatus": null,
       "channel": "packMeta",
       "packPath": "difficulty",
       "transform": "DIFFICULTY_MAP-with-warned-fallback",
@@ -1401,6 +1528,7 @@
     {
       "path": "districts[].baseMetrics.commerce",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "districts[].baseMetrics.commerce",
       "transform": null,
@@ -1412,6 +1540,7 @@
     {
       "path": "districts[].baseMetrics.morale",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "districts[].baseMetrics.morale",
       "transform": null,
@@ -1423,17 +1552,19 @@
     {
       "path": "districts[].baseMetrics.safety",
       "class": "carried-approximated",
+      "runtimeStatus": "semantic-mismatch",
       "channel": "contentPack",
       "packPath": "districts[].baseMetrics.surveillance",
       "transform": "safety-renamed-to-surveillance",
       "absenceProof": null,
       "verified": true,
       "evidence": "transform \"safety-renamed-to-surveillance\" → contentPack:districts[].baseMetrics.surveillance (2 values); semantics asserted separately",
-      "note": "convert-districts.ts:26 assigns authored SAFETY to engine SURVEILLANCE. They are not synonyms — a heavily-surveilled district is not a safe one; in the engine's own doctrine high surveillance drives heat and pursuit. The value crosses; the meaning inverts."
+      "note": "F-c0812070: convert-districts.ts assigns authored SAFETY to engine SURVEILLANCE under legacy mode (dropped cleanly under semantic policy drop-with-ledger, blocked under strict). They are not synonyms — high surveillance drives heat and pursuit in district-core, inverting authored safety."
     },
     {
       "path": "districts[].baseMetrics.stability",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "districts[].baseMetrics.stability",
       "transform": null,
@@ -1445,6 +1576,7 @@
     {
       "path": "districts[].controllingFaction",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "districts[].controllingFaction",
       "transform": null,
@@ -1456,6 +1588,7 @@
     {
       "path": "districts[].economyProfile.scarcityDefaults{}",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "districts[].economyProfile.scarcityDefaults{}",
       "transform": null,
@@ -1467,6 +1600,7 @@
     {
       "path": "districts[].economyProfile.supplyCategories[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "districts[].economyProfile.supplyCategories[]",
       "transform": null,
@@ -1478,6 +1612,7 @@
     {
       "path": "districts[].id",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "districts[].id",
       "transform": null,
@@ -1489,6 +1624,7 @@
     {
       "path": "districts[].name",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "districts[].name",
       "transform": null,
@@ -1500,6 +1636,7 @@
     {
       "path": "districts[].tags[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "districts[].tags[]",
       "transform": null,
@@ -1511,6 +1648,7 @@
     {
       "path": "districts[].zoneIds[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "districts[].zoneIds[]",
       "transform": null,
@@ -1522,6 +1660,7 @@
     {
       "path": "encounterAnchors[].cooldownTurns",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "encounterAnchors[].cooldownTurns",
       "transform": null,
@@ -1533,6 +1672,7 @@
     {
       "path": "encounterAnchors[].encounterType",
       "class": "carried-approximated",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "encounterAnchors[].encounterType",
       "transform": "mapped-to-EncounterComposition-with-REFUSAL",
@@ -1544,6 +1684,7 @@
     {
       "path": "encounterAnchors[].enemyIds[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "encounterAnchors[].enemyIds[]",
       "transform": null,
@@ -1555,6 +1696,7 @@
     {
       "path": "encounterAnchors[].id",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "encounterAnchors[].id",
       "transform": null,
@@ -1566,6 +1708,7 @@
     {
       "path": "encounterAnchors[].probability",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "encounterAnchors[].probability",
       "transform": null,
@@ -1577,6 +1720,7 @@
     {
       "path": "encounterAnchors[].tags[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "encounterAnchors[].tags[]",
       "transform": null,
@@ -1588,6 +1732,7 @@
     {
       "path": "encounterAnchors[].zoneId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "encounterAnchors[].zoneId",
       "transform": null,
@@ -1599,6 +1744,7 @@
     {
       "path": "entityPlacements[].ai.fears[]",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -1610,6 +1756,7 @@
     {
       "path": "entityPlacements[].ai.goals[]",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -1621,6 +1768,7 @@
     {
       "path": "entityPlacements[].ai.profileId",
       "class": "carried-approximated",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "entities[].aiProfile",
       "transform": "renamed-with-role-default-fallback",
@@ -1632,6 +1780,7 @@
     {
       "path": "entityPlacements[].custom{}",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "entities[].custom{}",
       "transform": null,
@@ -1643,6 +1792,7 @@
     {
       "path": "entityPlacements[].dialogueId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "placements[].dialogueId",
       "transform": null,
@@ -1654,6 +1804,7 @@
     {
       "path": "entityPlacements[].entityId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "entities[].id",
       "transform": "renamed-key",
@@ -1665,6 +1816,7 @@
     {
       "path": "entityPlacements[].factionId",
       "class": "carried-approximated",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "entities[].tags[]",
       "transform": "encoded-as-faction-tag",
@@ -1676,6 +1828,7 @@
     {
       "path": "entityPlacements[].gridX",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -1687,6 +1840,7 @@
     {
       "path": "entityPlacements[].gridY",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -1698,6 +1852,7 @@
     {
       "path": "entityPlacements[].name",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "entities[].name",
       "transform": null,
@@ -1709,6 +1864,7 @@
     {
       "path": "entityPlacements[].portraitId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assetBindings",
       "packPath": "entities{}.portraitId",
       "transform": null,
@@ -1720,6 +1876,7 @@
     {
       "path": "entityPlacements[].resources{}",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "entities[].baseResources{}",
       "transform": "renamed-key",
@@ -1731,6 +1888,7 @@
     {
       "path": "entityPlacements[].role",
       "class": "carried-approximated",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "entities[].type",
       "transform": "ROLE_TO_TYPE-collapse",
@@ -1742,17 +1900,19 @@
     {
       "path": "entityPlacements[].spawnCondition",
       "class": "carried-approximated",
+      "runtimeStatus": "ignored-at-intake",
       "channel": "contentPack",
       "packPath": "placements[].spawnCondition.type",
       "transform": "compiled-through-parseSpawnCondition",
       "absenceProof": null,
       "verified": true,
       "evidence": "transform \"compiled-through-parseSpawnCondition\" → contentPack:placements[].spawnCondition.type (3 values); semantics asserted separately",
-      "note": "CLOSED BY C3/P1. The grammar string COMPILES into a ConditionSpec ({type, params}) — the engine never parses author syntax. Decompiled back by formatConditionSpec on import; the round-trip is pinned over all thirteen operand families."
+      "note": "CLOSED BY C3/P1. Compiles on wire into ConditionSpec ({type, params}) and decompiles on import, but IGNORED at runtime intake in ai-rpg-engine@4.1.1: intake.ts:709-720 places every placements[] record unconditionally at boot."
     },
     {
       "path": "entityPlacements[].spriteId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assetBindings",
       "packPath": "entities{}.spriteId",
       "transform": null,
@@ -1764,6 +1924,7 @@
     {
       "path": "entityPlacements[].stats{}",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "entities[].baseStats{}",
       "transform": "renamed-key",
@@ -1775,6 +1936,7 @@
     {
       "path": "entityPlacements[].tags[]",
       "class": "carried-approximated",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "entities[].tags[]",
       "transform": "merged-with-ROLE_TAGS-and-faction-tag",
@@ -1786,6 +1948,7 @@
     {
       "path": "entityPlacements[].zoneId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "placements[].zoneId",
       "transform": null,
@@ -1797,6 +1960,7 @@
     {
       "path": "factionPresences[].alertLevel",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "factionPresences[].alertLevel",
       "transform": null,
@@ -1808,6 +1972,7 @@
     {
       "path": "factionPresences[].districtIds[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "factionPresences[].districtIds[]",
       "transform": null,
@@ -1819,6 +1984,7 @@
     {
       "path": "factionPresences[].factionId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "factionPresences[].factionId",
       "transform": null,
@@ -1830,6 +1996,7 @@
     {
       "path": "factionPresences[].influence",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "factionPresences[].influence",
       "transform": null,
@@ -1841,6 +2008,7 @@
     {
       "path": "factionPresences[].patrolRoutes[].zoneIds[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "factionPresences[].patrolRoutes[].zoneIds[]",
       "transform": null,
@@ -1852,6 +2020,7 @@
     {
       "path": "genre",
       "class": "carried-approximated",
+      "runtimeStatus": null,
       "channel": "packMeta",
       "packPath": "genres[]",
       "transform": "GENRE_MAP-with-warned-fallback",
@@ -1863,6 +2032,7 @@
     {
       "path": "hazardDefinitions[].blocksVision",
       "class": "carried-lossless",
+      "runtimeStatus": "ignored-at-intake",
       "channel": "contentPack",
       "packPath": "hazardDefinitions[].blocksVision",
       "transform": null,
@@ -1874,6 +2044,7 @@
     {
       "path": "hazardDefinitions[].effects[].amount",
       "class": "carried-lossless",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "hazardDefinitions[].effects[].amount",
       "transform": null,
@@ -1885,6 +2056,7 @@
     {
       "path": "hazardDefinitions[].effects[].amountIsPercentMaxHp",
       "class": "carried-lossless",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "hazardDefinitions[].effects[].amountIsPercentMaxHp",
       "transform": null,
@@ -1896,6 +2068,7 @@
     {
       "path": "hazardDefinitions[].effects[].chance",
       "class": "carried-lossless",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "hazardDefinitions[].effects[].chance",
       "transform": null,
@@ -1907,6 +2080,7 @@
     {
       "path": "hazardDefinitions[].effects[].durationTicks",
       "class": "carried-lossless",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "hazardDefinitions[].effects[].durationTicks",
       "transform": null,
@@ -1918,6 +2092,7 @@
     {
       "path": "hazardDefinitions[].effects[].igniteChance",
       "class": "carried-lossless",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "hazardDefinitions[].effects[].igniteChance",
       "transform": null,
@@ -1929,6 +2104,7 @@
     {
       "path": "hazardDefinitions[].effects[].kind",
       "class": "carried-lossless",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "hazardDefinitions[].effects[].kind",
       "transform": null,
@@ -1940,6 +2116,7 @@
     {
       "path": "hazardDefinitions[].effects[].stacking",
       "class": "carried-lossless",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "hazardDefinitions[].effects[].stacking",
       "transform": null,
@@ -1951,6 +2128,7 @@
     {
       "path": "hazardDefinitions[].effects[].statusId",
       "class": "carried-lossless",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "hazardDefinitions[].effects[].statusId",
       "transform": null,
@@ -1962,6 +2140,7 @@
     {
       "path": "hazardDefinitions[].effects[].tickOn",
       "class": "carried-lossless",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "hazardDefinitions[].effects[].tickOn",
       "transform": null,
@@ -1973,6 +2152,7 @@
     {
       "path": "hazardDefinitions[].id",
       "class": "carried-lossless",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "hazardDefinitions[].id",
       "transform": null,
@@ -1984,6 +2164,7 @@
     {
       "path": "hazardDefinitions[].immuneTags[]",
       "class": "carried-lossless",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "hazardDefinitions[].immuneTags[]",
       "transform": null,
@@ -1995,6 +2176,7 @@
     {
       "path": "hazardDefinitions[].moveCostDelta",
       "class": "carried-lossless",
+      "runtimeStatus": "ignored-at-intake",
       "channel": "contentPack",
       "packPath": "hazardDefinitions[].moveCostDelta",
       "transform": null,
@@ -2006,6 +2188,7 @@
     {
       "path": "hazardDefinitions[].name",
       "class": "carried-lossless",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "hazardDefinitions[].name",
       "transform": null,
@@ -2017,17 +2200,19 @@
     {
       "path": "hazardDefinitions[].passable",
       "class": "carried-lossless",
+      "runtimeStatus": "uncalled-in-engine",
       "channel": "contentPack",
       "packPath": "hazardDefinitions[].passable",
       "transform": null,
       "absenceProof": null,
       "verified": true,
       "evidence": "3 authored values match contentPack:hazardDefinitions[].passable exactly",
-      "note": "CLOSED BY C3/P3. yes / flying-only / never. Enforced in the move handler beside entry gates — one refusal mechanism, two reasons."
+      "note": "CLOSED BY C3/P3. yes / flying-only / never. Carried on wire, but UNCALLED in ai-rpg-engine@4.1.1: hazardBlocksEntry() exists in @ai-rpg-engine/modules (hazard-interpreter.ts:204) with zero production callers in traversal-core.ts (moveHandler checks only zones[].neighbors[] and ZoneState.entryGate)."
     },
     {
       "path": "hazardDefinitions[].tags[]",
       "class": "carried-lossless",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "hazardDefinitions[].tags[]",
       "transform": null,
@@ -2039,6 +2224,7 @@
     {
       "path": "hazardDefinitions[].trigger",
       "class": "carried-lossless",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "hazardDefinitions[].trigger",
       "transform": null,
@@ -2050,6 +2236,7 @@
     {
       "path": "hazardDefinitions[].weatherConditions[]",
       "class": "carried-lossless",
+      "runtimeStatus": "ignored-at-intake",
       "channel": "contentPack",
       "packPath": "hazardDefinitions[].weatherConditions[]",
       "transform": null,
@@ -2061,6 +2248,7 @@
     {
       "path": "hubs[].connectedZoneIds[]",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "hubs[].connectedZoneIds[]",
       "transform": null,
@@ -2072,6 +2260,7 @@
     {
       "path": "hubs[].hubType",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "hubs[].hubType",
       "transform": null,
@@ -2083,6 +2272,7 @@
     {
       "path": "hubs[].id",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "hubs[].id",
       "transform": null,
@@ -2094,6 +2284,7 @@
     {
       "path": "hubs[].name",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "hubs[].name",
       "transform": null,
@@ -2105,6 +2296,7 @@
     {
       "path": "hubs[].serviceTypes[]",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "hubs[].serviceTypes[]",
       "transform": null,
@@ -2116,6 +2308,7 @@
     {
       "path": "hubs[].tags[]",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "hubs[].tags[]",
       "transform": null,
@@ -2127,6 +2320,7 @@
     {
       "path": "hubs[].zoneId",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "hubs[].zoneId",
       "transform": null,
@@ -2138,6 +2332,7 @@
     {
       "path": "id",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "manifest",
       "packPath": "id",
       "transform": null,
@@ -2149,6 +2344,7 @@
     {
       "path": "itemPlacements[].container",
       "class": "carried-approximated",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "items[].description",
       "transform": "folded-into-synthesised-description",
@@ -2160,6 +2356,7 @@
     {
       "path": "itemPlacements[].description",
       "class": "carried-approximated",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "items[].description",
       "transform": "synthesised-when-absent",
@@ -2171,6 +2368,7 @@
     {
       "path": "itemPlacements[].grantedTags[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "items[].grantedTags[]",
       "transform": null,
@@ -2182,6 +2380,7 @@
     {
       "path": "itemPlacements[].grantedVerbs[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "items[].grantedVerbs[]",
       "transform": null,
@@ -2193,6 +2392,7 @@
     {
       "path": "itemPlacements[].gridX",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2204,6 +2404,7 @@
     {
       "path": "itemPlacements[].gridY",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2215,17 +2416,19 @@
     {
       "path": "itemPlacements[].hidden",
       "class": "carried-approximated",
+      "runtimeStatus": "semantic-mismatch",
       "channel": "contentPack",
       "packPath": "items[].provenance.flags[]",
       "transform": "boolean-reencoded-as-contraband-flag",
       "absenceProof": null,
       "verified": true,
       "evidence": "transform \"boolean-reencoded-as-contraband-flag\" → contentPack:items[].provenance.flags[] (1 values); semantics asserted separately",
-      "note": "Part B omitted non-entity itemPlacements (gate.ts:91-110); hidden:true still re-encodes as contraband provenance flag on items[] (F-06fd0fb3)."
+      "note": "F-00bb820e: on items[], hidden:true re-encodes map visibility as economic legality flag `contraband` under legacy mode (F-06fd0fb3); on entity-container itemPlacements[], emitted spawnCondition:{type:\"never\"} is ignored by ai-rpg-engine@4.1.1 intake.ts:805-845 which grants the item unconditionally at boot."
     },
     {
       "path": "itemPlacements[].iconId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assetBindings",
       "packPath": "items{}.iconId",
       "transform": null,
@@ -2237,6 +2440,7 @@
     {
       "path": "itemPlacements[].itemId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "items[].id",
       "transform": "renamed-key",
@@ -2248,6 +2452,7 @@
     {
       "path": "itemPlacements[].lootTableId",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2259,6 +2464,7 @@
     {
       "path": "itemPlacements[].name",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "items[].name",
       "transform": null,
@@ -2270,6 +2476,7 @@
     {
       "path": "itemPlacements[].rarity",
       "class": "carried-approximated",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "items[].rarity",
       "transform": "narrowRarity-fallback-with-warning",
@@ -2281,6 +2488,7 @@
     {
       "path": "itemPlacements[].resourceModifiers{}",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "items[].resourceModifiers{}",
       "transform": null,
@@ -2292,17 +2500,19 @@
     {
       "path": "itemPlacements[].slot",
       "class": "carried-approximated",
+      "runtimeStatus": "semantic-mismatch",
       "channel": "contentPack",
       "packPath": "items[].slot",
       "transform": "narrowSlot-fallback-with-warning",
       "absenceProof": null,
       "verified": true,
       "evidence": "transform \"narrowSlot-fallback-with-warning\" → contentPack:items[].slot (3 values); semantics asserted separately",
-      "note": "CLOSED BY swarm wave-2 (F-1c1a6e56). The schema declares SIX slots; the engine's EquipmentSlot set has five, with no consumable-equivalent. `consumable` — a legal authored slot — narrows to `trinket`, now WITH a warning and a fidelity entry (reason `item-slot-no-engine-target`). The fixture authors a consumable to prove it."
+      "note": "CLOSED BY swarm wave-2 (F-1c1a6e56) / F-89674a94. The schema declares SIX slots; the engine's EquipmentSlot set has five, with no consumable-equivalent. `consumable` narrows to `trinket` under legacy mode (with warning + fidelity entry `item-slot-no-engine-target`, blocked under strict semantic policy)."
     },
     {
       "path": "itemPlacements[].statModifiers{}",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "items[].statModifiers{}",
       "transform": null,
@@ -2314,6 +2524,7 @@
     {
       "path": "itemPlacements[].zoneId",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2325,6 +2536,7 @@
     {
       "path": "landmarks[].description",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "landmarks[].description",
       "transform": null,
@@ -2336,6 +2548,7 @@
     {
       "path": "landmarks[].gridX",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "landmarks[].gridX",
       "transform": null,
@@ -2347,6 +2560,7 @@
     {
       "path": "landmarks[].gridY",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "landmarks[].gridY",
       "transform": null,
@@ -2358,6 +2572,7 @@
     {
       "path": "landmarks[].iconId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assetBindings",
       "packPath": "landmarks{}.iconId",
       "transform": null,
@@ -2369,6 +2584,7 @@
     {
       "path": "landmarks[].id",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "landmarks[].id",
       "transform": null,
@@ -2380,6 +2596,7 @@
     {
       "path": "landmarks[].interactionType",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "landmarks[].interactionType",
       "transform": null,
@@ -2391,6 +2608,7 @@
     {
       "path": "landmarks[].name",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "landmarks[].name",
       "transform": null,
@@ -2402,6 +2620,7 @@
     {
       "path": "landmarks[].tags[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "landmarks[].tags[]",
       "transform": null,
@@ -2413,6 +2632,7 @@
     {
       "path": "landmarks[].zoneId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "landmarks[].zoneId",
       "transform": null,
@@ -2424,6 +2644,7 @@
     {
       "path": "license",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2435,6 +2656,7 @@
     {
       "path": "lootTables[].entries[].condition",
       "class": "carried-approximated",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "lootTables[].entries[].condition.type",
       "transform": "compiled-through-parseSpawnCondition",
@@ -2446,6 +2668,7 @@
     {
       "path": "lootTables[].entries[].itemId",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "lootTables[].entries[].itemId",
       "transform": null,
@@ -2457,6 +2680,7 @@
     {
       "path": "lootTables[].entries[].quantity.max",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "lootTables[].entries[].quantity.max",
       "transform": null,
@@ -2468,6 +2692,7 @@
     {
       "path": "lootTables[].entries[].quantity.min",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "lootTables[].entries[].quantity.min",
       "transform": null,
@@ -2479,6 +2704,7 @@
     {
       "path": "lootTables[].entries[].rarity",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "lootTables[].entries[].rarity",
       "transform": null,
@@ -2490,6 +2716,7 @@
     {
       "path": "lootTables[].entries[].weight",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "lootTables[].entries[].weight",
       "transform": null,
@@ -2501,6 +2728,7 @@
     {
       "path": "lootTables[].id",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "lootTables[].id",
       "transform": null,
@@ -2512,6 +2740,7 @@
     {
       "path": "lootTables[].rolls",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "lootTables[].rolls",
       "transform": null,
@@ -2523,6 +2752,7 @@
     {
       "path": "lootTables[].tags[]",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "lootTables[].tags[]",
       "transform": null,
@@ -2534,6 +2764,7 @@
     {
       "path": "map.description",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2545,6 +2776,7 @@
     {
       "path": "map.gridHeight",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2556,6 +2788,7 @@
     {
       "path": "map.gridWidth",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2567,6 +2800,7 @@
     {
       "path": "map.id",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2578,6 +2812,7 @@
     {
       "path": "map.name",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2589,6 +2824,7 @@
     {
       "path": "map.tileSize",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2600,6 +2836,7 @@
     {
       "path": "marketNodes[].contrabandAvailable",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "marketNodes[].contrabandAvailable",
       "transform": null,
@@ -2611,6 +2848,7 @@
     {
       "path": "marketNodes[].id",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "marketNodes[].id",
       "transform": null,
@@ -2622,6 +2860,7 @@
     {
       "path": "marketNodes[].merchantEntityId",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "marketNodes[].merchantEntityId",
       "transform": null,
@@ -2633,6 +2872,7 @@
     {
       "path": "marketNodes[].priceModifier",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "marketNodes[].priceModifier",
       "transform": null,
@@ -2644,6 +2884,7 @@
     {
       "path": "marketNodes[].supplyCategories[]",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "marketNodes[].supplyCategories[]",
       "transform": null,
@@ -2655,6 +2896,7 @@
     {
       "path": "marketNodes[].zoneId",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "marketNodes[].zoneId",
       "transform": null,
@@ -2666,6 +2908,7 @@
     {
       "path": "mode",
       "class": "carried-approximated",
+      "runtimeStatus": null,
       "channel": "packMeta",
       "packPath": "tags[]",
       "transform": "encoded-as-tag-prefix",
@@ -2677,6 +2920,7 @@
     {
       "path": "name",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "manifest",
       "packPath": "title",
       "transform": "renamed-key",
@@ -2688,6 +2932,7 @@
     {
       "path": "narratorTone",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "packMeta",
       "packPath": "narratorTone",
       "transform": null,
@@ -2699,6 +2944,7 @@
     {
       "path": "playerTemplate.baseResources{}",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "playerTemplate.baseResources{}",
       "transform": null,
@@ -2710,6 +2956,7 @@
     {
       "path": "playerTemplate.baseStats{}",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "playerTemplate.baseStats{}",
       "transform": null,
@@ -2721,6 +2968,7 @@
     {
       "path": "playerTemplate.custom{}",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "playerTemplate.custom{}",
       "transform": null,
@@ -2732,6 +2980,7 @@
     {
       "path": "playerTemplate.defaultArchetypeId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "playerTemplate.defaultArchetypeId",
       "transform": null,
@@ -2743,6 +2992,7 @@
     {
       "path": "playerTemplate.defaultBackgroundId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "playerTemplate.defaultBackgroundId",
       "transform": null,
@@ -2754,6 +3004,7 @@
     {
       "path": "playerTemplate.name",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "playerTemplate.name",
       "transform": null,
@@ -2765,17 +3016,19 @@
     {
       "path": "playerTemplate.spawnPointId",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "playerTemplate.spawnPointId",
       "transform": null,
       "absenceProof": null,
       "verified": true,
       "evidence": "1 authored values match contentPack:playerTemplate.spawnPointId exactly",
-      "note": "Crosses as a bare id whose referent (the SpawnPoint record) is dropped — a dangling reference by construction."
+      "note": "Pointer into contentPack.spawnPoints[] (closed by swarm wave-32 F-0e432e10); spawnPoints[] crosses as a raw pass-through channel rather than a dangling id."
     },
     {
       "path": "playerTemplate.startingEquipment{}",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "playerTemplate.startingEquipment{}",
       "transform": null,
@@ -2787,6 +3040,7 @@
     {
       "path": "playerTemplate.startingInventory[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "playerTemplate.startingInventory[]",
       "transform": null,
@@ -2798,6 +3052,7 @@
     {
       "path": "playerTemplate.tags[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "playerTemplate.tags[]",
       "transform": null,
@@ -2809,6 +3064,7 @@
     {
       "path": "presentation.floor{}",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2820,6 +3076,7 @@
     {
       "path": "presentation.occupancy[].cell[]",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2831,6 +3088,7 @@
     {
       "path": "presentation.occupancy[].character",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2842,6 +3100,7 @@
     {
       "path": "presentation.occupancy[].facing",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2853,6 +3112,7 @@
     {
       "path": "presentation.occupancy[].id",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2864,6 +3124,7 @@
     {
       "path": "presentation.occupancy[].why",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2875,6 +3136,7 @@
     {
       "path": "presentation.occupancy[].y_sort_proof",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2886,6 +3148,7 @@
     {
       "path": "presentation.occupancy[].zone",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2897,6 +3160,7 @@
     {
       "path": "presentation.span",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2908,6 +3172,7 @@
     {
       "path": "presentation.tile[]",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2919,6 +3184,7 @@
     {
       "path": "presentation.view",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2930,6 +3196,7 @@
     {
       "path": "presentation.zoneCells{}[]",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -2941,6 +3208,7 @@
     {
       "path": "pressureHotspots[].baseProbability",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "pressureHotspots[].baseProbability",
       "transform": null,
@@ -2952,6 +3220,7 @@
     {
       "path": "pressureHotspots[].id",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "pressureHotspots[].id",
       "transform": null,
@@ -2963,6 +3232,7 @@
     {
       "path": "pressureHotspots[].pressureType",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "pressureHotspots[].pressureType",
       "transform": null,
@@ -2974,6 +3244,7 @@
     {
       "path": "pressureHotspots[].tags[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "pressureHotspots[].tags[]",
       "transform": null,
@@ -2985,6 +3256,7 @@
     {
       "path": "pressureHotspots[].zoneId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "pressureHotspots[].zoneId",
       "transform": null,
@@ -2996,6 +3268,7 @@
     {
       "path": "progressionTrees[].currency",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "progressionTrees[].currency",
       "transform": null,
@@ -3007,6 +3280,7 @@
     {
       "path": "progressionTrees[].id",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "progressionTrees[].id",
       "transform": null,
@@ -3018,6 +3292,7 @@
     {
       "path": "progressionTrees[].name",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "progressionTrees[].name",
       "transform": null,
@@ -3029,6 +3304,7 @@
     {
       "path": "progressionTrees[].nodes[].cost",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "progressionTrees[].nodes[].cost",
       "transform": null,
@@ -3040,6 +3316,7 @@
     {
       "path": "progressionTrees[].nodes[].description",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "progressionTrees[].nodes[].description",
       "transform": null,
@@ -3051,6 +3328,7 @@
     {
       "path": "progressionTrees[].nodes[].effects[].params{}",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "progressionTrees[].nodes[].effects[].params{}",
       "transform": null,
@@ -3062,6 +3340,7 @@
     {
       "path": "progressionTrees[].nodes[].effects[].target",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "progressionTrees[].nodes[].effects[].target",
       "transform": null,
@@ -3073,6 +3352,7 @@
     {
       "path": "progressionTrees[].nodes[].effects[].type",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "progressionTrees[].nodes[].effects[].type",
       "transform": null,
@@ -3084,6 +3364,7 @@
     {
       "path": "progressionTrees[].nodes[].id",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "progressionTrees[].nodes[].id",
       "transform": null,
@@ -3095,6 +3376,7 @@
     {
       "path": "progressionTrees[].nodes[].name",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "progressionTrees[].nodes[].name",
       "transform": null,
@@ -3106,6 +3388,7 @@
     {
       "path": "progressionTrees[].nodes[].requires[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "progressionTrees[].nodes[].requires[]",
       "transform": null,
@@ -3117,6 +3400,7 @@
     {
       "path": "projectTags[]",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3128,6 +3412,7 @@
     {
       "path": "propPlacements[].gridX",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3139,6 +3424,7 @@
     {
       "path": "propPlacements[].gridY",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3150,6 +3436,7 @@
     {
       "path": "propPlacements[].id",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3161,6 +3448,7 @@
     {
       "path": "propPlacements[].propId",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3172,6 +3460,7 @@
     {
       "path": "propPlacements[].zoneId",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3183,6 +3472,7 @@
     {
       "path": "props[].height",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3194,6 +3484,7 @@
     {
       "path": "props[].id",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3205,6 +3496,7 @@
     {
       "path": "props[].imagePath",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3216,6 +3508,7 @@
     {
       "path": "props[].interactable",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3227,6 +3520,7 @@
     {
       "path": "props[].name",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3238,6 +3532,7 @@
     {
       "path": "props[].tags[]",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3249,6 +3544,7 @@
     {
       "path": "props[].walkable",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3260,6 +3556,7 @@
     {
       "path": "props[].width",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3271,6 +3568,7 @@
     {
       "path": "spawnPoints[].gridX",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "spawnPoints[].gridX",
       "transform": null,
@@ -3282,6 +3580,7 @@
     {
       "path": "spawnPoints[].gridY",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "spawnPoints[].gridY",
       "transform": null,
@@ -3293,6 +3592,7 @@
     {
       "path": "spawnPoints[].id",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "spawnPoints[].id",
       "transform": null,
@@ -3304,6 +3604,7 @@
     {
       "path": "spawnPoints[].isDefault",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "spawnPoints[].isDefault",
       "transform": null,
@@ -3315,6 +3616,7 @@
     {
       "path": "spawnPoints[].zoneId",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "spawnPoints[].zoneId",
       "transform": null,
@@ -3326,6 +3628,7 @@
     {
       "path": "strata[].id",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "strata[].id",
       "transform": null,
@@ -3337,6 +3640,7 @@
     {
       "path": "strata[].name",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "strata[].name",
       "transform": null,
@@ -3348,6 +3652,7 @@
     {
       "path": "strata[].order",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "strata[].order",
       "transform": null,
@@ -3359,6 +3664,7 @@
     {
       "path": "strata[].tags[]",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "strata[].tags[]",
       "transform": null,
@@ -3370,6 +3676,7 @@
     {
       "path": "strata[].visibleStrata[]",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "strata[].visibleStrata[]",
       "transform": null,
@@ -3381,6 +3688,7 @@
     {
       "path": "strata[].zRange.ceiling",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "strata[].zRange.ceiling",
       "transform": null,
@@ -3392,6 +3700,7 @@
     {
       "path": "strata[].zRange.floor",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "strata[].zRange.floor",
       "transform": null,
@@ -3403,6 +3712,7 @@
     {
       "path": "stratumLinks[].bidirectional",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "stratumLinks[].bidirectional",
       "transform": null,
@@ -3414,6 +3724,7 @@
     {
       "path": "stratumLinks[].fromStratumId",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "stratumLinks[].fromStratumId",
       "transform": null,
@@ -3425,6 +3736,7 @@
     {
       "path": "stratumLinks[].fromZoneId",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "stratumLinks[].fromZoneId",
       "transform": null,
@@ -3436,6 +3748,7 @@
     {
       "path": "stratumLinks[].id",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "stratumLinks[].id",
       "transform": null,
@@ -3447,6 +3760,7 @@
     {
       "path": "stratumLinks[].linkType",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "stratumLinks[].linkType",
       "transform": null,
@@ -3458,6 +3772,7 @@
     {
       "path": "stratumLinks[].toStratumId",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "stratumLinks[].toStratumId",
       "transform": null,
@@ -3469,6 +3784,7 @@
     {
       "path": "stratumLinks[].toZoneId",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "stratumLinks[].toZoneId",
       "transform": null,
@@ -3480,6 +3796,7 @@
     {
       "path": "strongholds[].defenseLevel",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "strongholds[].defenseLevel",
       "transform": null,
@@ -3491,6 +3808,7 @@
     {
       "path": "strongholds[].factionId",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "strongholds[].factionId",
       "transform": null,
@@ -3502,6 +3820,7 @@
     {
       "path": "strongholds[].garrisonEntityIds[]",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "strongholds[].garrisonEntityIds[]",
       "transform": null,
@@ -3513,6 +3832,7 @@
     {
       "path": "strongholds[].id",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "strongholds[].id",
       "transform": null,
@@ -3524,6 +3844,7 @@
     {
       "path": "strongholds[].name",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "strongholds[].name",
       "transform": null,
@@ -3535,6 +3856,7 @@
     {
       "path": "strongholds[].tags[]",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "strongholds[].tags[]",
       "transform": null,
@@ -3546,6 +3868,7 @@
     {
       "path": "strongholds[].zoneId",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "strongholds[].zoneId",
       "transform": null,
@@ -3557,6 +3880,7 @@
     {
       "path": "tileLayers[].id",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3568,6 +3892,7 @@
     {
       "path": "tileLayers[].name",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3579,6 +3904,7 @@
     {
       "path": "tileLayers[].tiles[].gridX",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3590,6 +3916,7 @@
     {
       "path": "tileLayers[].tiles[].gridY",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3601,6 +3928,7 @@
     {
       "path": "tileLayers[].tiles[].tileId",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3612,6 +3940,7 @@
     {
       "path": "tileLayers[].zIndex",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3623,6 +3952,7 @@
     {
       "path": "tilesets[].id",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3634,6 +3964,7 @@
     {
       "path": "tilesets[].imageHeight",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3645,6 +3976,7 @@
     {
       "path": "tilesets[].imagePath",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3656,6 +3988,7 @@
     {
       "path": "tilesets[].imageWidth",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3667,6 +4000,7 @@
     {
       "path": "tilesets[].name",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3678,6 +4012,7 @@
     {
       "path": "tilesets[].tileHeight",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3689,6 +4024,7 @@
     {
       "path": "tilesets[].tiles[].col",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3700,6 +4036,7 @@
     {
       "path": "tilesets[].tiles[].id",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3711,6 +4048,7 @@
     {
       "path": "tilesets[].tiles[].opacity",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3722,6 +4060,7 @@
     {
       "path": "tilesets[].tiles[].row",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3733,6 +4072,7 @@
     {
       "path": "tilesets[].tiles[].tags[]",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3744,6 +4084,7 @@
     {
       "path": "tilesets[].tiles[].tilesetId",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3755,6 +4096,7 @@
     {
       "path": "tilesets[].tiles[].walkable",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3766,6 +4108,7 @@
     {
       "path": "tilesets[].tileWidth",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3777,6 +4120,7 @@
     {
       "path": "tones[]",
       "class": "carried-approximated",
+      "runtimeStatus": null,
       "channel": "packMeta",
       "packPath": "tones[]",
       "transform": "TONE_MAP-filtered",
@@ -3788,6 +4132,7 @@
     {
       "path": "transitions[].animation",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "transitions[].animation",
       "transform": null,
@@ -3799,6 +4144,7 @@
     {
       "path": "transitions[].durationSeconds",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "transitions[].durationSeconds",
       "transform": null,
@@ -3810,6 +4156,7 @@
     {
       "path": "transitions[].gridX",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "transitions[].gridX",
       "transform": null,
@@ -3821,6 +4168,7 @@
     {
       "path": "transitions[].gridY",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "transitions[].gridY",
       "transform": null,
@@ -3832,6 +4180,7 @@
     {
       "path": "transitions[].id",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "transitions[].id",
       "transform": null,
@@ -3843,6 +4192,7 @@
     {
       "path": "transitions[].label",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "transitions[].label",
       "transform": null,
@@ -3854,6 +4204,7 @@
     {
       "path": "transitions[].tags[]",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "transitions[].tags[]",
       "transform": null,
@@ -3865,6 +4216,7 @@
     {
       "path": "transitions[].targetZoneId",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "transitions[].targetZoneId",
       "transform": null,
@@ -3876,6 +4228,7 @@
     {
       "path": "transitions[].type",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "transitions[].type",
       "transform": null,
@@ -3887,6 +4240,7 @@
     {
       "path": "transitions[].zoneId",
       "class": "carried-lossless",
+      "runtimeStatus": "raw-passthrough",
       "channel": "contentPack",
       "packPath": "transitions[].zoneId",
       "transform": null,
@@ -3898,6 +4252,7 @@
     {
       "path": "version",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "manifest",
       "packPath": "version",
       "transform": null,
@@ -3909,6 +4264,7 @@
     {
       "path": "zones[].backgroundId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assetBindings",
       "packPath": "zones{}.backgroundId",
       "transform": null,
@@ -3920,6 +4276,7 @@
     {
       "path": "zones[].collisionType",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3931,6 +4288,7 @@
     {
       "path": "zones[].description",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "zones[].description[].text",
       "transform": "wrapped-in-textblock",
@@ -3942,6 +4300,7 @@
     {
       "path": "zones[].directionalLightPitch",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3953,6 +4312,7 @@
     {
       "path": "zones[].directionalLightYaw",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3964,6 +4324,7 @@
     {
       "path": "zones[].elevation",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3975,6 +4336,7 @@
     {
       "path": "zones[].elevationRange.ceiling",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3986,6 +4348,7 @@
     {
       "path": "zones[].elevationRange.floor",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -3997,50 +4360,55 @@
     {
       "path": "zones[].entryGate.conditions[]",
       "class": "carried-approximated",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "zones[].entryGate.conditions[].type",
       "transform": "compiled-through-parseSpawnCondition",
       "absenceProof": null,
       "verified": true,
       "evidence": "transform \"compiled-through-parseSpawnCondition\" → contentPack:zones[].entryGate.conditions[].type (7 values); semantics asserted separately",
-      "note": "CLOSED BY C3/P2. Each grammar string compiles to a ConditionSpec; the engine evaluates the AND-array at traversal time. An all-unparseable gate exports as NO GATE (an empty AND-array is vacuously TRUE and would silently unlock the zone)."
+      "note": "CLOSED BY C3/P2. Each grammar string compiles to a ConditionSpec; traversal-core.ts evaluates the AND-array as zone-wide ZoneState.entryGate at move time. An all-unparseable gate exports as NO GATE (an empty AND-array is vacuously TRUE and would silently unlock the zone)."
     },
     {
       "path": "zones[].entryGate.mode",
       "class": "carried-lossless",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "zones[].entryGate.mode",
       "transform": null,
       "absenceProof": null,
       "verified": true,
       "evidence": "3 authored values match contentPack:zones[].entryGate.mode exactly",
-      "note": "CLOSED BY C3/P2. hard REFUSES the move (world.zone.gate.refused); soft warns and permits (world.zone.gate.warned). Both render in the terminal."
+      "note": "CLOSED BY C3/P2. Enforced by traversal-core.ts: hard REFUSES the move (world.zone.gate.refused); soft warns and permits (world.zone.gate.warned). Both render in the terminal."
     },
     {
       "path": "zones[].entryGate.reason",
       "class": "carried-lossless",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "zones[].entryGate.reason",
       "transform": null,
       "absenceProof": null,
       "verified": true,
       "evidence": "3 authored values match contentPack:zones[].entryGate.reason exactly",
-      "note": "CLOSED BY C3/P2. The authored \"show the lock\" message, carried verbatim and rendered verbatim — charter Pillar 2: access stays rule-bound, and the client has to be TOLD why."
+      "note": "CLOSED BY C3/P2. The authored \"show the lock\" message, carried verbatim and rendered verbatim by traversal-core.ts when entryGate refuses or warns."
     },
     {
       "path": "zones[].exits[].condition",
       "class": "carried-approximated",
+      "runtimeStatus": "ignored-at-intake",
       "channel": "contentPack",
       "packPath": "zones[].exits[].condition.type",
       "transform": "compiled-through-parseSpawnCondition",
       "absenceProof": null,
       "verified": true,
       "evidence": "transform \"compiled-through-parseSpawnCondition\" → contentPack:zones[].exits[].condition.type (4 values); semantics asserted separately",
-      "note": "CLOSED BY C1/P2 (row flipped by C3/P1). The grammar string COMPILES into a ConditionSpec — `item:rope` → `{type:\"has-item\", params:{id:\"rope\"}}` — so `type` names a condition KIND and the operands live in `params`, which was C0's exact complaint. Decompiled back by formatConditionSpec on import (C3/P1); the round-trip is pinned over all thirteen operand families."
+      "note": "CLOSED BY C1/P2 (row flipped by C3/P1). Compiles on wire into ConditionSpec ({type, params}) and decompiles on import, but NOT enforced at runtime in ai-rpg-engine@4.1.1: traversal-core.ts:58-77 walks only flat unconditional zones[].neighbors[] plus zone-wide ZoneState.entryGate, never per-edge exits[].condition (F-6e92770a)."
     },
     {
       "path": "zones[].exits[].label",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "zones[].exits[].label",
       "transform": null,
@@ -4052,6 +4420,7 @@
     {
       "path": "zones[].exits[].targetZoneId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "zones[].exits[].targetZoneId",
       "transform": null,
@@ -4063,6 +4432,7 @@
     {
       "path": "zones[].gravityDirection",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -4074,6 +4444,7 @@
     {
       "path": "zones[].gravityOverride",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -4085,6 +4456,7 @@
     {
       "path": "zones[].gridHeight",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -4096,6 +4468,7 @@
     {
       "path": "zones[].gridWidth",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -4107,6 +4480,7 @@
     {
       "path": "zones[].gridX",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -4118,6 +4492,7 @@
     {
       "path": "zones[].gridY",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -4129,6 +4504,7 @@
     {
       "path": "zones[].hazardRefs[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "zones[].hazardRefs[]",
       "transform": null,
@@ -4140,17 +4516,19 @@
     {
       "path": "zones[].hazards[]",
       "class": "carried-lossless",
+      "runtimeStatus": "ignored-at-intake",
       "channel": "contentPack",
       "packPath": "zones[].hazards[]",
       "transform": null,
       "absenceProof": null,
       "verified": true,
       "evidence": "3 authored values match contentPack:zones[].hazards[] exactly",
-      "note": "The LEGACY free-text hazard list. Carried verbatim; the typed `hazardDefinitions` + `hazardRefs` pair is not."
+      "note": "The legacy free-text hazard list. Carried verbatim alongside the typed `hazardDefinitions` + `hazardRefs` pair (closed by C3/P3); free-text strings remain inert without pack closures."
     },
     {
       "path": "zones[].id",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "zones[].id",
       "transform": null,
@@ -4162,6 +4540,7 @@
     {
       "path": "zones[].interactables[].description",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -4173,6 +4552,7 @@
     {
       "path": "zones[].interactables[].name",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "zones[].interactables[]",
       "transform": "name-only-projection",
@@ -4184,6 +4564,7 @@
     {
       "path": "zones[].interactables[].type",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -4195,6 +4576,7 @@
     {
       "path": "zones[].light",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "zones[].light",
       "transform": null,
@@ -4206,6 +4588,7 @@
     {
       "path": "zones[].name",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "zones[].name",
       "transform": null,
@@ -4217,17 +4600,19 @@
     {
       "path": "zones[].neighbors[]",
       "class": "carried-lossless",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "zones[].neighbors[]",
       "transform": null,
       "absenceProof": null,
       "verified": true,
       "evidence": "4 authored values match contentPack:zones[].neighbors[] exactly",
-      "note": "The one zone field that gates movement at runtime (traversal-core.ts:46)."
+      "note": "The primary zone graph field enforced at runtime (traversal-core.ts:58-77 checks currentZone.neighbors.includes(targetId) and target ZoneState.entryGate)."
     },
     {
       "path": "zones[].noise",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "zones[].noise",
       "transform": null,
@@ -4239,6 +4624,7 @@
     {
       "path": "zones[].parallaxLayers[].assetRef",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -4250,6 +4636,7 @@
     {
       "path": "zones[].parallaxLayers[].depth",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -4261,6 +4648,7 @@
     {
       "path": "zones[].parallaxLayers[].id",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -4272,6 +4660,7 @@
     {
       "path": "zones[].parallaxLayers[].scrollFactor",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -4283,6 +4672,7 @@
     {
       "path": "zones[].parentDistrictId",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -4294,6 +4684,7 @@
     {
       "path": "zones[].physicsMode",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -4305,6 +4696,7 @@
     {
       "path": "zones[].skyAtmosphereRef",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -4316,6 +4708,7 @@
     {
       "path": "zones[].skyLightIntensity",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -4327,6 +4720,7 @@
     {
       "path": "zones[].skylineRef",
       "class": "no-channel",
+      "runtimeStatus": null,
       "channel": "none",
       "packPath": null,
       "transform": null,
@@ -4338,6 +4732,7 @@
     {
       "path": "zones[].stratumId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "zones[].stratumId",
       "transform": null,
@@ -4349,6 +4744,7 @@
     {
       "path": "zones[].tags[]",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "zones[].tags[]",
       "transform": null,
@@ -4360,6 +4756,7 @@
     {
       "path": "zones[].tilesetId",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "assetBindings",
       "packPath": "zones{}.tilesetId",
       "transform": null,
@@ -4371,6 +4768,7 @@
     {
       "path": "zones[].timeOfDay",
       "class": "carried-lossless",
+      "runtimeStatus": null,
       "channel": "contentPack",
       "packPath": "zones[].scene.timeOfDay",
       "transform": "moved-into-scene-descriptor",
