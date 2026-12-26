@@ -11,7 +11,8 @@ import {
   type ImportError,
 } from './import.js';
 import type { WorldProject } from '@world-forge/schema';
-import { buildFidelityReport } from './fidelity.js';
+import { buildFidelityReport, type FidelityEntry } from './fidelity.js';
+import { computeContentHash } from './content-hash.js';
 import {
   MAX_JSON_INPUT_BYTES,
   OPTIONAL_EXPORT_SIDECARS,
@@ -279,13 +280,109 @@ async function loadPackDirectory(dir: string): Promise<ExportResult> {
     );
   }
 
+  const packWarnings: string[] = [];
+  const packFidelity: FidelityEntry[] = [];
+  const contentPackObj = contentPack as Record<string, unknown>;
+  const manifestObj = manifest as Record<string, unknown>;
+  const packMetaObj = packMeta as Record<string, unknown>;
+
+  // F-727557a0: Cross-check manifest.json and pack-meta.json against content-pack.json
+  // so tampered, stale, or mismatched pack directories warn loudly (and fail under --strict).
+  if (manifestObj.contentHash !== undefined) {
+    const actualHash = computeContentHash(contentPackObj);
+    if (typeof manifestObj.contentHash !== 'string' || manifestObj.contentHash !== actualHash) {
+      const expectedLabel =
+        typeof manifestObj.contentHash === 'string' ? manifestObj.contentHash : String(manifestObj.contentHash);
+      const msg =
+        `manifest.json contentHash mismatch in "${dir}": manifest declares '${expectedLabel}', ` +
+        `but computed hash for content-pack.json is '${actualHash}'. ` +
+        `Re-export the pack directory from the source project to regenerate matching files.`;
+      packWarnings.push(msg);
+      packFidelity.push({
+        level: 'approximated',
+        domain: 'world',
+        severity: 'warning',
+        fieldPath: 'manifest.contentHash',
+        message: msg,
+        reason: 'content-hash-mismatch',
+      });
+    }
+  }
+
+  const manifestId = typeof manifestObj.id === 'string' && manifestObj.id.length > 0 ? manifestObj.id : undefined;
+  const packMetaId = typeof packMetaObj.id === 'string' && packMetaObj.id.length > 0 ? packMetaObj.id : undefined;
+  if (manifestId && packMetaId && manifestId !== packMetaId) {
+    const msg =
+      `Pack ID mismatch in "${dir}": manifest.json id '${manifestId}' does not match pack-meta.json id '${packMetaId}'. ` +
+      `Ensure all files in the pack directory came from the same export run (re-export if stale).`;
+    packWarnings.push(msg);
+    packFidelity.push({
+      level: 'approximated',
+      domain: 'world',
+      severity: 'warning',
+      fieldPath: 'packMeta.id',
+      message: msg,
+      reason: 'pack-id-mismatch',
+    });
+  }
+
+  const manifestContentPacks = Array.isArray(manifestObj.contentPacks)
+    ? manifestObj.contentPacks.filter((p): p is string => typeof p === 'string')
+    : undefined;
+  if (
+    packMetaId &&
+    manifestContentPacks &&
+    manifestContentPacks.length > 0 &&
+    !manifestContentPacks.includes(packMetaId)
+  ) {
+    const msg =
+      `Pack reference mismatch in "${dir}": manifest.json contentPacks [${manifestContentPacks.map((p) => `'${p}'`).join(', ')}] ` +
+      `does not include pack-meta.json id '${packMetaId}'. Re-export the pack directory to keep metadata aligned.`;
+    packWarnings.push(msg);
+    packFidelity.push({
+      level: 'approximated',
+      domain: 'world',
+      severity: 'warning',
+      fieldPath: 'manifest.contentPacks',
+      message: msg,
+      reason: 'pack-id-mismatch',
+    });
+  }
+
+  const buildCatalogObj =
+    contentPackObj.buildCatalog !== null &&
+    typeof contentPackObj.buildCatalog === 'object' &&
+    !Array.isArray(contentPackObj.buildCatalog)
+      ? (contentPackObj.buildCatalog as Record<string, unknown>)
+      : undefined;
+  const catalogPackId =
+    buildCatalogObj && typeof buildCatalogObj.packId === 'string' && buildCatalogObj.packId.length > 0
+      ? buildCatalogObj.packId
+      : undefined;
+  const expectedPackId = manifestId ?? packMetaId;
+  if (catalogPackId && expectedPackId && catalogPackId !== expectedPackId) {
+    const msg =
+      `Content pack ID mismatch in "${dir}": content-pack.json buildCatalog.packId '${catalogPackId}' ` +
+      `does not match ${manifestId ? 'manifest.json' : 'pack-meta.json'} id '${expectedPackId}'. ` +
+      `Re-export the pack directory to ensure consistent pack files.`;
+    packWarnings.push(msg);
+    packFidelity.push({
+      level: 'approximated',
+      domain: 'world',
+      severity: 'warning',
+      fieldPath: 'contentPack.buildCatalog.packId',
+      message: msg,
+      reason: 'pack-id-mismatch',
+    });
+  }
+
   return {
     success: true,
     contentPack: contentPack as ExportResult['contentPack'],
     manifest: manifest as ExportResult['manifest'],
     packMeta: packMeta as ExportResult['packMeta'],
-    warnings: [],
-    fidelity: buildFidelityReport([]),
+    warnings: packWarnings,
+    fidelity: buildFidelityReport(packFidelity),
     assets: assets as ExportResult['assets'] | undefined,
     assetBindings: assetBindings as ExportResult['assetBindings'] | undefined,
     assetPacks: assetPacks as ExportResult['assetPacks'] | undefined,
@@ -328,6 +425,32 @@ async function runImport(opts: {
     if (asDir) {
       const pack = await loadPackDirectory(importPath);
       imported = importFromExportResult(pack);
+      if (imported.success && (pack.warnings.length > 0 || pack.fidelity.entries.length > 0)) {
+        const extraFidelity = pack.fidelity.entries.filter(
+          (e) =>
+            !(
+              e.reason === 'content-hash-mismatch' &&
+              imported.success &&
+              imported.fidelityReport.entries.some((ie) => ie.reason === 'content-hash-mismatch')
+            ),
+        );
+        const hasImportedHashMismatch = imported.fidelityReport.entries.some(
+          (ie) => ie.reason === 'content-hash-mismatch',
+        );
+        const extraWarnings = pack.warnings.filter(
+          (w) => !(hasImportedHashMismatch && w.includes('contentHash mismatch')),
+        );
+        if (extraWarnings.length > 0 || extraFidelity.length > 0) {
+          imported.warnings.push(...extraWarnings);
+          imported.fidelityReport = buildFidelityReport([
+            ...imported.fidelityReport.entries,
+            ...extraFidelity,
+          ]);
+          imported.lossless =
+            imported.fidelityReport.summary.approximated === 0 &&
+            imported.fidelityReport.summary.dropped === 0;
+        }
+      }
     } else {
       let raw: string;
       try {

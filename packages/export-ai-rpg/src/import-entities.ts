@@ -270,10 +270,46 @@ export function importEntities(
       }
 
       if (eb.baseStats && isPlainObject(eb.baseStats) && Object.keys(eb.baseStats).length > 0) {
-        placement.stats = { ...(eb.baseStats as Record<string, number>) };
+        const stats: Record<string, number> = {};
+        for (const [k, v] of Object.entries(eb.baseStats)) {
+          if (typeof v === 'number' && Number.isFinite(v)) {
+            stats[k] = v;
+          } else {
+            fidelity.push({
+              level: 'dropped',
+              domain: 'entities',
+              severity: 'warning',
+              entityId: ebId,
+              fieldPath: `baseStats.${k}`,
+              message: `Entity '${ebName}' stat '${k}' had non-finite or non-numeric value (${String(v)}) — dropped on import.`,
+              reason: 'malformed-stat-dropped',
+            });
+          }
+        }
+        if (Object.keys(stats).length > 0) {
+          placement.stats = stats;
+        }
       }
       if (eb.baseResources && isPlainObject(eb.baseResources) && Object.keys(eb.baseResources).length > 0) {
-        placement.resources = { ...(eb.baseResources as Record<string, number>) };
+        const resources: Record<string, number> = {};
+        for (const [k, v] of Object.entries(eb.baseResources)) {
+          if (typeof v === 'number' && Number.isFinite(v)) {
+            resources[k] = v;
+          } else {
+            fidelity.push({
+              level: 'dropped',
+              domain: 'entities',
+              severity: 'warning',
+              entityId: ebId,
+              fieldPath: `baseResources.${k}`,
+              message: `Entity '${ebName}' resource '${k}' had non-finite or non-numeric value (${String(v)}) — dropped on import.`,
+              reason: 'malformed-resource-dropped',
+            });
+          }
+        }
+        if (Object.keys(resources).length > 0) {
+          placement.resources = resources;
+        }
       }
       const customField = (eb as Record<string, unknown>).custom;
       if (isPlainObject(customField)) {
