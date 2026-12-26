@@ -959,6 +959,8 @@ describe('Speed Panel Quick Fix Row & Problem Attribution', () => {
       'wf-sp-opt-cat-Author-7-apply-preset',
       'wf-sp-opt-cat-Author-8-save-preset',
       'wf-sp-opt-cat-Author-9-create-macro-from-recent',
+      'wf-sp-opt-cat-Author-10-create-zone',
+      'wf-sp-opt-cat-Author-11-create-spawn',
       'wf-sp-opt-cat-Connect-0-add-channel-conn',
       'wf-sp-opt-cat-Connect-1-add-warp-conn',
       'wf-sp-opt-cat-Connect-2-add-trail-conn',

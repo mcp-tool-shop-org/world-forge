@@ -2,6 +2,7 @@ import { MAX_MAP_GRID_DIM } from '@world-forge/schema';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
 import { PanelHeader, VisibilityToggle } from './shared.js';
+import { applySpawnDefault } from './landmark-spawn-helpers.js';
 import { labelText, inputCompact, buttonDangerFull as deleteBtnStyle } from '../ui/styles.js';
 import { parseClampedGridInt } from '../geometry-authoring.js';
 
@@ -13,7 +14,7 @@ const inputStyle: React.CSSProperties = inputCompact;
  * Supports pointer-free keyboard authoring for Grid X, Grid Y, Zone reassignment, and Default toggle.
  */
 export function SpawnProperties() {
-  const { project, updateSpawnPoint, removeSpawnPoint, setDefaultSpawnPoint } = useProjectStore();
+  const { project, updateProject, updateSpawnPoint, removeSpawnPoint } = useProjectStore();
   const { selection, clearSelection } = useEditorStore();
 
   const id = selection.spawns.length === 1 ? selection.spawns[0] : null;
@@ -99,8 +100,11 @@ export function SpawnProperties() {
           data-testid="wf-spawn-is-default"
           checked={sp.isDefault}
           onChange={(e) => {
-            if (e.target.checked) setDefaultSpawnPoint(sp.id);
-            else updateSpawnPoint(sp.id, { isDefault: false });
+            const nextChecked = e.target.checked;
+            updateProject((p) => ({
+              ...p,
+              spawnPoints: applySpawnDefault(p.spawnPoints, sp.id, nextChecked),
+            }));
           }}
         />
         Default spawn

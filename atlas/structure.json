@@ -6699,7 +6699,7 @@
           "path": "packages/editor/src/__tests__/speed-panel-d3-handlers.test.ts"
         },
         {
-          "hash": "ea314b6bf54ea966f994b4aa075695728058359bcf3311c032fb3ea98350840b",
+          "hash": "18bbeec1a5ce93279f424e23c898798cb23fb3a6b6bd8617d31bc4052e1ec82f",
           "parseError": true,
           "path": "packages/editor/src/__tests__/speed-panel-d3-quick-fix.test.ts"
         },
@@ -8302,7 +8302,7 @@
           "path": "packages/editor/src/__tests__/wave-w7-editor-stage-c.test.ts"
         },
         {
-          "hash": "d61faf12a008ad76b705548513ee93bd5ef888d49520153eb672ae59a0035aa7",
+          "hash": "86b574bd63383b73ed8175eb81bf0979c7363746b6d1a8f8b40d3235cf96ade6",
           "parseError": true,
           "path": "packages/editor/src/__tests__/wave15-stage-d-polish.test.ts"
         },
@@ -8952,7 +8952,7 @@
             "getToolPaletteEntries",
             "runCommand"
           ],
-          "hash": "2ad68ea9dde0fe06653693848cffa1a182e937bb2cdbea65f049302cf38308bd",
+          "hash": "418a4a4676ff597525718af299ea611708376e59bd231227f951c73271ad3df5",
           "importNames": [
             {
               "form": "import",
@@ -12741,7 +12741,7 @@
           "exports": [
             "SpawnProperties"
           ],
-          "hash": "e0a64a84983a8439b2dd86d3194a6e3dc495be341cdbb1dee76b5e8d197b3b59",
+          "hash": "79b00cdda101e0e437ed4f1e043e8b770fb4db9d676e615f2bc0585991071b4c",
           "importNames": [
             {
               "form": "import",
@@ -12761,11 +12761,13 @@
             "packages/editor/src/store/project-store.ts",
             "packages/editor/src/store/editor-store.ts",
             "packages/editor/src/panels/shared.tsx",
+            "packages/editor/src/panels/landmark-spawn-helpers.ts",
             "packages/editor/src/ui/styles.ts",
             "packages/editor/src/geometry-authoring.ts"
           ],
           "importsFiles": [
             "packages/editor/src/geometry-authoring.ts",
+            "packages/editor/src/panels/landmark-spawn-helpers.ts",
             "packages/editor/src/panels/shared.tsx",
             "packages/editor/src/store/editor-store.ts",
             "packages/editor/src/store/project-store.ts",
@@ -42040,7 +42042,7 @@
   ],
   "engine": "1.29.0",
   "generatedFrom": {
-    "commit": "00e080dd85b4a4a931ccc9c2cffad9a6741a439f",
+    "commit": "2694ba4f8f0c6a44347ae8ff20fd75e37d7bc6c9",
     "tracked": 777
   },
   "landings": [

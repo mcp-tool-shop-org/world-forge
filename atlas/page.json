@@ -97,73 +97,26 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 10,
+      "added": 0,
       "assigned": 0,
-      "changed": 46,
+      "changed": 4,
       "moved": 0,
-      "parts": 6,
+      "parts": 1,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "door",
-        "sentence": "CI now also runs dogfood/__tests__/ai-rpg-semantic-conformance.test.ts and dogfood/__tests__/wire-envelope-conformance.test.ts.",
-        "subjects": [
-          ".github/workflows/ci.yml",
-          "dogfood/__tests__/ai-rpg-semantic-conformance.test.ts",
-          "dogfood/__tests__/wire-envelope-conformance.test.ts"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "Release now also runs dogfood/__tests__/ai-rpg-semantic-conformance.test.ts and dogfood/__tests__/wire-envelope-conformance.test.ts.",
-        "subjects": [
-          ".github/workflows/release.yml",
-          "dogfood/__tests__/ai-rpg-semantic-conformance.test.ts",
-          "dogfood/__tests__/wire-envelope-conformance.test.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "dogfood/output/worlds is now written by dogfood/multi-target-export-proof.ts.",
-        "subjects": [
-          "dogfood/output/worlds",
-          "dogfood/multi-target-export-proof.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "dogfood/output/worlds/multi-target-proof.worldforge.json is now written by dogfood/multi-target-export-proof.ts.",
-        "subjects": [
-          "dogfood/output/worlds/multi-target-proof.worldforge.json",
-          "dogfood/multi-target-export-proof.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "dogfood/output is now read by dogfood/multi-mode-export-proof.ts.",
-        "subjects": [
-          "dogfood/output",
-          "dogfood/multi-mode-export-proof.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "And 6 more new writers and readers of places.",
-        "subjects": []
-      },
-      {
         "kind": "counts",
-        "sentence": "10 files added and 46 changed content, across 6 parts.",
+        "sentence": "Nothing structural changed since 2026-12-26; 4 files changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "2da99dd8296f4464b58ba4b775e4a055043ae4f3",
-      "generatedAt": "2026-12-26T01:03:20.514Z"
+      "commit": "00e080dd85b4a4a931ccc9c2cffad9a6741a439f",
+      "generatedAt": "2026-12-26T01:18:17.972Z"
     },
-    "unchanged": false
+    "unchanged": true
   },
   "changesTogether": [
     {
@@ -248,7 +201,7 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 9 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 6,
-  "commit": "00e080dd85b4a4a931ccc9c2cffad9a6741a439f",
+  "commit": "2694ba4f8f0c6a44347ae8ff20fd75e37d7bc6c9",
   "defaultBranch": "main",
   "derived": "17 parts, mostly TypeScript (633 files), JavaScript (7), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
@@ -1341,7 +1294,7 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-26T01:18:17.972Z",
+  "generatedAt": "2026-12-26T01:22:22.286Z",
   "limits": [
     "16 imports could not be resolved: `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/core`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/modules`, which is not declared; `dogfood/__tests__/dogfood-runner-exit-codes.test.ts` loads `@ai-rpg-engine/content-schema` when it is installed, which is not declared; and 13 more.",
     "23 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 20 more), so what they import is not known.",

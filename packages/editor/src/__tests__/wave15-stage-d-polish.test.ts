@@ -546,7 +546,7 @@ describe('F-1b5b2963: Accessible names, ARIA tablists, non-nested SpeedPanel opt
     resetHooks();
     const pb = renderRoot(PresetBrowser, {});
     expect(collectAll(pb, (n) => n.props.role === 'tablist')).toHaveLength(1);
-    expect(collectAll(pb, (n) => n.props.role === 'tab')).toHaveLength(2);
+    expect(collectAll(pb, (n) => n.props.role === 'tab')).toHaveLength(3);
     expect(collectAll(pb, (n) => n.props.role === 'tabpanel')).toHaveLength(1);
   });
 
