@@ -49,6 +49,7 @@ export class ConnectionRenderer {
     // INF-A-003: destroy removed children so Graphics objects don't leak.
     const removed = this.container.removeChildren();
     for (const child of removed) child.destroy({ children: true });
+    if (!Number.isFinite(this.tileSize) || this.tileSize <= 0) return;
     const zoneMap = new Map(zones.map((z) => [z.id, z]));
 
     // F-77095738: aggregate missing from/to zone ids into one warning per
@@ -66,10 +67,25 @@ export class ConnectionRenderer {
         continue;
       }
 
+      if (
+        !Number.isFinite(from.gridX) || !Number.isFinite(from.gridY)
+        || !Number.isFinite(from.gridWidth) || !Number.isFinite(from.gridHeight)
+        || !Number.isFinite(to.gridX) || !Number.isFinite(to.gridY)
+        || !Number.isFinite(to.gridWidth) || !Number.isFinite(to.gridHeight)
+      ) {
+        continue;
+      }
+
       const fx = (from.gridX + from.gridWidth / 2) * this.tileSize;
       const fy = (from.gridY + from.gridHeight / 2) * this.tileSize;
       const tx = (to.gridX + to.gridWidth / 2) * this.tileSize;
       const ty = (to.gridY + to.gridHeight / 2) * this.tileSize;
+      if (
+        !Number.isFinite(fx) || !Number.isFinite(fy)
+        || !Number.isFinite(tx) || !Number.isFinite(ty)
+      ) {
+        continue;
+      }
 
       const g = new Graphics();
       const isDashed = !!conn.condition;

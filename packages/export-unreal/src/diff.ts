@@ -520,7 +520,7 @@ function evaluateFormatCompatibility(prevMeta: UnrealPackMeta, nextMeta: UnrealP
 export function formatDiff(diff: PackDiff, detailed = false): string {
   const lines: string[] = [];
   const categoryLine = (label: string, cat: CategoryDiff): string =>
-    `${label.padEnd(12)} ${cat.added.length} added, ${cat.removed.length} removed, ${cat.changed.length} changed`;
+    `${label.padEnd(14)} ${cat.added.length} added, ${cat.removed.length} removed, ${cat.changed.length} changed`;
 
   lines.push(`Diff: ${diff.prevDir} -> ${diff.newDir}`);
   lines.push(categoryLine('Zones:', diff.zones));

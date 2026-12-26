@@ -47,6 +47,7 @@ vi.mock('pixi.js', () => {
   }
 
   class MockGraphics {
+    label = '';
     ops: Op[] = [];
     circle(x: number, y: number, r: number) {
       this.ops.push({ kind: 'circle', x, y, r });
@@ -164,8 +165,10 @@ import { EntityRenderer } from '../entity-renderer.js';
 import { WorldViewport } from '../viewport.js';
 import { ZoneOverlayRenderer } from '../zone-renderer.js';
 import { ConnectionRenderer } from '../connection-renderer.js';
+import { TileLayerRenderer } from '../tile-renderer.js';
+import { MinimapRenderer } from '../minimap.js';
 import { DiagnosticsOverlay } from '../diagnostics-overlay.js';
-import type { EntityPlacement, EntityRole, Zone, ZoneConnection } from '@world-forge/schema';
+import type { EntityPlacement, EntityRole, Zone, ZoneConnection, TileLayer, Tileset } from '@world-forge/schema';
 
 describe('Wave 15 Stage D visual & accessibility polish', () => {
   beforeEach(() => {
@@ -443,6 +446,191 @@ describe('Wave 15 Stage D visual & accessibility polish', () => {
       expect(bgRect.w).toBeGreaterThanOrEqual(row1.text.length * 10 + 16);
       expect(row2.pos.y - row1.pos.y).toBeGreaterThanOrEqual(18);
       expect(bgRect.h).toBeGreaterThanOrEqual(20 + 8 + (row2.pos.y - row1.pos.y) + 18);
+    });
+  });
+
+  describe('Wave 11 Stage D finiteness, blank-label, and malformed-entry guards', () => {
+    it('F-1efcad96: ZoneOverlayRenderer, EntityRenderer, ConnectionRenderer, and TileLayerRenderer guard non-finite/non-positive tileSize, coords, elevationRange, and non-string zone.name', () => {
+      // ZoneOverlayRenderer: bad tileSize skips all draws
+      const badZoneRenderer = new ZoneOverlayRenderer({ tileSize: Number.NaN });
+      const validZone = {
+        id: 'z1', name: 'Valid', gridX: 0, gridY: 0, gridWidth: 4, gridHeight: 4,
+        biome: 'forest', mood: 'calm', lightingPreset: 'daylight',
+      } as unknown as Zone;
+      badZoneRenderer.update([validZone], []);
+      expect(badZoneRenderer.container.children).toHaveLength(0);
+
+      // ZoneOverlayRenderer: NaN elevationRange does NOT trigger dashed outline; null name does not throw
+      const zoneRenderer = new ZoneOverlayRenderer({ tileSize: 32 });
+      const nanRangeZone = {
+        id: 'z-nan-range', name: null, gridX: 0, gridY: 0, gridWidth: 4, gridHeight: 4,
+        elevationRange: { floor: Number.NaN, ceiling: Number.NaN },
+        biome: 'forest', mood: 'calm', lightingPreset: 'daylight',
+      } as unknown as Zone;
+      const nanCoordZone = {
+        id: 'z-nan-coord', name: 'Bad', gridX: Number.NaN, gridY: 0, gridWidth: 4, gridHeight: 4,
+        biome: 'forest', mood: 'calm', lightingPreset: 'daylight',
+      } as unknown as Zone;
+      const zeroSizeZone = {
+        id: 'z-zero', name: 'Zero', gridX: 0, gridY: 0, gridWidth: 0, gridHeight: 4,
+        biome: 'forest', mood: 'calm', lightingPreset: 'daylight',
+      } as unknown as Zone;
+      expect(() => zoneRenderer.update([nanRangeZone, nanCoordZone, zeroSizeZone], [])).not.toThrow();
+      // Only nanRangeZone renders, as a single Graphics (no label chip for null name, no dashed segments)
+      expect(zoneRenderer.container.children).toHaveLength(1);
+      const zg = zoneRenderer.container.children[0] as unknown as { ops: Op[] };
+      expect(zg.ops.filter((o) => o.kind === 'moveTo')).toHaveLength(0);
+      expect(zg.ops.filter((o) => o.kind === 'stroke')).toHaveLength(1);
+
+      // EntityRenderer: bad tileSize and non-finite coords skipped
+      const badEntityRenderer = new EntityRenderer(0);
+      badEntityRenderer.update([{ entityId: 'e1', zoneId: 'z1', role: 'npc' }], new Map([['z1', { x: 0, y: 0 }]]));
+      expect(badEntityRenderer.container.children).toHaveLength(0);
+
+      const entityRenderer = new EntityRenderer(32);
+      entityRenderer.update(
+        [
+          { entityId: 'e-nan', zoneId: 'z1', role: 'npc', gridX: Number.NaN, gridY: 1 },
+          { entityId: 'e-ok', zoneId: 'z1', role: 'npc', gridX: 1, gridY: 1 },
+        ],
+        new Map([['z1', { x: 0, y: 0 }]]),
+      );
+      expect(entityRenderer.container.children).toHaveLength(1);
+
+      // ConnectionRenderer: bad tileSize and non-finite endpoints skipped (no NaN lineTo)
+      const badConnRenderer = new ConnectionRenderer(Number.NaN);
+      badConnRenderer.update([validZone], [{ fromZoneId: 'z1', toZoneId: 'z1', bidirectional: true } as unknown as ZoneConnection]);
+      expect(badConnRenderer.container.children).toHaveLength(0);
+
+      const connRenderer = new ConnectionRenderer(32);
+      connRenderer.update(
+        [validZone, nanCoordZone],
+        [
+          { fromZoneId: 'z1', toZoneId: 'z-nan-coord', bidirectional: true } as unknown as ZoneConnection,
+          { fromZoneId: 'z1', toZoneId: 'z-nan-coord', bidirectional: true, condition: 'flag:x' } as unknown as ZoneConnection,
+        ],
+      );
+      expect(connRenderer.container.children).toHaveLength(0);
+
+      // TileLayerRenderer: bad tileSize skips all draws; non-finite zone bounds in elevation lookup don't throw
+      const ts: Tileset = {
+        id: 'ts1', name: 'TS', tileWidth: 32, tileHeight: 32,
+        tiles: [{ id: 't1', tilesetId: 'ts1', row: 0, col: 0, tags: [], walkable: true, opacity: 1 }],
+      };
+      const layers: TileLayer[] = [{ id: 'l1', name: 'L', zIndex: 0, tiles: [{ tileId: 't1', gridX: 1, gridY: 1 }] }];
+      const badTileRenderer = new TileLayerRenderer(-16);
+      badTileRenderer.update(layers, [ts]);
+      expect(badTileRenderer.container.children).toHaveLength(0);
+
+      const tileRenderer = new TileLayerRenderer(32);
+      tileRenderer.update(layers, [ts], [{ gridX: Number.NaN, gridY: 0, gridWidth: 10, gridHeight: 10, elevation: 5 }]);
+      expect(tileRenderer.container.children).toHaveLength(1);
+    });
+
+    it('F-3892c291: ZoneOverlayRenderer trims zone.name and omits blank dark label chip for whitespace-only names', () => {
+      const renderer = new ZoneOverlayRenderer({ tileSize: 32 });
+      const wsZone = {
+        id: 'z-ws', name: '   \t  ', gridX: 0, gridY: 0, gridWidth: 4, gridHeight: 4,
+        biome: 'forest', mood: 'calm', lightingPreset: 'daylight',
+      } as unknown as Zone;
+      const paddedZone = {
+        id: 'z-pad', name: '  Courtyard  ', gridX: 5, gridY: 0, gridWidth: 4, gridHeight: 4,
+        biome: 'forest', mood: 'calm', lightingPreset: 'daylight',
+      } as unknown as Zone;
+      renderer.update([wsZone, paddedZone], []);
+
+      const labels = renderer.container.children.filter((c) => 'text' in (c as object)) as unknown as Array<{ text: string }>;
+      expect(labels.map((l) => l.text)).toEqual(['Courtyard']);
+
+      // First zone (whitespace-only) must NOT draw a dark 0x000000 chip fill.
+      const wsGraphics = renderer.container.children[0] as unknown as { ops: Op[] };
+      expect(wsGraphics.ops.some((o) =>
+        o.kind === 'fill' && (o.arg as { color?: number }).color === 0x000000,
+      )).toBe(false);
+    });
+
+    it('F-bbbd0c3d: DiagnosticsOverlay sanitizes opts, handles malformed entries, and computes max width without spreading', () => {
+      const overlay = new DiagnosticsOverlay({
+        x: Number.NaN,
+        y: Number.POSITIVE_INFINITY,
+        width: -50,
+      });
+      overlay.setDiagnostics([
+        null as unknown as { className: string; destroyed: boolean; childCount: number },
+        { className: undefined as unknown as string, destroyed: false, childCount: Number.NaN },
+        { className: 'ValidRenderer', destroyed: true, childCount: 4 },
+      ]);
+
+      const bg = overlay.container.children[0] as unknown as { ops: Op[] };
+      const bgRect = bg.ops.find((o) => o.kind === 'rect') as { kind: 'rect'; x: number; y: number; w: number; h: number };
+      expect(bgRect.x).toBe(8);
+      expect(bgRect.y).toBe(8);
+      expect(bgRect.w).toBeGreaterThanOrEqual(280);
+      expect(Number.isFinite(bgRect.h)).toBe(true);
+
+      const texts = overlay.container.children.filter((c) => 'text' in (c as object)) as unknown as Array<{ text: string }>;
+      expect(texts.some((t) => t.text.includes('(unknown)'))).toBe(true);
+      expect(texts.some((t) => t.text.includes('ValidRenderer'))).toBe(true);
+    });
+
+    it('F-f6c98716: WorldViewport validates init dimensions, guards extreme drawGrid overflow, clamps gridAlpha getter; MinimapRenderer skips non-finite zones and viewportRect', async () => {
+      const el = { appendChild: vi.fn() } as unknown as HTMLElement;
+
+      // Invalid init width/height
+      const badVp = new WorldViewport({
+        width: Number.NaN,
+        height: 600,
+        gridWidth: 10,
+        gridHeight: 10,
+        tileSize: 32,
+      });
+      await expect(badVp.init(el)).rejects.toThrow(/finite numbers > 0/);
+      expect(recordedAppInitOpts).toHaveLength(0);
+
+      // Unclamped constructor gridAlpha is clamped in getter
+      const highAlphaVp = new WorldViewport({
+        width: 800,
+        height: 600,
+        gridWidth: 10,
+        gridHeight: 10,
+        tileSize: 32,
+        gridAlpha: 2.5,
+      });
+      expect(highAlphaVp.gridAlpha).toBe(1);
+
+      const negAlphaVp = new WorldViewport({
+        width: 800,
+        height: 600,
+        gridWidth: 10,
+        gridHeight: 10,
+        tileSize: 32,
+        gridAlpha: -0.5,
+      });
+      expect(negAlphaVp.gridAlpha).toBe(0);
+
+      // Overflowing maxW/maxH skipped cleanly in drawGrid
+      const overflowVp = new WorldViewport({
+        width: 800,
+        height: 600,
+        gridWidth: 1e308,
+        gridHeight: 10,
+        tileSize: 32,
+      });
+      await expect(overflowVp.init(el)).resolves.toBeUndefined();
+      expect(overflowVp.world.children).toHaveLength(0);
+
+      // MinimapRenderer skips non-finite zone and non-finite viewportRect
+      const minimap = new MinimapRenderer({ size: 100, gridWidth: 20, gridHeight: 20 });
+      minimap.update(
+        [
+          { id: 'bad', name: 'Bad', gridX: Number.NaN, gridY: 0, gridWidth: 4, gridHeight: 4 } as unknown as Zone,
+          { id: 'ok', name: 'Ok', gridX: 0, gridY: 0, gridWidth: 4, gridHeight: 4 } as unknown as Zone,
+        ],
+        [],
+        { x: Number.POSITIVE_INFINITY, y: 0, w: 5, h: 5 },
+      );
+      // background + 1 valid zone (bad zone and bad viewportRect skipped)
+      expect(minimap.container.children).toHaveLength(2);
     });
   });
 });

@@ -355,7 +355,9 @@ describe('diffPacks', () => {
     if ('error' in diff) throw new Error(diff.error);
     expect(diff.spawns.added).toEqual((pack13.Spawns ?? []).map((s) => s.Id).sort());
     expect(diff.spawns.removed).toEqual([]);
-    expect(formatDiff(diff, true)).toContain('Spawns:');
+    const formatted = formatDiff(diff, true);
+    expect(formatted).toContain('Spawns:');
+    expect(formatted).toContain('Transitions:   ');
   });
 
   it('UE-FT-008: reports FormatStatus (migratable, forward-compat, incompatible, malformed), HISM counts, and cross-major diff warnings', async () => {

@@ -132,7 +132,16 @@ function inputAction(name: string, events: string[]): string {
 }
 
 function escapeCfg(s: string): string {
-    return s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r\n?/g, ' ').replace(/\n/g, ' ');
+    return s
+        .replace(/\\/g, '\\\\')
+        .replace(/"/g, '\\"')
+        .replace(/\r\n?/g, ' ')
+        .replace(/\n/g, ' ')
+        .replace(/\t/g, '\\t')
+        // eslint-disable-next-line no-control-regex
+        .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, (ch) =>
+            `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`,
+        );
 }
 
 export interface ProjectGodotOptions {
