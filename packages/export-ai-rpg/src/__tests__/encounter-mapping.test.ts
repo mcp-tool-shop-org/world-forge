@@ -293,15 +293,17 @@ describe('CLI --validate-only with mapped and dropped encounter types', () => {
     if (tmpDir) await rm(tmpDir, { recursive: true, force: true });
   });
 
-  it('--validate-only passes when all anchors map or drop and names approximations/drops on stderr', async () => {
+  it('--validate-only passes when all anchors map or drop and names approximations/drops once on stdout', async () => {
     const res = await runCli([mappedPath, '--validate-only']);
     expect(res.code).toBe(0);
     expect(res.stdout).toContain('Validation passed');
-    expect(res.stderr).toContain('enc-boss');
-    expect(res.stderr).toContain('boss');
-    expect(res.stderr).toContain('duel');
-    expect(res.stderr).toContain('enc-hazard');
-    expect(res.stderr).toContain('hazard');
+    expect(res.stdout).toContain('enc-boss');
+    expect(res.stdout).toContain('boss');
+    expect(res.stdout).toContain('duel');
+    expect(res.stdout).toContain('enc-hazard');
+    expect(res.stdout).toContain('hazard');
+    expect(res.stderr).not.toContain('enc-boss');
+    expect(res.stderr).not.toContain('enc-hazard');
   });
 
   it('--validate-only still exits 1 when an unmapped custom encounter type is present alongside mapped types', async () => {

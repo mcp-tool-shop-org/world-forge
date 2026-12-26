@@ -36,7 +36,8 @@ const USAGE = `Usage: world-forge-export <project.json> [options]
        world-forge-export --from-pack <pack-dir> [options]
 
 Options:
-  --out <dir>               Output directory (default: ./export) (created if missing).
+  --out <dir>               Output directory, created if missing (default: ./export
+                            for export; omit with --import/--from-pack to write to stdout).
                             <dir> must be a directory path and must not start with '-'.
                             Mutually exclusive with --validate-only and --dry-run.
                             Required when --watch is enabled.
@@ -51,8 +52,8 @@ Options:
                             Mutually exclusive with <project.json> export and --from-pack.
   --from-pack <dir>         Import a pack directory as importFromExportResult
                             (content-pack.json + pack-meta.json + manifest.json).
-                            Reads sidecar assets.json /
-                            asset-bindings.json / asset-packs.json when present.
+                            Also reads optional sidecars: assets.json,
+                            asset-bindings.json, and asset-packs.json when present.
   --validate-only           Validate without writing files
                             (mutually exclusive with --out, --dry-run, and --watch)
   --profile <name>          Export profile: 'release' (default) or 'debug' (export-only).
@@ -500,10 +501,9 @@ async function runImport(opts: {
     if (verbose) {
       console.error('\n--- Verbose Diagnostics ---');
       console.error(`  Input: ${importPath}`);
+      console.error(`  Mode: ${forcePackDir ? 'from-pack' : 'import'}`);
+      console.error(`  Error count: ${imported.errors.length}`);
       console.error(`  Import did not succeed (${imported.errors.length} error(s)).`);
-      for (const e of imported.errors) {
-        console.error(`  [${e.path}] ${e.message}`);
-      }
     }
     process.exitCode = 1;
     return;
@@ -541,7 +541,9 @@ async function runImport(opts: {
     console.log(`  Format: ${imported.format}`);
     console.log(`  Zones: ${imported.project.zones.length}`);
     console.log(`  Entities: ${imported.project.entityPlacements.length}`);
-    console.log(`  world-project.json: ${Buffer.byteLength(projectJson, 'utf-8')} bytes`);
+    console.log('');
+    console.log('Planned output:');
+    console.log(`  ${'world-project.json'.padEnd(DRY_RUN_NAME_COL)} ${Buffer.byteLength(projectJson, 'utf-8')} bytes`);
     printWarningsAndFidelityList(imported.warnings, imported.fidelityReport);
     if (verbose) {
       console.log('\n--- Verbose Diagnostics ---');
@@ -874,13 +876,13 @@ async function main(): Promise<void> {
       // F-f54a9f8b: --verbose must fire on the failure path, not only after a write.
       if (verbose) {
         console.error('\n--- Verbose Diagnostics ---');
+        console.error(`  Input: ${resolve(projectPath)}`);
+        console.error(`  Profile: ${profile}`);
+        console.error(`  Error count: ${schemaOrConverterErrors.length + blockerCount}`);
         if (converter) {
           console.error('  This is a converter crash, not a project-schema error. Report this as a bug.');
         } else {
           console.error(`  Export did not succeed (${schemaOrConverterErrors.length} error(s) listed above).`);
-        }
-        for (const e of schemaOrConverterErrors) {
-          console.error(`  [${e.path}] ${e.message}`);
         }
       }
       process.exitCode = 1;
@@ -903,12 +905,6 @@ async function main(): Promise<void> {
   const exportResult = result; // narrowed to ExportResult
 
   if (validateOnly) {
-    const encounterFidelity = exportResult.fidelity.entries.filter(
-      (e) => e.reason === 'encounter-type-translated' || e.reason === 'encounter-type-dropped',
-    );
-    for (const entry of encounterFidelity) {
-      console.error(`  [${entry.fieldPath ?? 'encounterAnchors'}] (${entry.level}) ${entry.message}`);
-    }
     console.log('Validation passed.');
     printWarningsAndFidelity(exportResult);
     if (verbose) printVerboseSuccess(exportResult, profile, emitSchemaVersion);
@@ -933,6 +929,8 @@ async function main(): Promise<void> {
     console.log(`  Strata: ${exportResult.contentPack.strata.length}`);
     console.log(`  Transitions: ${exportResult.contentPack.transitions.length}`);
     console.log(`  Spawn Points: ${exportResult.contentPack.spawnPoints.length}`);
+    console.log('');
+    console.log('Planned output:');
     for (const f of files) {
       const n = Buffer.byteLength(f.json, 'utf-8');
       totalBytes += n;
