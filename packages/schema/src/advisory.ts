@@ -5,7 +5,7 @@ import type { AuthoringMode } from './authoring-mode.js';
 import type { PressureHotspot } from './districts.js';
 import { AUTHORING_MODES, DEFAULT_MODE } from './authoring-mode.js';
 import { AI_RPG_ENCOUNTER_ANCHOR_TYPES, isAiRpgEncounterAnchorType } from './ai-rpg-encounter-types.js';
-import { isValidDifficulty, isValidGenre, isValidTone, VALID_DIFFICULTIES, VALID_GENRES, VALID_TONES } from './flavor.js';
+import { DIFFICULTY_ALIASES, GENRE_ALIASES, isValidDifficulty, isValidGenre, isValidTone, VALID_DIFFICULTIES, VALID_GENRES, VALID_TONES } from './flavor.js';
 import { safeDisplay } from './safe-display.js';
 
 export interface AdvisoryItem {
@@ -85,15 +85,16 @@ export function advisoryValidation(project: WorldProject): AdvisoryResult {
   if (genreStr && !isValidGenre(genreStr)) {
     items.push({
       path: 'genre',
-      message: `Unrecognized genre '${genreStr}' — known values: ${VALID_GENRES.join(', ')} (aliases: detective, zombie). Export will warn and fall back.`,
+      message: `Unrecognized genre '${genreStr}' — known values: ${VALID_GENRES.join(', ')} (aliases: ${Object.keys(GENRE_ALIASES).join(', ')}). Export will warn and fall back.`,
       severity: 'suggestion',
     });
   }
   const tones = asArray(project.tones);
-  for (const tone of tones) {
+  for (let i = 0; i < tones.length; i++) {
+    const tone = tones[i];
     if (typeof tone === 'string' && tone.trim() && !isValidTone(tone.trim())) {
       items.push({
-        path: 'tones',
+        path: `tones[${i}]`,
         message: `Unrecognized tone '${tone}' — known values: ${VALID_TONES.join(', ')}.`,
         severity: 'suggestion',
       });
@@ -103,7 +104,7 @@ export function advisoryValidation(project: WorldProject): AdvisoryResult {
   if (diffStr && !isValidDifficulty(diffStr)) {
     items.push({
       path: 'difficulty',
-      message: `Unrecognized difficulty '${diffStr}' — known values: ${VALID_DIFFICULTIES.join(', ')} (aliases: easy, medium, hard).`,
+      message: `Unrecognized difficulty '${diffStr}' — known values: ${VALID_DIFFICULTIES.join(', ')} (aliases: ${Object.keys(DIFFICULTY_ALIASES).join(', ')}).`,
       severity: 'suggestion',
     });
   }
@@ -150,8 +151,8 @@ export function advisoryValidation(project: WorldProject): AdvisoryResult {
     if (isGeneric) {
       const assetId = safeDisplay(asset.id);
       items.push({
-        path: `assets[${assetId}].label`,
-        message: `Asset '${label}' has a generic name (id "${assetId}") — consider something descriptive like 'npc-merchant-portrait'`,
+        path: `assets.${assetId}.label`,
+        message: `Asset '${label}' has a generic name (id '${assetId}') — consider something descriptive like 'npc-merchant-portrait'.`,
         severity: 'suggestion',
       });
     }
