@@ -16,6 +16,7 @@ const packagesDir = join(root, 'packages');
 const required = ['README.md', 'LICENSE'];
 const MAX_TARBALL_BYTES = 1_150_000;
 const MAX_UNPACKED_BYTES = 3_500_000;
+const NPM_PACK_TIMEOUT_MS = 60_000;
 
 function resolveNpmCliJs() {
   const candidates = [];
@@ -39,6 +40,7 @@ function runNpmPackDryRunJson(pkgDir) {
     cwd: pkgDir,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
+    timeout: NPM_PACK_TIMEOUT_MS,
   };
   if (npmCliJs) {
     return execFileSync(process.execPath, [npmCliJs, 'pack', '--dry-run', '--json'], opts);
@@ -99,8 +101,9 @@ function normalizePackTarget(target) {
 }
 
 /**
- * F-d557e320: Collect every relative file target declared in `main`, `types`,
- * `typings`, `bin`, and `exports` so broken entrypoints cannot ship in a tarball.
+ * F-d557e320 / F-9bbb1236: Collect every relative file target declared in `main`,
+ * `module`, `browser`, `types`, `typings`, `typesVersions`, `bin`, and `exports`
+ * so broken entrypoints cannot ship in a tarball.
  */
 export function collectDeclaredEntrypoints(pkg) {
   const results = [];
@@ -114,8 +117,30 @@ export function collectDeclaredEntrypoints(pkg) {
   };
 
   pushTarget('main', pkg.main);
+  pushTarget('module', pkg.module);
+  if (typeof pkg.browser === 'string') {
+    pushTarget('browser', pkg.browser);
+  } else if (pkg.browser && typeof pkg.browser === 'object' && !Array.isArray(pkg.browser)) {
+    for (const [key, val] of Object.entries(pkg.browser)) {
+      if (typeof val === 'string') {
+        pushTarget(`browser["${key}"]`, val);
+      }
+    }
+  }
   pushTarget('types', pkg.types);
   pushTarget('typings', pkg.typings);
+
+  if (pkg.typesVersions && typeof pkg.typesVersions === 'object' && !Array.isArray(pkg.typesVersions)) {
+    for (const [range, mappings] of Object.entries(pkg.typesVersions)) {
+      if (!mappings || typeof mappings !== 'object' || Array.isArray(mappings)) continue;
+      for (const [pattern, targets] of Object.entries(mappings)) {
+        if (!Array.isArray(targets)) continue;
+        for (let i = 0; i < targets.length; i++) {
+          pushTarget(`typesVersions["${range}"]["${pattern}"][${i}]`, targets[i]);
+        }
+      }
+    }
+  }
 
   if (typeof pkg.bin === 'string') {
     pushTarget('bin', pkg.bin);
@@ -207,10 +232,14 @@ export function validatePackManifest(pkg, packInfo) {
   }
   const forbidden = [...forbiddenSet];
   const sizeErrors = [];
-  if (size > MAX_TARBALL_BYTES) {
+  if (typeof size !== 'number' || !Number.isFinite(size) || size <= 0) {
+    sizeErrors.push(`invalid or missing tarball size (${String(size)})`);
+  } else if (size > MAX_TARBALL_BYTES) {
     sizeErrors.push(`tarball size ${size} exceeds ${MAX_TARBALL_BYTES} bytes`);
   }
-  if (unpackedSize > MAX_UNPACKED_BYTES) {
+  if (typeof unpackedSize !== 'number' || !Number.isFinite(unpackedSize) || unpackedSize <= 0) {
+    sizeErrors.push(`invalid or missing unpacked size (${String(unpackedSize)})`);
+  } else if (unpackedSize > MAX_UNPACKED_BYTES) {
     sizeErrors.push(`unpacked size ${unpackedSize} exceeds ${MAX_UNPACKED_BYTES} bytes`);
   }
 
@@ -225,8 +254,8 @@ export const USAGE = `Usage:
   node scripts/check-pack.mjs
     Run \`npm pack --dry-run --json\` across every publishable packages/* workspace
     and verify required files (README.md, LICENSE), declared entrypoints
-    (main/types/typings/bin/exports), forbidden tarball files (tests, logo.png,
-    README.*.md), and tarball/unpacked byte caps.
+    (main/module/browser/types/typings/typesVersions/bin/exports), forbidden
+    tarball files (tests, logo.png, README.*.md), and tarball/unpacked byte caps.
 
   node scripts/check-pack.mjs --help
     Print this help and exit 0.`;
@@ -255,12 +284,23 @@ function packListing(pkgDir) {
   const raw = runNpmPackDryRunJson(pkgDir);
   const parsed = parsePackJson(raw);
   const entry = Array.isArray(parsed) ? parsed[0] : parsed;
-  const rawFiles = Array.isArray(entry?.files) ? entry.files : [];
-  const files = rawFiles.map((f) => (typeof f === 'string' ? f : f.path)).filter(Boolean);
+  if (!entry || typeof entry !== 'object') {
+    throw new Error('npm pack --dry-run --json returned no package entry');
+  }
+  const size = entry.size;
+  const unpackedSize = entry.unpackedSize;
+  if (typeof size !== 'number' || !Number.isFinite(size) || size <= 0) {
+    throw new Error(`npm pack --dry-run --json missing or invalid numeric "size" field (${String(size)})`);
+  }
+  if (typeof unpackedSize !== 'number' || !Number.isFinite(unpackedSize) || unpackedSize <= 0) {
+    throw new Error(`npm pack --dry-run --json missing or invalid numeric "unpackedSize" field (${String(unpackedSize)})`);
+  }
+  const rawFiles = Array.isArray(entry.files) ? entry.files : [];
+  const files = rawFiles.map((f) => (typeof f === 'string' ? f : f?.path)).filter(Boolean);
   return {
     files,
-    size: typeof entry?.size === 'number' ? entry.size : 0,
-    unpackedSize: typeof entry?.unpackedSize === 'number' ? entry.unpackedSize : 0,
+    size,
+    unpackedSize,
   };
 }
 
@@ -282,16 +322,48 @@ function runCli() {
     process.exit(2);
   }
 
+  if (!existsSync(packagesDir)) {
+    console.error(`[check-pack] packages directory not found: ${packagesDir}`);
+    process.exit(2);
+  }
+
+  let dirEntries;
+  try {
+    dirEntries = readdirSync(packagesDir, { withFileTypes: true });
+  } catch (err) {
+    console.error(
+      `[check-pack] could not read packages directory (${packagesDir}): ${err instanceof Error ? err.message : err}`,
+    );
+    process.exit(2);
+  }
+
   let failed = 0;
   let checked = 0;
-  const dirs = readdirSync(packagesDir, { withFileTypes: true })
+  const dirs = dirEntries
     .filter((d) => d.isDirectory() && existsSync(join(packagesDir, d.name, 'package.json')))
-    .map((d) => d.name);
+    .map((d) => d.name)
+    .sort();
 
   for (const name of dirs) {
     const pkgDir = join(packagesDir, name);
-    const pkg = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
+    const pkgJsonPath = join(pkgDir, 'package.json');
+    let pkg;
+    try {
+      pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf8'));
+    } catch (err) {
+      console.error(
+        `pack packages/${name}\n  FAIL package.json: could not read or parse ${pkgJsonPath}: ${err instanceof Error ? err.message : err}`,
+      );
+      failed += 1;
+      continue;
+    }
+    if (!pkg || typeof pkg !== 'object' || Array.isArray(pkg)) {
+      console.error(`pack packages/${name}\n  FAIL package.json: expected a JSON object in ${pkgJsonPath}`);
+      failed += 1;
+      continue;
+    }
     if (pkg.private) continue;
+    const pkgLabel = typeof pkg.name === 'string' && pkg.name ? pkg.name : `packages/${name}`;
     checked += 1;
     let packInfo;
     try {
@@ -299,7 +371,7 @@ function runCli() {
     } catch (err) {
       // F-6599865e: keep failed package header + diagnostic grouped on stderr.
       console.error(
-        `pack ${pkg.name}\n  FAIL npm pack --dry-run: ${err instanceof Error ? err.message : err}`,
+        `pack ${pkgLabel}\n  FAIL npm pack --dry-run: ${err instanceof Error ? err.message : err}`,
       );
       failed += 1;
       continue;
@@ -309,15 +381,19 @@ function runCli() {
 
     if (missing.length > 0 || forbidden.length > 0 || sizeErrors.length > 0) {
       const failureLines = formatPackFailures(`packages/${name}`, { missing, forbidden, sizeErrors });
-      console.error([`pack ${pkg.name}`, ...failureLines].join('\n'));
+      console.error([`pack ${pkgLabel}`, ...failureLines].join('\n'));
       failed += 1;
     } else {
-      console.log(`pack ${pkg.name}\n  ok ${files.length} files (${size} bytes)`);
+      console.log(`pack ${pkgLabel}\n  ok ${files.length} files (${size} bytes)`);
     }
   }
 
   if (failed > 0) {
     console.error(`check-pack: ${failed} package(s) failed`);
+    process.exit(1);
+  }
+  if (checked === 0) {
+    console.error(`[check-pack] no publishable packages found under ${packagesDir}`);
     process.exit(1);
   }
   console.log(`check-pack: ${checked} package(s) ok`);
