@@ -128,6 +128,8 @@ describe('Speed Panel C4 compatibility contracts (unchanged)', () => {
       'tool-encounter',
       'tool-item',
       'create-macro-from-recent',
+      'create-zone',
+      'create-spawn',
     ]);
     expect(COMMAND_REGISTRY.some((c) => c.id === 'repeat-last')).toBe(false);
 

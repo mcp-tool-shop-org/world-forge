@@ -64,8 +64,15 @@ import { productionStepStores } from './panels/speed-panel-stores.js';
 import { KIND_LABELS } from './panels/ConnectionProperties.js';
 import type { SpeedPanelPickSession } from './store/editor-store.js';
 import type { WorldProject } from '@world-forge/schema';
+import {
+  WF_ASSET_MIME,
+  resolveCanvasAssetDrop,
+  commitCanvasAssetDrop,
+  parseAssetDropPayload,
+  type CanvasAssetDropResolution,
+} from './canvas-asset-drop.js';
 
-export { generateZoneId };
+export { generateZoneId, resolveCanvasAssetDrop, parseAssetDropPayload };
 
 /**
  * F-f238aaf3: resolve a zone's base 6-digit `#rrggbb` color and paint its rect
@@ -210,7 +217,12 @@ export function readCanvasPalette() {
 
 export function Canvas({ onSave }: { onSave?: () => void } = {}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { project, loadGeneration, addZone, addConnection, removeConnection, addEntity, addEncounter, addSpawnPoint, addLandmark, addItemPlacement, moveSelected, resizeZone, removeSelected, duplicateSelected } = useProjectStore();
+  const {
+    project, loadGeneration, addZone, addConnection, removeConnection,
+    addEntity, addEncounter, addSpawnPoint, addLandmark, addItemPlacement,
+    updateZone, updateEntity, updateItemPlacement, updateLandmark,
+    moveSelected, resizeZone, removeSelected, duplicateSelected,
+  } = useProjectStore();
   const {
     activeTool, showGrid, selection, hoveredZoneId,
     showConnections, showEntities, showLandmarks, showSpawns, showTown, showTiles, showProps, showAmbient, snapToObjects,
@@ -222,7 +234,11 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     openSpeedPanel, showSpeedPanel, speedPanelContext, closeSpeedPanel,
     speedPanelPick, setSpeedPanelPick,
     hiddenIds, showPerfStats, showRendererDiagnostics, showElevation, setTool,
+    draggingAsset, setDraggingAsset,
   } = useEditorStore();
+
+  // F-dd30045a / F-c4b79755: hover feedback during AssetPanel -> Canvas drag-and-drop.
+  const [assetDropPreview, setAssetDropPreview] = useState<Extract<CanvasAssetDropResolution, { ok: true }> | null>(null);
 
   // F-bd86ec1b: Live Canvas2D diagnostics metrics updated on draw() when showRendererDiagnostics is enabled.
   const [diagMetrics, setDiagMetrics] = useState<{
@@ -1206,6 +1222,34 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       }
     }
 
+    // F-dd30045a / F-c4b79755: Asset drag-and-drop target highlight ring + pill
+    if (assetDropPreview) {
+      const hl = assetDropPreview.highlight;
+      ctx.save();
+      ctx.strokeStyle = tokenAccent;
+      ctx.lineWidth = 3 / zoom;
+      ctx.setLineDash([6 / zoom, 3 / zoom]);
+      if (hl.shape === 'rect') {
+        ctx.fillStyle = colorToRgba(tokenAccent, 0.16, '#58a6ff');
+        ctx.fillRect(hl.x, hl.y, hl.w, hl.h);
+        ctx.strokeRect(hl.x, hl.y, hl.w, hl.h);
+        ctx.setLineDash([]);
+        ctx.font = `${11 / zoom}px monospace`;
+        fillLabelPill(assetDropPreview.summary, hl.x + 6 / zoom, hl.y - 6 / zoom, tokenAccentText);
+      } else {
+        const ringR = 12 / zoom;
+        ctx.beginPath();
+        ctx.arc(hl.x, hl.y, ringR, 0, Math.PI * 2);
+        ctx.fillStyle = colorToRgba(tokenAccent, 0.2, '#58a6ff');
+        ctx.fill();
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = `${11 / zoom}px monospace`;
+        fillLabelPill(assetDropPreview.summary, hl.x + 14 / zoom, hl.y - 8 / zoom, tokenAccentText);
+      }
+      ctx.restore();
+    }
+
     // Reset transform for screen-space overlays (logical CSS pixels scaled by DPR)
     applyTransform(dpr, 0, 0, dpr, 0, 0);
 
@@ -1296,7 +1340,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
   // EU-007: All deps are reactive store slices or props that affect rendering.
   // project = zone/entity/connection data; show* = layer toggles; selection/hoveredZoneId = highlight state;
   // tileSize = grid scale; viewport = pan/zoom transform. All are necessary to redraw correctly.
-  }, [project, showGrid, showConnections, showEntities, showLandmarks, showSpawns, showTown, showTiles, showProps, showAmbient, selection, selectedConnection, hoveredZoneId, tileSize, viewport, activeTool, connectionStart, showSpeedPanel, speedPanelContext, speedPanelPick, hiddenIds, showPerfStats, showRendererDiagnostics, showElevation, getTileImage, tileImageTick, tilePaintTick]);
+  }, [project, showGrid, showConnections, showEntities, showLandmarks, showSpawns, showTown, showTiles, showProps, showAmbient, selection, selectedConnection, hoveredZoneId, tileSize, viewport, activeTool, connectionStart, showSpeedPanel, speedPanelContext, speedPanelPick, hiddenIds, showPerfStats, showRendererDiagnostics, showElevation, getTileImage, tileImageTick, tilePaintTick, assetDropPreview]);
 
   useEffect(() => {
     draw();
@@ -2292,6 +2336,75 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     : null;
   const scopeHighlightBox = scopeHighlight ? scopeHighlightToScreenBox(scopeHighlight, viewport) : null;
 
+  // F-dd30045a / F-c4b79755: AssetPanel -> Canvas drag-and-drop handlers
+  const handleAssetDragOver = (e: React.DragEvent<HTMLCanvasElement>) => {
+    const types = Array.from(e.dataTransfer?.types ?? []);
+    const isAssetDrag =
+      Boolean(draggingAsset) ||
+      types.includes(WF_ASSET_MIME) ||
+      types.includes('text/plain');
+    if (!isAssetDrag) return;
+    e.preventDefault();
+    if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = 'copy';
+    }
+    const rawPayload =
+      draggingAsset ??
+      e.dataTransfer?.getData(WF_ASSET_MIME) ??
+      e.dataTransfer?.getData('text/plain');
+    if (!rawPayload) return;
+    const { sx, sy } = getScreenXY(e);
+    const { worldX, worldY } = screenToWorld(sx, sy);
+    const selectedEntityId = selection.entities.length === 1 ? selection.entities[0] : null;
+    const resolution = resolveCanvasAssetDrop(project, viewport, tileSize, worldX, worldY, rawPayload, {
+      hiddenIds,
+      visibility,
+      selectedEntityId,
+    });
+    setAssetDropPreview(resolution.ok ? resolution : null);
+  };
+
+  const handleAssetDragLeave = () => {
+    setAssetDropPreview(null);
+  };
+
+  const handleAssetDrop = (e: React.DragEvent<HTMLCanvasElement>) => {
+    const rawFromMime = e.dataTransfer?.getData(WF_ASSET_MIME) || '';
+    const rawFromPlain = e.dataTransfer?.getData('text/plain') || '';
+    const rawPayload = rawFromMime || rawFromPlain || draggingAsset;
+    if (!rawPayload) {
+      setAssetDropPreview(null);
+      return;
+    }
+    e.preventDefault();
+    setAssetDropPreview(null);
+    setDraggingAsset(null);
+
+    const { sx, sy } = getScreenXY(e);
+    const { worldX, worldY } = screenToWorld(sx, sy);
+    const selectedEntityId = selection.entities.length === 1 ? selection.entities[0] : null;
+    const resolution = resolveCanvasAssetDrop(project, viewport, tileSize, worldX, worldY, rawPayload, {
+      hiddenIds,
+      visibility,
+      selectedEntityId,
+    });
+    if (resolution.ok) {
+      commitCanvasAssetDrop(resolution, {
+        updateZone,
+        updateEntity,
+        updateItemPlacement,
+        updateLandmark,
+        selectZone,
+        selectEntity,
+        selectLandmark,
+        selectKind,
+      });
+      pushToast(`Assigned ${resolution.asset.kind} "${resolution.asset.label}" to ${resolution.targetLabel}.`, 'success', 3000);
+    } else {
+      pushToast(resolution.message, 'info', 3000);
+    }
+  };
+
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
       <canvas
@@ -2301,6 +2414,9 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         tabIndex={0}
         style={{ width: '100%', height: '100%', cursor, background: 'var(--wf-bg-app)' }}
         onDoubleClick={handleDoubleClick}
+        onDragOver={handleAssetDragOver}
+        onDragLeave={handleAssetDragLeave}
+        onDrop={handleAssetDrop}
         onPointerDown={(e) => {
           pointerOverCanvasRef.current = true;
           lastPointerRegionRef.current = 'canvas';

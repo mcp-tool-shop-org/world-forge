@@ -1,11 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
-import { useProjectStore } from '../store/project-store.js';
+import type { WorldProject } from '@world-forge/schema';
+import { useProjectStore, createEmptyProject } from '../store/project-store.js';
 import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
 import { usePresetStore, StoragePersistError } from '../presets/preset-store.js';
 import { pushToast } from '../ui/Toast.js';
 import type { RegionPreset, EncounterPreset } from '../presets/types.js';
 import { buttonBase, buttonAccent } from '../ui/styles.js';
 import { ConfirmButton } from './shared.js';
+import { confirmDiscardIfDirty } from '../modal-guards.js';
+import { LAYOUT_TEMPLATES, type LayoutTemplate } from '../templates/layout-templates.js';
 import {
   filterPresetsByMode,
   buildRegionPresetFromDistrict,
@@ -15,6 +18,106 @@ import {
 } from '../preset-actions.js';
 
 export { filterPresetsByMode } from '../preset-actions.js';
+
+function uniqueId(base: string, taken: Set<string>): string {
+  let candidate = base;
+  let suffix = 2;
+  while (taken.has(candidate)) {
+    candidate = `${base}-${suffix}`;
+    suffix += 1;
+  }
+  taken.add(candidate);
+  return candidate;
+}
+
+/**
+ * F-54437a46: append a `LayoutTemplate` to an existing `WorldProject` offset past
+ * current content bounds with collision-free zone, district, and spawn IDs.
+ */
+export function appendLayoutTemplateToProject(
+  project: WorldProject,
+  template: LayoutTemplate,
+): { project: WorldProject; addedZoneIds: string[] } {
+  const generated = template.generate();
+  const rawZones = generated.zones ?? [];
+  const rawConnections = generated.connections ?? [];
+  const rawDistricts = generated.districts ?? [];
+  const rawSpawns = generated.spawnPoints ?? [];
+
+  let offsetX = 0;
+  if (project.zones.length > 0 && rawZones.length > 0) {
+    const existingMaxRight = Math.max(...project.zones.map((z) => z.gridX + z.gridWidth));
+    const incomingMinX = Math.min(...rawZones.map((z) => z.gridX));
+    offsetX = existingMaxRight + 2 - incomingMinX;
+  }
+
+  const takenZoneIds = new Set(project.zones.map((z) => z.id));
+  const zoneIdMap = new Map<string, string>();
+  for (const z of rawZones) {
+    zoneIdMap.set(z.id, uniqueId(z.id, takenZoneIds));
+  }
+
+  const takenDistrictIds = new Set(project.districts.map((d) => d.id));
+  const districtIdMap = new Map<string, string>();
+  for (const d of rawDistricts) {
+    districtIdMap.set(d.id, uniqueId(d.id, takenDistrictIds));
+  }
+
+  const takenSpawnIds = new Set(project.spawnPoints.map((sp) => sp.id));
+  const hasExistingDefaultSpawn = project.spawnPoints.some((sp) => sp.isDefault);
+
+  const appendedZones = rawZones.map((z) => ({
+    ...z,
+    id: zoneIdMap.get(z.id) ?? z.id,
+    gridX: z.gridX + offsetX,
+    parentDistrictId: z.parentDistrictId ? (districtIdMap.get(z.parentDistrictId) ?? z.parentDistrictId) : undefined,
+  }));
+
+  const appendedConnections = rawConnections.map((c) => ({
+    ...c,
+    fromZoneId: zoneIdMap.get(c.fromZoneId) ?? c.fromZoneId,
+    toZoneId: zoneIdMap.get(c.toZoneId) ?? c.toZoneId,
+  }));
+
+  const appendedDistricts = rawDistricts.map((d) => ({
+    ...d,
+    id: districtIdMap.get(d.id) ?? d.id,
+    zoneIds: d.zoneIds.map((zid) => zoneIdMap.get(zid) ?? zid),
+  }));
+
+  const appendedSpawns = rawSpawns.map((sp, idx) => ({
+    ...sp,
+    id: uniqueId(sp.id, takenSpawnIds),
+    zoneId: zoneIdMap.get(sp.zoneId) ?? sp.zoneId,
+    gridX: sp.gridX + offsetX,
+    isDefault: !hasExistingDefaultSpawn && idx === 0 && sp.isDefault,
+  }));
+
+  return {
+    project: {
+      ...project,
+      zones: [...project.zones, ...appendedZones],
+      connections: [...project.connections, ...appendedConnections],
+      districts: [...project.districts, ...appendedDistricts],
+      spawnPoints: [...project.spawnPoints, ...appendedSpawns],
+    },
+    addedZoneIds: appendedZones.map((z) => z.id),
+  };
+}
+
+/** Build a standalone `WorldProject` from a `LayoutTemplate` for "Start new map". */
+export function buildProjectFromLayoutTemplate(template: LayoutTemplate): WorldProject {
+  const base = createEmptyProject(template.category);
+  const partial = template.generate();
+  return {
+    ...base,
+    ...partial,
+    id: template.id,
+    name: template.label,
+    description: template.description,
+    mode: template.category,
+  };
+}
 
 /** F-f2433ae8: distinguish an unassigned selected zone from having no zone selected at all. */
 export function regionPresetApplyLabel(
@@ -26,7 +129,7 @@ export function regionPresetApplyLabel(
   return 'Select a district zone';
 }
 
-type SubTab = 'region' | 'encounter';
+type SubTab = 'region' | 'encounter' | 'layout';
 
 export function PresetBrowser() {
   const [subTab, setSubTab] = useState<SubTab>('region');
@@ -34,9 +137,8 @@ export function PresetBrowser() {
   const [confirmTarget, setConfirmTarget] = useState<{ preset: RegionPreset | EncounterPreset; type: SubTab } | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
-  const { project, applyRegionPreset, createEncounterFromPreset } = useProjectStore();
-  const { selection } = useEditorStore();
-  const { selectEncounter } = useEditorStore();
+  const { project, dirty, updateProject, loadProject, applyRegionPreset, createEncounterFromPreset } = useProjectStore();
+  const { selection, selectEncounter, selectZone } = useEditorStore();
   const {
     regionPresets, encounterPresets, loadPresets,
     saveRegionPreset, deleteRegionPreset, duplicateRegionPreset,
@@ -112,11 +214,33 @@ export function PresetBrowser() {
     }
   };
 
+  const handleAppendLayout = (tpl: LayoutTemplate) => {
+    let addedZones: string[] = [];
+    updateProject((p) => {
+      const res = appendLayoutTemplateToProject(p, tpl);
+      addedZones = res.addedZoneIds;
+      return res.project;
+    }, `Append layout: ${tpl.label}`);
+    if (addedZones.length > 0) {
+      selectZone(addedZones[0], false);
+    }
+    pushToast(`Appended "${tpl.label}" layout (${addedZones.length} zones).`, 'success', 3000);
+  };
+
+  const handleStartNewFromLayout = (tpl: LayoutTemplate) => {
+    if (!confirmDiscardIfDirty(dirty, `Start a new map from "${tpl.label}" and discard unsaved changes?`)) {
+      return;
+    }
+    const nextProject = buildProjectFromLayoutTemplate(tpl);
+    loadProject(nextProject);
+    pushToast(`Started new map from "${tpl.label}" layout.`, 'success', 3000);
+  };
+
   return (
     <div>
       {/* Sub-tab bar */}
       <div role="tablist" aria-label="Preset categories" style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
-        {(['region', 'encounter'] as SubTab[]).map((t, i, arr) => {
+        {(['region', 'encounter', 'layout'] as SubTab[]).map((t, i, arr) => {
           const active = subTab === t;
           return (
             <button
@@ -150,7 +274,7 @@ export function PresetBrowser() {
                 borderRadius: 3,
               }}
             >
-              {t === 'region' ? 'Region' : 'Encounter'}
+              {t === 'region' ? 'Region' : t === 'encounter' ? 'Encounter' : 'Layouts'}
             </button>
           );
         })}
@@ -272,6 +396,44 @@ export function PresetBrowser() {
           ].filter(Boolean)}
         />
       ))}
+
+      {subTab === 'layout' && LAYOUT_TEMPLATES.map((tpl) => {
+        const preview = tpl.generate();
+        const zoneCount = preview.zones?.length ?? 0;
+        const connCount = preview.connections?.length ?? 0;
+        return (
+          <div key={tpl.id} data-testid={`wf-layout-template-${tpl.id}`} style={cardStyle}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
+              <strong style={{ fontSize: 12, color: 'var(--wf-text-primary)', overflowWrap: 'anywhere' }}>{tpl.label}</strong>
+              <span style={tagChip}>{tpl.category}</span>
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 4, overflowWrap: 'anywhere' }}>
+              {tpl.description}
+            </div>
+            <div style={{ fontSize: 10, color: 'var(--wf-text-muted)', marginBottom: 6 }}>
+              {zoneCount} zones &middot; {connCount} connections
+            </div>
+            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                data-testid={`wf-layout-append-${tpl.id}`}
+                onClick={() => handleAppendLayout(tpl)}
+                style={{ ...smallBtn, color: 'var(--wf-accent-text)' }}
+              >
+                Append to map
+              </button>
+              <button
+                type="button"
+                data-testid={`wf-layout-new-${tpl.id}`}
+                onClick={() => handleStartNewFromLayout(tpl)}
+                style={smallBtn}
+              >
+                Start new map
+              </button>
+            </div>
+          </div>
+        );
+      })}
       </div>
     </div>
   );

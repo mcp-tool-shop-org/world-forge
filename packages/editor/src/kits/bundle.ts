@@ -1,61 +1,31 @@
 // bundle.ts — Kit bundle serialization for portable export/import
+// Core structural parsing and serialization delegate to @world-forge/schema;
+// UI-only SpeedPanel pin/macro sanitization stays strictly in packages/editor.
 
 import type { KitSpeedPanelPresets, StarterKit } from './types.js';
-import type { AuthoringMode, WorldProject } from '@world-forge/schema';
+import {
+  KIT_BUNDLE_VERSION,
+  MIN_SUPPORTED_KIT_BUNDLE_VERSION,
+  KIT_BUNDLE_FORMAT_TAG,
+  migrateKitBundle,
+  parseKitBundleCore,
+  serializeKitCore,
+  kitFilename,
+  type KitBundleCore,
+} from '@world-forge/schema';
 import { validateKit } from './validate-kit.js';
 import { sanitizeMacros, sanitizePins } from '../store/speed-panel-store.js';
-import { normalizeProjectShape } from '../store/project-store.js';
 
 /** Current bundle format version. Increment on breaking changes. */
-export const BUNDLE_VERSION = 1;
+export const BUNDLE_VERSION = KIT_BUNDLE_VERSION;
 
 /** Oldest version we still accept (best-effort migrate). */
-export const MIN_SUPPORTED_BUNDLE_VERSION = 1;
+export const MIN_SUPPORTED_BUNDLE_VERSION = MIN_SUPPORTED_KIT_BUNDLE_VERSION;
 
-/**
- * Per-from-version migrators. Key is the version being migrated *from*.
- * v1 is the original format; there are no field rewrites yet — the table
- * exists so bumping BUNDLE_VERSION to 2 does not hard-reject existing files.
- */
-const KIT_BUNDLE_MIGRATORS: Record<number, (obj: Record<string, unknown>) => Record<string, unknown>> = {
-  // 1 → 2: identity until a breaking field lands.
-};
-
-export function migrateKitBundle(
-  obj: Record<string, unknown>,
-  fromVersion: number,
-  toVersion: number = BUNDLE_VERSION,
-): { data: Record<string, unknown>; warnings: string[] } {
-  const warnings: string[] = [];
-  let data = obj;
-  let version = fromVersion;
-  while (version < toVersion) {
-    const step = KIT_BUNDLE_MIGRATORS[version];
-    if (step) {
-      data = step(data);
-    } else {
-      warnings.push(`No explicit migrator for kit bundle v${version} → v${version + 1}; reading best-effort.`);
-    }
-    version += 1;
-  }
-  return { data, warnings };
-}
+export { KIT_BUNDLE_FORMAT_TAG, migrateKitBundle, kitFilename };
 
 /** Portable on-disk format for a starter kit. No runtime ID, no builtIn flag. */
-export interface KitBundle {
-  bundleVersion: number;
-  name: string;
-  description: string;
-  icon: string;
-  modes: AuthoringMode[];
-  tags: string[];
-  project: WorldProject;
-  presetRefs: { region: string[]; encounter: string[] };
-  guideHints: Partial<Record<string, { label: string; description: string }>>;
-  speedPanelPresets?: KitSpeedPanelPresets;
-  version?: string;
-  exportedAt: string;
-}
+export type KitBundle = KitBundleCore<KitSpeedPanelPresets>;
 
 export interface ParseBundleResult {
   ok: true;
@@ -93,123 +63,22 @@ export function sanitizeKitSpeedPanelPresets(raw: unknown): {
  * Strips id, builtIn, createdAt, updatedAt, source. Deep-clones the project.
  */
 export function serializeKit(kit: StarterKit): KitBundle {
-  return {
-    bundleVersion: BUNDLE_VERSION,
-    name: kit.name,
-    description: kit.description,
-    icon: kit.icon,
-    modes: [...kit.modes],
-    tags: [...kit.tags],
-    project: JSON.parse(JSON.stringify(kit.project)),
-    presetRefs: {
-      region: [...kit.presetRefs.region],
-      encounter: [...kit.presetRefs.encounter],
-    },
-    guideHints: JSON.parse(JSON.stringify(kit.guideHints)),
-    ...(kit.speedPanelPresets
-      ? {
-          speedPanelPresets: {
-            pins: [...kit.speedPanelPresets.pins],
-            macros: JSON.parse(JSON.stringify(kit.speedPanelPresets.macros)),
-          },
-        }
-      : {}),
-    version: kit.version,
-    exportedAt: new Date().toISOString(),
-  };
+  return serializeKitCore<KitSpeedPanelPresets>(kit);
 }
 
 /**
  * Parse raw JSON data into a validated KitBundle.
- * Returns errors for structural problems, warnings for missing optional fields.
- *
- * F-b81060ec: accept version <= current (run migrators); reject only unknown
- * *future* versions. `currentVersion` is overridable so tests can prove a v1
- * file still parses after BUNDLE_VERSION becomes 2.
+ * Delegates core structural parsing to `@world-forge/schema`'s `parseKitBundleCore`
+ * while injecting editor-local SpeedPanel preset sanitization.
  */
 export function parseKitBundle(
   data: unknown,
   opts?: { currentVersion?: number },
 ): ParseBundleResult | ParseBundleError {
-  if (!data || typeof data !== 'object' || Array.isArray(data)) {
-    return { ok: false, error: 'Invalid kit bundle: not an object' };
-  }
-  const obj = data as Record<string, unknown>;
-  const currentVersion = opts?.currentVersion ?? BUNDLE_VERSION;
-
-  if (typeof obj.bundleVersion !== 'number' || !Number.isFinite(obj.bundleVersion)) {
-    return { ok: false, error: 'Invalid kit bundle: missing bundleVersion' };
-  }
-  if (obj.bundleVersion > currentVersion) {
-    return { ok: false, error: `Unsupported bundle version: ${obj.bundleVersion} (expected <= ${currentVersion})` };
-  }
-  if (obj.bundleVersion < MIN_SUPPORTED_BUNDLE_VERSION) {
-    return { ok: false, error: `Unsupported bundle version: ${obj.bundleVersion} (expected >= ${MIN_SUPPORTED_BUNDLE_VERSION})` };
-  }
-  const migrated = migrateKitBundle(obj, obj.bundleVersion, currentVersion);
-  const parsedObj = migrated.data;
-  if (typeof parsedObj.name !== 'string' || !parsedObj.name.trim()) {
-    return { ok: false, error: 'Invalid kit bundle: name is required' };
-  }
-  if (!Array.isArray(parsedObj.modes) || parsedObj.modes.length === 0) {
-    return { ok: false, error: 'Invalid kit bundle: at least one mode is required' };
-  }
-  if (!parsedObj.project || typeof parsedObj.project !== 'object' || Array.isArray(parsedObj.project)) {
-    return { ok: false, error: 'Invalid kit bundle: project is required' };
-  }
-  const normalizedProject = normalizeProjectShape(parsedObj.project, { allowBareObject: true });
-  if (!normalizedProject) {
-    return { ok: false, error: 'Invalid kit bundle: project is not a loadable WorldProject' };
-  }
-
-  const warnings: string[] = [...migrated.warnings];
-  if (typeof parsedObj.description !== 'string') warnings.push('Missing description');
-  if (typeof parsedObj.icon !== 'string') warnings.push('Missing icon');
-  if (!Array.isArray(parsedObj.tags)) warnings.push('Missing tags array');
-  const spPresets = sanitizeKitSpeedPanelPresets(parsedObj.speedPanelPresets);
-  warnings.push(...spPresets.warnings);
-
-  const bundle: KitBundle = {
-    bundleVersion: currentVersion,
-    name: parsedObj.name as string,
-    description: typeof parsedObj.description === 'string' ? parsedObj.description : '',
-    icon: typeof parsedObj.icon === 'string' ? parsedObj.icon : '',
-    modes: parsedObj.modes as AuthoringMode[],
-    tags: Array.isArray(parsedObj.tags)
-      ? parsedObj.tags.filter((t): t is string => typeof t === 'string')
-      : [],
-    project: normalizedProject,
-    presetRefs:
-      parsedObj.presetRefs && typeof parsedObj.presetRefs === 'object'
-        ? {
-            region: Array.isArray((parsedObj.presetRefs as Record<string, unknown>).region)
-              ? ((parsedObj.presetRefs as Record<string, unknown>).region as string[])
-              : [],
-            encounter: Array.isArray((parsedObj.presetRefs as Record<string, unknown>).encounter)
-              ? ((parsedObj.presetRefs as Record<string, unknown>).encounter as string[])
-              : [],
-          }
-        : { region: [], encounter: [] },
-    guideHints:
-      parsedObj.guideHints && typeof parsedObj.guideHints === 'object'
-        ? (parsedObj.guideHints as KitBundle['guideHints'])
-        : {},
-    ...(spPresets.value ? { speedPanelPresets: spPresets.value } : {}),
-    version: typeof parsedObj.version === 'string' ? parsedObj.version : undefined,
-    exportedAt:
-      typeof parsedObj.exportedAt === 'string' ? parsedObj.exportedAt : new Date().toISOString(),
-  };
-
-  return { ok: true, bundle, warnings };
-}
-
-/** Generate a sanitized filename from a kit name. */
-export function kitFilename(name: string): string {
-  const slug = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-  return `${slug || 'kit'}.wfkit.json`;
+  return parseKitBundleCore<KitSpeedPanelPresets>(data, {
+    currentVersion: opts?.currentVersion,
+    sanitizeSpeedPanelPresets: sanitizeKitSpeedPanelPresets,
+  });
 }
 
 /** Merge current user Speed Panel pins & macros onto a kit copy prior to bundle export. */

@@ -100,7 +100,7 @@ const ALL_HIT_SAMPLES: Array<HitResult | null> = [
 
 describe('editor command registry (Part 4)', () => {
   it('every registered command defines id, title, category, keywords, when, disabledReason, and run with unique ids', () => {
-    expect(COMMAND_REGISTRY.length).toBe(46);
+    expect(COMMAND_REGISTRY.length).toBe(48);
     const seen = new Set<string>();
     for (const cmd of COMMAND_REGISTRY) {
       expect(typeof cmd.id).toBe('string');

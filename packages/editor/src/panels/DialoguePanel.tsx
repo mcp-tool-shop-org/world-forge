@@ -5,6 +5,7 @@ import { useProjectStore } from '../store/project-store.js';
 import { EmptyState, useFocusHighlight } from './shared.js';
 import { sectionHeader as sectionTitle, labelText as labelStyle, inputBase as inputStyle, buttonFullWidth as addBtnStyle, buttonCompact as smallBtnStyle, buttonRemove as xBtnStyle, cardItem as itemStyle, hintText as hintStyle } from '../ui/styles.js';
 import type { DialogueDefinition, DialogueNode, DialogueChoice, DialogueEffect } from '@world-forge/schema';
+import { DIALOGUE_TEMPLATES } from '../templates/dialogue-templates.js';
 
 /** Parse the comma-separated Speakers field in DialoguePanel into trimmed entity IDs. */
 export function parseSpeakersInput(value: string): string[] {
@@ -75,12 +76,34 @@ export function createStarterDialogue(existingIds: Iterable<string> = []): Dialo
   };
 }
 
+/**
+ * F-54437a46: instantiate a dialogue from `DIALOGUE_TEMPLATES` with a guaranteed
+ * unique ID relative to `existingIds`.
+ */
+export function createDialogueFromTemplate(
+  templateId: string,
+  existingIds: Iterable<string> = [],
+): DialogueDefinition | null {
+  const tpl = DIALOGUE_TEMPLATES.find((t) => t.id === templateId);
+  if (!tpl) return null;
+  const generated = tpl.generate();
+  const taken = new Set(existingIds);
+  let id = generated.id;
+  if (taken.has(id)) {
+    let suffix = 2;
+    while (taken.has(`${id}-${suffix}`)) suffix += 1;
+    id = `${id}-${suffix}`;
+  }
+  return { ...generated, id };
+}
+
 export function DialoguePanel() {
   const { project, addDialogue, updateDialogue, removeDialogue,
     addDialogueNode, updateDialogueNode, removeDialogueNode } = useProjectStore();
   const focusRef = useFocusHighlight('dialogue');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>(DIALOGUE_TEMPLATES[0]?.id ?? 'greeting');
 
   const dialogues = project.dialogues;
   const selected = dialogues.find((d) => d.id === selectedId);
@@ -95,6 +118,14 @@ export function DialoguePanel() {
     const starter = createStarterDialogue(dialogues.map((d) => d.id));
     addDialogue(starter);
     setSelectedId(starter.id);
+  };
+
+  const handleAddFromTemplate = (templateId: string) => {
+    const created = createDialogueFromTemplate(templateId, dialogues.map((d) => d.id));
+    if (!created) return;
+    addDialogue(created);
+    setSelectedId(created.id);
+    setEditingNodeId(null);
   };
 
   const brokenRefs = useMemo(() => {
@@ -113,14 +144,35 @@ export function DialoguePanel() {
 
   if (dialogues.length === 0) {
     return (
-      <EmptyState
-        title="Dialogues"
-        description="Branching conversation trees for NPCs. Each dialogue has nodes with speaker text, player choices, conditions, and effects."
-        actions={[
-          { label: '+ Starter Dialogue (Keeper)', onClick: handleAddStarter },
-          { label: '+ Empty Dialogue', onClick: handleAdd },
-        ]}
-      />
+      <div ref={focusRef}>
+        <EmptyState
+          title="Dialogues"
+          description="Branching conversation trees for NPCs. Each dialogue has nodes with speaker text, player choices, conditions, and effects."
+          actions={[
+            { label: '+ Starter Dialogue (Keeper)', onClick: handleAddStarter },
+            { label: '+ Empty Dialogue', onClick: handleAdd },
+          ]}
+        />
+        <div style={{ marginTop: 10 }}>
+          <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 4 }}>Or start from a template:</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+            {DIALOGUE_TEMPLATES.map((tpl) => (
+              <button
+                key={tpl.id}
+                type="button"
+                data-testid={`wf-dialogue-template-chip-${tpl.id}`}
+                onClick={() => handleAddFromTemplate(tpl.id)}
+                style={{
+                  ...smallBtnStyle,
+                  fontSize: 11,
+                }}
+              >
+                + {tpl.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
     );
   }
 
@@ -144,6 +196,32 @@ export function DialoguePanel() {
         );
       })}
       <button type="button" onClick={handleAdd} style={addBtnStyle}>+ Add Dialogue</button>
+      <div
+        data-testid="wf-dialogue-template-bar"
+        style={{ display: 'flex', gap: 4, marginTop: 6, alignItems: 'center' }}
+      >
+        <select
+          aria-label="Dialogue template"
+          data-testid="wf-dialogue-template-select"
+          value={selectedTemplateId}
+          onChange={(e) => setSelectedTemplateId(e.target.value)}
+          style={{ ...inputStyle, flex: 1, minWidth: 0, marginTop: 0 }}
+        >
+          {DIALOGUE_TEMPLATES.map((tpl) => (
+            <option key={tpl.id} value={tpl.id}>
+              {tpl.label} ({tpl.category})
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          data-testid="wf-dialogue-template-add-btn"
+          onClick={() => handleAddFromTemplate(selectedTemplateId)}
+          style={{ ...smallBtnStyle, flexShrink: 0 }}
+        >
+          + From Template
+        </button>
+      </div>
 
       {selected && (
         <div style={{ marginTop: 12, borderTop: '1px solid var(--wf-bg-control)', paddingTop: 8 }}>

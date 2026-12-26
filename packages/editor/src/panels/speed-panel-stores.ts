@@ -46,6 +46,8 @@ export function productionExecuteStores(): ExecuteStores {
     removeConnection: project.removeConnection,
     addConnection: project.addConnection,
     swapConnection: project.swapConnection,
+    addZone: project.addZone,
+    addSpawnPoint: project.addSpawnPoint,
     project: project.project,
     updateZone: project.updateZone,
     mergeZones: project.mergeZones,
