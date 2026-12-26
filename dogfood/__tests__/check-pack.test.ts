@@ -72,7 +72,7 @@ describe('check-pack.mjs error handling & guards (F-0c84342c)', () => {
             expect(res.status).toBe(1);
             expect(res.stderr).toMatch(/pack packages\/a-bad\r?\n {2}FAIL package\.json:/);
             expect(res.stderr).not.toMatch(/\bat\s+JSON\.parse/);
-            expect(res.stdout).toMatch(/pack @tmp\/z-good\r?\n {2}ok 4 files \(500 bytes\)/);
+            expect(res.stdout).toMatch(/pack @tmp\/z-good\r?\n {2}ok 4 files \(500 bytes\) — unpacked 1\.2 kB \(1200 bytes\)/);
             expect(res.stderr).toContain('check-pack: 1 package(s) failed');
         } finally {
             rmSync(tmp, { recursive: true, force: true });
@@ -204,5 +204,44 @@ describe('check-pack.mjs pack validation & determinism (F-9bbb1236)', () => {
         ]);
         expect(out.entryVerdict.sizeErrors).toEqual([]);
         expect(out.sizeVerdict.sizeErrors).toHaveLength(2);
+    });
+
+    it('formats tarball and unpacked byte sizes clearly in summary and error output (F-10d6fc62)', () => {
+        const probe = [
+            `import { formatBytes, formatPackSummaryLine, validatePackManifest } from ${JSON.stringify(SCRIPT_URL)};`,
+            `const formatted = {`,
+            `  b: formatBytes(500),`,
+            `  kb: formatBytes(45200),`,
+            `  mb: formatBytes(1150000),`,
+            `};`,
+            `const summaries = {`,
+            `  small: formatPackSummaryLine(3, 100, 200),`,
+            `  mixed: formatPackSummaryLine(4, 500, 1200),`,
+            `  large: formatPackSummaryLine(12, 45200, 128400),`,
+            `};`,
+            `const over = validatePackManifest({ name: '@tmp/over' }, { files: ['README.md', 'LICENSE'], size: 1200000, unpackedSize: 3600000 });`,
+            `console.log(JSON.stringify({ formatted, summaries, sizeErrors: over.sizeErrors }));`,
+        ].join('\n');
+
+        const out = JSON.parse(
+            execFileSync(process.execPath, ['--input-type=module', '-e', probe], {
+                cwd: REPO_ROOT,
+                encoding: 'utf8',
+                timeout: 15_000,
+            }),
+        ) as {
+            formatted: { b: string; kb: string; mb: string };
+            summaries: { small: string; mixed: string; large: string };
+            sizeErrors: string[];
+        };
+
+        expect(out.formatted).toEqual({ b: '500 B', kb: '45.2 kB', mb: '1.15 MB' });
+        expect(out.summaries.small).toBe('  ok 3 files (100 bytes) — unpacked 200 bytes');
+        expect(out.summaries.mixed).toBe('  ok 4 files (500 bytes) — unpacked 1.2 kB (1200 bytes)');
+        expect(out.summaries.large).toBe('  ok 12 files (45200 bytes) — tarball 45.2 kB, unpacked 128.4 kB (128400 bytes)');
+        expect(out.sizeErrors).toEqual([
+            'tarball size 1200000 bytes (1.20 MB) exceeds 1150000 bytes (1.15 MB)',
+            'unpacked size 3600000 bytes (3.60 MB) exceeds 3500000 bytes (3.50 MB)',
+        ]);
     });
 });

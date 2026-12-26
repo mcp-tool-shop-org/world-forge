@@ -189,6 +189,21 @@ export function isForbiddenPackFile(p) {
   );
 }
 
+export function formatBytes(bytes) {
+  if (!Number.isFinite(bytes)) return `${String(bytes)} B`;
+  if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(2)} MB`;
+  if (bytes >= 1_000) return `${(bytes / 1_000).toFixed(1)} kB`;
+  return `${bytes} B`;
+}
+
+export function formatPackSummaryLine(fileCount, size, unpackedSize) {
+  const tarballTag = size >= 1_000 ? `tarball ${formatBytes(size)}, ` : '';
+  const unpackedTag = unpackedSize >= 1_000
+    ? `unpacked ${formatBytes(unpackedSize)} (${unpackedSize} bytes)`
+    : `unpacked ${unpackedSize} bytes`;
+  return `  ok ${fileCount} files (${size} bytes) — ${tarballTag}${unpackedTag}`;
+}
+
 export function validatePackManifest(pkg, packInfo) {
   const { files, size, unpackedSize } = packInfo;
   const fileSet = new Set(files);
@@ -235,12 +250,12 @@ export function validatePackManifest(pkg, packInfo) {
   if (typeof size !== 'number' || !Number.isFinite(size) || size <= 0) {
     sizeErrors.push(`invalid or missing tarball size (${String(size)})`);
   } else if (size > MAX_TARBALL_BYTES) {
-    sizeErrors.push(`tarball size ${size} exceeds ${MAX_TARBALL_BYTES} bytes`);
+    sizeErrors.push(`tarball size ${size} bytes (${formatBytes(size)}) exceeds ${MAX_TARBALL_BYTES} bytes (${formatBytes(MAX_TARBALL_BYTES)})`);
   }
   if (typeof unpackedSize !== 'number' || !Number.isFinite(unpackedSize) || unpackedSize <= 0) {
     sizeErrors.push(`invalid or missing unpacked size (${String(unpackedSize)})`);
   } else if (unpackedSize > MAX_UNPACKED_BYTES) {
-    sizeErrors.push(`unpacked size ${unpackedSize} exceeds ${MAX_UNPACKED_BYTES} bytes`);
+    sizeErrors.push(`unpacked size ${unpackedSize} bytes (${formatBytes(unpackedSize)}) exceeds ${MAX_UNPACKED_BYTES} bytes (${formatBytes(MAX_UNPACKED_BYTES)})`);
   }
 
   return {
@@ -376,7 +391,7 @@ function runCli() {
       failed += 1;
       continue;
     }
-    const { files, size } = packInfo;
+    const { files, size, unpackedSize } = packInfo;
     const { missing, forbidden, sizeErrors } = validatePackManifest(pkg, packInfo);
 
     if (missing.length > 0 || forbidden.length > 0 || sizeErrors.length > 0) {
@@ -384,7 +399,7 @@ function runCli() {
       console.error([`pack ${pkgLabel}`, ...failureLines].join('\n'));
       failed += 1;
     } else {
-      console.log(`pack ${pkgLabel}\n  ok ${files.length} files (${size} bytes)`);
+      console.log(`pack ${pkgLabel}\n${formatPackSummaryLine(files.length, size, unpackedSize)}`);
     }
   }
 

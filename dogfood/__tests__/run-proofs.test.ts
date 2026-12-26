@@ -52,4 +52,33 @@ describe('run-proofs.mjs evaluateProofRunnerResult (F-cba32b2a)', () => {
         expect(out.timedOut.detail).toMatch(/^timeout/);
         expect(out.passed.verdict).toBe('PASS');
     });
+
+    it('formats the summary table with a detail header and clean verdict padding (F-88517f3e)', () => {
+        const probe = [
+            `import { formatProofTable } from ${JSON.stringify(SCRIPT_URL)};`,
+            `console.log(JSON.stringify(formatProofTable([`,
+            `  { id: 'multi-target', verdict: 'PASS', detail: '' },`,
+            `  { id: 'unreal-smoke', verdict: 'FAIL', detail: 'exit 1' },`,
+            `  { id: 'godot-smoke', verdict: 'SKIPPED', detail: 'Godot binary missing' },`,
+            `])));`,
+        ].join('\n');
+
+        const lines = JSON.parse(
+            execFileSync(process.execPath, ['--input-type=module', '-e', probe], {
+                cwd: REPO_ROOT,
+                encoding: 'utf8',
+                timeout: 15_000,
+            }),
+        ) as string[];
+
+        expect(lines).toEqual([
+            'id               verdict  detail',
+            'multi-target     PASS',
+            'unreal-smoke     FAIL     exit 1',
+            'godot-smoke      SKIPPED  Godot binary missing',
+        ]);
+        expect(lines[0].indexOf('detail')).toBe(lines[2].indexOf('exit 1'));
+        expect(lines[0].indexOf('detail')).toBe(lines[3].indexOf('Godot binary missing'));
+        expect(lines[1]).not.toMatch(/\s+$/);
+    });
 });
