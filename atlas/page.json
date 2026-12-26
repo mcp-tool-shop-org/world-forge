@@ -97,76 +97,32 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 6,
+      "added": 5,
       "assigned": 0,
-      "changed": 49,
+      "changed": 51,
       "moved": 0,
-      "parts": 9,
-      "removed": 0,
+      "parts": 10,
+      "removed": 1,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "door",
-        "sentence": "CI now also runs dogfood/__tests__/check-pack.test.ts, dogfood/__tests__/run-proofs.test.ts and packages/export-ai-rpg/src/__tests__/wave7-stage-c-amends.test.ts.",
-        "subjects": [
-          ".github/workflows/ci.yml",
-          "dogfood/__tests__/check-pack.test.ts",
-          "dogfood/__tests__/run-proofs.test.ts",
-          "packages/export-ai-rpg/src/__tests__/wave7-stage-c-amends.test.ts"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "Release now also runs dogfood/__tests__/check-pack.test.ts, dogfood/__tests__/run-proofs.test.ts and packages/export-ai-rpg/src/__tests__/wave7-stage-c-amends.test.ts.",
-        "subjects": [
-          ".github/workflows/release.yml",
-          "dogfood/__tests__/check-pack.test.ts",
-          "dogfood/__tests__/run-proofs.test.ts",
-          "packages/export-ai-rpg/src/__tests__/wave7-stage-c-amends.test.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "LICENSE is now also read by dogfood/__tests__/check-pack.test.ts.",
-        "subjects": [
-          "LICENSE",
-          "dogfood/__tests__/check-pack.test.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "README.md is now also read by dogfood/__tests__/check-pack.test.ts.",
-        "subjects": [
-          "README.md",
-          "dogfood/__tests__/check-pack.test.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "scripts/check-pack.mjs is now also read by dogfood/__tests__/check-pack.test.ts.",
-        "subjects": [
-          "scripts/check-pack.mjs",
-          "dogfood/__tests__/check-pack.test.ts"
-        ]
-      },
-      {
         "kind": "counts",
-        "sentence": "6 files added and 49 changed content, across 9 parts.",
+        "sentence": "Nothing structural changed since 2026-12-26; 5 files added, 1 removed and 51 changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "795ffdd71caeaaaf4a206bb048e6883e3e1f1626",
-      "generatedAt": "2026-12-25T23:47:40.314Z"
+      "commit": "39fc126e422249bfd6ced2d9d6da5f472392e4f9",
+      "generatedAt": "2026-12-26T00:09:47.593Z"
     },
-    "unchanged": false
+    "unchanged": true
   },
   "changesTogether": [
     {
       "a": "packages/mcp/src/__tests__/mcp-server.test.ts",
       "b": "packages/mcp/src/server.ts",
-      "either": 6,
+      "either": 7,
       "partLabels": [
         "mcp",
         "mcp"
@@ -176,7 +132,7 @@
         "mcp"
       ],
       "relation": "inside",
-      "shared": 5
+      "shared": 6
     },
     {
       "a": "e2e/speed-panel-multi-step.spec.ts",
@@ -224,16 +180,16 @@
       "shared": 4
     },
     {
-      "a": "packages/schema/src/dependencies.ts",
-      "b": "packages/schema/src/review.ts",
+      "a": "packages/editor/src/panels/ToolPalette.tsx",
+      "b": "packages/editor/src/panels/ZoneProperties.tsx",
       "either": 7,
       "partLabels": [
-        "schema",
-        "schema"
+        "editor",
+        "editor"
       ],
       "parts": [
-        "schema",
-        "schema"
+        "editor",
+        "editor"
       ],
       "relation": "inside",
       "shared": 4
@@ -242,12 +198,12 @@
   "changesTogetherNote": [
     "5 files changed together with their own tests, as expected.",
     "Confidence is low: fewer than 25 source files reach 10 revisions in the window.",
-    "Window: 180 days; a pair counts from 3 shared commits, since 6 source files reach 10 revisions; the floor rises to 10 when 25 do."
+    "Window: 180 days; a pair counts from 3 shared commits, since 7 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 5,
-  "commit": "39fc126e422249bfd6ced2d9d6da5f472392e4f9",
+  "commit": "6f48975cf625c43fc44355802f03b6655ec117e8",
   "defaultBranch": "main",
-  "derived": "17 parts, mostly TypeScript (602 files), JavaScript (7), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
+  "derived": "17 parts, mostly TypeScript (607 files), JavaScript (7), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
     {
       "checks": [
@@ -271,7 +227,7 @@
         "packages/schema/src/"
       ],
       "checksCount": 18,
-      "checksMore": 284,
+      "checksMore": 285,
       "file": ".github/workflows/ci.yml",
       "id": ".github/workflows/ci.yml",
       "landings": [
@@ -297,7 +253,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 293
+          "files": 297
         },
         {
           "boundary": "export-ai-rpg",
@@ -307,7 +263,7 @@
         {
           "boundary": "export-godot",
           "depth": 0,
-          "files": 62
+          "files": 63
         },
         {
           "boundary": "export-unreal",
@@ -439,7 +395,7 @@
         "site/src/"
       ],
       "runsCount": 91,
-      "runsMore": 433,
+      "runsMore": 438,
       "sends": [
         "uploads coverage to Codecov"
       ],
@@ -473,7 +429,7 @@
         "packages/schema/src/"
       ],
       "checksCount": 18,
-      "checksMore": 284,
+      "checksMore": 285,
       "file": ".github/workflows/release.yml",
       "id": ".github/workflows/release.yml",
       "landings": [
@@ -499,7 +455,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 293
+          "files": 297
         },
         {
           "boundary": "export-ai-rpg",
@@ -509,7 +465,7 @@
         {
           "boundary": "export-godot",
           "depth": 0,
-          "files": 62
+          "files": 63
         },
         {
           "boundary": "export-unreal",
@@ -633,7 +589,7 @@
         "packages/schema/src/__tests__/zone-exits-validation.test.ts"
       ],
       "runsCount": 88,
-      "runsMore": 429,
+      "runsMore": 434,
       "sends": [
         "publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm",
         "creates a GitHub release"
@@ -680,7 +636,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 293
+          "files": 297
         },
         {
           "boundary": "export-ai-rpg",
@@ -690,7 +646,7 @@
         {
           "boundary": "export-godot",
           "depth": 0,
-          "files": 62
+          "files": 63
         },
         {
           "boundary": "export-unreal",
@@ -1317,16 +1273,16 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-26T00:09:47.593Z",
+  "generatedAt": "2026-12-26T00:34:56.422Z",
   "limits": [
     "13 imports could not be resolved: `dogfood/__tests__/dogfood-runner-exit-codes.test.ts` loads `@ai-rpg-engine/content-schema` when it is installed, which is not declared; `dogfood/export-stage-fixture.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/godot-smoke/smoke_load_world.gd` imports `res://world.tscn`; and 10 more.",
-    "21 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 18 more), so what they import is not known.",
+    "22 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 19 more), so what they import is not known.",
     "14 writes and 24 reads use paths built at run time and are not named here.",
     "46 writes go to places this repository does not track, so they are not listed as generated.",
     "7 writes and 77 reads go to a path their caller passes, not to this repository.",
     "4 writes go to the directory the command is run in (GodotPack/ and export/) or a path their caller passes, not to this repository.",
     "3 reads go to the directory the command is run in, not to this repository.",
-    "24 commands are built at run time and not followed, 16 of them in tests.",
+    "26 commands are built at run time and not followed, 18 of them in tests.",
     "Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window."
   ],
   "mainDoor": ".github/workflows/ci.yml",
@@ -1376,13 +1332,13 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 297,
+  "testFiles": 299,
   "testedBy": {
     "dogfood": 4,
     "e2e": 7,
     "editor": 118,
-    "export-ai-rpg": 81,
-    "export-godot": 53,
+    "export-ai-rpg": 76,
+    "export-godot": 54,
     "export-unreal": 44,
     "mcp": 5,
     "renderer-2d": 12,
@@ -1430,7 +1386,7 @@
       ]
     }
   ],
-  "unreadFiles": 21,
+  "unreadFiles": 22,
   "unreadNote": [],
   "untested": [],
   "untestedNote": [],
