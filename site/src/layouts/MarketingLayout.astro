@@ -8,6 +8,8 @@ export interface Props {
   brandName: string;
   nav?: NavItem[];
   repoUrl?: string;
+  packageUrl?: string;
+  packageLabel?: string;
   npmUrl?: string;
   /** Static build-time footer HTML from site-config.ts only — never pass untrusted user input to set:html. */
   footerText: string;
@@ -20,16 +22,20 @@ const {
   brandName,
   nav = [],
   repoUrl,
+  packageUrl,
+  packageLabel,
   npmUrl,
   footerText,
 } = Astro.props;
 
+const pkgUrl = packageUrl ?? npmUrl;
+const pkgLabel = packageLabel ?? 'npm';
 const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : import.meta.env.BASE_URL + '/';
 const origin = Astro.site ? Astro.site.origin : 'https://mcp-tool-shop-org.github.io';
 const canonicalUrl = Astro.url ? new URL(Astro.url.pathname, origin).href : `${origin}${base}`;
 const ogImage = `${origin}${base}og-image.jpg`;
 const appleTouch = `${base}apple-touch-icon.png`;
-const hasMobileMenu = nav.length > 0 || Boolean(npmUrl) || Boolean(repoUrl);
+const hasMobileMenu = nav.length > 0 || Boolean(pkgUrl) || Boolean(repoUrl);
 ---
 
 <!doctype html>
@@ -63,7 +69,7 @@ const hasMobileMenu = nav.length > 0 || Boolean(npmUrl) || Boolean(repoUrl);
       <header class="py-6">
         <div class="flex items-center justify-between gap-3">
           <a href={base} class="flex items-center gap-2 rounded-md font-semibold tracking-tight hover:text-heading">
-            <span class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-surface-strong">
+            <span aria-hidden="true" class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-surface-strong">
               {logoBadge}
             </span>
             <span>{brandName}</span>
@@ -101,14 +107,14 @@ const hasMobileMenu = nav.length > 0 || Boolean(npmUrl) || Boolean(repoUrl);
                 </svg>
               </button>
             )}
-            {npmUrl && (
+            {pkgUrl && (
               <a
                 class="hidden rounded-xl border border-edge px-4 py-2 text-sm text-body hover:bg-surface-raised md:inline-flex"
-                href={npmUrl}
+                href={pkgUrl}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                npm
+                {pkgLabel}<span class="sr-only"> (opens in a new tab)</span>
               </a>
             )}
             {repoUrl && (
@@ -118,7 +124,7 @@ const hasMobileMenu = nav.length > 0 || Boolean(npmUrl) || Boolean(repoUrl);
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                GitHub
+                GitHub<span class="sr-only"> (opens in a new tab)</span>
               </a>
             )}
           </div>
@@ -139,14 +145,14 @@ const hasMobileMenu = nav.length > 0 || Boolean(npmUrl) || Boolean(repoUrl);
                 {item.label}
               </a>
             ))}
-            {npmUrl && (
+            {pkgUrl && (
               <a
-                href={npmUrl}
+                href={pkgUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 class="rounded-xl px-3 py-2 text-sm text-muted hover:bg-surface hover:text-heading"
               >
-                npm
+                {pkgLabel}<span class="sr-only"> (opens in a new tab)</span>
               </a>
             )}
             {repoUrl && (
@@ -156,7 +162,7 @@ const hasMobileMenu = nav.length > 0 || Boolean(npmUrl) || Boolean(repoUrl);
                 rel="noopener noreferrer"
                 class="rounded-xl px-3 py-2 text-sm text-muted hover:bg-surface hover:text-heading"
               >
-                GitHub
+                GitHub<span class="sr-only"> (opens in a new tab)</span>
               </a>
             )}
           </nav>
@@ -173,13 +179,13 @@ const hasMobileMenu = nav.length > 0 || Boolean(npmUrl) || Boolean(repoUrl);
           <nav aria-label="Footer" class="flex flex-wrap gap-4">
             <a class="rounded-sm hover:text-body" href={`${base}app/`}>Launch Studio</a>
             <a class="rounded-sm hover:text-body" href={`${base}handbook/`}>Handbook</a>
-            {npmUrl && (
-              <a class="rounded-sm hover:text-body" href={npmUrl} target="_blank" rel="noopener noreferrer">npm</a>
+            {pkgUrl && (
+              <a class="rounded-sm hover:text-body" href={pkgUrl} target="_blank" rel="noopener noreferrer">{pkgLabel}<span class="sr-only"> (opens in a new tab)</span></a>
             )}
             {repoUrl && (
-              <a class="rounded-sm hover:text-body" href={repoUrl} target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a class="rounded-sm hover:text-body" href={repoUrl} target="_blank" rel="noopener noreferrer">GitHub<span class="sr-only"> (opens in a new tab)</span></a>
             )}
-            <a class="rounded-sm hover:text-body" href="https://opensource.org/license/mit/" target="_blank" rel="noopener noreferrer">License</a>
+            <a class="rounded-sm hover:text-body" href="https://opensource.org/license/mit/" target="_blank" rel="noopener noreferrer">License<span class="sr-only"> (opens in a new tab)</span></a>
           </nav>
         </div>
       </footer>

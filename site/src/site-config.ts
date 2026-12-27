@@ -8,13 +8,99 @@ const VERSION = rootPkg.version;
 const BASE = '/world-forge';
 const REPO_URL = 'https://github.com/mcp-tool-shop-org/world-forge';
 
+export interface ExportTargetGuide {
+  id: string;
+  name: string;
+  pkg: string;
+  badge?: string;
+  summary: string;
+  guideHref: string;
+  guideLabel: string;
+}
+
+export interface SurfaceCapabilityGroup {
+  title: string;
+  status: 'Shipped' | 'External & Planned';
+  items: { label: string; detail: string; badge?: string }[];
+}
+
+export const exportTargetGuides: ExportTargetGuide[] = [
+  {
+    id: 'godot',
+    name: 'Godot 4',
+    pkg: '@world-forge/export-godot',
+    summary: 'Turnkey project.godot + playable world.tscn with collision, navmesh, TileMapLayer, strata, and hazards.',
+    guideHref: `${BASE}/handbook/export-godot/`,
+    guideLabel: 'Godot 4 Export Guide →',
+  },
+  {
+    id: 'ai-rpg',
+    name: 'AI RPG Engine 4.x',
+    pkg: '@world-forge/export-ai-rpg',
+    summary: 'Headless simulation ContentPack + GameManifest with pre-boot --conformance checks and round-trip import.',
+    guideHref: `${BASE}/handbook/export/`,
+    guideLabel: 'AI RPG Export Guide →',
+  },
+  {
+    id: 'unreal',
+    name: 'Unreal Engine 5',
+    pkg: '@world-forge/export-unreal',
+    badge: 'External loader required',
+    summary: 'Versioned 2.5D JSON pack (FormatVersion 1.4.0, Z-up cm, HISM InstancingHints, optional SHA-256 --sign).',
+    guideHref: `${BASE}/handbook/export-unreal/`,
+    guideLabel: 'UE5 Loader Contract →',
+  },
+];
+
+export const authoringSurfaceGroups: SurfaceCapabilityGroup[] = [
+  {
+    title: 'Core World & Canvas',
+    status: 'Shipped',
+    items: [
+      { label: 'Zones, Connections & Districts', detail: 'Snap-to-grid spatial zones, 12 connection kinds, factions, economy profiles, and landmarks.' },
+      { label: 'Entities, Items & Dialogues', detail: 'Stats, AI profiles, equipment slots, branching dialogue trees, loot tables, builds, and progression trees.' },
+      { label: 'Tiles, Interiors & Towns', detail: 'Image + fallback tilesets with Solid wall collision, props, markets, crafting stations, buildings, hubs, and strongholds.' },
+      { label: 'Vertical Strata, Hazards & Gates', detail: 'Multi-floor vertical strata, shared typed hazard library, zone physics overrides, and party-gated entries.' },
+    ],
+  },
+  {
+    title: '2.5D & Three Export Lanes',
+    status: 'Shipped',
+    items: [
+      { label: '2.5D Spatial Authoring', detail: 'Zone elevation ranges, depth-ordered parallax backdrops, sky presets, and optional dimetric presentation metadata.' },
+      { label: 'Godot 4 Playable Export', detail: 'Turnkey project.godot + world.tscn with StaticBody2D collision, NavigationRegion2D, TileMapLayer, and --watch mode.' },
+      { label: 'AI RPG Engine 4.x Pipeline', detail: 'Engine 4.x ContentPack + verified SHA-256 GameManifest, 4-tier semanticPolicy, --conformance, and round-trip import.' },
+      { label: 'Unreal Engine 5 2.5D Pack', detail: 'UnrealContentPack FormatVersion 1.4.0 (Z-up cm), HISM InstancingHints, migrateUnrealPack, diffPacks, and --sign.' },
+    ],
+  },
+  {
+    title: 'Studio, Validation & AI/MCP',
+    status: 'Shipped',
+    items: [
+      { label: 'Zero-Install Browser & npx Studio', detail: 'Hosted /world-forge/app/ web app, npx @world-forge/editor, 7 Starter Kits, drag-and-drop asset binding, and batch entity placement.' },
+      { label: 'Speed Panel & Canvas Navigation', detail: 'Q-key floating command palette, Quick Fix row, macros, minimap click/Shift+Click selection, and [ / ] zone cycling.' },
+      { label: '89 Checks, Deps & Fidelity', detail: 'Live structural validation, cross-reference Deps repair, Review dashboard, and field-by-field export fidelity checks.' },
+      { label: 'Pure In-Memory MCP & Tool Compass', detail: 'npx @world-forge/mcp (7 stateless read-only tools + 6 opt-in --workspace session tools) and Tool Compass v2.6+ config generation.' },
+    ],
+  },
+  {
+    title: 'External & Planned',
+    status: 'External & Planned',
+    items: [
+      { label: 'UE5 C++ / Blueprint Loader Plugin', detail: 'Bring your own JSON loader in UE5 — see the Handbook Unreal Export Pipeline for the FormatVersion 1.4.0 contract.', badge: 'External' },
+      { label: 'Quest Authoring & Lore Hooks', detail: 'Structured quest graphs, lore/canon validation hooks, and inter-faction relationship graphs.', badge: 'Planned' },
+    ],
+  },
+];
+
 export const config: SiteConfig = {
   title: 'World Forge',
   description: '2D / 2.5D world authoring studio with peer export lanes for AI RPG Engine, Unreal Engine 5, and Godot 4.',
   logoBadge: 'WF',
   brandName: 'World Forge',
   repoUrl: REPO_URL,
-  npmUrl: 'https://www.npmjs.com/package/@world-forge/schema',
+  packageUrl: 'https://www.npmjs.com/package/@world-forge/schema',
+  handbookUrl: `${BASE}/handbook/`,
   footerText: 'MIT Licensed — built by <a href="https://mcp-tool-shop.github.io/" class="text-muted underline underline-offset-2 hover:text-body">MCP Tool Shop</a>',
 
   hero: {
@@ -25,9 +111,8 @@ export const config: SiteConfig = {
     primaryCta: { href: `${BASE}/app/`, label: 'Launch Studio in Browser' },
     secondaryCta: { href: `${BASE}/handbook/`, label: 'Read the Handbook' },
     previews: [
-      { label: 'Studio (Browser)', code: `https://mcp-tool-shop-org.github.io${BASE}/app/ # zero-install live Studio` },
-      { label: 'Studio (npx)', code: 'npx @world-forge/editor # local zero-install launcher (world-forge-editor)' },
-      { label: 'MCP Server (stdio)', code: 'npx @world-forge/mcp # pure in-memory MCP stdio server (7 read-only tools)' },
+      { label: 'Studio (npx)', code: 'npx @world-forge/editor' },
+      { label: 'MCP Server (stdio)', code: 'npx @world-forge/mcp' },
       { label: 'Export (Godot 4)', code: 'npx --package=@world-forge/export-godot world-forge-export-godot my-world.json --out ./GodotPack' },
     ],
   },
@@ -87,7 +172,7 @@ export const config: SiteConfig = {
         [
           'Unreal Engine 5 (@world-forge/export-unreal)',
           'A versioned 2.5D JSON data pack (UnrealContentPack FormatVersion 1.4.0, optional SHA-256 --sign, HISM InstancingHints): Z-up cm zone and district DataAsset JSON, actor/spawn/parallax/tile/prop/hazard/strata manifests, level-streaming hints, and World Partition cell hints.',
-          'Your own C++ or Blueprint JSON loader inside your UE5 project (no UE5 loader plugin is bundled in this repository). Gameplay-only domains (dialogues, build catalogs, progression trees, loot tables) are supplied by your UE5 gameplay layer.',
+          'External loader required: your own C++ or Blueprint JSON loader inside your UE5 project (no UE5 loader plugin is bundled in this repository). Gameplay-only domains (dialogues, build catalogs, progression trees, loot tables) are supplied by your UE5 gameplay layer.',
           'You are building a 2.5D or 3D UE5 project and want validated spatial and actor JSON contracts rather than hand-placed data.',
         ],
       ],
@@ -100,74 +185,51 @@ export const config: SiteConfig = {
       cards: [
         {
           title: '1. Zero-Install Studio (Browser or npx)',
-          code: `# Option A — Instant in-browser Studio (Chapel Threshold + Starter Kits):\n# https://mcp-tool-shop-org.github.io/world-forge/app/\n\n# Option B — Local zero-install Studio server (world-forge-editor, Node 22+):\nnpx @world-forge/editor\nnpx @world-forge/editor --port 5173 --no-open\n\n# Press Ctrl+S (Save) for my-world.json or export .wfproject.json`,
+          code: `# Browser Studio (Chapel Threshold + 7 Starter Kits):
+# https://mcp-tool-shop-org.github.io/world-forge/app/
+
+# Local zero-install Studio server (Node 22+):
+npx @world-forge/editor
+npx @world-forge/editor --port 5173 --no-open`,
         },
         {
           title: '2. Standalone Export CLIs & MCP Server',
-          code: `# Pure in-memory MCP stdio server (7 stateless tools; add --workspace for 6 session tools)\nnpx @world-forge/mcp\nnpx @world-forge/mcp --workspace\n\n# Godot 4 playable project (.tscn + project.godot)\nnpx --package=@world-forge/export-godot world-forge-export-godot my-world.json --out ./GodotPack\n\n# AI RPG Engine 4.x ContentPack + pre-boot conformance check\nnpx --package=@world-forge/export-ai-rpg world-forge-export my-world.json --out ./pack --conformance\n\n# Unreal Engine 5 2.5D JSON pack (FormatVersion 1.4.0)\nnpx --package=@world-forge/export-unreal world-forge-export-unreal my-world.json --out ./UnrealPack --sign`,
+          code: `# Pure in-memory MCP stdio server (7 stateless tools; --workspace adds 6 session tools)
+npx @world-forge/mcp
+npx @world-forge/mcp --workspace
+
+# Godot 4 playable project (.tscn + project.godot)
+npx --package=@world-forge/export-godot world-forge-export-godot my-world.json --out ./GodotPack
+
+# AI RPG Engine 4.x ContentPack + pre-boot conformance check
+npx --package=@world-forge/export-ai-rpg world-forge-export my-world.json --out ./pack --conformance
+
+# Unreal Engine 5 2.5D JSON pack (FormatVersion 1.4.0)
+npx --package=@world-forge/export-unreal world-forge-export-unreal my-world.json --out ./UnrealPack --sign`,
         },
         {
           title: '3. Monorepo Contributor Setup',
-          code: `# Clone and build all workspace packages\ngit clone ${REPO_URL}\ncd world-forge\nnpm install\nnpm run build\n\n# Start the local dev server\nnpm run dev --workspace=packages/editor # → http://localhost:5173`,
+          code: `git clone ${REPO_URL}
+cd world-forge
+npm install
+npm run build
+npm run dev --workspace=packages/editor`,
         },
         {
           title: '4. CLI Export (Workspace Clone)',
-          code: `# Export the checked-in sample (or your Ctrl+S my-world.json)\nnpx world-forge-export-godot dogfood/worlds/multi-target-proof.worldforge.json --out ./GodotPack\n\n# AI RPG Engine 4.x ContentPack\nnpx world-forge-export dogfood/worlds/multi-target-proof.worldforge.json --out ./pack\n\n# Unreal Engine 5 2.5D JSON pack\nnpx world-forge-export-unreal dogfood/worlds/multi-target-proof.worldforge.json --out ./UnrealPack\n\n# Validate without writing files\nnpx world-forge-export dogfood/worlds/multi-target-proof.worldforge.json --dry-run`,
+          code: `npx world-forge-export-godot dogfood/worlds/multi-target-proof.worldforge.json --out ./GodotPack
+npx world-forge-export dogfood/worlds/multi-target-proof.worldforge.json --out ./pack
+npx world-forge-export-unreal dogfood/worlds/multi-target-proof.worldforge.json --out ./UnrealPack
+npx world-forge-export dogfood/worlds/multi-target-proof.worldforge.json --dry-run`,
         },
       ],
     },
     {
-      kind: 'data-table',
+      kind: 'features',
       id: 'surface',
       title: 'Authoring Surface',
-      subtitle: 'What World Forge authors today and what is planned.',
-      columns: ['Feature', 'Status'],
-      rows: [
-        ['Zones (spatial layout, neighbors, exits)', 'Shipped'],
-        ['Connections (bidirectional, conditional)', 'Shipped'],
-        ['Districts (faction control, economy)', 'Shipped'],
-        ['Landmarks (points of interest)', 'Shipped'],
-        ['Entities (stats, resources, AI profiles)', 'Shipped'],
-        ['Items (slot, rarity, modifiers, verbs)', 'Shipped'],
-        ['Dialogues (branching, conditions, effects)', 'Shipped'],
-        ['Spawn points & encounter anchors', 'Shipped'],
-        ['Faction presences & pressure hotspots', 'Shipped'],
-        ['Player template (stats, inventory, equipment)', 'Shipped'],
-        ['Build catalog (archetypes, backgrounds, traits)', 'Shipped'],
-        ['Progression trees (skill nodes, requirements)', 'Shipped'],
-        ['Starter kits & project bundles (.wfkit.json, .wfproject.json)', 'Shipped'],
-        ['Dependency scanner (broken refs, orphan detection, repair)', 'Shipped'],
-        ['Review dashboard (health, content overview, summary export)', 'Shipped'],
-        ['Speed Panel (command palette, macros, custom groups)', 'Shipped'],
-        ['2.5D fields: elevation, elevationRange, parallaxLayers, skylineRef', 'Shipped (v4.2.0)'],
-        ['Zone 2.5D editor UI + canvas elevation badge + parallax preview', 'Shipped (v4.3.0)'],
-        ['Unreal Engine 5 export (UnrealContentPack, 2.5D aware)', 'Shipped (v4.2.0)'],
-        ['UE5 sky/lighting metadata, collision channels, parallax spawn manifest', 'Shipped (v4.3.0)'],
-        ['LootTable, SpawnCondition grammar, TransitionEntity', 'Shipped (v4.3.0)'],
-        ['Zone physics overrides (gravity, zero-g, aquatic)', 'Shipped (v4.3.0)'],
-        ['AI RPG Engine export profiles (debug/release) + --dry-run', 'Shipped (v4.3.0)'],
-        ['Godot 4 export (playable .tscn: collision, navmesh, camera, y-sort)', 'Shipped (v4.5.0)'],
-        ['Tile pipeline (image + fallback tilesets, brush, Godot TileMapLayer)', 'Shipped (v4.5.0)'],
-        ['Interiors: prop placement + tile wall collision', 'Shipped (v4.5.0)'],
-        ['Town economy (markets, crafting) + structures (buildings, hubs, strongholds)', 'Shipped (v4.5.0)'],
-        ['World modeling: vertical strata + typed hazards + entry party-gates', 'Shipped (v4.5.0)'],
-        ['Field-by-field export fidelity verification (automated check of every authored field across export and round-trip import)', 'Shipped (v4.6.0)'],
-        ['Verified engine manifests (engine semver range, SHA-256 content hash, and active-only runtime module declarations)', 'Shipped (v4.6.0)'],
-        ['Compiled gameplay conditions & world rules (spawn conditions, typed hazards, party entry gates, and scene descriptors in exported packs)', 'Shipped (v4.6.0)'],
-        ['Optional 2.5D isometric/dimetric client layout metadata (WorldProject.presentation zone anchors, actor cells, and layout checks)', 'Shipped (v4.9.0)'],
-        ['Speed Panel: Q key trigger, four-band layout, RPG search, Quick Fix row, macros from recent actions, scope chips', 'Shipped (v4.10.0)'],
-        ['AI RPG Engine 4.x compatibility (engineVersion >=4.0.0 <5.0.0, encounter-type translation, speaker entity-ID checks, narrator nodes; v5.0.0 targets 4.x only)', 'Shipped (v5.0.0)'],
-        ['Zero-install Studio: hosted /world-forge/app/ web app + npx @world-forge/editor (world-forge-editor) static server', 'Shipped (v5.1.0)'],
-        ['Minimap click-to-select & Shift+Click multi-select, [ / ] keyboard zone cycling', 'Shipped (v5.1.0)'],
-        ['Unreal pack FormatVersion 1.4.0 (migrateUnrealPack, prop + tile HISM InstancingHints) & --watch across all 3 exporter CLIs', 'Shipped (v5.1.0)'],
-        ['Pure in-memory MCP stdio server (@world-forge/mcp, 7 read-only annotated tools + MCP Registry server.json) & in-memory Unreal diffPacks', 'Shipped (v5.2.0)'],
-        ['Tool Compass v2.6+ progressive semantic MCP gateway & client snippet generator (world-forge-mcp compass)', 'Shipped (v5.3.0)'],
-        ['Zero-dep wire envelopes, synchronous SHA-256 revisions, transactional applyWorldOperations & getWorldSlice (@world-forge/schema)', 'Shipped (v5.4.0)'],
-        ['Opt-in pure in-memory MCP workspace sessions (--workspace, 13 tools + typed structuredContent) & AI RPG 4-tier semanticPolicy / --conformance', 'Shipped (v5.4.0)'],
-        ['Studio AssetPanel -> Canvas drag-and-drop, keyboard numeric geometry, layout/dialogue templates, batch entity placement & -65.9% Vite bundle split', 'Shipped (v5.4.0)'],
-        ['UE5 C++ / Blueprint loader plugin (external — bring your own JSON loader in UE5; see Handbook loader contract)', 'Not bundled (external)'],
-        ['Quest authoring system, lore/canon validation hooks, and inter-faction relationship graphs', 'Planned'],
-      ],
+      subtitle: 'Grouped snapshot of shipped capabilities across v5.4.0, external requirements, and planned work.',
+      features: [],
     },
   ],
 };

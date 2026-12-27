@@ -56,6 +56,176 @@ html[data-theme='dark'],
   --sl-color-red-low: hsl(var(--sl-hue-red), 39%, 22%);
   --sl-color-red: hsl(var(--sl-hue-red), 88%, 73%);
   --sl-color-red-high: hsl(var(--sl-hue-red), 82%, 87%);
+
+  /* Expressive Code — @mcptoolshop/site-theme@2.4.0 Carbon Raised parity */
+  --ec-codeBg: #18181b;
+  --ec-frm-edBg: #18181b;
+  --ec-frm-trmBg: #18181b;
+  --ec-frm-trmTtbBg: #111114;
+  --ec-frm-edTabBarBg: #111114;
+  --ec-brdCol: #27272a;
+  --ec-brdRad: 12px;
+  --ec-frm-frameBoxShdCssVal: none;
+}
+
+.expressive-code .frame {
+  border-radius: var(--ec-brdRad);
+  overflow: hidden;
+}
+
+/* WCAG 1.4.11 (>= 3.0:1) interactive borders on Starlight Search and Expressive Code Copy controls */
+site-search button[data-open-modal],
+.expressive-code .copy button {
+  border-color: #71717a;
+}
+
+/* Handbook Index dual CTA bar */
+.wf-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1.5rem 0;
+}
+
+.wf-btn-primary,
+.wf-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  padding: 0.65rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.wf-btn-primary {
+  background-color: #fafafa;
+  color: #09090b;
+}
+
+.wf-btn-primary:hover {
+  background-color: #e4e4e7;
+  color: #09090b;
+}
+
+.wf-btn-secondary {
+  border: 1px solid #71717a;
+  background-color: transparent;
+  color: #e4e4e7;
+}
+
+.wf-btn-secondary:hover {
+  background-color: #18181b;
+  color: #fafafa;
+}
+
+/* Framed editor screenshot figure on Handbook Index */
+.wf-figure {
+  margin: 1.5rem 0 2rem;
+  overflow: hidden;
+  border: 1px solid #27272a;
+  border-radius: 1rem;
+  background-color: #18181b;
+}
+
+.wf-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.wf-figure figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  border-top: 1px solid #27272a;
+  padding: 0.75rem 1rem;
+  font-size: 0.8125rem;
+  color: #a1a1aa;
+}
+
+.wf-figure figcaption a {
+  color: #6ee7b7;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* 3-card Next: Export to Your Engine handoff on Getting Started */
+.wf-handoff-grid {
+  display: grid;
+  gap: 1rem;
+  margin: 1.25rem 0 2rem;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+}
+
+.wf-handoff-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: 1px solid #27272a;
+  border-radius: 1rem;
+  background-color: #18181b;
+  padding: 1.125rem;
+  text-decoration: none;
+  color: #e4e4e7;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.wf-handoff-card:hover {
+  border-color: #34d399;
+  background-color: #1e1e22;
+}
+
+.wf-handoff-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.wf-handoff-head strong {
+  color: #fafafa;
+  font-size: 0.95rem;
+}
+
+.wf-handoff-card p {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: #d4d4d8;
+}
+
+.wf-handoff-link {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: #6ee7b7;
+}
+
+.wf-badge-shipped,
+.wf-badge-external {
+  border-radius: 0.375rem;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+
+.wf-badge-shipped {
+  border: 1px solid #27272a;
+  background-color: #022c22;
+  color: #6ee7b7;
+}
+
+.wf-badge-external {
+  border: 1px solid #71717a;
+  background-color: #09090b;
+  color: #d4d4d8;
 }
 
 :where(a, button, summary, input, select, textarea, [tabindex]):not([tabindex="-1"]):focus-visible {
