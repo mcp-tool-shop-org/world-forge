@@ -26,6 +26,50 @@ export interface ParsedCliArgs {
 export interface StartWorldForgeMcpServerOptions extends WorldForgeMcpServerOptions {
   transport?: Transport;
   registerSignals?: boolean;
+  hardExitMs?: number;
+}
+
+export const DEFAULT_HARD_EXIT_MS = 4_000;
+
+export interface StdioInputLike {
+  once(event: 'end' | 'close', listener: () => void): unknown;
+  off(event: 'end' | 'close', listener: () => void): unknown;
+  readonly readableEnded?: boolean;
+}
+
+export interface ProcessSignalTargetLike {
+  once(event: 'SIGINT' | 'SIGTERM', listener: () => void): unknown;
+  off(event: 'SIGINT' | 'SIGTERM', listener: () => void): unknown;
+}
+
+export interface StdioLifecycleOptions {
+  server: { close: () => Promise<void> };
+  transport?: Pick<Transport, 'onclose'>;
+  stdin?: StdioInputLike | null;
+  processObj?: ProcessSignalTargetLike;
+  stderr?: Pick<NodeJS.WritableStream, 'write'>;
+  /** Callback invoked on signal completion or hard-exit timeout. Pass `null` to disable process exit. */
+  exit?: ((code: number) => void) | null;
+  /** Hard-exit timer duration in ms (unref'd). Default: 4000. */
+  hardExitMs?: number;
+  /** Register SIGINT and SIGTERM handlers (default: true). */
+  registerSignals?: boolean;
+  /** Register stdin `end` and `close` handlers when `stdin` is supplied (default: true). */
+  registerStdin?: boolean;
+}
+
+export interface StdioLifecycleHandle {
+  /** Idempotent teardown: detaches listeners and closes `server` at most once. */
+  close: () => Promise<void>;
+  /** Detach all listeners registered by `attachStdioLifecycle`. */
+  detach: () => void;
+  /** True once shutdown has begun or completed. */
+  readonly isClosing: boolean;
+}
+
+export function isWorkspaceEnvEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  const raw = env.WORLD_FORGE_MCP_WORKSPACE?.trim().toLowerCase();
+  return raw === '1' || raw === 'true';
 }
 
 export const CLI_HELP_TEXT = `${MCP_SERVER_NAME} ${MCP_SERVER_VERSION}
@@ -35,10 +79,11 @@ zero shell execution, zero network access).
 
 Usage:
   world-forge-mcp                    Start the MCP server over stdio (default, 7 stateless tools)
-  world-forge-mcp --workspace        Enable opt-in bounded in-memory workspace session tools (13 tools)
+  world-forge-mcp --workspace        Enable opt-in bounded in-memory workspace session tools (13 tools;
+                                     or set WORLD_FORGE_MCP_WORKSPACE=1)
   world-forge-mcp compass [options]  Emit Tool Compass (v2.6+) gateway or client JSON to stdout
-  world-forge-mcp --version          Print server version and exit 0
-  world-forge-mcp --help             Print this help text and exit 0
+  world-forge-mcp --version          Print server version and exit 0 (-v, -V)
+  world-forge-mcp --help             Print this help text and exit 0 (-h)
 
 Registered read-only MCP tools (${WORLD_FORGE_MCP_TOOLS.length}):
   - validate_world        Validate a WorldProject JSON via @world-forge/schema
@@ -62,11 +107,14 @@ Sensor Humor, AI Jam Sessions, Ollama Intern)? Run "world-forge-mcp compass --he
 to generate a @mcptoolshop/tool-compass progressive semantic gateway manifest.
 `;
 
-export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
+export function parseCliArgs(
+  argv: readonly string[],
+  env: NodeJS.ProcessEnv = process.env,
+): ParsedCliArgs {
   if (argv[0] === 'compass') {
     return runCompassCliArgs(argv.slice(1));
   }
-  if (argv.includes('--version') || argv.includes('-v')) {
+  if (argv.includes('--version') || argv.includes('-v') || argv.includes('-V')) {
     return {
       action: 'version',
       message: `${MCP_SERVER_NAME} ${MCP_SERVER_VERSION}\n`,
@@ -80,7 +128,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
       exitCode: 0,
     };
   }
-  let workspace = false;
+  let workspace = isWorkspaceEnvEnabled(env);
   const unknown: string[] = [];
   for (const arg of argv) {
     if (arg.length === 0) continue;
@@ -125,77 +173,172 @@ function attachStdioErrorHandlers(
   }
 }
 
+/**
+ * Attach idempotent stdio EOF, transport close, and signal (SIGINT/SIGTERM)
+ * teardown handlers with a re-entrancy guard and an unref'd hard-exit timer.
+ */
+export function attachStdioLifecycle(options: StdioLifecycleOptions): StdioLifecycleHandle {
+  const {
+    server,
+    transport,
+    stdin = null,
+    processObj = process,
+    stderr = process.stderr,
+    hardExitMs = DEFAULT_HARD_EXIT_MS,
+    registerSignals = true,
+    registerStdin = true,
+  } = options;
+  const exit = options.exit === undefined ? (code: number) => process.exit(code) : options.exit;
+
+  let closing = false;
+  let detached = false;
+  let closePromise: Promise<void> | null = null;
+  let onSigInt: (() => void) | undefined;
+  let onSigTerm: (() => void) | undefined;
+  let onStdinEnd: (() => void) | undefined;
+  let onStdinClose: (() => void) | undefined;
+  let prevOnClose: (() => void) | undefined;
+  let wrappedOnClose: (() => void) | undefined;
+
+  const detach = () => {
+    if (detached) return;
+    detached = true;
+    if (onSigInt) {
+      processObj.off('SIGINT', onSigInt);
+      onSigInt = undefined;
+    }
+    if (onSigTerm) {
+      processObj.off('SIGTERM', onSigTerm);
+      onSigTerm = undefined;
+    }
+    if (stdin && onStdinEnd) {
+      stdin.off('end', onStdinEnd);
+      onStdinEnd = undefined;
+    }
+    if (stdin && onStdinClose) {
+      stdin.off('close', onStdinClose);
+      onStdinClose = undefined;
+    }
+    if (transport && wrappedOnClose && transport.onclose === wrappedOnClose) {
+      transport.onclose = prevOnClose;
+      wrappedOnClose = undefined;
+    }
+  };
+
+  const shutdown = (trigger: 'manual' | 'eof' | 'transport' | 'signal'): Promise<void> => {
+    if (closePromise) return closePromise;
+    closing = true;
+    detach();
+
+    closePromise = (async () => {
+      let hardExitTimer: ReturnType<typeof setTimeout> | undefined;
+      if (trigger !== 'manual' && exit && hardExitMs > 0) {
+        hardExitTimer = setTimeout(() => {
+          exit(0);
+        }, hardExitMs);
+        hardExitTimer.unref?.();
+      }
+      try {
+        await server.close();
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        stderr.write(`[world-forge-mcp] warning: error during shutdown: ${msg}\n`);
+      } finally {
+        if (hardExitTimer !== undefined) {
+          clearTimeout(hardExitTimer);
+        }
+      }
+      if (trigger === 'signal' && exit) {
+        exit(0);
+      }
+    })();
+
+    return closePromise;
+  };
+
+  if (registerSignals) {
+    onSigInt = () => {
+      void shutdown('signal');
+    };
+    onSigTerm = () => {
+      void shutdown('signal');
+    };
+    processObj.once('SIGINT', onSigInt);
+    processObj.once('SIGTERM', onSigTerm);
+  }
+
+  if (registerStdin && stdin) {
+    onStdinEnd = () => {
+      void shutdown('eof');
+    };
+    onStdinClose = () => {
+      void shutdown('eof');
+    };
+    stdin.once('end', onStdinEnd);
+    stdin.once('close', onStdinClose);
+    if (stdin.readableEnded) {
+      queueMicrotask(() => {
+        void shutdown('eof');
+      });
+    }
+  }
+
+  if (transport) {
+    prevOnClose = transport.onclose;
+    wrappedOnClose = () => {
+      prevOnClose?.();
+      void shutdown('transport');
+    };
+    transport.onclose = wrappedOnClose;
+  }
+
+  return {
+    close: () => shutdown('manual'),
+    detach,
+    get isClosing() {
+      return closing;
+    },
+  };
+}
+
 export async function startWorldForgeMcpServer(
   options?: StartWorldForgeMcpServerOptions,
 ): Promise<{ close: () => Promise<void> }> {
   attachStdioErrorHandlers();
+  const workspace = options?.workspace ?? isWorkspaceEnvEnabled();
   const server = createWorldForgeMcpServer({
-    workspace: options?.workspace,
+    workspace,
     workspaceLimits: options?.workspaceLimits,
     workspaceNow: options?.workspaceNow,
     workspaceEvictLruOnCapacity: options?.workspaceEvictLruOnCapacity,
     maxToolInputElements: options?.maxToolInputElements,
     prettyJson: options?.prettyJson,
   });
+  const isDefaultStdio = !options?.transport;
   const transport = options?.transport ?? new StdioServerTransport();
 
-  let closed = false;
-  let onSigInt: (() => void) | undefined;
-  let onSigTerm: (() => void) | undefined;
+  await server.connect(transport);
 
-  const detachSignals = () => {
-    if (onSigInt) {
-      process.off('SIGINT', onSigInt);
-      onSigInt = undefined;
-    }
-    if (onSigTerm) {
-      process.off('SIGTERM', onSigTerm);
-      onSigTerm = undefined;
-    }
-  };
+  const registerSignals = options?.registerSignals !== false;
+  const lifecycle = attachStdioLifecycle({
+    server,
+    transport,
+    stdin: isDefaultStdio ? process.stdin : null,
+    registerSignals,
+    registerStdin: registerSignals && isDefaultStdio,
+    exit: registerSignals ? (code: number) => process.exit(code) : null,
+    hardExitMs: options?.hardExitMs,
+  });
 
-  const closeServer = async () => {
-    if (closed) return;
-    closed = true;
-    detachSignals();
-    try {
-      await server.close();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      process.stderr.write(`[world-forge-mcp] warning: error during shutdown: ${msg}\n`);
-    }
-  };
-
-  if (options?.registerSignals !== false) {
-    const shutdown = async () => {
-      await closeServer();
-      process.exit(0);
-    };
-    onSigInt = () => {
-      void shutdown();
-    };
-    onSigTerm = () => {
-      void shutdown();
-    };
-    process.once('SIGINT', onSigInt);
-    process.once('SIGTERM', onSigTerm);
-  }
-
-  try {
-    await server.connect(transport);
-  } catch (err) {
-    detachSignals();
-    throw err;
-  }
-  return { close: closeServer };
+  return { close: lifecycle.close };
 }
 
 export async function runCli(
   argv: readonly string[] = process.argv.slice(2),
-  options?: { transport?: Transport; registerSignals?: boolean },
+  options?: { transport?: Transport; registerSignals?: boolean; env?: NodeJS.ProcessEnv },
 ): Promise<{ action: ParsedCliArgs['action']; exitCode: number; close?: () => Promise<void> }> {
   attachStdioErrorHandlers();
-  const parsed = parseCliArgs(argv);
+  const parsed = parseCliArgs(argv, options?.env);
   if (parsed.action === 'version' || parsed.action === 'help' || parsed.action === 'compass') {
     process.stdout.write(parsed.message ?? '');
     return { action: parsed.action, exitCode: parsed.exitCode };
@@ -206,7 +349,7 @@ export async function runCli(
   }
 
   const started = await startWorldForgeMcpServer({
-    workspace: parsed.workspace,
+    workspace: parsed.workspace ?? false,
     transport: options?.transport,
     registerSignals: options?.registerSignals,
   });

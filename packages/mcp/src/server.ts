@@ -179,33 +179,31 @@ function toPlainJsonValue(value: unknown): unknown {
     });
   }
   if (typeof value === 'object') {
-    const out: Record<string, unknown> = {};
-    const record = value as Record<string, unknown>;
-    for (const key in record) {
-      if (!Object.hasOwn(record, key)) continue;
-      const converted = toPlainJsonValue(record[key]);
-      if (converted === undefined) continue;
-      Object.defineProperty(out, key, {
-        value: converted,
-        enumerable: true,
-        writable: true,
-        configurable: true,
-      });
-    }
-    return out;
+    return toPlainRecord(value);
   }
   return undefined;
 }
 
-function toPlainRecord(payload: Record<string, unknown>): Record<string, unknown> {
-  return toPlainJsonValue(payload) as Record<string, unknown>;
+function toPlainRecord<T extends object>(payload: T): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(payload)) {
+    const converted = toPlainJsonValue(value);
+    if (converted === undefined) continue;
+    Object.defineProperty(out, key, {
+      value: converted,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  }
+  return out;
 }
 
 function jsonText(payload: unknown, pretty = true): string {
   return pretty ? JSON.stringify(payload, null, 2) : JSON.stringify(payload);
 }
 
-function okResult(payload: Record<string, unknown>, opts?: { pretty?: boolean }) {
+function okResult<T extends object>(payload: T, opts?: { pretty?: boolean }) {
   const plain = toPlainRecord(payload);
   return {
     content: [{ type: 'text' as const, text: jsonText(plain, opts?.pretty ?? true) }],
@@ -213,10 +211,98 @@ function okResult(payload: Record<string, unknown>, opts?: { pretty?: boolean })
   };
 }
 
+function isUrlAuthorityTerminator(code: number): boolean {
+  return (
+    code <= 0x20 ||
+    code === 0x2f || // '/'
+    code === 0x3f || // '?'
+    code === 0x23 || // '#'
+    code === 0x22 || // '"'
+    code === 0x27 || // "'"
+    code === 0x29 || // ')'
+    code === 0x3e || // '>'
+    code === 0x5d || // ']'
+    code === 0x2c || // ','
+    code === 0x3b // ';'
+  );
+}
+
+/**
+ * Linear-time O(n) URL credential redactor using indexOf('://') with zero regex backtracking.
+ * Redacts `userinfo@` inside any URL authority (e.g. `https://user:pass@host` -> `https://[REDACTED]@host`).
+ */
+function redactUrlCredentials(input: string): string {
+  let sep = input.indexOf('://');
+  if (sep === -1) return input;
+
+  const parts: string[] = [];
+  let cursor = 0;
+
+  while (sep !== -1) {
+    const authorityStart = sep + 3;
+    let atIdx = -1;
+    let i = authorityStart;
+    while (i < input.length) {
+      const code = input.charCodeAt(i);
+      if (isUrlAuthorityTerminator(code)) break;
+      if (code === 0x40) {
+        // '@' — record last '@' inside authority in case credentials contain '@'
+        atIdx = i;
+      }
+      i += 1;
+    }
+
+    if (atIdx > authorityStart) {
+      parts.push(input.slice(cursor, authorityStart), '[REDACTED]@');
+      cursor = atIdx + 1;
+      sep = input.indexOf('://', cursor);
+    } else {
+      parts.push(input.slice(cursor, authorityStart));
+      cursor = authorityStart;
+      sep = input.indexOf('://', cursor);
+    }
+  }
+
+  parts.push(input.slice(cursor));
+  return parts.join('');
+}
+
+// Fixed-prefix, bounded-whitespace, non-backtracking patterns (strictly O(n), CodeQL-safe).
+const HEADER_SECRET_RE =
+  /\b(Authorization|x-api-key)("?[ \t]{0,8}[:=][ \t]{0,8}"?)(?:(?:Bearer|Basic|Token)[ \t]{1,8})?(\[REDACTED\]|[^\s"',;}\]]+)/gi;
+const BEARER_TOKEN_RE = /\bBearer[ \t]{1,8}(\[REDACTED\]|[^\s"',;}\]]+)/gi;
+const KNOWN_TOKEN_RE =
+  /\b(?:(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{4,}|github_pat_[A-Za-z0-9_]{4,}|npm_[A-Za-z0-9]{4,}|AIza[0-9A-Za-z_-]{4,})/g;
+
+/**
+ * Linear-time O(n) secret redaction for error envelopes.
+ * Redacts URL userinfo credentials, Authorization/x-api-key header values,
+ * Bearer tokens, and known provider token prefixes (`ghp_`, `github_pat_`, `npm_`, `AIza`).
+ */
+export function redactSecrets(text: string): string {
+  if (text.length === 0) return text;
+  let out = redactUrlCredentials(text);
+  out = out.replace(HEADER_SECRET_RE, (match, header: string, sep: string, value: string) =>
+    value === '[REDACTED]' ? match : `${header}${sep}[REDACTED]`,
+  );
+  out = out.replace(BEARER_TOKEN_RE, (match, token: string) =>
+    token === '[REDACTED]' ? match : 'Bearer [REDACTED]',
+  );
+  out = out.replace(KNOWN_TOKEN_RE, '[REDACTED]');
+  return out;
+}
+
 function errorResult(payload: unknown, opts?: { pretty?: boolean }) {
+  const space = (opts?.pretty ?? true) ? 2 : undefined;
+  const text =
+    JSON.stringify(
+      payload,
+      (_key, value: unknown) => (typeof value === 'string' ? redactSecrets(value) : value),
+      space,
+    ) ?? 'null';
   return {
     isError: true as const,
-    content: [{ type: 'text' as const, text: jsonText(payload, opts?.pretty ?? true) }],
+    content: [{ type: 'text' as const, text }],
   };
 }
 
@@ -319,6 +405,13 @@ export function buildAiRpgFileMap(result: ExportResult): Record<string, string> 
     'pack-meta.json': jsonText(result.packMeta),
     'fidelity.json': jsonText(result.fidelity),
     ...(result.debug ? { 'debug.json': jsonText(result.debug) } : {}),
+    ...(result.assets && result.assets.length > 0 ? { 'assets.json': jsonText(result.assets) } : {}),
+    ...(result.assetBindings && Object.keys(result.assetBindings).length > 0
+      ? { 'asset-bindings.json': jsonText(result.assetBindings) }
+      : {}),
+    ...(result.assetPacks && result.assetPacks.length > 0
+      ? { 'asset-packs.json': jsonText(result.assetPacks) }
+      : {}),
   };
 }
 
@@ -443,6 +536,23 @@ export type JsonPayloadBoundsResult =
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Runtime boundary guard for WorldProject inputs accepted by schema validators
+ * and exporters (plain JSON objects; downstream `validateProject` reports exact
+ * field-level schema errors for partial or malformed objects).
+ */
+export function isWorldProjectBoundaryCandidate(value: unknown): value is WorldProject {
+  return isPlainObject(value);
+}
+
+/**
+ * Runtime boundary guard for UnrealContentPack inputs accepted by
+ * `migrateUnrealPack` and `diffPacks` (plain JSON object with a plain-object `Meta`).
+ */
+export function isUnrealContentPackCandidate(value: unknown): value is UnrealContentPack {
+  return isPlainObject(value) && isPlainObject(value.Meta);
 }
 
 function estimateJsonStringBytes(str: string, remainingBudget: number, overhead: number): number {
@@ -691,7 +801,7 @@ export type UnwrapProjectResult =
   | {
       ok: true;
       envelope: ProjectEnvelopeKind;
-      project: Record<string, unknown>;
+      project: WorldProject;
       bundleVersion?: number;
     }
   | {
@@ -713,6 +823,14 @@ export function unwrapProjectInput(raw: Record<string, unknown>): UnwrapProjectR
   // Preserve partial/incomplete WorldProject objects (no own `bundleVersion` and not a kit/pack)
   // so stateless `validate_world` can report detailed field-level schema errors.
   if (classification.kind === 'unknown' && !Object.hasOwn(raw, 'bundleVersion')) {
+    if (!isWorldProjectBoundaryCandidate(raw)) {
+      return {
+        ok: false,
+        code: 'UNSUPPORTED_ENVELOPE',
+        message: 'Expected a plain JSON object containing a WorldProject or .wfproject.json ProjectBundle.',
+        hint: 'Pass a WorldProject JSON object or a v1 .wfproject.json ProjectBundle.',
+      };
+    }
     return {
       ok: true,
       envelope: 'world-project',
@@ -737,7 +855,7 @@ export function unwrapProjectInput(raw: Record<string, unknown>): UnwrapProjectR
     ok: true,
     envelope: unwrapped.envelope,
     ...(unwrapped.bundleVersion !== undefined ? { bundleVersion: unwrapped.bundleVersion } : {}),
-    project: unwrapped.project as unknown as Record<string, unknown>,
+    project: unwrapped.project,
   };
 }
 
@@ -749,7 +867,8 @@ function sanitizeErrorMessage(err: unknown): string {
   if (!firstLine || /^at\s+/.test(firstLine)) {
     return INTERNAL_ERROR_MESSAGE;
   }
-  return firstLine.length > 240 ? `${firstLine.slice(0, 237)}...` : firstLine;
+  const redacted = redactSecrets(firstLine);
+  return redacted.length > 240 ? `${redacted.slice(0, 237)}...` : redacted;
 }
 
 /**
@@ -814,6 +933,9 @@ export function listExportTargets(): {
           'pack-meta.json',
           'fidelity.json',
           'debug.json (optional, profile: debug)',
+          'assets.json (optional, when assets present)',
+          'asset-bindings.json (optional, when asset bindings present)',
+          'asset-packs.json (optional, when asset packs present)',
         ],
       },
       {
@@ -880,8 +1002,11 @@ export function listExportTargets(): {
   };
 }
 
-export function inspectWorldProject(rawProject: Record<string, unknown>) {
-  const project = rawProject as unknown as WorldProject;
+export function inspectWorldProject(rawProject: WorldProject | Record<string, unknown>) {
+  if (!isWorldProjectBoundaryCandidate(rawProject)) {
+    throw new Error('World project input must be a plain JSON object.');
+  }
+  const project = rawProject;
   const snapshot = buildReviewSnapshot(project, { suppressUnknownPrefixWarnings: true });
   const aiRpgReadiness = checkAiRpgExportReadiness(project);
   const godotCheck = snapshot.validation.valid ? exportToGodot(project) : null;
@@ -889,23 +1014,23 @@ export function inspectWorldProject(rawProject: Record<string, unknown>) {
   const godotExporterErrors = godotCheck && !godotCheck.success ? godotCheck.errors : [];
   const unrealExporterErrors = unrealCheck && !unrealCheck.success ? unrealCheck.errors : [];
   const declaredSchemaVersion =
-    typeof rawProject.schemaVersion === 'string' && rawProject.schemaVersion.trim().length > 0
-      ? rawProject.schemaVersion.trim()
+    typeof project.schemaVersion === 'string' && project.schemaVersion.trim().length > 0
+      ? project.schemaVersion.trim()
       : snapshot.schemaVersion;
 
   const ids = {
-    zones: collectStringIds(rawProject.zones, 'id'),
-    districts: collectStringIds(rawProject.districts, 'id'),
+    zones: collectStringIds(project.zones, 'id'),
+    districts: collectStringIds(project.districts, 'id'),
     regions: snapshot.regions.map((r) => r.id),
-    connections: collectConnectionIds(rawProject.connections),
-    entities: collectStringIds(rawProject.entityPlacements, 'entityId'),
-    items: collectStringIds(rawProject.itemPlacements, 'itemId'),
-    encounters: collectStringIds(rawProject.encounterAnchors, 'id'),
-    dialogues: collectStringIds(rawProject.dialogues, 'id'),
-    landmarks: collectStringIds(rawProject.landmarks, 'id'),
-    spawns: collectStringIds(rawProject.spawnPoints, 'id'),
-    strata: collectStringIds(rawProject.strata, 'id'),
-    hazards: collectStringIds(rawProject.hazardDefinitions, 'id'),
+    connections: collectConnectionIds(project.connections),
+    entities: collectStringIds(project.entityPlacements, 'entityId'),
+    items: collectStringIds(project.itemPlacements, 'itemId'),
+    encounters: collectStringIds(project.encounterAnchors, 'id'),
+    dialogues: collectStringIds(project.dialogues, 'id'),
+    landmarks: collectStringIds(project.landmarks, 'id'),
+    spawns: collectStringIds(project.spawnPoints, 'id'),
+    strata: collectStringIds(project.strata, 'id'),
+    hazards: collectStringIds(project.hazardDefinitions, 'id'),
   };
 
   return {
@@ -1115,10 +1240,10 @@ function compileWorldExport(
         target,
         formatVersion: result.manifest.engineVersion,
         contentHash,
-        pack: toPlainRecord(result.contentPack as unknown as Record<string, unknown>),
-        manifest: toPlainRecord(result.manifest as unknown as Record<string, unknown>),
-        packMeta: toPlainRecord(result.packMeta as unknown as Record<string, unknown>),
-        ...(result.debug ? { debug: toPlainRecord(result.debug as unknown as Record<string, unknown>) } : {}),
+        pack: toPlainRecord(result.contentPack),
+        manifest: toPlainRecord(result.manifest),
+        packMeta: toPlainRecord(result.packMeta),
+        ...(result.debug ? { debug: toPlainRecord(result.debug) } : {}),
         files: plainFiles,
         fileManifest,
         fileNames,
@@ -1172,7 +1297,7 @@ function compileWorldExport(
         target,
         formatVersion: GODOT_PACK_FORMAT_VERSION,
         contentHash,
-        pack: toPlainRecord(result.contentPack as unknown as Record<string, unknown>),
+        pack: toPlainRecord(result.contentPack),
         files: plainFiles,
         fileManifest,
         fileNames,
@@ -1223,7 +1348,7 @@ function compileWorldExport(
       target,
       formatVersion: UNREAL_PACK_FORMAT_VERSION,
       contentHash,
-      pack: toPlainRecord(result.contentPack as unknown as Record<string, unknown>),
+      pack: toPlainRecord(result.contentPack),
       files: plainFiles,
       fileManifest,
       fileNames,
@@ -1267,7 +1392,7 @@ export function createWorldForgeMcpServer(options?: WorldForgeMcpServerOptions):
     },
   );
 
-  const ok = (payload: Record<string, unknown>, opts?: { pretty?: boolean }) =>
+  const ok = <T extends object>(payload: T, opts?: { pretty?: boolean }) =>
     okResult(payload, { pretty: opts?.pretty ?? defaultPretty });
   const err = (payload: unknown) => errorResult(payload, { pretty: defaultPretty });
 
@@ -1319,8 +1444,8 @@ export function createWorldForgeMcpServer(options?: WorldForgeMcpServerOptions):
           });
         }
         const target = normalize
-          ? stampProjectSchemaVersion(unwrapped.project as unknown as WorldProject)
-          : (unwrapped.project as unknown as WorldProject);
+          ? stampProjectSchemaVersion(unwrapped.project)
+          : unwrapped.project;
 
         const validation = validateProject(target, { verbose: verbose ?? false });
         const snapshot = buildReviewSnapshot(target, { suppressUnknownPrefixWarnings: true });
@@ -1400,7 +1525,7 @@ export function createWorldForgeMcpServer(options?: WorldForgeMcpServerOptions):
           });
         }
         const target = normalize
-          ? (stampProjectSchemaVersion(unwrapped.project as unknown as WorldProject) as unknown as Record<string, unknown>)
+          ? stampProjectSchemaVersion(unwrapped.project)
           : unwrapped.project;
         return ok({
           envelope: unwrapped.envelope,
@@ -1421,9 +1546,8 @@ export function createWorldForgeMcpServer(options?: WorldForgeMcpServerOptions):
       outputSchema: listExportTargetsOutputSchema,
       annotations: PURE_READ_ONLY_ANNOTATIONS,
     },
-    async () => {
-      return ok(listExportTargets() as unknown as Record<string, unknown>);
-    },
+    async () =>
+      runToolSafely('list_export_targets', () => ok(listExportTargets())),
   );
 
   // 4. export_world
@@ -1478,8 +1602,8 @@ export function createWorldForgeMcpServer(options?: WorldForgeMcpServerOptions):
           });
         }
         const worldProject = normalize
-          ? stampProjectSchemaVersion(unwrapped.project as unknown as WorldProject)
-          : (unwrapped.project as unknown as WorldProject);
+          ? stampProjectSchemaVersion(unwrapped.project)
+          : unwrapped.project;
         const envelopeMeta = {
           envelope: unwrapped.envelope,
           ...(unwrapped.bundleVersion !== undefined ? { bundleVersion: unwrapped.bundleVersion } : {}),
@@ -1563,7 +1687,7 @@ export function createWorldForgeMcpServer(options?: WorldForgeMcpServerOptions):
             hint: bounds.hint,
           });
         }
-        if (!pack.Meta || typeof pack.Meta !== 'object' || Array.isArray(pack.Meta)) {
+        if (!isUnrealContentPackCandidate(pack)) {
           const message = 'Unreal pack must contain a Meta object with a valid FormatVersion string.';
           return err({
             ok: false,
@@ -1577,10 +1701,9 @@ export function createWorldForgeMcpServer(options?: WorldForgeMcpServerOptions):
             },
           });
         }
-        const rawMeta = pack.Meta as Record<string, unknown>;
-        const fromVersion = typeof rawMeta.FormatVersion === 'string' ? rawMeta.FormatVersion : '';
+        const fromVersion = typeof pack.Meta.FormatVersion === 'string' ? pack.Meta.FormatVersion : '';
         const result = migrateUnrealPack(
-          pack as unknown as UnrealContentPack,
+          pack,
           targetVersion ?? UNREAL_PACK_FORMAT_VERSION,
         );
         if (isMigrationError(result)) {
@@ -1662,10 +1785,29 @@ export function createWorldForgeMcpServer(options?: WorldForgeMcpServerOptions):
             hint: `Reduce the combined node count of "prevPack" and "nextPack" to <= ${MAX_TOTAL_NODES} and retry.`,
           });
         }
-        const diff = await diffPacks(
-          prevPack as unknown as UnrealContentPack,
-          nextPack as unknown as UnrealContentPack,
-        );
+        if (!isUnrealContentPackCandidate(prevPack)) {
+          const message = 'Previous Unreal pack is missing a valid Meta object.';
+          return err({
+            ok: false,
+            tool: 'diff_unreal_packs',
+            code: 'DIFF_FAILED',
+            message,
+            hint: 'Re-export the previous pack or verify Meta.FormatVersion is present.',
+            error: message,
+          });
+        }
+        if (!isUnrealContentPackCandidate(nextPack)) {
+          const message = 'Next Unreal pack is missing a valid Meta object.';
+          return err({
+            ok: false,
+            tool: 'diff_unreal_packs',
+            code: 'DIFF_FAILED',
+            message,
+            hint: 'Re-export the next pack or verify Meta.FormatVersion is present.',
+            error: message,
+          });
+        }
+        const diff = await diffPacks(prevPack, nextPack);
         if ('error' in diff) {
           return err({
             ok: false,

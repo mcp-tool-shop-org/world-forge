@@ -377,9 +377,15 @@ describe('@world-forge/mcp Tool Compass (v2.6+) integration', () => {
     expect(COMPASS_HELP_TEXT).toContain('absolute host path');
   });
 
-  it('F-4a560a78: forwards --workspace into gateway backend args and client snippets', () => {
+  it('F-4a560a78 & 704edccd: forwards --workspace into gateway backend args, updates tool count description to 13, and emits client snippets', () => {
+    const gwDefault = buildWorldForgeCompassConfig({ mode: 'solo' });
+    expect(gwDefault.backends.world.description).toContain('7 pure in-memory tools');
+    expect(gwDefault.backends.world.description).not.toContain('13 pure in-memory tools');
+
     const gwNpx = buildWorldForgeCompassConfig({ mode: 'solo', workspace: true });
     expect(gwNpx.backends.world.args).toEqual(['-y', '@world-forge/mcp', '--workspace']);
+    expect(gwNpx.backends.world.description).toContain('13 pure in-memory tools');
+    expect(gwNpx.backends.world.description).not.toContain('7 pure in-memory tools');
 
     const gwLocal = buildWorldForgeCompassConfig({
       mode: 'solo',
@@ -388,6 +394,7 @@ describe('@world-forge/mcp Tool Compass (v2.6+) integration', () => {
       workspace: true,
     });
     expect(gwLocal.backends.world.args).toEqual(['/opt/wf/cli.js', '--workspace']);
+    expect(gwLocal.backends.world.description).toContain('13 pure in-memory tools');
 
     const clientNpx = buildWorldForgeCompassClientConfig({
       client: 'claude',
@@ -410,7 +417,10 @@ describe('@world-forge/mcp Tool Compass (v2.6+) integration', () => {
     const cliGw = parseCliArgs(['compass', '--mode', 'solo', '--workspace']);
     expect(cliGw.action).toBe('compass');
     expect(cliGw.exitCode).toBe(0);
-    const parsedGw = JSON.parse(cliGw.message ?? '{}') as { backends: { world: { args: string[] } } };
+    const parsedGw = JSON.parse(cliGw.message ?? '{}') as {
+      backends: { world: { args: string[]; description: string } };
+    };
     expect(parsedGw.backends.world.args).toEqual(['-y', '@world-forge/mcp', '--workspace']);
+    expect(parsedGw.backends.world.description).toContain('13 pure in-memory tools');
   });
 });
