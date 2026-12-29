@@ -8,6 +8,7 @@ import { validateProject } from './validate.js';
 import { advisoryValidation } from './advisory.js';
 import { scanDependencies } from './dependencies.js';
 import { DEFAULT_MODE } from './authoring-mode.js';
+import { isPlainObject } from './shared-utils.js';
 
 /**
  * Options for buildReviewSnapshot.
@@ -292,10 +293,6 @@ export function __classifyValidationDomain(
   return classifyValidationDomain(path, suppressUnknownPrefixWarnings);
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function asArray<T>(value: T[] | undefined | null): T[] {
   return Array.isArray(value) ? value : [];
 }
@@ -444,8 +441,9 @@ export function buildReviewSnapshot(
 
     // Safely access baseMetrics — if missing (e.g. draft district), default all to 0.
     // This avoids a runtime crash and surfaces the gap in the review output.
-    const rawMetrics: Record<string, unknown> = isPlainObject(d.baseMetrics)
-      ? (d.baseMetrics as unknown as Record<string, unknown>)
+    const baseMetricsVal: unknown = d.baseMetrics;
+    const rawMetrics: Record<string, unknown> = isPlainObject(baseMetricsVal)
+      ? baseMetricsVal
       : {};
 
     return {

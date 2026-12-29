@@ -18,6 +18,7 @@ import { PRESENTATION_FACINGS, PRESENTATION_VIEWS } from './presentation.js';
 import { AI_RPG_ENCOUNTER_ANCHOR_TYPES } from './ai-rpg-encounter-types.js';
 import { backfillOmittedRequiredArrays } from './project-shape.js';
 import { safeDisplay } from './safe-display.js';
+import { isPlainObject } from './shared-utils.js';
 
 function formatEncounterTypeExamples(types: readonly string[]): string {
   const quoted = types.map((t) => `"${t}"`);
@@ -304,9 +305,7 @@ function finishResult(
   return result;
 }
 
-function isPlainObjectValue(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+const isPlainObjectValue = isPlainObject;
 
 function describeValue(value: unknown): string {
   if (value === null) return 'null';
@@ -549,21 +548,21 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
   // Required identity metadata (id, name, version) must be non-empty strings;
   // required string metadata that may legitimately be empty in starter/export
   // fixtures (description, genre, difficulty, narratorTone) must still be strings.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const projAny = project as any;
   for (const field of ['id', 'name', 'version'] as const) {
-    if (!isNonEmptyString(projAny[field])) {
+    const value: unknown = project[field];
+    if (!isNonEmptyString(value)) {
       errors.push({
         path: field,
-        message: nonEmptyStringIssue('Project', field, projAny[field]),
+        message: nonEmptyStringIssue('Project', field, value),
       });
     }
   }
   for (const field of ['description', 'genre', 'difficulty', 'narratorTone'] as const) {
-    if (typeof projAny[field] !== 'string') {
+    const value: unknown = project[field];
+    if (typeof value !== 'string') {
       errors.push({
         path: field,
-        message: `Project ${field} must be a string (got ${describeValue(projAny[field])}).`,
+        message: `Project ${field} must be a string (got ${describeValue(value)}).`,
       });
     }
   }
@@ -587,29 +586,14 @@ export function validateProject(project: WorldProject, options?: ValidateOptions
       }
     }
   }
-  if (projAny.author !== undefined && typeof projAny.author !== 'string') {
-    errors.push({
-      path: 'author',
-      message: `Project author must be a string when present (got ${describeValue(projAny.author)}).`,
-    });
-  }
-  if (projAny.license !== undefined && typeof projAny.license !== 'string') {
-    errors.push({
-      path: 'license',
-      message: `Project license must be a string when present (got ${describeValue(projAny.license)}).`,
-    });
-  }
-  if (projAny.category !== undefined && typeof projAny.category !== 'string') {
-    errors.push({
-      path: 'category',
-      message: `Project category must be a string when present (got ${describeValue(projAny.category)}).`,
-    });
-  }
-  if (projAny.schemaVersion !== undefined && typeof projAny.schemaVersion !== 'string') {
-    errors.push({
-      path: 'schemaVersion',
-      message: `Project schemaVersion must be a string when present (got ${describeValue(projAny.schemaVersion)}).`,
-    });
+  for (const field of ['author', 'license', 'category', 'schemaVersion'] as const) {
+    const value: unknown = project[field];
+    if (value !== undefined && typeof value !== 'string') {
+      errors.push({
+        path: field,
+        message: `Project ${field} must be a string when present (got ${describeValue(value)}).`,
+      });
+    }
   }
 
   // F-004: isValidMode() was exported specifically to guard this field but was

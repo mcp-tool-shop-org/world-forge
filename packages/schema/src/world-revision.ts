@@ -5,6 +5,7 @@
 // key-sorted semantic WorldProject JSON bytes.
 
 import type { WorldProject } from './project.js';
+import { isPlainObject } from './shared-utils.js';
 
 /** Prefix for canonical SHA-256 content revision tokens. */
 export const WORLD_REVISION_PREFIX = 'sha256:' as const;
@@ -296,9 +297,7 @@ const METADATA_KEYS = [
   'projectTags',
 ] as const;
 
-function isPlainObj(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
+const isPlainObj = isPlainObject;
 
 function sortLex(values: Iterable<string>): string[] {
   return [...values].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
@@ -441,8 +440,10 @@ export function diffWorldProjects(before: WorldProject, after: WorldProject): Wo
   const afterRevision = computeWorldRevision(after);
   const identical = beforeRevision === afterRevision;
 
-  const beforeRec = isPlainObj(before) ? (before as unknown as Record<string, unknown>) : {};
-  const afterRec = isPlainObj(after) ? (after as unknown as Record<string, unknown>) : {};
+  const beforeVal: unknown = before;
+  const afterVal: unknown = after;
+  const beforeRec = isPlainObj(beforeVal) ? beforeVal : {};
+  const afterRec = isPlainObj(afterVal) ? afterVal : {};
 
   const metadataChangedFields: string[] = [];
   for (const key of METADATA_KEYS) {
