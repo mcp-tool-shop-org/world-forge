@@ -9,6 +9,8 @@ export {
   DEFAULT_JSON_PAYLOAD_LIMITS,
   EXPORT_RESPONSE_MODES,
   inspectWorldProject,
+  isUnrealContentPackCandidate,
+  isWorldProjectBoundaryCandidate,
   listExportTargets,
   MAX_COLLECTION_ITEMS,
   MAX_INPUT_BYTES,
@@ -18,6 +20,7 @@ export {
   MCP_SERVER_NAME,
   MCP_SERVER_VERSION,
   PURE_READ_ONLY_ANNOTATIONS,
+  redactSecrets,
   runToolSafely,
   SUPPORTED_PROJECT_BUNDLE_VERSION,
   TARGET_ALLOWED_OPTIONS,
@@ -58,6 +61,7 @@ export type {
 } from './workspace-store.js';
 
 export {
+  isWorldOperation,
   registerWorkspaceTools,
   WORLD_FORGE_WORKSPACE_TOOLS,
   WORKSPACE_EXPORT_RESPONSE_MODES,
@@ -96,12 +100,20 @@ export {
 export type { CreateStarterWorldOptions, StarterModeInput } from './starter-world.js';
 
 export {
+  attachStdioLifecycle,
   CLI_HELP_TEXT,
+  DEFAULT_HARD_EXIT_MS,
+  isWorkspaceEnvEnabled,
   parseCliArgs,
   runCli,
   startWorldForgeMcpServer,
 } from './cli.js';
-export type { ParsedCliArgs, StartWorldForgeMcpServerOptions } from './cli.js';
+export type {
+  ParsedCliArgs,
+  StartWorldForgeMcpServerOptions,
+  StdioLifecycleHandle,
+  StdioLifecycleOptions,
+} from './cli.js';
 
 export {
   buildWorldForgeCompassClientConfig,

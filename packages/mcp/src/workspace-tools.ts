@@ -78,6 +78,61 @@ const ENTITY_ROLE_SCHEMA = z.enum([
   'boss',
 ]);
 
+const WORLD_OPERATION_TYPES_LOOKUP: Record<WorldOperation['type'], true> = {
+  update_project_meta: true,
+  update_map: true,
+  add_zone: true,
+  update_zone: true,
+  remove_zone: true,
+  assign_zones_to_district: true,
+  add_district: true,
+  update_district: true,
+  remove_district: true,
+  add_connection: true,
+  update_connection: true,
+  remove_connection: true,
+  swap_connection: true,
+  add_entity: true,
+  update_entity: true,
+  remove_entity: true,
+  add_item: true,
+  update_item: true,
+  remove_item: true,
+  add_spawn_point: true,
+  update_spawn_point: true,
+  remove_spawn_point: true,
+  set_default_spawn_point: true,
+  add_landmark: true,
+  update_landmark: true,
+  remove_landmark: true,
+  add_dialogue: true,
+  update_dialogue: true,
+  remove_dialogue: true,
+  add_dialogue_node: true,
+  update_dialogue_node: true,
+  remove_dialogue_node: true,
+  add_encounter: true,
+  update_encounter: true,
+  remove_encounter: true,
+  add_asset: true,
+  update_asset: true,
+  remove_asset: true,
+};
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Runtime boundary guard validating that a plain JSON object carries a known
+ * `@world-forge/schema` `WorldOperation` discriminant before dispatch.
+ */
+export function isWorldOperation(value: unknown): value is WorldOperation {
+  if (!isPlainRecord(value)) return false;
+  const opType = value.type;
+  return typeof opType === 'string' && Object.hasOwn(WORLD_OPERATION_TYPES_LOOKUP, opType);
+}
+
 export interface CompiledExportArtifacts {
   target: 'ai-rpg' | 'godot' | 'unreal';
   formatVersion: string;
@@ -130,7 +185,7 @@ export interface WorkspaceToolContext {
   readonly maxStringArgLength: number;
   readonly supportedProjectBundleVersion: number;
   readonly exportOptionsSchema: z.ZodTypeAny;
-  okResult: (payload: Record<string, unknown>, opts?: { pretty?: boolean }) => {
+  okResult: <T extends object>(payload: T, opts?: { pretty?: boolean }) => {
     content: Array<{ type: 'text'; text: string }>;
     structuredContent: Record<string, unknown>;
   };
@@ -149,7 +204,7 @@ export interface WorkspaceToolContext {
   ) =>
     | { ok: true; bytes: number; nodes: number; maxDepth: number }
     | { ok: false; code: 'INPUT_LIMIT_EXCEEDED'; limit: string; max: number; actual?: number; message: string; hint: string };
-  inspectWorldProject: (rawProject: Record<string, unknown>) => {
+  inspectWorldProject: (rawProject: WorldProject | Record<string, unknown>) => {
     readiness: Record<string, unknown>;
     [key: string]: unknown;
   };
@@ -458,7 +513,7 @@ export function registerWorkspaceTools(
           payload.validation = validateProject(ws.currentProject);
         }
         if (includeReadiness) {
-          const inspected = ctx.inspectWorldProject(ws.currentProject as unknown as Record<string, unknown>);
+          const inspected = ctx.inspectWorldProject(ws.currentProject);
           payload.readiness = inspected.readiness;
         }
 
@@ -550,9 +605,41 @@ export function registerWorkspaceTools(
         }
         const ws = found.value;
 
+        if (expectedRevision !== ws.currentRevision) {
+          return ctx.errorResult({
+            ok: false,
+            tool: 'apply_world_operations',
+            code: 'REVISION_CONFLICT',
+            message: `Revision mismatch: expected ${expectedRevision}, but project is at ${ws.currentRevision}.`,
+            hint: 'Re-read the latest revision via get_world_slice and retry with the updated expectedRevision.',
+            expectedRevision,
+            actualRevision: ws.currentRevision,
+          });
+        }
+
+        const typedOperations: WorldOperation[] = [];
+        for (let i = 0; i < operations.length; i += 1) {
+          const op = operations[i];
+          if (!isWorldOperation(op)) {
+            const opType = isPlainRecord(op) && typeof op.type === 'string' ? op.type : undefined;
+            return ctx.errorResult({
+              ok: false,
+              tool: 'apply_world_operations',
+              code: 'INVALID_OPERATION',
+              message: opType
+                ? `Unsupported operation type "${opType}".`
+                : 'Operation must be an object with a string "type".',
+              hint: 'Fix the failing operation at opIndex and retry. Workspace state was left unchanged.',
+              opIndex: i,
+              ...(opType !== undefined ? { opType } : {}),
+            });
+          }
+          typedOperations.push(op);
+        }
+
         const applied = applyWorldOperations(
           ws.currentProject,
-          operations as unknown as WorldOperation[],
+          typedOperations,
           {
             expectedRevision,
             allowInvalid,
@@ -860,6 +947,35 @@ export function registerWorkspaceTools(
         }
 
         const art = compiled.data;
+        const mode: WorkspaceExportResponseMode = responseMode ?? 'receipt';
+        let selectedFiles: Record<string, string> | undefined;
+        if (mode === 'files' || mode === 'full') {
+          if (paths !== undefined) {
+            const missing = paths.filter((p) => !Object.hasOwn(art.files, p));
+            if (missing.length > 0) {
+              return ctx.errorResult({
+                ok: false,
+                tool: 'export_workspace',
+                code: 'PATH_NOT_FOUND',
+                message: `Requested export file path(s) not found: ${missing.join(', ')}.`,
+                hint: `Available paths: ${art.fileNames.join(', ')}.`,
+                availablePaths: art.fileNames,
+              });
+            }
+            selectedFiles = {};
+            for (const p of paths) {
+              Object.defineProperty(selectedFiles, p, {
+                value: art.files[p],
+                enumerable: true,
+                writable: true,
+                configurable: true,
+              });
+            }
+          } else {
+            selectedFiles = art.files;
+          }
+        }
+
         const stored = store.storeExport({
           workspaceId: ws.workspaceId,
           revision: ws.currentRevision,
@@ -884,30 +1000,6 @@ export function registerWorkspaceTools(
             revision: ws.currentRevision,
             target,
           });
-        }
-
-        const mode: WorkspaceExportResponseMode = responseMode ?? 'receipt';
-        let selectedFiles: Record<string, string> | undefined;
-        if (mode === 'files' || mode === 'full') {
-          if (paths !== undefined) {
-            const missing = paths.filter((p) => !Object.hasOwn(art.files, p));
-            if (missing.length > 0) {
-              return ctx.errorResult({
-                ok: false,
-                tool: 'export_workspace',
-                code: 'PATH_NOT_FOUND',
-                message: `Requested export file path(s) not found: ${missing.join(', ')}.`,
-                hint: `Available paths: ${art.fileNames.join(', ')}.`,
-                availablePaths: art.fileNames,
-              });
-            }
-            selectedFiles = {};
-            for (const p of paths) {
-              selectedFiles[p] = art.files[p];
-            }
-          } else {
-            selectedFiles = art.files;
-          }
         }
 
         const receipt = stored.value;
