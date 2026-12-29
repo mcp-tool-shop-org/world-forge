@@ -270,7 +270,7 @@
       "confidence": "full",
       "highWater": null,
       "name": "schema",
-      "qualifyingSourceCommits": 32,
+      "qualifyingSourceCommits": 33,
       "rebaseline": null
     },
     {
@@ -417,8 +417,8 @@
         "path": "README.ja.md"
       },
       {
-        "commits": 52,
-        "lines": 466,
+        "commits": 53,
+        "lines": 468,
         "path": "README.md"
       },
       {
@@ -457,8 +457,8 @@
         "path": "assets/logo.png"
       },
       {
-        "commits": 45,
-        "lines": 1581,
+        "commits": 46,
+        "lines": 1615,
         "path": "atlas/README.md"
       },
       {
@@ -467,18 +467,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 45,
-        "lines": 8147,
+        "commits": 46,
+        "lines": 8288,
         "path": "atlas/page.json"
       },
       {
-        "commits": 45,
-        "lines": 31125,
+        "commits": 46,
+        "lines": 31730,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 45,
-        "lines": 107728,
+        "commits": 46,
+        "lines": 107984,
         "path": "atlas/structure.json"
       },
       {
@@ -3437,6 +3437,11 @@
         "path": "packages/schema/src/__tests__/schema-fuzz.test.ts"
       },
       {
+        "commits": 1,
+        "lines": 562,
+        "path": "packages/schema/src/__tests__/shared-utils-and-zero-casts.test.ts"
+      },
+      {
         "commits": 10,
         "lines": 547,
         "path": "packages/schema/src/__tests__/spawn-condition-codec.test.ts"
@@ -3572,13 +3577,18 @@
         "path": "packages/schema/src/entities.ts"
       },
       {
+        "commits": 1,
+        "lines": 136,
+        "path": "packages/schema/src/fidelity.ts"
+      },
+      {
         "commits": 5,
         "lines": 57,
         "path": "packages/schema/src/flavor.ts"
       },
       {
-        "commits": 13,
-        "lines": 386,
+        "commits": 14,
+        "lines": 425,
         "path": "packages/schema/src/index.ts"
       },
       {
@@ -3602,8 +3612,8 @@
         "path": "packages/schema/src/project-bundle.ts"
       },
       {
-        "commits": 6,
-        "lines": 2014,
+        "commits": 7,
+        "lines": 3731,
         "path": "packages/schema/src/project-shape.ts"
       },
       {
@@ -3612,14 +3622,24 @@
         "path": "packages/schema/src/project.ts"
       },
       {
-        "commits": 15,
-        "lines": 710,
+        "commits": 16,
+        "lines": 720,
         "path": "packages/schema/src/review.ts"
       },
       {
         "commits": 3,
         "lines": 132,
         "path": "packages/schema/src/safe-display.ts"
+      },
+      {
+        "commits": 1,
+        "lines": 77,
+        "path": "packages/schema/src/semver.ts"
+      },
+      {
+        "commits": 1,
+        "lines": 63,
+        "path": "packages/schema/src/shared-utils.ts"
       },
       {
         "commits": 5,
@@ -3632,8 +3652,8 @@
         "path": "packages/schema/src/spawn-condition.ts"
       },
       {
-        "commits": 32,
-        "lines": 7509,
+        "commits": 33,
+        "lines": 7557,
         "path": "packages/schema/src/validate.ts"
       },
       {
@@ -3642,23 +3662,23 @@
         "path": "packages/schema/src/visual.ts"
       },
       {
-        "commits": 2,
-        "lines": 914,
+        "commits": 3,
+        "lines": 987,
         "path": "packages/schema/src/wire-envelope.ts"
       },
       {
-        "commits": 2,
-        "lines": 2300,
+        "commits": 3,
+        "lines": 2341,
         "path": "packages/schema/src/world-operations.ts"
       },
       {
-        "commits": 2,
-        "lines": 1046,
+        "commits": 3,
+        "lines": 1057,
         "path": "packages/schema/src/world-revision.ts"
       },
       {
-        "commits": 2,
-        "lines": 866,
+        "commits": 3,
+        "lines": 875,
         "path": "packages/schema/src/world-slice.ts"
       },
       {
@@ -3882,9 +3902,9 @@
     "level": "low",
     "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2026-12-29T07:51:02.926Z",
+  "generatedAt": "2026-12-29T07:59:14.740Z",
   "generatedFrom": {
-    "commit": "eaa4d6e65b7fe5cbabbf5ad1ec52e0329df6af76"
+    "commit": "9c06d8d534dff055ccf6064d4e8590c355817432"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -3898,9 +3918,9 @@
     {
       "a": "CHANGELOG.md",
       "b": "README.md",
-      "either": 49,
+      "either": 50,
       "shared": 26,
-      "strength": 0.530612
+      "strength": 0.52
     },
     {
       "a": "README.es.md",
@@ -4052,43 +4072,43 @@
     {
       "a": "atlas/README.md",
       "b": "atlas/page.json",
-      "either": 35,
-      "shared": 35,
+      "either": 36,
+      "shared": 36,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/statistics.json",
-      "either": 35,
-      "shared": 35,
+      "either": 36,
+      "shared": 36,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/structure.json",
-      "either": 35,
-      "shared": 35,
+      "either": 36,
+      "shared": 36,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/statistics.json",
-      "either": 35,
-      "shared": 35,
+      "either": 36,
+      "shared": 36,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/structure.json",
-      "either": 35,
-      "shared": 35,
+      "either": 36,
+      "shared": 36,
       "strength": 1
     },
     {
       "a": "atlas/statistics.json",
       "b": "atlas/structure.json",
-      "either": 35,
-      "shared": 35,
+      "either": 36,
+      "shared": 36,
       "strength": 1
     },
     {
@@ -4388,9 +4408,9 @@
     {
       "a": "packages/editor/package.json",
       "b": "packages/schema/src/validate.ts",
-      "either": 22,
+      "either": 23,
       "shared": 12,
-      "strength": 0.545455
+      "strength": 0.521739
     },
     {
       "a": "packages/editor/src/command-registry.ts",
@@ -4498,13 +4518,6 @@
       "strength": 0.8
     },
     {
-      "a": "packages/export-ai-rpg/package.json",
-      "b": "packages/schema/src/validate.ts",
-      "either": 24,
-      "shared": 12,
-      "strength": 0.5
-    },
-    {
       "a": "packages/export-ai-rpg/src/__tests__/cli.test.ts",
       "b": "packages/export-ai-rpg/src/cli.ts",
       "either": 11,
@@ -4570,9 +4583,9 @@
     {
       "a": "packages/export-godot/package.json",
       "b": "packages/schema/src/validate.ts",
-      "either": 23,
+      "either": 24,
       "shared": 12,
-      "strength": 0.521739
+      "strength": 0.5
     },
     {
       "a": "packages/export-godot/src/__tests__/cli.test.ts",
@@ -4640,9 +4653,9 @@
     {
       "a": "packages/export-unreal/package.json",
       "b": "packages/schema/src/validate.ts",
-      "either": 23,
+      "either": 24,
       "shared": 12,
-      "strength": 0.521739
+      "strength": 0.5
     },
     {
       "a": "packages/export-unreal/src/__tests__/cli.test.ts",
@@ -4696,16 +4709,16 @@
     {
       "a": "packages/renderer-2d/package.json",
       "b": "packages/schema/src/validate.ts",
-      "either": 22,
+      "either": 23,
       "shared": 12,
-      "strength": 0.545455
+      "strength": 0.521739
     },
     {
       "a": "packages/schema/package.json",
       "b": "packages/schema/src/validate.ts",
-      "either": 21,
+      "either": 22,
       "shared": 12,
-      "strength": 0.571429
+      "strength": 0.545455
     },
     {
       "a": "packages/schema/package.json",
@@ -4717,13 +4730,6 @@
     {
       "a": "packages/schema/src/dependencies.ts",
       "b": "packages/schema/src/review.ts",
-      "either": 7,
-      "shared": 4,
-      "strength": 0.571429
-    },
-    {
-      "a": "packages/schema/src/review.ts",
-      "b": "packages/schema/src/spawn-condition.ts",
       "either": 8,
       "shared": 4,
       "strength": 0.5
@@ -4746,16 +4752,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "revision-depth",
-    "headDate": "2026-12-28T21:04:31-05:00",
-    "inScopeFiles": 797,
+    "headDate": "2026-12-29T02:51:36-05:00",
+    "inScopeFiles": 800,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 191,
+    "qualifyingCommits": 192,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-07-02T02:04:31.000Z",
+    "since": "2026-07-02T07:51:36.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

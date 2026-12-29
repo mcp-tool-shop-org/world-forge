@@ -91,12 +91,20 @@ function installedVersion(pkg: string): string {
 
 type SemverTuple = [number, number, number];
 
-function parseSemver(version: string): SemverTuple {
-  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
-  if (!match) {
-    throw new Error(`Expected exact semver X.Y.Z, got "${version}"`);
-  }
+const STRICT_SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+
+function tryParseStrictSemver(version: string): SemverTuple | null {
+  const match = STRICT_SEMVER_RE.exec(version);
+  if (!match) return null;
   return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+function parseSemver(version: string): SemverTuple {
+  const parsed = tryParseStrictSemver(version);
+  if (!parsed) {
+    throw new Error(`Expected strict semver X.Y.Z without prerelease/leading zeros, got "${version}"`);
+  }
+  return parsed;
 }
 
 function compareSemver(a: SemverTuple, b: SemverTuple): number {
@@ -116,19 +124,112 @@ function parseEngineRange(range: string): { floor: SemverTuple; ceiling: SemverT
   };
 }
 
+/**
+ * Checks whether an exact strict release version `X.Y.Z` (no prerelease tag,
+ * build metadata, leading zeros, or range operator) sits inside `>=floor <ceiling`.
+ */
 function isWithinEngineRange(version: string, range: string): boolean {
-  const v = parseSemver(version);
+  const v = tryParseStrictSemver(version);
+  if (!v) return false;
   const { floor, ceiling } = parseEngineRange(range);
   return compareSemver(v, floor) >= 0 && compareSemver(v, ceiling) < 0;
 }
+
+/**
+ * Checks whether a declared npm caret range `^X.Y.Z` (strictly caret-prefixed,
+ * non-prerelease, no tilde/wildcard/exact bare strings) has its lower bound inside
+ * `range` AND its caret upper bound `< (X+1).0.0` (for X >= 1) bounded by `range`'s ceiling.
+ */
+function isCaretRangeWithinEngineRange(rangeSpec: string, range: string): boolean {
+  if (!rangeSpec.startsWith('^')) return false;
+  const parsed = tryParseStrictSemver(rangeSpec.slice(1));
+  if (!parsed) return false;
+  const { floor, ceiling } = parseEngineRange(range);
+  if (compareSemver(parsed, floor) < 0 || compareSemver(parsed, ceiling) >= 0) {
+    return false;
+  }
+  const caretCeiling: SemverTuple =
+    parsed[0] > 0
+      ? [parsed[0] + 1, 0, 0]
+      : parsed[1] > 0
+        ? [0, parsed[1] + 1, 0]
+        : [0, 0, parsed[2] + 1];
+  return compareSemver(caretCeiling, ceiling) <= 0;
+}
+
+describe('08b0fe6e — strict caret-semver range helper edge cases', () => {
+  it('accepts valid ^4.x.y caret ranges within ENGINE_VERSION_RANGE (>=4.3.0 <5.0.0)', () => {
+    expect(isCaretRangeWithinEngineRange('^4.3.0', ENGINE_VERSION_RANGE)).toBe(true);
+    expect(isCaretRangeWithinEngineRange('^4.3.1', ENGINE_VERSION_RANGE)).toBe(true);
+    expect(isCaretRangeWithinEngineRange('^4.4.0', ENGINE_VERSION_RANGE)).toBe(true);
+    expect(isCaretRangeWithinEngineRange('^4.12.99', ENGINE_VERSION_RANGE)).toBe(true);
+  });
+
+  it('rejects below-floor versions, out-of-range majors, tilde/non-caret operators, prereleases, and malformed specs', () => {
+    for (const invalidCaret of [
+      '^4.0.0',
+      '^4.2.9',
+      '^3.9.9',
+      '^5.0.0',
+      '^5.1.0',
+      '^4.3.0-alpha.1',
+      '^4.4.0-rc.1',
+      '4.3.0-alpha.1',
+      '~4.3.0',
+      '~4.4.0',
+      '4.3.0',
+      '>=4.3.0',
+      '>=4.3.0 <5.0.0',
+      '4.x',
+      '*',
+      '^04.3.0',
+      '^4.03.0',
+      '^4.3.0+build.1',
+      '^4.3',
+      '^4.3.0.1',
+      ' ^4.3.0 ',
+      '',
+    ]) {
+      expect(
+        isCaretRangeWithinEngineRange(invalidCaret, ENGINE_VERSION_RANGE),
+        `expected "${invalidCaret}" to be rejected against ${ENGINE_VERSION_RANGE}`,
+      ).toBe(false);
+    }
+  });
+
+  it('rejects prereleases, range prefixes, and out-of-range versions in isWithinEngineRange', () => {
+    expect(isWithinEngineRange('4.3.0', ENGINE_VERSION_RANGE)).toBe(true);
+    expect(isWithinEngineRange('4.4.0', ENGINE_VERSION_RANGE)).toBe(true);
+    expect(isWithinEngineRange('4.99.5', ENGINE_VERSION_RANGE)).toBe(true);
+
+    for (const invalidVersion of [
+      '4.2.9',
+      '3.9.9',
+      '5.0.0',
+      '4.3.0-alpha.1',
+      '4.4.0-beta.2',
+      '^4.3.0',
+      '~4.3.0',
+      '04.3.0',
+      '4.3.0+meta',
+      '4.3',
+      '',
+    ]) {
+      expect(
+        isWithinEngineRange(invalidVersion, ENGINE_VERSION_RANGE),
+        `expected installed version "${invalidVersion}" to be rejected against ${ENGINE_VERSION_RANGE}`,
+      ).toBe(false);
+    }
+  });
+});
 
 describe('engine deps — the export lane targets the engine it claims to', () => {
   it('declares all six @ai-rpg-engine deps and starter-fantasy in lockstep within ENGINE_VERSION_RANGE', () => {
     // The contract doc said "six". C0 repeated it. Both were right, but neither
     // had counted recently: this reads the manifest, so a seventh dependency
     // added later cannot ride along undeclared. Lockstep parity within
-    // ENGINE_VERSION_RANGE accepts valid minor updates (e.g. ^4.1.x, ^4.2.x)
-    // while rejecting split ranges or out-of-range major versions.
+    // ENGINE_VERSION_RANGE accepts valid minor updates (e.g. ^4.3.x, ^4.4.x)
+    // while rejecting prereleases, tilde ranges, split ranges, or out-of-range majors.
     const deps = declaredDeps();
     const engineRanges = Object.keys(deps).filter((k) => k.startsWith('@ai-rpg-engine/')).sort();
     expect(engineRanges).toEqual([...ENGINE_DEPS]);
@@ -143,14 +244,16 @@ describe('engine deps — the export lane targets the engine it claims to', () =
     ];
 
     const firstRange = allDeclared[0].range;
-    expect(firstRange, 'declared @ai-rpg-engine range must be a caret semver range').toMatch(/^\^\d+\.\d+\.\d+$/);
-    const declaredFloor = firstRange.slice(1);
     expect(
-      isWithinEngineRange(declaredFloor, ENGINE_VERSION_RANGE),
-      `declared floor ${declaredFloor} must fall within ${ENGINE_VERSION_RANGE}`,
+      isCaretRangeWithinEngineRange(firstRange, ENGINE_VERSION_RANGE),
+      `declared range ${firstRange} must be a strict caret range within ${ENGINE_VERSION_RANGE}`,
     ).toBe(true);
 
     for (const { dep, range } of allDeclared) {
+      expect(
+        isCaretRangeWithinEngineRange(range, ENGINE_VERSION_RANGE),
+        `${dep} range ${range} must be a strict caret range within ${ENGINE_VERSION_RANGE}`,
+      ).toBe(true);
       expect(range, `${dep} must match lockstep range ${firstRange}`).toBe(firstRange);
     }
   });
@@ -166,7 +269,9 @@ describe('engine deps — the export lane targets the engine it claims to', () =
     const allPkgs = [...ENGINE_DEPS, '@ai-rpg-engine/starter-fantasy'] as const;
     const versions = allPkgs.map((dep) => ({ dep, version: installedVersion(dep) }));
     const lockstepVersion = versions[0].version;
-    const declaredFloor = declaredDeps()['@ai-rpg-engine/core'].replace(/^\^/, '');
+    const coreRange = declaredDeps()['@ai-rpg-engine/core'];
+    expect(isCaretRangeWithinEngineRange(coreRange, ENGINE_VERSION_RANGE)).toBe(true);
+    const declaredFloor = coreRange.slice(1);
 
     expect(
       isWithinEngineRange(lockstepVersion, ENGINE_VERSION_RANGE),
@@ -184,21 +289,24 @@ describe('engine deps — the export lane targets the engine it claims to', () =
 
   it('the emitted engineVersion range agrees with the range that is declared and rejects out-of-range majors', () => {
     // Two independent claims about the same engine: the dep range in
-    // package.json, and the `>=4.0.0 <5.0.0` this exporter stamps into every
-    // manifest it writes. Nothing connected them, so bumping one and not the
-    // other would ship packs advertising compatibility the exporter was never
-    // compiled against.
+    // package.json, and the `ENGINE_VERSION_RANGE` (`>=4.3.0 <5.0.0`) this
+    // exporter stamps into every manifest it writes. Nothing connected them, so
+    // bumping one and not the other would ship packs advertising compatibility
+    // the exporter was never compiled against.
     const { floor, ceiling } = parseEngineRange(ENGINE_VERSION_RANGE);
     // `^4.x.y` admits <5.0.0; the stamped range must not promise more.
     expect(ceiling).toEqual([floor[0] + 1, 0, 0]);
 
     const coreRange = declaredDeps()['@ai-rpg-engine/core'];
-    expect(coreRange).toMatch(/^\^\d+\.\d+\.\d+$/);
+    expect(isCaretRangeWithinEngineRange(coreRange, ENGINE_VERSION_RANGE)).toBe(true);
     const coreFloor = parseSemver(coreRange.slice(1));
     expect(coreFloor[0]).toBe(floor[0]);
-    expect(isWithinEngineRange(coreRange.slice(1), ENGINE_VERSION_RANGE)).toBe(true);
 
-    // Guardrail: next major (5.0.0) and previous major (3.9.9) must still fail range check.
+    // Guardrail: next major (5.0.0), previous major (3.9.9), tilde ranges, and prereleases must fail.
+    expect(isCaretRangeWithinEngineRange(`^${ceiling[0]}.0.0`, ENGINE_VERSION_RANGE)).toBe(false);
+    expect(isCaretRangeWithinEngineRange(`^${floor[0] - 1}.9.9`, ENGINE_VERSION_RANGE)).toBe(false);
+    expect(isCaretRangeWithinEngineRange(`~${floor.join('.')}`, ENGINE_VERSION_RANGE)).toBe(false);
+    expect(isCaretRangeWithinEngineRange(`^${floor.join('.')}-alpha.1`, ENGINE_VERSION_RANGE)).toBe(false);
     expect(isWithinEngineRange(`${ceiling[0]}.0.0`, ENGINE_VERSION_RANGE)).toBe(false);
     expect(isWithinEngineRange(`${floor[0] - 1}.9.9`, ENGINE_VERSION_RANGE)).toBe(false);
   });

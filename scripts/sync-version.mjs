@@ -39,19 +39,21 @@
  *     is a no-op (F-adf9c645) so prebuild cannot stamp the runner workspace
  *     and hide committed README drift from a later `--check`.
  *
- *   node scripts/sync-version.mjs --check
+ *   node scripts/sync-version.mjs --check [--vitest-report <path>]
  *     Exit non-zero if ANY of the following has drifted: the version token,
  *     the "N tests" figure (checked against a REAL measurement, not a
  *     literal), or any packages/*\/package.json version no longer matching
- *     root. This is the CI gate — run it as its own explicit step, not via
+ *     root. Pass --vitest-report <path> (or --vitest-report=<path>) to reuse
+ *     an existing Vitest JSON report instead of spawning a second Vitest run.
+ *     This is the CI gate — run it as its own explicit step, not via
  *     prebuild (see "why measuring is not part of the default write" below).
  *
- *   node scripts/sync-version.mjs --sync-tests
- *     Re-measure the real vitest test count (runs the full suite) and stamp
- *     BOTH the version token and the "N tests" figure. This is the manual,
- *     deliberate "make the README honest before a release" step — the "write"
- *     side the coordinator asked to keep manual rather than wiring into
- *     prebuild.
+ *   node scripts/sync-version.mjs --sync-tests [--vitest-report <path>]
+ *     Re-measure the real vitest test count (runs the full suite unless
+ *     --vitest-report <path> is provided) and stamp BOTH the version token
+ *     and the "N tests" figure. This is the manual, deliberate "make the
+ *     README honest before a release" step — the "write" side the coordinator
+ *     asked to keep manual rather than wiring into prebuild.
  *
  * Why measuring the test count is not part of the default/prebuild write:
  * getting a REAL count means actually running the suite
@@ -88,7 +90,13 @@ const readmePath = resolve(repoRoot, 'README.md');
  * before trusting `numTotalTests` for `--check` or `--sync-tests`.
  */
 export function evaluateVitestReport(report, exitStatus = 0) {
-  if (!report || typeof report !== 'object' || typeof report.numTotalTests !== 'number') {
+  if (
+    !report ||
+    typeof report !== 'object' ||
+    typeof report.numTotalTests !== 'number' ||
+    !Number.isFinite(report.numTotalTests) ||
+    report.numTotalTests < 0
+  ) {
     return {
       ok: false,
       exitCode: 2,
@@ -163,6 +171,118 @@ export function formatDriftRemediation({
   return hints;
 }
 
+const KNOWN_FLAGS = new Set(['--check', '--sync-tests', '--vitest-report', '--help', '-h']);
+
+/**
+ * 225b6d60: Parse CLI arguments explicitly so `--vitest-report <path>` and
+ * `--vitest-report=<path>` validate missing values, flag collisions, and
+ * unknown flags before touching any files or spawning Vitest.
+ */
+export function parseCliArgs(argv) {
+  let check = false;
+  let syncTests = false;
+  let help = false;
+  let vitestReportPath = null;
+  const unknownFlags = [];
+  const unexpectedArgs = [];
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--help' || arg === '-h') {
+      help = true;
+      continue;
+    }
+    if (arg === '--check') {
+      check = true;
+      continue;
+    }
+    if (arg === '--sync-tests') {
+      syncTests = true;
+      continue;
+    }
+    if (arg === '--vitest-report') {
+      if (vitestReportPath !== null) {
+        return {
+          ok: false,
+          exitCode: 2,
+          error: '[sync-version] --vitest-report may only be specified once.',
+        };
+      }
+      const next = argv[i + 1];
+      if (!next || next.trim() === '' || next.startsWith('-')) {
+        return {
+          ok: false,
+          exitCode: 2,
+          error: '[sync-version] --vitest-report requires a file path.',
+        };
+      }
+      vitestReportPath = next;
+      i += 1;
+      continue;
+    }
+    if (arg.startsWith('--vitest-report=')) {
+      if (vitestReportPath !== null) {
+        return {
+          ok: false,
+          exitCode: 2,
+          error: '[sync-version] --vitest-report may only be specified once.',
+        };
+      }
+      const value = arg.slice('--vitest-report='.length);
+      if (!value || value.trim() === '' || value.startsWith('-')) {
+        return {
+          ok: false,
+          exitCode: 2,
+          error: '[sync-version] --vitest-report requires a file path.',
+        };
+      }
+      vitestReportPath = value;
+      continue;
+    }
+    if (arg.startsWith('-')) {
+      if (!KNOWN_FLAGS.has(arg)) {
+        unknownFlags.push(arg);
+      }
+      continue;
+    }
+    unexpectedArgs.push(arg);
+  }
+
+  if (help) {
+    return { ok: true, help: true, check, syncTests, vitestReportPath };
+  }
+  if (unknownFlags.length > 0) {
+    return {
+      ok: false,
+      exitCode: 2,
+      error: `[sync-version] unknown flag: ${unknownFlags.join(', ')}`,
+    };
+  }
+  if (unexpectedArgs.length > 0) {
+    return {
+      ok: false,
+      exitCode: 2,
+      error: `[sync-version] unexpected argument: ${unexpectedArgs.join(', ')}`,
+    };
+  }
+  // F-36fb1605: --check (read-only gate) and --sync-tests (write) are mutually exclusive.
+  if (check && syncTests) {
+    return {
+      ok: false,
+      exitCode: 2,
+      error: '[sync-version] --check and --sync-tests cannot be combined.',
+    };
+  }
+  if (vitestReportPath !== null && !check && !syncTests) {
+    return {
+      ok: false,
+      exitCode: 2,
+      error: '[sync-version] --vitest-report requires --check or --sync-tests.',
+    };
+  }
+  return { ok: true, help: false, check, syncTests, vitestReportPath };
+}
+
 function isExecutedDirectly() {
   if (!process.argv[1]) return false;
   try {
@@ -178,9 +298,6 @@ if (isExecutedDirectly()) {
 
 function runCli() {
 const argv = process.argv.slice(2);
-const CHECK = argv.includes('--check');
-const SYNC_TESTS = argv.includes('--sync-tests');
-const KNOWN_FLAGS = new Set(['--check', '--sync-tests', '--help', '-h']);
 
 // F-2c5673a7: --help/-h used to fall through to WRITE mode (and locally stamp
 // README.md). Unknown flags did the same. Print the three modes and leave
@@ -193,41 +310,44 @@ const USAGE = `Usage:
     is a no-op (F-adf9c645) so prebuild cannot stamp the runner workspace
     and hide committed README drift from a later --check.
 
-  node scripts/sync-version.mjs --check
+  node scripts/sync-version.mjs --check [--vitest-report <path>]
     Exit non-zero if ANY of the following has drifted: the version token,
     the "N tests" figure (checked against a REAL measurement, not a
     literal), or any packages/*/package.json version no longer matching
     root. This is the CI gate — run it as its own explicit step, not via
     prebuild.
 
-  node scripts/sync-version.mjs --sync-tests
-    Re-measure the real vitest test count (runs the full suite) and stamp
-    BOTH the version token and the "N tests" figure. This is the manual,
-    deliberate "make the README honest before a release" step — the write
-    side the coordinator asked to keep manual rather than wiring into
-    prebuild.
+  node scripts/sync-version.mjs --sync-tests [--vitest-report <path>]
+    Re-measure the real vitest test count (runs the full suite unless
+    --vitest-report is provided) and stamp BOTH the version token and the
+    "N tests" figure. This is the manual, deliberate "make the README honest
+    before a release" step — the write side the coordinator asked to keep
+    manual rather than wiring into prebuild.
+
+  Options:
+    --vitest-report <path>  (also --vitest-report=<path>)
+      Read an existing Vitest JSON reporter output file (produced by
+      \`vitest run --reporter=json --outputFile.json=<path>\`) instead of
+      spawning a second Vitest run. Validated via evaluateVitestReport()
+      before trusting numTotalTests.
 
   node scripts/sync-version.mjs --help
     Print this help and exit 0.`;
 
-if (argv.includes('--help') || argv.includes('-h')) {
+const parsed = parseCliArgs(argv);
+if (!parsed.ok) {
+  console.error(parsed.error);
+  console.error(USAGE);
+  process.exit(parsed.exitCode);
+}
+if (parsed.help) {
   console.log(USAGE);
   process.exit(0);
 }
 
-const unknownFlags = argv.filter((a) => a.startsWith('-') && !KNOWN_FLAGS.has(a));
-if (unknownFlags.length > 0) {
-  console.error(`[sync-version] unknown flag: ${unknownFlags.join(', ')}`);
-  console.error(USAGE);
-  process.exit(2);
-}
-
-// F-36fb1605: --check (read-only gate) and --sync-tests (write) are mutually exclusive.
-if (CHECK && SYNC_TESTS) {
-  console.error('[sync-version] --check and --sync-tests cannot be combined.');
-  console.error(USAGE);
-  process.exit(2);
-}
+const CHECK = parsed.check;
+const SYNC_TESTS = parsed.syncTests;
+const VITEST_REPORT_PATH = parsed.vitestReportPath;
 
 // F-adf9c645: default (write) mode used to stamp README during `npm prebuild`,
 // which CI runs before `npm run check-version`. --check then compared against
@@ -313,7 +433,7 @@ if (CHECK || SYNC_TESTS) {
     console.error('[sync-version] version block does not contain an "N tests" figure to check/replace.');
     process.exit(2);
   }
-  measuredCount = measureTestCount();
+  measuredCount = VITEST_REPORT_PATH !== null ? readVitestReport(VITEST_REPORT_PATH) : measureTestCount();
   const synced = syncTestCountInBlock(nextInner, measuredCount);
   currentTestCount = synced.currentCount;
   testCountDrifted = synced.drifted;
@@ -374,6 +494,41 @@ console.log(
 );
 
 // ── Helpers ───────────────────────────────────────────────────
+
+/**
+ * 225b6d60: Read and validate an existing Vitest JSON reporter output file so
+ * CI (and local workflows) can verify or stamp README test counts without
+ * spawning a second full Vitest run.
+ */
+function readVitestReport(reportPath) {
+  const resolvedPath = resolve(reportPath);
+  let raw;
+  try {
+    raw = readFileSync(resolvedPath, 'utf8');
+  } catch (err) {
+    console.error(
+      `[sync-version] could not read vitest report (${resolvedPath}): ${err instanceof Error ? err.message : err}`
+    );
+    process.exit(2);
+  }
+
+  let report;
+  try {
+    report = JSON.parse(raw);
+  } catch (err) {
+    console.error(
+      `[sync-version] could not parse vitest JSON report (${resolvedPath}): ${err instanceof Error ? err.message : err}`
+    );
+    process.exit(2);
+  }
+
+  const verdict = evaluateVitestReport(report, 0);
+  if (!verdict.ok) {
+    console.error(verdict.error);
+    process.exit(verdict.exitCode);
+  }
+  return verdict.count;
+}
 
 /**
  * Run the full vitest suite with the JSON reporter and return the real

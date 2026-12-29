@@ -4,6 +4,7 @@
     ".github/",
     ".well-known/",
     "assets/",
+    "root",
     "site/"
   ],
   "breaks": [
@@ -97,48 +98,47 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 4,
+      "added": 1,
       "assigned": 0,
-      "changed": 25,
+      "changed": 30,
       "moved": 0,
-      "parts": 10,
-      "removed": 0,
+      "parts": 8,
+      "removed": 1,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "door",
-        "sentence": "CI now also runs packages/schema/src/__tests__/shared-utils-and-zero-casts.test.ts.",
+        "kind": "landing",
+        "sentence": ".github/workflows/ci.yml is now also read by dogfood/__tests__/sync-version.test.ts.",
         "subjects": [
           ".github/workflows/ci.yml",
-          "packages/schema/src/__tests__/shared-utils-and-zero-casts.test.ts"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "Release now also runs packages/schema/src/__tests__/shared-utils-and-zero-casts.test.ts.",
-        "subjects": [
-          ".github/workflows/release.yml",
-          "packages/schema/src/__tests__/shared-utils-and-zero-casts.test.ts"
+          "dogfood/__tests__/sync-version.test.ts"
         ]
       },
       {
         "kind": "landing",
-        "sentence": "packages/schema/src/ is now also read by packages/schema/src/__tests__/shared-utils-and-zero-casts.test.ts.",
+        "sentence": "packages/mcp/src/ is now read by packages/mcp/src/__tests__/mcp-server.test.ts.",
         "subjects": [
-          "packages/schema/src/",
-          "packages/schema/src/__tests__/shared-utils-and-zero-casts.test.ts"
+          "packages/mcp/src/",
+          "packages/mcp/src/__tests__/mcp-server.test.ts"
+        ]
+      },
+      {
+        "kind": "origin",
+        "sentence": "the repository root was mixed and is now authored.",
+        "subjects": [
+          "root"
         ]
       },
       {
         "kind": "counts",
-        "sentence": "4 files added and 25 changed content, across 10 parts.",
+        "sentence": "1 file added, 1 removed and 30 changed content, across 8 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "ea047653740bce9380c4b8756b2fb44665a937db",
-      "generatedAt": "2026-12-29T01:51:09.452Z"
+      "commit": "eaa4d6e65b7fe5cbabbf5ad1ec52e0329df6af76",
+      "generatedAt": "2026-12-29T07:51:02.926Z"
     },
     "unchanged": false
   },
@@ -225,9 +225,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 12 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 6,
-  "commit": "eaa4d6e65b7fe5cbabbf5ad1ec52e0329df6af76",
+  "commit": "9c06d8d534dff055ccf6064d4e8590c355817432",
   "defaultBranch": "main",
-  "derived": "17 parts, mostly TypeScript (647 files), JavaScript (8), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
+  "derived": "17 parts, mostly TypeScript (648 files), JavaScript (8), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
     {
       "checks": [
@@ -251,11 +251,10 @@
         "packages/schema/src/"
       ],
       "checksCount": 18,
-      "checksMore": 314,
+      "checksMore": 315,
       "file": ".github/workflows/ci.yml",
       "id": ".github/workflows/ci.yml",
       "landings": [
-        "README.md",
         "docs/c0-alignment/export-table.json",
         "docs/c0-alignment/export-table.md",
         "docs/c0-alignment/fixture-manifest.json",
@@ -292,7 +291,7 @@
         {
           "boundary": "export-unreal",
           "depth": 0,
-          "files": 39
+          "files": 40
         },
         {
           "boundary": "mcp",
@@ -443,7 +442,7 @@
         "site/src/"
       ],
       "runsCount": 115,
-      "runsMore": 471,
+      "runsMore": 472,
       "sends": [
         "uploads coverage to Codecov"
       ],
@@ -477,11 +476,10 @@
         "packages/schema/src/"
       ],
       "checksCount": 18,
-      "checksMore": 314,
+      "checksMore": 315,
       "file": ".github/workflows/release.yml",
       "id": ".github/workflows/release.yml",
       "landings": [
-        "README.md",
         "docs/c0-alignment/export-table.json",
         "docs/c0-alignment/export-table.md",
         "docs/c0-alignment/fixture-manifest.json",
@@ -518,7 +516,7 @@
         {
           "boundary": "export-unreal",
           "depth": 0,
-          "files": 39
+          "files": 40
         },
         {
           "boundary": "mcp",
@@ -660,7 +658,7 @@
         "packages/schema/src/__tests__/zone-exits-validation.test.ts"
       ],
       "runsCount": 111,
-      "runsMore": 466,
+      "runsMore": 467,
       "sends": [
         "publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm",
         "creates a GitHub release"
@@ -723,7 +721,7 @@
         {
           "boundary": "export-unreal",
           "depth": 0,
-          "files": 39
+          "files": 40
         },
         {
           "boundary": "mcp",
@@ -1305,13 +1303,6 @@
   "engine": "1.28.0",
   "generated": [
     {
-      "block": true,
-      "place": "README.md",
-      "writers": [
-        "scripts/sync-version.mjs"
-      ]
-    },
-    {
       "place": "docs/c0-alignment/export-table.json",
       "writers": [
         "packages/export-ai-rpg/src/__tests__/c0-export-table.test.ts (a test)"
@@ -1349,11 +1340,11 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-29T07:51:02.926Z",
+  "generatedAt": "2026-12-29T07:59:14.740Z",
   "limits": [
     "22 imports could not be resolved: `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/core`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/modules`, which is not declared; and 19 more.",
     "24 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 21 more), so what they import is not known.",
-    "14 writes and 26 reads use paths built at run time and are not named here.",
+    "14 writes and 27 reads use paths built at run time and are not named here.",
     "48 writes go to places this repository does not track, so they are not listed as generated.",
     "27 writes and 105 reads go to a path their caller passes, not to this repository.",
     "4 writes go to the directory the command is run in (GodotPack/ and export/) or a path their caller passes, not to this repository.",
@@ -1384,13 +1375,6 @@
   "parts": 17,
   "readers": [
     {
-      "readers": [
-        "scripts/check-pack.mjs"
-      ],
-      "target": "README.md",
-      "tests": 6
-    },
-    {
       "readers": [],
       "target": "docs/c0-alignment/"
     }
@@ -1408,17 +1392,17 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 320,
+  "testFiles": 321,
   "testedBy": {
     "dogfood": 5,
     "e2e": 9,
     "editor": 122,
-    "export-ai-rpg": 85,
-    "export-godot": 55,
-    "export-unreal": 45,
+    "export-ai-rpg": 86,
+    "export-godot": 56,
+    "export-unreal": 46,
     "mcp": 5,
     "renderer-2d": 12,
-    "schema": 247,
+    "schema": 248,
     "scripts": 6
   },
   "testedCodeParts": 10,
@@ -1466,5 +1450,5 @@
   "unreadNote": [],
   "untested": [],
   "untestedNote": [],
-  "written": 7
+  "written": 6
 }

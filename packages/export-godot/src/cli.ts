@@ -31,8 +31,10 @@ Options:
 
 Exit codes:
   0  success (or --validate-only passed, or --watch stopped cleanly)
-  1  any error (bad args, unreadable input, invalid JSON, GodotExportError,
+  1  runtime/export error (unreadable input, invalid JSON, GodotExportError,
      write failure, or --strict triggered by dropped/incomplete content)
+  2  invalid CLI usage (unknown option, missing/invalid option value,
+     conflicting flags, missing <project.json>, or unexpected positional argument)
 
 Pack format version: ${GODOT_PACK_FORMAT_VERSION}
   ${GODOT_PACK_FORMAT_VERSION} added \`files\` (resourcePath → .tres body) and \`zoneGates\`
@@ -53,6 +55,8 @@ Produces (under --out) a Godot 4 project root (File>Open Project):
   fidelity.json            — lossless / approximated / dropped report
 
 See also: world-forge-export-unreal (Unreal Engine 5 2.5D), world-forge-export (AI RPG Engine).`;
+
+export const USAGE_ERROR = 2;
 
 export interface CliIo {
     log: (line: string) => void;
@@ -627,7 +631,7 @@ export async function runGodotCli(
             if (hasWatchInArgs && INCOMPATIBLE_WITH_WATCH.has(flagName)) {
                 io.error(`Error: --watch cannot be combined with '${flagName}' (unknown option for world-forge-export-godot).`);
                 io.error('Hint: remove incompatible flags when using --watch, or run world-forge-export-godot --help.');
-                return 1;
+                return USAGE_ERROR;
             }
             const suggestion = suggestFlag(flagName);
             io.error(`Error: unknown option '${tok}'.` + (suggestion ? ` Did you mean ${suggestion}?` : ''));
@@ -636,12 +640,12 @@ export async function runGodotCli(
             } else if (!suggestion) {
                 io.error('Hint: run world-forge-export-godot --help to see valid options.');
             }
-            return 1;
+            return USAGE_ERROR;
         }
 
         if (inlineVal !== undefined && !VALUE_FLAGS.has(flagName)) {
             io.error(`Error: option '${flagName}' does not take a value (got '${tok}').`);
-            return 1;
+            return USAGE_ERROR;
         }
 
         if (flagName === '--help' || flagName === '-h') {
@@ -673,13 +677,13 @@ export async function runGodotCli(
             if (seenOut) {
                 io.error('Error: duplicate --out option — pass --out only once.');
                 io.error('Hint: world-forge-export-godot <project.json> [--out ./GodotPack]');
-                return 1;
+                return USAGE_ERROR;
             }
             seenOut = true;
             seenNonStandaloneArg = true;
             const outVal = inlineVal !== undefined ? inlineVal : args[i + 1];
             const parsedOut = requirePathArg('--out', outVal, './GodotPack', io);
-            if (parsedOut === null) return 1;
+            if (parsedOut === null) return USAGE_ERROR;
             outDir = parsedOut;
             if (inlineVal === undefined) {
                 i += 1;
@@ -696,7 +700,7 @@ export async function runGodotCli(
         if (seenNonStandaloneArg) {
             io.error('Error: --version cannot be combined with export arguments.');
             io.error('Hint: run `world-forge-export-godot --version` on its own.');
-            return 1;
+            return USAGE_ERROR;
         }
         io.log(`world-forge-export-godot v${getPackageVersion()} (pack format ${GODOT_PACK_FORMAT_VERSION})`);
         return 0;
@@ -705,14 +709,14 @@ export async function runGodotCli(
     if (watch && validateOnly) {
         io.error('Error: --watch cannot be combined with --validate-only.');
         io.error('Hint: remove --validate-only to watch and write --out on changes, or omit --watch for a one-shot validation.');
-        return 1;
+        return USAGE_ERROR;
     }
 
     const projectPath = args[0];
     if (!projectPath || projectPath.startsWith('-')) {
         io.error(`Error: expected a project.json path as the first argument (got '${projectPath ?? '(missing)'}')`);
         io.error('Hint: project.json must be the first argument; flags follow (world-forge-export-godot <project.json> [--out ./GodotPack]).');
-        return 1;
+        return USAGE_ERROR;
     }
 
     for (let i = 1; i < args.length; i++) {
@@ -727,7 +731,7 @@ export async function runGodotCli(
         if (!tok.startsWith('-')) {
             io.error(`Error: unexpected argument '${tok}'.`);
             io.error(`Hint: pass --out <dir> to set the output directory (e.g., world-forge-export-godot ${projectPath} --out ${tok}).`);
-            return 1;
+            return USAGE_ERROR;
         }
     }
 

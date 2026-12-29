@@ -40,7 +40,7 @@
           "path": ".github/dependabot.yml"
         },
         {
-          "hash": "f2e61e3294d13a82dc7cc4c7cf859a56085f5f11e9b7f61fc9d30ade4ef1eaf7",
+          "hash": "cf246a83763f346423d912858eaabb053031fa9aa37f57b08a9f29f80ce86a42",
           "path": ".github/workflows/ci.yml"
         },
         {
@@ -873,7 +873,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "d9e9375b244498673342e20dcdc0850e1f2b9dfe075d821343ae5053db12d65b",
+          "hash": "83a72002358ef00c0f9603bd255dc6f9bc117a1aff9698fee65595abec0fe7ae",
           "importNames": [
             {
               "form": "import",
@@ -19345,7 +19345,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "d4e8af47c8f146d183140a4336a836ea96b50f19fa5b4e91133aa5c53b8c76f2",
+          "hash": "2d3a18359f761c217840c6ec24431a3465ee0508a5aa8ed49f5ec7293d01cd6d",
           "importNames": [
             {
               "form": "import",
@@ -19857,7 +19857,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "29b4514865f735a911809f8b34f309199239308567ae352611cfb08c15a08b1a",
+          "hash": "947c27db64289c8b99223c9776533c4fcb7681ecdab82f4f64c55e39c1d9244f",
           "importNames": [
             {
               "form": "import",
@@ -21396,7 +21396,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "64042c5687b179e9b5fa1b807ae6c5d90a6ce5c0da1f1d461ed7e5483e112a3b",
+          "hash": "5f21ff5663a27f0a469152a717c63bf48b0a9a2ed3d271397f77aa94e3c0288d",
           "importNames": [
             {
               "form": "import",
@@ -21416,6 +21416,9 @@
                 },
                 {
                   "name": "afterEach"
+                },
+                {
+                  "name": "vi"
                 }
               ],
               "purl": "pkg:npm/vitest",
@@ -25915,40 +25918,40 @@
             {
               "in": "watchProjectExport",
               "kind": "catch",
-              "line": 403
+              "line": 406
             },
             {
               "in": "runSingleBuild",
               "kind": "catch",
-              "line": 432
+              "line": 435
             },
             {
               "in": "runSingleBuild",
               "kind": "catch",
-              "line": 445
+              "line": 448
             },
             {
               "in": "runSingleBuild",
               "kind": "catch",
-              "line": 459
+              "line": 462
             },
             {
               "in": "runSingleBuild",
               "kind": "catch",
-              "line": 525
+              "line": 528
             },
             {
               "in": "closeWatcher",
               "kind": "catch",
-              "line": 581
+              "line": 584
             },
             {
               "in": "armWatcher",
               "kind": "catch",
-              "line": 653
+              "line": 656
             }
           ],
-          "hash": "3a112b282efb00d5b4521edd4ec4e515e78b9975b5cd3b399d9b5a82dcebf626",
+          "hash": "a66c59033c6d0b91041af68c9b6d2e6ee78785c7dba79b4d9263dd56ee1c8fbd",
           "importNames": [
             {
               "form": "import",
@@ -26018,13 +26021,13 @@
             {
               "calls": [
                 {
-                  "line": 693,
+                  "line": 696,
                   "name": "addEventListener",
                   "target": null
                 },
                 {
                   "branch": "aborted",
-                  "line": 600,
+                  "line": 603,
                   "name": "removeEventListener",
                   "target": null,
                   "via": "finishIfReady"
@@ -26079,7 +26082,7 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 85,
+      "testedBy": 86,
       "unresolvedSites": 0
     },
     {
@@ -26144,7 +26147,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "e6c3bcca98fa5826a88da051a8436767d3bc92d7187795e2c5f2db099a0b47e7",
+          "hash": "d8150df6ea39fddf2a7308cc3852cc0623e760f475b2b169cae08905097f981c",
           "importNames": [
             {
               "form": "import",
@@ -26192,6 +26195,9 @@
             }
           ],
           "path": "packages/export-godot/src/__tests__/cli.test.ts",
+          "spawns": [
+            "packages/export-godot/src/cli.ts"
+          ],
           "testFramework": "vitest"
         },
         {
@@ -27327,7 +27333,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "f31a51ebc3696ca3095bee74ac674b32bcdb9ce940d234cd0f4b455d8a1a90b4",
+          "hash": "e979e83e468f3b0e02562f67c7062d0e9b93339ff8bcb306c1b6636d17d52246",
           "importNames": [
             {
               "form": "import",
@@ -27384,7 +27390,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "eb6f5cc318a05a272bac8418a084420d6122f6215d995c0476f0be956577947a",
+          "hash": "c6d0f66bd3275d1e00ba7cf7f84a55a32650acda22b721f8236b9e5c93767fe0",
           "importNames": [
             {
               "form": "import",
@@ -27406,7 +27412,7 @@
             },
             {
               "form": "import",
-              "line": 15,
+              "line": 18,
               "names": [
                 {
                   "name": "WorldProject",
@@ -27423,6 +27429,9 @@
             "packages/export-godot/src/convert-transitions.ts",
             "packages/export-godot/src/convert-items.ts",
             "packages/export-godot/src/convert-entities.ts",
+            "packages/export-godot/src/fidelity.ts",
+            "packages/export-godot/src/export.ts",
+            "packages/schema/src/__tests__/fixtures/minimal.ts",
             "packages/schema/src/index.ts"
           ],
           "importsFiles": [
@@ -27430,6 +27439,9 @@
             "packages/export-godot/src/convert-items.ts",
             "packages/export-godot/src/convert-transitions.ts",
             "packages/export-godot/src/convert-zones.ts",
+            "packages/export-godot/src/export.ts",
+            "packages/export-godot/src/fidelity.ts",
+            "packages/schema/src/__tests__/fixtures/minimal.ts",
             "packages/schema/src/index.ts"
           ],
           "packages": [
@@ -27630,7 +27642,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "7d4cd543f45356fa41c3c4ddd63d2029811d7cc2ad6116990f8a57a4e10a4720",
+          "hash": "a8325e64feb7c6576bc129bdd1dbb612009777896324bf1fe4b1978d6161d3d1",
           "importNames": [
             {
               "form": "import",
@@ -27889,7 +27901,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "c0fc292b4b640ef1d5e49b2aebb34f55ff48ce41c97be82b8f5a607dad49c44b",
+          "hash": "718ef4c4b0188047051b33e901272ea91ad9920a7c4d908678c00c98535285f9",
           "importNames": [
             {
               "form": "import",
@@ -27909,6 +27921,9 @@
                 },
                 {
                   "name": "afterAll"
+                },
+                {
+                  "name": "vi"
                 }
               ],
               "purl": "pkg:npm/vitest",
@@ -27918,10 +27933,12 @@
           ],
           "importOrder": [
             "packages/schema/src/__tests__/fixtures/minimal.ts",
-            "packages/export-godot/src/cli.ts"
+            "packages/export-godot/src/cli.ts",
+            "packages/export-godot/src/watch.ts"
           ],
           "importsFiles": [
             "packages/export-godot/src/cli.ts",
+            "packages/export-godot/src/watch.ts",
             "packages/schema/src/__tests__/fixtures/minimal.ts"
           ],
           "names": [
@@ -27947,27 +27964,17 @@
             {
               "in": "getPackageVersion",
               "kind": "catch",
-              "line": 79
+              "line": 83
             },
             {
               "in": "fileExists",
               "kind": "catch",
-              "line": 92
+              "line": 96
             },
             {
               "in": "invokedAsCli",
               "kind": "catch",
-              "line": 167
-            },
-            {
-              "in": "assertNotSymlink",
-              "kind": "throw",
-              "line": 297
-            },
-            {
-              "in": "assertNotSymlink",
-              "kind": "catch",
-              "line": 299
+              "line": 171
             },
             {
               "in": "assertNotSymlink",
@@ -27975,64 +27982,64 @@
               "line": 301
             },
             {
-              "in": "ensureContainedDir",
+              "in": "assertNotSymlink",
+              "kind": "catch",
+              "line": 303
+            },
+            {
+              "in": "assertNotSymlink",
               "kind": "throw",
-              "line": 308
+              "line": 305
             },
             {
               "in": "ensureContainedDir",
               "kind": "throw",
-              "line": 318
+              "line": 312
             },
             {
               "in": "ensureContainedDir",
               "kind": "throw",
-              "line": 321
+              "line": 322
+            },
+            {
+              "in": "ensureContainedDir",
+              "kind": "throw",
+              "line": 325
             },
             {
               "in": "ensureContainedDir",
               "kind": "catch",
-              "line": 323
-            },
-            {
-              "in": "ensureContainedDir",
-              "kind": "throw",
               "line": 327
             },
             {
               "in": "ensureContainedDir",
               "kind": "throw",
-              "line": 333
+              "line": 331
+            },
+            {
+              "in": "ensureContainedDir",
+              "kind": "throw",
+              "line": 337
             },
             {
               "in": "ensureContainedDestination",
               "kind": "throw",
-              "line": 345
+              "line": 349
             },
             {
               "in": "ensureContainedDestination",
               "kind": "throw",
-              "line": 351
+              "line": 355
             },
             {
               "in": "pruneUnreferencedFiles",
               "kind": "throw",
-              "line": 365
+              "line": 369
             },
             {
               "in": "pruneUnreferencedFiles",
               "kind": "throw",
-              "line": 370
-            },
-            {
-              "in": "pruneUnreferencedFiles",
-              "kind": "throw",
-              "line": 373
-            },
-            {
-              "in": "pruneUnreferencedFiles",
-              "kind": "catch",
-              "line": 375
+              "line": 374
             },
             {
               "in": "pruneUnreferencedFiles",
@@ -28041,38 +28048,43 @@
             },
             {
               "in": "pruneUnreferencedFiles",
+              "kind": "catch",
+              "line": 379
+            },
+            {
+              "in": "pruneUnreferencedFiles",
               "kind": "throw",
               "line": 381
             },
             {
               "in": "pruneUnreferencedFiles",
+              "kind": "throw",
+              "line": 385
+            },
+            {
+              "in": "pruneUnreferencedFiles",
               "kind": "catch",
-              "line": 386
+              "line": 390
             },
             {
               "in": "pruneUnreferencedFiles",
               "kind": "throw",
-              "line": 388
+              "line": 392
             },
             {
               "in": "pruneUnreferencedFiles",
               "kind": "throw",
-              "line": 395
+              "line": 399
             },
             {
               "in": "pruneUnreferencedFiles",
               "kind": "throw",
-              "line": 408
+              "line": 412
             },
             {
               "in": "copyContainedAsset",
               "kind": "throw",
-              "line": 424
-            },
-            {
-              "in": "copyContainedAsset",
-              "kind": "throw",
-              "line": 427
+              "line": 428
             },
             {
               "in": "copyContainedAsset",
@@ -28082,64 +28094,69 @@
             {
               "in": "copyContainedAsset",
               "kind": "throw",
-              "line": 440
+              "line": 435
+            },
+            {
+              "in": "copyContainedAsset",
+              "kind": "throw",
+              "line": 444
             },
             {
               "in": "writeGodotPackToDisk",
               "kind": "catch",
-              "line": 567
+              "line": 571
             },
             {
               "in": "runGodotCli",
               "kind": "catch",
-              "line": 738
+              "line": 742
             },
             {
               "in": "runGodotCli",
               "kind": "catch",
-              "line": 772
+              "line": 776
             },
             {
               "in": "runGodotCli",
               "kind": "catch",
-              "line": 785
+              "line": 789
             },
             {
               "in": "runGodotCli",
               "kind": "catch",
-              "line": 809
+              "line": 813
             },
             {
               "in": "runGodotCli",
               "kind": "catch",
-              "line": 815
+              "line": 819
             },
             {
               "in": "buildOnce",
               "kind": "catch",
-              "line": 832
+              "line": 836
             },
             {
               "in": "buildOnce",
               "kind": "catch",
-              "line": 860
+              "line": 864
             },
             {
               "in": "runGodotCli",
               "kind": "catch",
-              "line": 940
+              "line": 944
             },
             {
               "in": "runGodotCli",
               "kind": "catch",
-              "line": 949
+              "line": 953
             },
             {
               "kind": "throw",
-              "line": 1021
+              "line": 1025
             }
           ],
-          "hash": "1c42967c089ce9dadf42d8ab398f4151cb8a18774d9bc2768c2ee2536ca82ac3",
+          "hash": "af1fc724dc6b93b364970437add52aa36959388bfa87068f30bf2039dd18d1d1",
           "importNames": [
             {
               "form": "import",
@@ -28177,7 +28194,7 @@
             {
               "calls": [
                 {
-                  "line": 85,
+                  "line": 89,
                   "name": "charCodeAt",
                   "target": null
                 }
@@ -28190,7 +28207,7 @@
             {
               "calls": [
                 {
-                  "line": 145,
+                  "line": 149,
                   "name": "unwrapWorldProjectEnvelope",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -28205,26 +28222,26 @@
             {
               "calls": [
                 {
-                  "line": 473,
+                  "line": 477,
                   "name": "stderrWrite",
                   "target": null
                 },
                 {
-                  "line": 482,
+                  "line": 486,
                   "name": "resourcePathToRel",
                   "target": {
                     "file": "packages/export-godot/src/copy-assets-node.ts"
                   }
                 },
                 {
-                  "line": 498,
+                  "line": 502,
                   "name": "buildProjectGodot",
                   "target": {
                     "file": "packages/export-godot/src/godot-project.ts"
                   }
                 },
                 {
-                  "line": 513,
+                  "line": 517,
                   "name": "resourcePathToRel",
                   "target": {
                     "file": "packages/export-godot/src/copy-assets-node.ts"
@@ -28240,14 +28257,14 @@
               "calls": [
                 {
                   "branch": "watch",
-                  "line": 85,
+                  "line": 89,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "stripUtf8Bom"
                 },
                 {
                   "branch": "watch",
-                  "line": 145,
+                  "line": 149,
                   "name": "unwrapWorldProjectEnvelope",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -28258,35 +28275,35 @@
                   "branch": "watch",
                   "inner": [
                     {
-                      "line": 157,
+                      "line": 160,
                       "name": "addEventListener",
                       "target": null
                     },
                     {
-                      "line": 42,
+                      "line": 44,
                       "name": "getHours",
                       "target": null,
                       "via": "formatWatchTimestamp"
                     },
                     {
-                      "line": 43,
+                      "line": 45,
                       "name": "getMinutes",
                       "target": null,
                       "via": "formatWatchTimestamp"
                     },
                     {
-                      "line": 44,
+                      "line": 46,
                       "name": "getSeconds",
                       "target": null,
                       "via": "formatWatchTimestamp"
                     },
                     {
-                      "line": 241,
+                      "line": 244,
                       "name": "removeEventListener",
                       "target": null
                     }
                   ],
-                  "line": 925,
+                  "line": 929,
                   "name": "runWatchLoop",
                   "target": {
                     "file": "packages/export-godot/src/watch.ts"
@@ -28380,20 +28397,20 @@
                     }
                   ],
                   "innerTruncated": true,
-                  "line": 967,
+                  "line": 971,
                   "name": "exportToGodot",
                   "target": {
                     "file": "packages/export-godot/src/export.ts"
                   }
                 },
                 {
-                  "line": 473,
+                  "line": 477,
                   "name": "stderrWrite",
                   "target": null,
                   "via": "writeGodotPackToDisk"
                 },
                 {
-                  "line": 482,
+                  "line": 486,
                   "name": "resourcePathToRel",
                   "target": {
                     "file": "packages/export-godot/src/copy-assets-node.ts"
@@ -28401,7 +28418,7 @@
                   "via": "writeGodotPackToDisk"
                 },
                 {
-                  "line": 498,
+                  "line": 502,
                   "name": "buildProjectGodot",
                   "target": {
                     "file": "packages/export-godot/src/godot-project.ts"
@@ -28409,7 +28426,7 @@
                   "via": "writeGodotPackToDisk"
                 },
                 {
-                  "line": 513,
+                  "line": 517,
                   "name": "resourcePathToRel",
                   "target": {
                     "file": "packages/export-godot/src/copy-assets-node.ts"
@@ -29362,7 +29379,7 @@
               "line": 354
             }
           ],
-          "hash": "6f4bf57dcb2d7d5c1762b91fe4ac136287cd471bbd0d78cd436dd589a3e7e783",
+          "hash": "2a136ab292106f4378cb1ad93e47a649b94975f84691e36a5fe2add3b4cbcbdc",
           "importNames": [
             {
               "form": "import",
@@ -29596,7 +29613,7 @@
                   }
                 },
                 {
-                  "line": 434,
+                  "line": 435,
                   "name": "serializeResource",
                   "target": {
                     "file": "packages/export-godot/src/tres-serializer.ts"
@@ -29613,7 +29630,7 @@
             {
               "calls": [
                 {
-                  "line": 434,
+                  "line": 435,
                   "name": "serializeResource",
                   "target": {
                     "file": "packages/export-godot/src/tres-serializer.ts"
@@ -29634,18 +29651,18 @@
             "formatDroppedIdentities",
             "summarizeFidelity"
           ],
-          "hash": "d76082d674081dda9f6b2445099ecdc7185407d03b297b34a41ce51ad4914566",
+          "hash": "948ee5c52767b5b1348417e409c0b8585c7ab194da52e81fa10e3fc4430cabac",
           "path": "packages/export-godot/src/fidelity.ts"
         },
         {
           "exports": [
             "collectDroppedFieldFidelity"
           ],
-          "hash": "cb64ef1cc6849ef3bb1a2fff88c5afeb549e4018dcb18a39098b38d0c5c54ef9",
+          "hash": "3ab8bc96b7e8161d6363ab3c700f1058eac249582dac3690df3c6278c09b0c61",
           "importNames": [
             {
               "form": "import",
-              "line": 14,
+              "line": 15,
               "names": [
                 {
                   "name": "WorldProject",
@@ -29890,41 +29907,41 @@
             {
               "in": "executeBuild",
               "kind": "catch",
-              "line": 113
+              "line": 116
             },
             {
               "in": "runWatchLoop",
               "kind": "catch",
-              "line": 190
+              "line": 193
             },
             {
               "in": "shutdown",
               "kind": "catch",
-              "line": 210
+              "line": 213
             },
             {
               "in": "shutdown",
               "kind": "catch",
-              "line": 216
+              "line": 219
             }
           ],
-          "hash": "cb556916f642c560b90b859c1066b22d7411d8f00765ca47fc61f464c8b01460",
+          "hash": "8490fdc2f4601c7f260933cd208036673dc07b45dada4e76fb8e77c10a00b602",
           "path": "packages/export-godot/src/watch.ts",
           "sequences": [
             {
               "calls": [
                 {
-                  "line": 42,
+                  "line": 44,
                   "name": "getHours",
                   "target": null
                 },
                 {
-                  "line": 43,
+                  "line": 45,
                   "name": "getMinutes",
                   "target": null
                 },
                 {
-                  "line": 44,
+                  "line": 46,
                   "name": "getSeconds",
                   "target": null
                 }
@@ -29937,30 +29954,30 @@
             {
               "calls": [
                 {
-                  "line": 157,
+                  "line": 160,
                   "name": "addEventListener",
                   "target": null
                 },
                 {
-                  "line": 42,
+                  "line": 44,
                   "name": "getHours",
                   "target": null,
                   "via": "formatWatchTimestamp"
                 },
                 {
-                  "line": 43,
+                  "line": 45,
                   "name": "getMinutes",
                   "target": null,
                   "via": "formatWatchTimestamp"
                 },
                 {
-                  "line": 44,
+                  "line": 46,
                   "name": "getSeconds",
                   "target": null,
                   "via": "formatWatchTimestamp"
                 },
                 {
-                  "line": 241,
+                  "line": 244,
                   "name": "removeEventListener",
                   "target": null
                 }
@@ -30021,7 +30038,7 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 55,
+      "testedBy": 56,
       "unresolvedSites": 0
     },
     {
@@ -30052,7 +30069,7 @@
           "path": "packages/export-unreal/package.json"
         },
         {
-          "hash": "1238c492b94c54f05769240c7a0581df28d65016ed4a33484509cf63acef5fa1",
+          "hash": "9635e9feb841166ec52a3628e8c563a9760d0104df0e99251b0505b730dc1a6e",
           "importNames": [
             {
               "form": "import",
@@ -30103,6 +30120,62 @@
           "spawns": [
             "packages/export-unreal/src/cli.ts"
           ],
+          "testFramework": "vitest"
+        },
+        {
+          "hash": "adfe69641f91a520ffa76afcfae25123cd99f47ce84b7a26174582fb32758520",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 9,
+              "names": [
+                {
+                  "name": "describe"
+                },
+                {
+                  "name": "it"
+                },
+                {
+                  "name": "expect"
+                }
+              ],
+              "purl": "pkg:npm/vitest",
+              "specifier": "vitest",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 11,
+              "names": [
+                {
+                  "name": "WorldProject",
+                  "type": true
+                },
+                {
+                  "name": "District",
+                  "type": true
+                }
+              ],
+              "purl": "pkg:npm/%40world-forge/schema",
+              "specifier": "@world-forge/schema",
+              "typeOnly": true
+            }
+          ],
+          "importsFiles": [
+            "packages/export-unreal/src/convert-districts.ts",
+            "packages/schema/src/index.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "packages/export-unreal/package.json",
+              "purl": "pkg:npm/%40world-forge/schema"
+            },
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/vitest"
+            }
+          ],
+          "path": "packages/export-unreal/src/__tests__/convert-districts.test.ts",
           "testFramework": "vitest"
         },
         {
@@ -30839,7 +30912,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "f58d33f2d0c7a5d7d5c1f3cbcca0fffe7bdaac4caead1addbc81553c82fbbab6",
+          "hash": "aae69e8e0705bd5398e5a9a0bdca602896356f8a30c4b09ac973a1cc81257751",
           "importNames": [
             {
               "form": "import",
@@ -30859,6 +30932,9 @@
                 },
                 {
                   "name": "afterAll"
+                },
+                {
+                  "name": "vi"
                 }
               ],
               "purl": "pkg:npm/vitest",
@@ -30868,10 +30944,12 @@
           ],
           "importOrder": [
             "packages/schema/src/__tests__/fixtures/minimal.ts",
-            "packages/export-unreal/src/cli.ts"
+            "packages/export-unreal/src/cli.ts",
+            "packages/export-unreal/src/watch.ts"
           ],
           "importsFiles": [
             "packages/export-unreal/src/cli.ts",
+            "packages/export-unreal/src/watch.ts",
             "packages/schema/src/__tests__/fixtures/minimal.ts"
           ],
           "packages": [
@@ -30897,22 +30975,12 @@
             {
               "in": "getPackageVersion",
               "kind": "catch",
-              "line": 102
+              "line": 106
             },
             {
               "in": "fileExists",
               "kind": "catch",
-              "line": 115
-            },
-            {
-              "in": "assertNotSymlink",
-              "kind": "throw",
-              "line": 279
-            },
-            {
-              "in": "assertNotSymlink",
-              "kind": "catch",
-              "line": 281
+              "line": 119
             },
             {
               "in": "assertNotSymlink",
@@ -30920,119 +30988,119 @@
               "line": 283
             },
             {
-              "in": "ensureContainedDir",
+              "in": "assertNotSymlink",
+              "kind": "catch",
+              "line": 285
+            },
+            {
+              "in": "assertNotSymlink",
               "kind": "throw",
-              "line": 290
+              "line": 287
             },
             {
               "in": "ensureContainedDir",
               "kind": "throw",
-              "line": 300
+              "line": 294
             },
             {
               "in": "ensureContainedDir",
               "kind": "throw",
-              "line": 303
+              "line": 304
+            },
+            {
+              "in": "ensureContainedDir",
+              "kind": "throw",
+              "line": 307
             },
             {
               "in": "ensureContainedDir",
               "kind": "catch",
-              "line": 305
-            },
-            {
-              "in": "ensureContainedDir",
-              "kind": "throw",
               "line": 309
             },
             {
               "in": "ensureContainedDir",
               "kind": "throw",
-              "line": 315
+              "line": 313
+            },
+            {
+              "in": "ensureContainedDir",
+              "kind": "throw",
+              "line": 319
             },
             {
               "in": "ensureContainedDestination",
               "kind": "throw",
-              "line": 327
+              "line": 331
             },
             {
               "in": "ensureContainedDestination",
               "kind": "throw",
-              "line": 333
+              "line": 337
             },
             {
               "in": "writeUnrealPackToDisk",
               "kind": "catch",
-              "line": 477
+              "line": 481
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 825
+              "line": 829
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 865
+              "line": 869
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 880
+              "line": 884
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 910
+              "line": 914
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 916
+              "line": 920
             },
             {
               "in": "buildOnce",
               "kind": "catch",
-              "line": 935
+              "line": 939
             },
             {
               "in": "buildOnce",
               "kind": "catch",
-              "line": 963
+              "line": 967
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 1038
+              "line": 1042
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 1047
+              "line": 1051
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 1097
+              "line": 1101
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
-              "line": 1148
+              "line": 1152
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
-              "line": 1153
-            },
-            {
-              "in": "pruneUnreferencedJsonFiles",
-              "kind": "throw",
-              "line": 1156
-            },
-            {
-              "in": "pruneUnreferencedJsonFiles",
-              "kind": "catch",
-              "line": 1158
+              "line": 1157
             },
             {
               "in": "pruneUnreferencedJsonFiles",
@@ -31041,40 +31109,50 @@
             },
             {
               "in": "pruneUnreferencedJsonFiles",
+              "kind": "catch",
+              "line": 1162
+            },
+            {
+              "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
               "line": 1164
             },
             {
               "in": "pruneUnreferencedJsonFiles",
+              "kind": "throw",
+              "line": 1168
+            },
+            {
+              "in": "pruneUnreferencedJsonFiles",
               "kind": "catch",
-              "line": 1169
+              "line": 1173
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
-              "line": 1171
+              "line": 1175
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
-              "line": 1181
+              "line": 1185
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
-              "line": 1189
+              "line": 1193
             },
             {
               "in": "invokedAsCli",
               "kind": "catch",
-              "line": 1309
+              "line": 1313
             },
             {
               "kind": "throw",
-              "line": 1317
+              "line": 1321
             }
           ],
-          "hash": "bac2d28d9b0516f3908dd09264a2099cedb425f664e396987c6269b863bde5eb",
+          "hash": "aa52bdfc0c273b8f915eb5d2437e2db04a33d39483f04830dea38fd450fafc56",
           "importNames": [
             {
               "form": "import",
@@ -31112,7 +31190,7 @@
             {
               "calls": [
                 {
-                  "line": 108,
+                  "line": 112,
                   "name": "charCodeAt",
                   "target": null
                 }
@@ -31125,7 +31203,7 @@
             {
               "calls": [
                 {
-                  "line": 164,
+                  "line": 168,
                   "name": "unwrapWorldProjectEnvelope",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -31140,12 +31218,12 @@
             {
               "calls": [
                 {
-                  "line": 371,
+                  "line": 375,
                   "name": "stderrWrite",
                   "target": null
                 },
                 {
-                  "line": 463,
+                  "line": 467,
                   "name": "applyPackSigning",
                   "target": {
                     "file": "packages/export-unreal/src/export.ts"
@@ -31192,7 +31270,7 @@
                       }
                     }
                   ],
-                  "line": 704,
+                  "line": 708,
                   "name": "summarizePack",
                   "target": {
                     "file": "packages/export-unreal/src/summary.ts"
@@ -31200,7 +31278,7 @@
                 },
                 {
                   "branch": "summaryDir !== undefined",
-                  "line": 710,
+                  "line": 714,
                   "name": "formatSummary",
                   "target": {
                     "file": "packages/export-unreal/src/summary.ts"
@@ -31239,7 +31317,7 @@
                       }
                     }
                   ],
-                  "line": 730,
+                  "line": 734,
                   "name": "summarizePack",
                   "target": {
                     "file": "packages/export-unreal/src/summary.ts"
@@ -31338,7 +31416,7 @@
                       "via": "stripUtf8Bom"
                     }
                   ],
-                  "line": 770,
+                  "line": 774,
                   "name": "diffPacks",
                   "target": {
                     "file": "packages/export-unreal/src/diff.ts"
@@ -31346,7 +31424,7 @@
                 },
                 {
                   "branch": "diffDirs !== undefined",
-                  "line": 776,
+                  "line": 780,
                   "name": "formatDiff",
                   "target": {
                     "file": "packages/export-unreal/src/diff.ts"
@@ -31354,14 +31432,14 @@
                 },
                 {
                   "branch": "watch",
-                  "line": 108,
+                  "line": 112,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "stripUtf8Bom"
                 },
                 {
                   "branch": "watch",
-                  "line": 164,
+                  "line": 168,
                   "name": "unwrapWorldProjectEnvelope",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -31372,35 +31450,35 @@
                   "branch": "watch",
                   "inner": [
                     {
-                      "line": 154,
+                      "line": 157,
                       "name": "addEventListener",
                       "target": null
                     },
                     {
-                      "line": 42,
+                      "line": 44,
                       "name": "getHours",
                       "target": null,
                       "via": "formatWatchTimestamp"
                     },
                     {
-                      "line": 43,
+                      "line": 45,
                       "name": "getMinutes",
                       "target": null,
                       "via": "formatWatchTimestamp"
                     },
                     {
-                      "line": 44,
+                      "line": 46,
                       "name": "getSeconds",
                       "target": null,
                       "via": "formatWatchTimestamp"
                     },
                     {
-                      "line": 240,
+                      "line": 243,
                       "name": "removeEventListener",
                       "target": null
                     }
                   ],
-                  "line": 1023,
+                  "line": 1027,
                   "name": "runWatchLoop",
                   "target": {
                     "file": "packages/export-unreal/src/watch.ts"
@@ -31498,14 +31576,14 @@
                     }
                   ],
                   "innerTruncated": true,
-                  "line": 1067,
+                  "line": 1071,
                   "name": "exportToUnreal",
                   "target": {
                     "file": "packages/export-unreal/src/export.ts"
                   }
                 },
                 {
-                  "line": 371,
+                  "line": 375,
                   "name": "stderrWrite",
                   "target": null,
                   "via": "writeUnrealPackToDisk"
@@ -31528,7 +31606,7 @@
                       }
                     }
                   ],
-                  "line": 463,
+                  "line": 467,
                   "name": "applyPackSigning",
                   "target": {
                     "file": "packages/export-unreal/src/export.ts"
@@ -31585,9 +31663,10 @@
         },
         {
           "exports": [
-            "convertDistricts"
+            "convertDistricts",
+            "sortNumberRecord"
           ],
-          "hash": "7a9e8fb35865f81c7c4078379ccdf74263769725c5ca187730499019883658da",
+          "hash": "daa4c16afa5b7033a3cbd17e16d238106f2554b0f7a178b4631e0168c687567e",
           "importNames": [
             {
               "form": "import",
@@ -33374,41 +33453,41 @@
             {
               "in": "executeBuild",
               "kind": "catch",
-              "line": 110
+              "line": 113
             },
             {
               "in": "runWatchLoop",
               "kind": "catch",
-              "line": 189
+              "line": 192
             },
             {
               "in": "shutdown",
               "kind": "catch",
-              "line": 209
+              "line": 212
             },
             {
               "in": "shutdown",
               "kind": "catch",
-              "line": 215
+              "line": 218
             }
           ],
-          "hash": "cbaf882be5621af45b71f47634594f474457383f24dfd271d0a97cd66bf5324e",
+          "hash": "aff8fbfe94359372391663be58144135a3359bf250ac781c0feed83904916d0f",
           "path": "packages/export-unreal/src/watch.ts",
           "sequences": [
             {
               "calls": [
                 {
-                  "line": 42,
+                  "line": 44,
                   "name": "getHours",
                   "target": null
                 },
                 {
-                  "line": 43,
+                  "line": 45,
                   "name": "getMinutes",
                   "target": null
                 },
                 {
-                  "line": 44,
+                  "line": 46,
                   "name": "getSeconds",
                   "target": null
                 }
@@ -33421,30 +33500,30 @@
             {
               "calls": [
                 {
-                  "line": 154,
+                  "line": 157,
                   "name": "addEventListener",
                   "target": null
                 },
                 {
-                  "line": 42,
+                  "line": 44,
                   "name": "getHours",
                   "target": null,
                   "via": "formatWatchTimestamp"
                 },
                 {
-                  "line": 43,
+                  "line": 45,
                   "name": "getMinutes",
                   "target": null,
                   "via": "formatWatchTimestamp"
                 },
                 {
-                  "line": 44,
+                  "line": 46,
                   "name": "getSeconds",
                   "target": null,
                   "via": "formatWatchTimestamp"
                 },
                 {
-                  "line": 240,
+                  "line": 243,
                   "name": "removeEventListener",
                   "target": null
                 }
@@ -33489,7 +33568,7 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 45,
+      "testedBy": 46,
       "unresolvedSites": 0
     },
     {
@@ -33516,7 +33595,7 @@
           "path": "packages/mcp/package.json"
         },
         {
-          "hash": "4732dea8623c92d20400fa4128762632f9d6358614568fd90d4086ade74704a4",
+          "hash": "a0714c8d0657da745607959da5d2f6a40ec4b4f2cffbbd9edce155b968c6905b",
           "importNames": [
             {
               "form": "import",
@@ -33559,7 +33638,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "15e2463fa3f626cc846310f9971583e8a6e3b1ae480eda8428af69c80d38a43c",
+          "hash": "5b0a254f2b47a9edab022962fd10ad4cdb1929f8a9075d24603e171bf398ef07",
           "importNames": [
             {
               "form": "import",
@@ -33590,7 +33669,7 @@
             },
             {
               "form": "import",
-              "line": 8,
+              "line": 9,
               "names": [
                 {
                   "name": "Client"
@@ -33602,7 +33681,7 @@
             },
             {
               "form": "import",
-              "line": 9,
+              "line": 10,
               "names": [
                 {
                   "name": "StdioClientTransport"
@@ -33614,7 +33693,7 @@
             },
             {
               "form": "import",
-              "line": 10,
+              "line": 11,
               "names": [
                 {
                   "name": "InMemoryTransport"
@@ -33626,7 +33705,7 @@
             },
             {
               "form": "import",
-              "line": 11,
+              "line": 12,
               "names": [
                 {
                   "name": "SCHEMA_VERSION"
@@ -33638,7 +33717,7 @@
             },
             {
               "form": "import",
-              "line": 12,
+              "line": 13,
               "names": [
                 {
                   "name": "GODOT_PACK_FORMAT_VERSION"
@@ -33650,7 +33729,7 @@
             },
             {
               "form": "import",
-              "line": 13,
+              "line": 14,
               "names": [
                 {
                   "name": "UNREAL_PACK_FORMAT_VERSION"
@@ -33712,6 +33791,8 @@
           "entry": "runCli",
           "entryRule": 1,
           "exports": [
+            "attachStdioLifecycle",
+            "isWorkspaceEnvEnabled",
             "parseCliArgs",
             "runCli",
             "startWorldForgeMcpServer"
@@ -33720,30 +33801,20 @@
             {
               "in": "handleStreamError",
               "kind": "throw",
-              "line": 111
+              "line": 159
             },
             {
-              "in": "closeServer",
+              "in": "shutdown",
               "kind": "catch",
-              "line": 163
-            },
-            {
-              "in": "startWorldForgeMcpServer",
-              "kind": "catch",
-              "line": 186
-            },
-            {
-              "in": "startWorldForgeMcpServer",
-              "kind": "throw",
-              "line": 188
+              "line": 243
             },
             {
               "in": "isExecutedDirectly",
               "kind": "catch",
-              "line": 221
+              "line": 364
             }
           ],
-          "hash": "c6164f3868f9782191a279fa43721d880fbb87b2c1d4a990ab1a61b22d4049e0",
+          "hash": "3cb065a3e7dc7f802acbe1a10079b1cb86020baa8b78a620b0cb541f0b885ec8",
           "importNames": [
             {
               "form": "import",
@@ -33788,7 +33859,7 @@
               "calls": [
                 {
                   "branch": "argv[0] === 'compass'",
-                  "line": 67,
+                  "line": 115,
                   "name": "runCompassCliArgs",
                   "target": {
                     "file": "packages/mcp/src/compass.ts"
@@ -33803,7 +33874,7 @@
             {
               "calls": [
                 {
-                  "line": 119,
+                  "line": 167,
                   "name": "on",
                   "target": null
                 }
@@ -33816,17 +33887,48 @@
             {
               "calls": [
                 {
-                  "line": 119,
+                  "line": 266,
+                  "name": "once",
+                  "target": null
+                },
+                {
+                  "line": 207,
+                  "name": "off",
+                  "target": null,
+                  "via": "detach"
+                }
+              ],
+              "exported": true,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "attachStdioLifecycle"
+            },
+            {
+              "calls": [
+                {
+                  "line": 167,
                   "name": "on",
                   "target": null,
                   "via": "attachStdioErrorHandlers"
                 },
                 {
-                  "line": 132,
+                  "line": 309,
                   "name": "createWorldForgeMcpServer",
                   "target": {
                     "file": "packages/mcp/src/server.ts"
                   }
+                },
+                {
+                  "line": 266,
+                  "name": "once",
+                  "target": null,
+                  "via": "attachStdioLifecycle"
+                },
+                {
+                  "line": 207,
+                  "name": "off",
+                  "target": null,
+                  "via": "detach"
                 }
               ],
               "exported": true,
@@ -33837,14 +33939,14 @@
             {
               "calls": [
                 {
-                  "line": 119,
+                  "line": 167,
                   "name": "on",
                   "target": null,
                   "via": "attachStdioErrorHandlers"
                 },
                 {
                   "branch": "argv[0] === 'compass'",
-                  "line": 67,
+                  "line": 115,
                   "name": "runCompassCliArgs",
                   "target": {
                     "file": "packages/mcp/src/compass.ts"
@@ -33854,7 +33956,7 @@
                 {
                   "inner": [
                     {
-                      "line": 1698,
+                      "line": 1840,
                       "name": "STARTER_MODE_INPUTS",
                       "passed": true,
                       "target": {
@@ -33862,26 +33964,38 @@
                       }
                     },
                     {
-                      "line": 1707,
+                      "line": 1849,
                       "name": "join",
                       "target": {
                         "file": "packages/schema/src/index.ts"
                       }
                     },
                     {
-                      "line": 1748,
+                      "line": 1890,
                       "name": "registerWorkspaceTools",
                       "target": {
                         "file": "packages/mcp/src/workspace-tools.ts"
                       }
                     }
                   ],
-                  "line": 132,
+                  "line": 309,
                   "name": "createWorldForgeMcpServer",
                   "target": {
                     "file": "packages/mcp/src/server.ts"
                   },
                   "via": "startWorldForgeMcpServer"
+                },
+                {
+                  "line": 266,
+                  "name": "once",
+                  "target": null,
+                  "via": "attachStdioLifecycle"
+                },
+                {
+                  "line": 207,
+                  "name": "off",
+                  "target": null,
+                  "via": "detach"
                 }
               ],
               "exported": true,
@@ -33906,84 +34020,84 @@
             {
               "in": "buildWorldForgeCompassConfig",
               "kind": "throw",
-              "line": 274
+              "line": 277
             },
             {
               "in": "buildWorldForgeCompassConfig",
               "kind": "throw",
-              "line": 281
+              "line": 284
             },
             {
               "in": "buildWorldForgeCompassConfig",
               "kind": "throw",
-              "line": 288
+              "line": 291
             },
             {
               "in": "buildWorldForgeCompassConfig",
               "kind": "throw",
-              "line": 297
+              "line": 300
             },
             {
               "in": "buildWorldForgeCompassConfig",
               "kind": "throw",
-              "line": 304
+              "line": 307
             },
             {
               "in": "buildWorldForgeCompassClientConfig",
               "kind": "throw",
-              "line": 386
+              "line": 389
             },
             {
               "in": "buildWorldForgeCompassClientConfig",
               "kind": "throw",
-              "line": 393
+              "line": 396
             },
             {
               "in": "buildWorldForgeCompassClientConfig",
               "kind": "throw",
-              "line": 402
+              "line": 405
             },
             {
               "in": "buildWorldForgeCompassClientConfig",
               "kind": "throw",
-              "line": 413
+              "line": 416
             },
             {
               "in": "buildWorldForgeCompassClientConfig",
               "kind": "throw",
-              "line": 447
+              "line": 450
             },
             {
               "in": "takeValue",
               "kind": "throw",
-              "line": 530
+              "line": 533
             },
             {
               "in": "runCompassCliArgs",
               "kind": "throw",
-              "line": 569
+              "line": 572
             },
             {
               "in": "runCompassCliArgs",
               "kind": "throw",
-              "line": 587
+              "line": 590
             },
             {
               "in": "runCompassCliArgs",
               "kind": "catch",
-              "line": 621
+              "line": 624
             },
             {
               "in": "runCompassCliArgs",
               "kind": "throw",
-              "line": 629
+              "line": 632
             }
           ],
-          "hash": "e09c3f47a3d335ef1583022c785bbe575ddeb64f138bcbfab7fa1a8cf75a4585",
+          "hash": "5cf289d20821b0c62664f3178379b6a208fc3cdf9f83fa5d3420f2107d61cb8d",
           "path": "packages/mcp/src/compass.ts"
         },
         {
-          "hash": "0323d055a8a79dc4606a3a5f15e1d53a54ef521cfe18f95eda31b29b3af4b679",
+          "hash": "546363e0e6e0bdf0b718e93ee9ec866d45b3eb4f422e2a3228da0ed68cd62a6d",
           "importOrder": [
             "packages/mcp/src/server.ts",
             "packages/mcp/src/workspace-store.ts",
@@ -34039,7 +34153,10 @@
             "checkJsonPayloadBounds",
             "createWorldForgeMcpServer",
             "inspectWorldProject",
+            "isUnrealContentPackCandidate",
+            "isWorldProjectBoundaryCandidate",
             "listExportTargets",
+            "redactSecrets",
             "runToolSafely",
             "unwrapProjectInput"
           ],
@@ -34047,10 +34164,15 @@
             {
               "in": "runToolSafely",
               "kind": "catch",
-              "line": 765
+              "line": 884
+            },
+            {
+              "in": "inspectWorldProject",
+              "kind": "throw",
+              "line": 1007
             }
           ],
-          "hash": "9df488accbff4600b3ed4d7c6b391d77e53fd4abc9aa6c3abc842d61f7573054",
+          "hash": "ac0b43ea0b310322b44349b3ac605839b445384c92270a4936c9badfdfcda2dc",
           "importNames": [
             {
               "form": "import",
@@ -34278,7 +34400,48 @@
             {
               "calls": [
                 {
-                  "line": 329,
+                  "line": 246,
+                  "name": "charCodeAt",
+                  "target": null
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "redactUrlCredentials"
+            },
+            {
+              "calls": [
+                {
+                  "line": 246,
+                  "name": "charCodeAt",
+                  "target": null,
+                  "via": "redactUrlCredentials"
+                }
+              ],
+              "exported": true,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "redactSecrets"
+            },
+            {
+              "calls": [
+                {
+                  "line": 246,
+                  "name": "charCodeAt",
+                  "target": null,
+                  "via": "redactUrlCredentials"
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "errorResult"
+            },
+            {
+              "calls": [
+                {
+                  "line": 422,
                   "name": "buildProjectGodot",
                   "target": {
                     "file": "packages/export-godot/src/index.ts"
@@ -34293,7 +34456,7 @@
             {
               "calls": [
                 {
-                  "line": 454,
+                  "line": 564,
                   "name": "charCodeAt",
                   "target": null
                 }
@@ -34307,7 +34470,7 @@
               "calls": [
                 {
                   "branch": "typeof value === 'string'",
-                  "line": 454,
+                  "line": 564,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "estimateJsonStringBytes"
@@ -34321,7 +34484,7 @@
             {
               "calls": [
                 {
-                  "line": 454,
+                  "line": 564,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "estimateJsonStringBytes"
@@ -34335,14 +34498,14 @@
             {
               "calls": [
                 {
-                  "line": 711,
+                  "line": 821,
                   "name": "classifyWorldForgeEnvelope",
                   "target": {
                     "file": "packages/schema/src/index.ts"
                   }
                 },
                 {
-                  "line": 723,
+                  "line": 841,
                   "name": "unwrapWorldProjectEnvelope",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -34357,28 +34520,56 @@
             {
               "calls": [
                 {
-                  "line": 885,
+                  "line": 246,
+                  "name": "charCodeAt",
+                  "target": null,
+                  "via": "redactUrlCredentials"
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "sanitizeErrorMessage"
+            },
+            {
+              "calls": [
+                {
+                  "line": 246,
+                  "name": "charCodeAt",
+                  "target": null,
+                  "via": "redactUrlCredentials"
+                }
+              ],
+              "exported": true,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "runToolSafely"
+            },
+            {
+              "calls": [
+                {
+                  "line": 1010,
                   "name": "buildReviewSnapshot",
                   "target": {
                     "file": "packages/schema/src/index.ts"
                   }
                 },
                 {
-                  "line": 886,
+                  "line": 1011,
                   "name": "checkAiRpgExportReadiness",
                   "target": {
                     "file": "packages/export-ai-rpg/src/index.ts"
                   }
                 },
                 {
-                  "line": 887,
+                  "line": 1012,
                   "name": "exportToGodot",
                   "target": {
                     "file": "packages/export-godot/src/index.ts"
                   }
                 },
                 {
-                  "line": 888,
+                  "line": 1013,
                   "name": "exportToUnreal",
                   "target": {
                     "file": "packages/export-unreal/src/index.ts"
@@ -34393,7 +34584,7 @@
             {
               "calls": [
                 {
-                  "line": 1027,
+                  "line": 1152,
                   "name": "encodeUtf8Bytes",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -34409,7 +34600,7 @@
               "calls": [
                 {
                   "branch": "target === 'ai-rpg'",
-                  "line": 1086,
+                  "line": 1211,
                   "name": "exportToEngine",
                   "target": {
                     "file": "packages/export-ai-rpg/src/index.ts"
@@ -34417,7 +34608,7 @@
                 },
                 {
                   "branch": "target === 'ai-rpg'",
-                  "line": 1027,
+                  "line": 1152,
                   "name": "encodeUtf8Bytes",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -34426,7 +34617,7 @@
                 },
                 {
                   "branch": "target === 'ai-rpg'",
-                  "line": 1111,
+                  "line": 1236,
                   "name": "canonicalizeJsonValue",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -34434,7 +34625,7 @@
                 },
                 {
                   "branch": "target === 'ai-rpg'",
-                  "line": 1111,
+                  "line": 1236,
                   "name": "sha256Hex",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -34442,7 +34633,7 @@
                 },
                 {
                   "branch": "target === 'godot'",
-                  "line": 1147,
+                  "line": 1272,
                   "name": "exportToGodot",
                   "target": {
                     "file": "packages/export-godot/src/index.ts"
@@ -34450,7 +34641,7 @@
                 },
                 {
                   "branch": "target === 'godot'",
-                  "line": 329,
+                  "line": 422,
                   "name": "buildProjectGodot",
                   "target": {
                     "file": "packages/export-godot/src/index.ts"
@@ -34459,7 +34650,7 @@
                 },
                 {
                   "branch": "target === 'godot'",
-                  "line": 1167,
+                  "line": 1292,
                   "name": "canonicalizeJsonValue",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -34467,28 +34658,28 @@
                 },
                 {
                   "branch": "target === 'godot'",
-                  "line": 1167,
+                  "line": 1292,
                   "name": "sha256Hex",
                   "target": {
                     "file": "packages/schema/src/index.ts"
                   }
                 },
                 {
-                  "line": 1201,
+                  "line": 1326,
                   "name": "exportToUnreal",
                   "target": {
                     "file": "packages/export-unreal/src/index.ts"
                   }
                 },
                 {
-                  "line": 1219,
+                  "line": 1344,
                   "name": "canonicalizeJsonValue",
                   "target": {
                     "file": "packages/schema/src/index.ts"
                   }
                 },
                 {
-                  "line": 1219,
+                  "line": 1344,
                   "name": "sha256Hex",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -34503,7 +34694,7 @@
             {
               "calls": [
                 {
-                  "line": 1698,
+                  "line": 1840,
                   "name": "STARTER_MODE_INPUTS",
                   "passed": true,
                   "target": {
@@ -34511,14 +34702,14 @@
                   }
                 },
                 {
-                  "line": 1707,
+                  "line": 1849,
                   "name": "join",
                   "target": {
                     "file": "packages/schema/src/index.ts"
                   }
                 },
                 {
-                  "line": 1748,
+                  "line": 1890,
                   "name": "registerWorkspaceTools",
                   "target": {
                     "file": "packages/mcp/src/workspace-tools.ts"
@@ -34637,9 +34828,10 @@
         },
         {
           "exports": [
+            "isWorldOperation",
             "registerWorkspaceTools"
           ],
-          "hash": "e92aacbc6960628f4bb606939dd1957522f0ec6bf6759d8939f22d4221b4028b",
+          "hash": "aa4d2eee97b77e486c3ea3ba762557dfc01d55120e41e60c9750ee6583b65bfe",
           "importNames": [
             {
               "form": "import",
@@ -36019,7 +36211,7 @@
           "path": ".gitattributes"
         },
         {
-          "hash": "5aefa63f49ea745bf27482008ad1e2468ad8a6a78c9128ea67447f7113fbac9d",
+          "hash": "11d24aa8331fa9927bf3c21345f6230927965d1e031900d8986b81f5987ff408",
           "path": ".gitignore"
         },
         {
@@ -36061,10 +36253,6 @@
         {
           "hash": "7704169ed792cb61447cfd51c4984d3764d534595d4513842f5e0cb0d770342f",
           "path": "README.ja.md"
-        },
-        {
-          "hash": "ed30168774c5e675cbaaf317a31e3a7d9cac131b83217c550facfb40ccdc4ca5",
-          "path": "README.md"
         },
         {
           "hash": "fd28de197bad1074a6410c1743a3dfaf8247fe911fd88fed0b21cd7b23eb0534",
@@ -36196,7 +36384,7 @@
       ],
       "importConfidence": "full",
       "name": "root",
-      "origin": "mixed",
+      "origin": "authored",
       "outsidePlaces": [
         {
           "reads": 1,
@@ -38590,11 +38778,11 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 247,
+      "testedBy": 248,
       "unresolvedSites": 0
     },
     {
-      "dynamicReads": 3,
+      "dynamicReads": 4,
       "dynamicSpawns": 4,
       "dynamicSpawnsInTests": 0,
       "dynamicWrites": 0,
@@ -38718,46 +38906,57 @@
           "exports": [
             "evaluateVitestReport",
             "formatDriftRemediation",
+            "parseCliArgs",
             "syncTestCountInBlock"
           ],
           "failurePaths": [
             {
               "in": "isExecutedDirectly",
               "kind": "catch",
-              "line": 170
+              "line": 290
             },
             {
               "in": "runCli",
               "kind": "catch",
-              "line": 251
+              "line": 371
             },
             {
               "in": "runCli",
               "kind": "catch",
-              "line": 270
+              "line": 390
+            },
+            {
+              "in": "readVitestReport",
+              "kind": "catch",
+              "line": 508
+            },
+            {
+              "in": "readVitestReport",
+              "kind": "catch",
+              "line": 518
             },
             {
               "in": "measureTestCount",
               "kind": "catch",
-              "line": 398
+              "line": 553
             },
             {
               "in": "measureTestCount",
               "kind": "catch",
-              "line": 414
+              "line": 569
             },
             {
               "in": "measureTestCount",
               "kind": "catch",
-              "line": 426
+              "line": 581
             },
             {
               "in": "checkSubPackageVersions",
               "kind": "catch",
-              "line": 451
+              "line": 606
             }
           ],
-          "hash": "16909d9375f1d3856ea705dfdceb629905f0ed82d5cb2763c5928d8d4d1e9fe3",
+          "hash": "f2ea57add957ba563a792b90f35827d4d67281ed2e090c00033766e8f6fa47f1",
           "path": "scripts/sync-version.mjs",
           "sequences": []
         }
@@ -39330,7 +39529,7 @@
           "dir": "",
           "job": "build-and-test",
           "programs": [
-            "npm"
+            "node"
           ],
           "step": "Version + documented-count drift gate"
         },
@@ -39569,7 +39768,6 @@
         }
       ],
       "landings": [
-        "README.md",
         "docs/c0-alignment/export-table.json",
         "docs/c0-alignment/export-table.md",
         "docs/c0-alignment/fixture-manifest.json",
@@ -39616,7 +39814,7 @@
         {
           "boundary": "export-unreal",
           "depth": 0,
-          "files": 39
+          "files": 40
         },
         {
           "boundary": "mcp",
@@ -39653,62 +39851,7 @@
           "files": 1
         }
       ],
-      "readers": [
-        {
-          "by": "dogfood/__tests__/check-pack.test.ts",
-          "call": "literal",
-          "confidence": "ast",
-          "fromTests": true,
-          "target": "README.md"
-        },
-        {
-          "by": "packages/editor/src/__tests__/wave-2-editor-amend.test.ts",
-          "call": "literal",
-          "confidence": "ast",
-          "fromTests": true,
-          "target": "README.md"
-        },
-        {
-          "by": "packages/editor/src/__tests__/wave18-v510-features.test.ts",
-          "call": "literal",
-          "confidence": "ast",
-          "fromTests": true,
-          "target": "README.md"
-        },
-        {
-          "by": "packages/schema/src/__tests__/wave15-scripts-polish.test.ts",
-          "call": "literal",
-          "confidence": "ast",
-          "fromTests": true,
-          "target": "README.md"
-        },
-        {
-          "by": "packages/schema/src/__tests__/wave18-pack-and-proofs.test.ts",
-          "call": "literal",
-          "confidence": "ast",
-          "fromTests": true,
-          "target": "README.md"
-        },
-        {
-          "by": "packages/schema/src/__tests__/wave9-stage-b-robustness.test.ts",
-          "call": "literal",
-          "confidence": "ast",
-          "fromTests": true,
-          "target": "README.md"
-        },
-        {
-          "by": "scripts/check-pack.mjs",
-          "call": "literal",
-          "confidence": "ast",
-          "target": "README.md"
-        },
-        {
-          "by": "scripts/sync-version.mjs",
-          "call": "readFileSync",
-          "confidence": "ast",
-          "target": "README.md"
-        }
-      ],
+      "readers": [],
       "runs": [
         {
           "directory": true,
@@ -40795,7 +40938,7 @@
         {
           "config": "vitest.config.ts",
           "coverage": true,
-          "files": 309,
+          "files": 310,
           "job": "build-and-test",
           "junit": true,
           "runner": "vitest",
@@ -41030,7 +41173,7 @@
         {
           "boundary": "export-unreal",
           "depth": 0,
-          "files": 39
+          "files": 40
         },
         {
           "boundary": "mcp",
@@ -41562,7 +41705,6 @@
         }
       ],
       "landings": [
-        "README.md",
         "docs/c0-alignment/export-table.json",
         "docs/c0-alignment/export-table.md",
         "docs/c0-alignment/fixture-manifest.json",
@@ -41646,7 +41788,7 @@
         {
           "boundary": "export-unreal",
           "depth": 0,
-          "files": 39
+          "files": 40
         },
         {
           "boundary": "mcp",
@@ -41678,62 +41820,7 @@
           "files": 1
         }
       ],
-      "readers": [
-        {
-          "by": "dogfood/__tests__/check-pack.test.ts",
-          "call": "literal",
-          "confidence": "ast",
-          "fromTests": true,
-          "target": "README.md"
-        },
-        {
-          "by": "packages/editor/src/__tests__/wave-2-editor-amend.test.ts",
-          "call": "literal",
-          "confidence": "ast",
-          "fromTests": true,
-          "target": "README.md"
-        },
-        {
-          "by": "packages/editor/src/__tests__/wave18-v510-features.test.ts",
-          "call": "literal",
-          "confidence": "ast",
-          "fromTests": true,
-          "target": "README.md"
-        },
-        {
-          "by": "packages/schema/src/__tests__/wave15-scripts-polish.test.ts",
-          "call": "literal",
-          "confidence": "ast",
-          "fromTests": true,
-          "target": "README.md"
-        },
-        {
-          "by": "packages/schema/src/__tests__/wave18-pack-and-proofs.test.ts",
-          "call": "literal",
-          "confidence": "ast",
-          "fromTests": true,
-          "target": "README.md"
-        },
-        {
-          "by": "packages/schema/src/__tests__/wave9-stage-b-robustness.test.ts",
-          "call": "literal",
-          "confidence": "ast",
-          "fromTests": true,
-          "target": "README.md"
-        },
-        {
-          "by": "scripts/check-pack.mjs",
-          "call": "literal",
-          "confidence": "ast",
-          "target": "README.md"
-        },
-        {
-          "by": "scripts/sync-version.mjs",
-          "call": "readFileSync",
-          "confidence": "ast",
-          "target": "README.md"
-        }
-      ],
+      "readers": [],
       "runs": [
         {
           "directory": true,
@@ -42702,7 +42789,7 @@
       "tests": [
         {
           "config": "vitest.config.ts",
-          "files": 309,
+          "files": 310,
           "job": "publish",
           "runner": "vitest",
           "step": "Test",
@@ -43526,7 +43613,7 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "eaa4d6e65b7fe5cbabbf5ad1ec52e0329df6af76",
+    "commit": "9c06d8d534dff055ccf6064d4e8590c355817432",
     "tracked": 792
   },
   "landings": [
@@ -43544,6 +43631,12 @@
     },
     {
       "readers": [
+        {
+          "by": "dogfood/__tests__/sync-version.test.ts",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        },
         {
           "by": "dogfood/__tests__/workflow-guards.test.ts",
           "call": "literal",
@@ -43706,64 +43799,6 @@
       ],
       "target": "README.ja.md",
       "writers": []
-    },
-    {
-      "readers": [
-        {
-          "by": "dogfood/__tests__/check-pack.test.ts",
-          "call": "literal",
-          "confidence": "ast",
-          "fromTests": true
-        },
-        {
-          "by": "packages/editor/src/__tests__/wave-2-editor-amend.test.ts",
-          "call": "literal",
-          "confidence": "ast",
-          "fromTests": true
-        },
-        {
-          "by": "packages/editor/src/__tests__/wave18-v510-features.test.ts",
-          "call": "literal",
-          "confidence": "ast",
-          "fromTests": true
-        },
-        {
-          "by": "packages/schema/src/__tests__/wave15-scripts-polish.test.ts",
-          "call": "literal",
-          "confidence": "ast",
-          "fromTests": true
-        },
-        {
-          "by": "packages/schema/src/__tests__/wave18-pack-and-proofs.test.ts",
-          "call": "literal",
-          "confidence": "ast",
-          "fromTests": true
-        },
-        {
-          "by": "packages/schema/src/__tests__/wave9-stage-b-robustness.test.ts",
-          "call": "literal",
-          "confidence": "ast",
-          "fromTests": true
-        },
-        {
-          "by": "scripts/check-pack.mjs",
-          "call": "literal",
-          "confidence": "ast"
-        },
-        {
-          "by": "scripts/sync-version.mjs",
-          "call": "readFileSync",
-          "confidence": "ast"
-        }
-      ],
-      "target": "README.md",
-      "writers": [
-        {
-          "by": "scripts/sync-version.mjs",
-          "confidence": "ast",
-          "stamps": true
-        }
-      ]
     },
     {
       "readers": [
@@ -45639,6 +45674,18 @@
     {
       "readers": [
         {
+          "by": "packages/mcp/src/__tests__/mcp-server.test.ts",
+          "call": "readdirSync",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "packages/mcp/src",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
           "by": "packages/mcp/src/__tests__/compass.test.ts",
           "call": "readFileSync",
           "confidence": "ast",
@@ -46694,7 +46741,7 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 320,
+  "testFiles": 321,
   "unassigned": [],
   "workspaces": [
     "packages/editor",

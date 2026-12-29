@@ -1,8 +1,9 @@
 // mcp-server.test.ts — Real-boundary stdio tests for @world-forge/mcp
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { EventEmitter } from 'node:events';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -12,25 +13,34 @@ import { SCHEMA_VERSION } from '@world-forge/schema';
 import { GODOT_PACK_FORMAT_VERSION } from '@world-forge/export-godot';
 import { UNREAL_PACK_FORMAT_VERSION } from '@world-forge/export-unreal';
 import {
+  buildAiRpgFileMap,
   buildGodotFileMap,
   buildUnrealFileMap,
   checkJsonPayloadBounds,
+  isUnrealContentPackCandidate,
+  isWorldProjectBoundaryCandidate,
   MAX_COLLECTION_ITEMS,
   MAX_INPUT_BYTES,
   MAX_OBJECT_DEPTH,
   MAX_STRING_ARG_LENGTH,
   MAX_TOTAL_NODES,
+  redactSecrets,
   runToolSafely,
   unwrapProjectInput,
 } from '../server.js';
 import {
+  attachStdioLifecycle,
   createStarterWorld,
   createWorldForgeMcpServer,
+  DEFAULT_HARD_EXIT_MS,
+  isWorldOperation,
+  isWorkspaceEnvEnabled,
   MCP_SERVER_NAME,
   MCP_SERVER_VERSION,
   parseCliArgs,
   runCli,
   STARTER_MODE_INPUTS,
+  WORLD_FORGE_ALL_MCP_TOOLS,
   WORLD_FORGE_MCP_TOOLS,
 } from '../index.js';
 
@@ -2101,6 +2111,599 @@ describe('@world-forge/mcp Wave 15 features (F-4a560a78, F-5951aac4, F-9e45f4c2,
     } finally {
       await strictClient.close();
       await strictServer.close();
+    }
+  });
+});
+
+describe('@world-forge/mcp contract hardening (bc131dfa, 24152736, 4f43139e, 704edccd, 7bba357d, 8358254e)', () => {
+  function buildProjectWithAssets() {
+    const project = createStarterWorld({
+      mode: 'dungeon',
+      id: 'asset-crypt',
+      name: 'Asset Crypt',
+    });
+    project.assetPacks = [
+      {
+        id: 'pack-crypt-v1',
+        label: 'Crypt Visual Pack',
+        version: '1.0.0',
+        tags: ['dungeon', 'pixel'],
+      },
+    ];
+    project.assets = [
+      {
+        id: 'bg-vestibule',
+        kind: 'background',
+        label: 'Vestibule Background',
+        path: 'assets/bg/vestibule.png',
+        tags: ['dungeon'],
+        packId: 'pack-crypt-v1',
+      },
+      {
+        id: 'portrait-keeper',
+        kind: 'portrait',
+        label: 'Gate Keeper Portrait',
+        path: 'assets/portraits/keeper.png',
+        tags: ['npc'],
+        packId: 'pack-crypt-v1',
+      },
+      {
+        id: 'icon-lantern',
+        kind: 'icon',
+        label: 'Lantern Icon',
+        path: 'assets/icons/lantern.png',
+        tags: ['item'],
+        packId: 'pack-crypt-v1',
+      },
+    ];
+    project.zones[0].backgroundId = 'bg-vestibule';
+    project.entityPlacements[0].portraitId = 'portrait-keeper';
+    project.itemPlacements[0].iconId = 'icon-lantern';
+    return project;
+  }
+
+  it('bc131dfa: emits assets.json, asset-bindings.json, and asset-packs.json in ai-rpg exports and omits empty sidecars', async () => {
+    // Unit check on buildAiRpgFileMap: empty arrays & empty assetBindings are omitted
+    const minimalResult = {
+      success: true as const,
+      contentPack: {},
+      manifest: {},
+      packMeta: {},
+      warnings: [],
+      fidelity: { entries: [], summary: { observed: false, losslessPercent: null, lossless: 0, approximated: 0, dropped: 0, total: 0 } },
+      assets: [],
+      assetBindings: {},
+      assetPacks: [],
+    } as unknown as Parameters<typeof buildAiRpgFileMap>[0];
+    expect(Object.keys(buildAiRpgFileMap(minimalResult)).sort()).toEqual([
+      'content-pack.json',
+      'fidelity.json',
+      'manifest.json',
+      'pack-meta.json',
+    ]);
+
+    const server = createWorldForgeMcpServer({ workspace: true });
+    const client = new Client(
+      { name: 'sidecar-test-client', version: MCP_SERVER_VERSION },
+      { capabilities: {} },
+    );
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    try {
+      // list_export_targets advertises the optional ai-rpg asset sidecars
+      const targetsRes = await client.callTool({ name: 'list_export_targets', arguments: {} });
+      const aiRpgTarget = (
+        targetsRes.structuredContent as { targets: Array<{ id: string; artifacts: string[] }> }
+      ).targets.find((t) => t.id === 'ai-rpg');
+      expect(aiRpgTarget?.artifacts.some((a) => a.includes('assets.json'))).toBe(true);
+      expect(aiRpgTarget?.artifacts.some((a) => a.includes('asset-bindings.json'))).toBe(true);
+      expect(aiRpgTarget?.artifacts.some((a) => a.includes('asset-packs.json'))).toBe(true);
+
+      // Project WITH assets, bindings, and packs -> all 3 sidecars emitted in export_world
+      const withAssets = buildProjectWithAssets();
+      const expWorldRes = await client.callTool({
+        name: 'export_world',
+        arguments: { project: withAssets, target: 'ai-rpg' },
+      });
+      expect(expWorldRes.isError).not.toBe(true);
+      const expWorld = expWorldRes.structuredContent as {
+        files: Record<string, string>;
+        diagnostics: { fileCount: number };
+      };
+      expect(Object.keys(expWorld.files).sort()).toEqual([
+        'asset-bindings.json',
+        'asset-packs.json',
+        'assets.json',
+        'content-pack.json',
+        'fidelity.json',
+        'manifest.json',
+        'pack-meta.json',
+      ]);
+      expect(expWorld.diagnostics.fileCount).toBe(7);
+      expect(JSON.parse(expWorld.files['assets.json'])).toHaveLength(3);
+      expect(JSON.parse(expWorld.files['asset-packs.json'])).toHaveLength(1);
+      expect(JSON.parse(expWorld.files['asset-bindings.json'])).toMatchObject({
+        zones: { 'zone-vestibule': { backgroundId: 'bg-vestibule' } },
+        entities: { 'npc-keeper': { portraitId: 'portrait-keeper' } },
+        items: { 'item-lantern': { iconId: 'icon-lantern' } },
+      });
+
+      // Same project via export_workspace preserves all 3 sidecars in fileNames, fileManifest, and filtered files
+      const openRes = await client.callTool({
+        name: 'open_world',
+        arguments: { project: withAssets, workspaceId: 'ws-assets' },
+      });
+      expect(openRes.isError).not.toBe(true);
+
+      const wsExpRes = await client.callTool({
+        name: 'export_workspace',
+        arguments: {
+          workspaceId: 'ws-assets',
+          target: 'ai-rpg',
+          responseMode: 'files',
+          paths: ['assets.json', 'asset-bindings.json', 'asset-packs.json'],
+        },
+      });
+      expect(wsExpRes.isError).not.toBe(true);
+      const wsExp = wsExpRes.structuredContent as {
+        fileNames: string[];
+        fileManifest: Record<string, number>;
+        files: Record<string, string>;
+      };
+      expect(wsExp.fileNames).toEqual([
+        'asset-bindings.json',
+        'asset-packs.json',
+        'assets.json',
+        'content-pack.json',
+        'fidelity.json',
+        'manifest.json',
+        'pack-meta.json',
+      ]);
+      expect(wsExp.fileManifest['assets.json']).toBeGreaterThan(0);
+      expect(wsExp.fileManifest['asset-bindings.json']).toBeGreaterThan(0);
+      expect(wsExp.fileManifest['asset-packs.json']).toBeGreaterThan(0);
+      expect(Object.keys(wsExp.files).sort()).toEqual([
+        'asset-bindings.json',
+        'asset-packs.json',
+        'assets.json',
+      ]);
+
+      // Project WITHOUT assets/bindings/packs omits all 3 sidecars in both export_world and export_workspace
+      const withoutAssets = createStarterWorld({ mode: 'dungeon', id: 'no-assets', name: 'No Assets' });
+      const plainWorldRes = await client.callTool({
+        name: 'export_world',
+        arguments: { project: withoutAssets, target: 'ai-rpg' },
+      });
+      expect(plainWorldRes.isError).not.toBe(true);
+      const plainFiles = (plainWorldRes.structuredContent as { files: Record<string, string> }).files;
+      expect(plainFiles['assets.json']).toBeUndefined();
+      expect(plainFiles['asset-bindings.json']).toBeUndefined();
+      expect(plainFiles['asset-packs.json']).toBeUndefined();
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it('bc131dfa: export_workspace validates paths BEFORE store.storeExport() so invalid paths never allocate exportIds or evict prior exports', async () => {
+    const server = createWorldForgeMcpServer({
+      workspace: true,
+      workspaceLimits: {
+        maxRetainedExportsPerWorkspace: 1,
+      },
+    });
+    const client = new Client(
+      { name: 'path-validation-client', version: MCP_SERVER_VERSION },
+      { capabilities: {} },
+    );
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    try {
+      await client.callTool({
+        name: 'open_world',
+        arguments: { starter: { mode: 'dungeon', id: 'path-guard' }, workspaceId: 'ws-paths' },
+      });
+
+      // 1. First valid export allocates exp-1
+      const exp1Res = await client.callTool({
+        name: 'export_workspace',
+        arguments: { workspaceId: 'ws-paths', target: 'ai-rpg', responseMode: 'receipt' },
+      });
+      expect(exp1Res.isError).not.toBe(true);
+      expect((exp1Res.structuredContent as { exportId: string }).exportId).toBe('exp-1');
+
+      // 2. Invalid path in 'files' and 'full' modes must fail BEFORE store.storeExport()
+      for (const responseMode of ['files', 'full'] as const) {
+        const badPathRes = await client.callTool({
+          name: 'export_workspace',
+          arguments: {
+            workspaceId: 'ws-paths',
+            target: 'ai-rpg',
+            responseMode,
+            paths: ['does-not-exist.json'],
+          },
+        });
+        expect(badPathRes.isError).toBe(true);
+        const body = parseToolJson<{ code: string; availablePaths: string[] }>(badPathRes);
+        expect(body.code).toBe('PATH_NOT_FOUND');
+        expect(body.availablePaths).toContain('content-pack.json');
+      }
+
+      // 3. Verify exp-1 is still retained and NO export ID was burned by the 2 failed calls
+      // Next valid export MUST receive exp-2 (not exp-4), and close_workspace before that would see exp-1 intact.
+      const exp2Res = await client.callTool({
+        name: 'export_workspace',
+        arguments: { workspaceId: 'ws-paths', target: 'godot', responseMode: 'summary' },
+      });
+      expect(exp2Res.isError).not.toBe(true);
+      expect((exp2Res.structuredContent as { exportId: string }).exportId).toBe('exp-2');
+
+      // 4. Open second workspace with capacity 2, run 1 valid export + 3 invalid-path calls -> close reports freedExports: 1
+      await client.callTool({
+        name: 'open_world',
+        arguments: { starter: { mode: 'dungeon', id: 'path-guard-2' }, workspaceId: 'ws-paths-2' },
+      });
+      const validExport = await client.callTool({
+        name: 'export_workspace',
+        arguments: { workspaceId: 'ws-paths-2', target: 'unreal', responseMode: 'receipt' },
+      });
+      expect((validExport.structuredContent as { exportId: string }).exportId).toBe('exp-3');
+
+      for (let i = 0; i < 3; i += 1) {
+        const bad = await client.callTool({
+          name: 'export_workspace',
+          arguments: {
+            workspaceId: 'ws-paths-2',
+            target: 'unreal',
+            responseMode: 'files',
+            paths: [`missing-${i}.json`],
+          },
+        });
+        expect(bad.isError).toBe(true);
+      }
+
+      const closed = await client.callTool({
+        name: 'close_workspace',
+        arguments: { workspaceId: 'ws-paths-2' },
+      });
+      expect((closed.structuredContent as { freedExports: number }).freedExports).toBe(1);
+
+      // Next valid export on ws-paths gets exp-4 (proving the 3 failed calls allocated zero IDs)
+      const exp4Res = await client.callTool({
+        name: 'export_workspace',
+        arguments: { workspaceId: 'ws-paths', target: 'ai-rpg', responseMode: 'receipt' },
+      });
+      expect((exp4Res.structuredContent as { exportId: string }).exportId).toBe('exp-4');
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it('24152736: wraps all 13 tools (including list_export_targets) in runToolSafely and redacts secrets in O(n) linear time', async () => {
+    // 1. Static verification: all 13 tools across server.ts and workspace-tools.ts invoke runToolSafely
+    const serverSrc = readFileSync(resolve(PKG_ROOT, 'src', 'server.ts'), 'utf8');
+    const wsSrc = readFileSync(resolve(PKG_ROOT, 'src', 'workspace-tools.ts'), 'utf8');
+    const combinedSrc = `${serverSrc}\n${wsSrc}`;
+    for (const toolName of WORLD_FORGE_ALL_MCP_TOOLS) {
+      expect(combinedSrc, `${toolName} must be guarded by runToolSafely`).toContain(
+        `runToolSafely('${toolName}'`,
+      );
+    }
+
+    // 2. Direct redactSecrets checks with synthetic generic tokens
+    const fakeGhp = 'ghp_' + 'example000000000000000000000000000000';
+    const fakePat = 'github_pat_' + 'example0000000000000000000';
+    const fakeNpm = 'npm_' + 'example000000000000000000000000000000';
+    const fakeAiza = 'AIza' + 'SyExampleFakeKeyForRedactionTest0000';
+
+    expect(redactSecrets('failed to reach https://alice:s3cr3t@api.example.com/v1?x=1')).toBe(
+      'failed to reach https://[REDACTED]@api.example.com/v1?x=1',
+    );
+    expect(redactSecrets('postgres://admin:p@ss@db.local:5432/world')).toBe(
+      'postgres://[REDACTED]@db.local:5432/world',
+    );
+    // Email address in URL path must NOT be misclassified as URL credentials
+    expect(redactSecrets('https://example.com/contact/user@domain.com')).toBe(
+      'https://example.com/contact/user@domain.com',
+    );
+    expect(redactSecrets('Authorization: Bearer super-secret-jwt')).toBe(
+      'Authorization: [REDACTED]',
+    );
+    expect(redactSecrets('Authorization: Basic dXNlcjpwYXNz')).toBe(
+      'Authorization: [REDACTED]',
+    );
+    expect(redactSecrets('x-api-key: sk-live-secret-999')).toBe('x-api-key: [REDACTED]');
+    expect(redactSecrets('header Bearer tok_abc123 failed')).toBe(
+      'header Bearer [REDACTED] failed',
+    );
+    expect(redactSecrets(`tokens: ${fakeGhp} ${fakePat} ${fakeNpm} ${fakeAiza}`)).toBe(
+      'tokens: [REDACTED] [REDACTED] [REDACTED] [REDACTED]',
+    );
+
+    // Idempotency
+    const sample = `https://u:p@h Authorization: Bearer tok x-api-key=abc Bearer xyz ${fakeGhp}`;
+    const once = redactSecrets(sample);
+    expect(redactSecrets(once)).toBe(once);
+
+    // 3. Linear-time ReDoS safety on 50,000-char pathological inputs
+    const pathologicalInputs = [
+      'a'.repeat(50_000),
+      `Authorization${' '.repeat(50_000)}x`,
+      `Bearer${' '.repeat(50_000)}x`,
+      `https://${'a'.repeat(50_000)}`,
+      '://'.repeat(20_000),
+      `ghp_${'a'.repeat(50_000)}`,
+    ];
+    for (const input of pathologicalInputs) {
+      const start = performance.now();
+      const out = redactSecrets(input);
+      const elapsedMs = performance.now() - start;
+      expect(typeof out).toBe('string');
+      expect(elapsedMs, `redactSecrets exceeded linear-time budget (${elapsedMs}ms)`).toBeLessThan(250);
+    }
+
+    // 4. list_export_targets through runToolSafely redacts secrets in thrown errors
+    const guarded = await runToolSafely('list_export_targets', () => {
+      throw new Error(
+        `connect https://user:pass@host failed with Authorization: Bearer secret-val and ${fakeGhp}`,
+      );
+    });
+    expect(guarded.isError).toBe(true);
+    const guardedBody = parseToolJson<{ tool: string; code: string; message: string }>(guarded);
+    expect(guardedBody.tool).toBe('list_export_targets');
+    expect(guardedBody.code).toBe('INTERNAL_ERROR');
+    expect(guardedBody.message).not.toContain('user:pass');
+    expect(guardedBody.message).not.toContain('secret-val');
+    expect(guardedBody.message).not.toContain(fakeGhp);
+    expect(guardedBody.message).toContain('[REDACTED]');
+
+    // 5. End-to-end error envelope redaction through MCP tool handler (errorResult)
+    const server = createWorldForgeMcpServer();
+    const client = new Client(
+      { name: 'redaction-e2e-client', version: MCP_SERVER_VERSION },
+      { capabilities: {} },
+    );
+    const [cT, sT] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(sT), client.connect(cT)]);
+    try {
+      const badRes = await client.callTool({
+        name: 'create_starter_world',
+        arguments: { mode: 'dungeon', genre: 'Bearer leaked-token-999' },
+      });
+      expect(badRes.isError).toBe(true);
+      const rawText = (badRes.content as Array<{ type: string; text: string }>)[0].text;
+      expect(rawText).not.toContain('leaked-token-999');
+      expect(rawText).toContain('Bearer [REDACTED]');
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it('4f43139e, 704edccd, 7bba357d: supports -V, WORLD_FORGE_MCP_WORKSPACE=1, idempotent attachStdioLifecycle, and real spawned dist/cli.js stdio EOF exit 0', async () => {
+    // 1. -V flag in parseCliArgs and compiled dist/cli.js binary
+    expect(parseCliArgs(['-V'])).toEqual({
+      action: 'version',
+      message: `${MCP_SERVER_NAME} ${SCHEMA_VERSION}\n`,
+      exitCode: 0,
+    });
+    const capVStdout = execFileSync(process.execPath, [CLI_PATH, '-V'], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+      timeout: 15_000,
+    });
+    expect(capVStdout.trim()).toBe(`${MCP_SERVER_NAME} ${SCHEMA_VERSION}`);
+
+    // 2. WORLD_FORGE_MCP_WORKSPACE env var parsing
+    expect(isWorkspaceEnvEnabled({ WORLD_FORGE_MCP_WORKSPACE: '1' })).toBe(true);
+    expect(isWorkspaceEnvEnabled({ WORLD_FORGE_MCP_WORKSPACE: 'true' })).toBe(true);
+    expect(isWorkspaceEnvEnabled({ WORLD_FORGE_MCP_WORKSPACE: 'TRUE' })).toBe(true);
+    expect(isWorkspaceEnvEnabled({ WORLD_FORGE_MCP_WORKSPACE: '0' })).toBe(false);
+    expect(isWorkspaceEnvEnabled({})).toBe(false);
+    expect(parseCliArgs([], { WORLD_FORGE_MCP_WORKSPACE: '1' })).toEqual({
+      action: 'serve',
+      workspace: true,
+      exitCode: 0,
+    });
+    expect(parseCliArgs([], { WORLD_FORGE_MCP_WORKSPACE: 'true' })).toEqual({
+      action: 'serve',
+      workspace: true,
+      exitCode: 0,
+    });
+    expect(parseCliArgs([], { WORLD_FORGE_MCP_WORKSPACE: '0' })).toEqual({
+      action: 'serve',
+      exitCode: 0,
+    });
+
+    // Real compiled dist/cli.js with WORLD_FORGE_MCP_WORKSPACE=1 registers all 13 tools
+    const envTransport = new StdioClientTransport({
+      command: process.execPath,
+      args: [CLI_PATH],
+      cwd: REPO_ROOT,
+      env: { ...process.env, WORLD_FORGE_MCP_WORKSPACE: '1' } as Record<string, string>,
+      stderr: 'pipe',
+    });
+    const envClient = new Client(
+      { name: 'env-workspace-client', version: MCP_SERVER_VERSION },
+      { capabilities: {} },
+    );
+    await envClient.connect(envTransport);
+    try {
+      const { tools } = await envClient.listTools();
+      expect(tools).toHaveLength(13);
+    } finally {
+      await envClient.close();
+    }
+
+    // 3. attachStdioLifecycle idempotency across stdin end/close, transport.onclose, SIGINT, SIGTERM, and manual close
+    const fakeStdin = new EventEmitter();
+    const fakeProcess = new EventEmitter();
+    const prevOnClose = vi.fn();
+    const fakeTransport: { onclose?: () => void } = { onclose: prevOnClose };
+    const closeSpy = vi.fn(async () => {});
+    const exitSpy = vi.fn();
+
+    const handle = attachStdioLifecycle({
+      server: { close: closeSpy },
+      transport: fakeTransport,
+      stdin: fakeStdin,
+      processObj: fakeProcess,
+      exit: exitSpy,
+      hardExitMs: DEFAULT_HARD_EXIT_MS,
+    });
+
+    expect(fakeStdin.listenerCount('end')).toBe(1);
+    expect(fakeStdin.listenerCount('close')).toBe(1);
+    expect(fakeProcess.listenerCount('SIGINT')).toBe(1);
+    expect(fakeProcess.listenerCount('SIGTERM')).toBe(1);
+
+    // Fire transport.onclose, stdin end/close, SIGINT, SIGTERM, and manual close — server.close runs ONCE
+    fakeTransport.onclose?.();
+    fakeStdin.emit('end');
+    fakeStdin.emit('close');
+    fakeProcess.emit('SIGINT');
+    fakeProcess.emit('SIGTERM');
+    await handle.close();
+    await handle.close();
+
+    expect(prevOnClose).toHaveBeenCalledTimes(1);
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+    expect(handle.isClosing).toBe(true);
+    expect(fakeStdin.listenerCount('end')).toBe(0);
+    expect(fakeStdin.listenerCount('close')).toBe(0);
+    expect(fakeProcess.listenerCount('SIGINT')).toBe(0);
+    expect(fakeProcess.listenerCount('SIGTERM')).toBe(0);
+
+    // 4. Hard-exit unref'd 4000ms timer fires if server.close() hangs on EOF/signal
+    vi.useFakeTimers();
+    try {
+      const hangStdin = new EventEmitter();
+      const hangProcess = new EventEmitter();
+      const hangExit = vi.fn();
+      const neverClose = vi.fn(() => new Promise<void>(() => {}));
+
+      attachStdioLifecycle({
+        server: { close: neverClose },
+        stdin: hangStdin,
+        processObj: hangProcess,
+        exit: hangExit,
+      });
+
+      hangStdin.emit('end');
+      expect(neverClose).toHaveBeenCalledTimes(1);
+      expect(hangExit).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(DEFAULT_HARD_EXIT_MS - 1);
+      expect(hangExit).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(1);
+      expect(hangExit).toHaveBeenCalledWith(0);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // 5. Real spawned dist/cli.js process exits 0 cleanly on stdin EOF
+    const eofResult = await new Promise<{ code: number | null; signal: NodeJS.Signals | null; stderr: string }>(
+      (resolvePromise, rejectPromise) => {
+        const child = spawn(process.execPath, [CLI_PATH], {
+          cwd: REPO_ROOT,
+          stdio: ['pipe', 'pipe', 'pipe'],
+        });
+        let stderr = '';
+        child.stderr.setEncoding('utf8');
+        child.stderr.on('data', (chunk: string) => {
+          stderr += chunk;
+        });
+        const timeout = setTimeout(() => {
+          child.kill('SIGKILL');
+          rejectPromise(new Error('Spawned dist/cli.js did not exit on stdin EOF within 8000ms'));
+        }, 8_000);
+        child.once('error', (err) => {
+          clearTimeout(timeout);
+          rejectPromise(err);
+        });
+        child.once('exit', (code, signal) => {
+          clearTimeout(timeout);
+          resolvePromise({ code, signal, stderr });
+        });
+        // Send valid MCP initialize frame, wait briefly for stdout or close stdin immediately for EOF
+        const initMsg = `${JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'initialize',
+          params: {
+            protocolVersion: '2024-11-05',
+            capabilities: {},
+            clientInfo: { name: 'eof-proof', version: '1.0.0' },
+          },
+        })}\n`;
+        child.stdout.once('data', () => {
+          child.stdin.end();
+        });
+        child.stdin.write(initMsg);
+      },
+    );
+    expect(eofResult.code).toBe(0);
+    expect(eofResult.signal).toBeNull();
+    expect(eofResult.stderr).toBe('');
+  }, 30_000);
+
+  it('8358254e: zero `as unknown as` casts remain in packages/mcp/src/*.ts and runtime boundary guards validate inputs', async () => {
+    const srcDir = resolve(PKG_ROOT, 'src');
+    const tsFiles = readdirSync(srcDir).filter((f) => f.endsWith('.ts'));
+    expect(tsFiles.length).toBeGreaterThanOrEqual(6);
+    for (const file of tsFiles) {
+      const content = readFileSync(resolve(srcDir, file), 'utf8');
+      expect(content, `${file} must not contain "as unknown as"`).not.toContain('as unknown as');
+    }
+
+    // Boundary type guard unit checks
+    expect(isWorldProjectBoundaryCandidate({ id: 'w' })).toBe(true);
+    expect(isWorldProjectBoundaryCandidate(null)).toBe(false);
+    expect(isWorldProjectBoundaryCandidate([])).toBe(false);
+
+    expect(isUnrealContentPackCandidate({ Meta: { FormatVersion: '1.4.0' } })).toBe(true);
+    expect(isUnrealContentPackCandidate({})).toBe(false);
+    expect(isUnrealContentPackCandidate({ Meta: [] })).toBe(false);
+
+    expect(isWorldOperation({ type: 'update_zone', zoneId: 'z1', patch: {} })).toBe(true);
+    expect(isWorldOperation({ type: 'not_a_real_op' })).toBe(false);
+    expect(isWorldOperation(null)).toBe(false);
+
+    // apply_world_operations rejects unknown operation type cleanly at the boundary guard
+    const server = createWorldForgeMcpServer({ workspace: true });
+    const client = new Client(
+      { name: 'op-guard-client', version: MCP_SERVER_VERSION },
+      { capabilities: {} },
+    );
+    const [cT, sT] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(sT), client.connect(cT)]);
+    try {
+      const opened = await client.callTool({
+        name: 'open_world',
+        arguments: { starter: { mode: 'dungeon', id: 'op-guard' }, workspaceId: 'ws-op-guard' },
+      });
+      const rev = (opened.structuredContent as { revision: string }).revision;
+
+      const badOpRes = await client.callTool({
+        name: 'apply_world_operations',
+        arguments: {
+          workspaceId: 'ws-op-guard',
+          expectedRevision: rev,
+          operations: [{ type: 'invented_op', foo: 'bar' }],
+        },
+      });
+      expect(badOpRes.isError).toBe(true);
+      const body = parseToolJson<{ code: string; opIndex: number; opType: string }>(badOpRes);
+      expect(body.code).toBe('INVALID_OPERATION');
+      expect(body.opIndex).toBe(0);
+      expect(body.opType).toBe('invented_op');
+    } finally {
+      await client.close();
+      await server.close();
     }
   });
 });

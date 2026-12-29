@@ -51,9 +51,11 @@ Summary / diff options:
 Exit codes:
   0  success (export completed, --validate-only passed, --watch stopped cleanly,
      --summary printed even when Signature is INVALID, or --diff completed even when changes exist)
-  1  error (bad args, unreadable/invalid input, validation failure, write failure,
+  1  runtime/export error (unreadable/invalid input, validation failure, write failure,
      --strict triggered by dropped/incomplete content, or --verify on an unsigned,
      tampered, malformed, or incompatible-major pack)
+  2  invalid CLI usage (unknown option, missing/invalid option value, conflicting flags,
+     missing <project.json>, or unexpected positional argument)
 
 Pack format version: ${UNREAL_PACK_FORMAT_VERSION}
   Additional Meta fields may be added in minor versions (e.g. integrity hash,
@@ -76,6 +78,8 @@ Produces (under --out):
   fidelity.json                  — what was lossless / approximated / dropped
 
 See also: world-forge-export-godot (Godot 4), world-forge-export (AI RPG Engine).`;
+
+export const USAGE_ERROR = 2;
 
 export interface CliIo {
   log: (line: string) => void;
@@ -536,7 +540,7 @@ export async function runUnrealCli(
       if (flagName === '--dry-run' && hasWatchInArgs) {
         io.error("Error: --watch cannot be combined with '--dry-run' (unknown option '--dry-run').");
         io.error('Hint: remove --dry-run when using --watch, or run world-forge-export-unreal --help.');
-        return 1;
+        return USAGE_ERROR;
       }
       const suggestion = suggestFlag(flagName);
       io.error(`Error: unknown option '${tok}'.` + (suggestion ? ` Did you mean ${suggestion}?` : ''));
@@ -545,17 +549,17 @@ export async function runUnrealCli(
       } else if (!suggestion) {
         io.error('Hint: run world-forge-export-unreal --help to see valid options.');
       }
-      return 1;
+      return USAGE_ERROR;
     }
 
     if (flagName === '--diff' && inlineVal !== undefined) {
       io.error('Error: --diff requires two pack directory paths (e.g., --diff ./prev ./new)');
-      return 1;
+      return USAGE_ERROR;
     }
 
     if (inlineVal !== undefined && !SINGLE_VALUE_FLAGS.has(flagName)) {
       io.error(`Error: option '${flagName}' does not take a value (got '${tok}').`);
-      return 1;
+      return USAGE_ERROR;
     }
 
     if (flagName === '--help' || flagName === '-h') {
@@ -565,27 +569,27 @@ export async function runUnrealCli(
     } else if (flagName === '--summary') {
       if (summaryDir !== undefined) {
         io.error('Error: duplicate --summary option — pass --summary only once.');
-        return 1;
+        return USAGE_ERROR;
       }
       const val = inlineVal !== undefined ? inlineVal : args[i + 1];
       const parsedVal = requirePathArg('--summary', val, './UnrealPack', io);
-      if (parsedVal === null) return 1;
+      if (parsedVal === null) return USAGE_ERROR;
       summaryDir = parsedVal;
       if (inlineVal === undefined) i += 1;
     } else if (flagName === '--verify') {
       if (verifyDir !== undefined) {
         io.error('Error: duplicate --verify option — pass --verify only once.');
-        return 1;
+        return USAGE_ERROR;
       }
       const val = inlineVal !== undefined ? inlineVal : args[i + 1];
       const parsedVal = requirePathArg('--verify', val, './UnrealPack', io);
-      if (parsedVal === null) return 1;
+      if (parsedVal === null) return USAGE_ERROR;
       verifyDir = parsedVal;
       if (inlineVal === undefined) i += 1;
     } else if (flagName === '--diff') {
       if (diffDirs !== undefined) {
         io.error('Error: duplicate --diff option — pass --diff only once.');
-        return 1;
+        return USAGE_ERROR;
       }
       const prev = args[i + 1];
       const next = args[i + 2];
@@ -598,7 +602,7 @@ export async function runUnrealCli(
         || next.startsWith('-')
       ) {
         io.error('Error: --diff requires two pack directory paths (e.g., --diff ./prev ./new)');
-        return 1;
+        return USAGE_ERROR;
       }
       diffDirs = [prev, next];
       i += 2;
@@ -608,11 +612,11 @@ export async function runUnrealCli(
       if (outDir !== undefined) {
         io.error('Error: duplicate --out option — pass --out only once.');
         io.error('Hint: world-forge-export-unreal <project.json> [--out ./UnrealPack]');
-        return 1;
+        return USAGE_ERROR;
       }
       const val = inlineVal !== undefined ? inlineVal : args[i + 1];
       const parsedVal = requirePathArg('--out', val, './UnrealPack', io);
-      if (parsedVal === null) return 1;
+      if (parsedVal === null) return USAGE_ERROR;
       outDir = parsedVal;
       exportFlagsUsed.push('--out');
       if (inlineVal === undefined) i += 1;
@@ -620,12 +624,12 @@ export async function runUnrealCli(
       if (tileSizeRaw !== undefined) {
         io.error('Error: duplicate --tile-size-cm option — pass --tile-size-cm only once.');
         io.error('Hint: world-forge-export-unreal <project.json> [--tile-size-cm 100]');
-        return 1;
+        return USAGE_ERROR;
       }
       const val = inlineVal !== undefined ? inlineVal : args[i + 1];
       if (!val) {
         io.error('Error: --tile-size-cm requires a numeric value (e.g., --tile-size-cm 200)');
-        return 1;
+        return USAGE_ERROR;
       }
       tileSizeRaw = val;
       exportFlagsUsed.push('--tile-size-cm');
@@ -667,7 +671,7 @@ export async function runUnrealCli(
     ) {
       io.error('Error: --version cannot be combined with other arguments.');
       io.error('Hint: run `world-forge-export-unreal --version` on its own.');
-      return 1;
+      return USAGE_ERROR;
     }
     io.log(`world-forge-export-unreal v${getPackageVersion()} (pack format ${UNREAL_PACK_FORMAT_VERSION})`);
     return 0;
@@ -681,7 +685,7 @@ export async function runUnrealCli(
 
   if (activeModes.length > 1) {
     io.error(`Error: ${activeModes.join(' and ')} cannot be combined.`);
-    return 1;
+    return USAGE_ERROR;
   }
 
   // UE-FT-005: read-only subcommands (--summary, --verify, --diff) run after full arg validation.
@@ -689,17 +693,17 @@ export async function runUnrealCli(
     if (detailed) {
       io.error("Error: option '--detailed' cannot be used with --summary (only valid with --diff).");
       io.error('Hint: remove --detailed when running --summary.');
-      return 1;
+      return USAGE_ERROR;
     }
     if (exportFlagsUsed.length > 0) {
       io.error(`Error: option '${exportFlagsUsed[0]}' cannot be used with --summary.`);
       io.error('Hint: world-forge-export-unreal --summary <pack-dir>');
-      return 1;
+      return USAGE_ERROR;
     }
     if (positionals.length > 0) {
       io.error(`Error: unexpected argument '${positionals[0]}' with --summary.`);
       io.error('Hint: world-forge-export-unreal --summary <pack-dir>');
-      return 1;
+      return USAGE_ERROR;
     }
     const result = await summarizePack(resolve(summaryDir));
     if ('error' in result) {
@@ -715,17 +719,17 @@ export async function runUnrealCli(
     if (detailed) {
       io.error("Error: option '--detailed' cannot be used with --verify (only valid with --diff).");
       io.error('Hint: remove --detailed when running --verify.');
-      return 1;
+      return USAGE_ERROR;
     }
     if (exportFlagsUsed.length > 0) {
       io.error(`Error: option '${exportFlagsUsed[0]}' cannot be used with --verify.`);
       io.error('Hint: world-forge-export-unreal --verify <pack-dir>');
-      return 1;
+      return USAGE_ERROR;
     }
     if (positionals.length > 0) {
       io.error(`Error: unexpected argument '${positionals[0]}' with --verify.`);
       io.error('Hint: world-forge-export-unreal --verify <pack-dir>');
-      return 1;
+      return USAGE_ERROR;
     }
     const result = await summarizePack(resolve(verifyDir));
     if ('error' in result) {
@@ -759,12 +763,12 @@ export async function runUnrealCli(
     if (exportFlagsUsed.length > 0) {
       io.error(`Error: option '${exportFlagsUsed[0]}' cannot be used with --diff.`);
       io.error('Hint: world-forge-export-unreal --diff <prev-dir> <new-dir> [--detailed]');
-      return 1;
+      return USAGE_ERROR;
     }
     if (positionals.length > 0) {
       io.error(`Error: unexpected argument '${positionals[0]}' with --diff.`);
       io.error('Hint: world-forge-export-unreal --diff <prev-dir> <new-dir> [--detailed]');
-      return 1;
+      return USAGE_ERROR;
     }
     const [prev, next] = diffDirs;
     const result = await diffPacks(resolve(prev), resolve(next));
@@ -780,25 +784,25 @@ export async function runUnrealCli(
   if (detailed) {
     io.error('Error: --detailed is only valid with --diff.');
     io.error('Hint: world-forge-export-unreal --diff <prev-dir> <new-dir> --detailed');
-    return 1;
+    return USAGE_ERROR;
   }
 
   if (watch && validateOnly) {
     io.error('Error: --watch cannot be combined with --validate-only.');
     io.error('Hint: remove --validate-only to watch and write --out on changes, or omit --watch for a one-shot validation.');
-    return 1;
+    return USAGE_ERROR;
   }
 
   if (args[0]?.startsWith('-')) {
     io.error(`Error: expected a project.json path as the first argument (got '${args[0]}').`);
     io.error('Hint: project.json must be the first argument; flags follow.');
-    return 1;
+    return USAGE_ERROR;
   }
 
   if (positionals.length === 0) {
     io.error('Error: missing <project.json> path.');
     io.error('Hint: pass an authored WorldProject JSON file as the first argument (e.g., world-forge-export-unreal ./my-world.json --out ./UnrealPack).');
-    return 1;
+    return USAGE_ERROR;
   }
 
   if (positionals.length > 1) {
@@ -806,7 +810,7 @@ export async function runUnrealCli(
     io.error(
       `Hint: pass --out <dir> to set the output directory (e.g., world-forge-export-unreal ${positionals[0]} --out ${positionals[1]}).`,
     );
-    return 1;
+    return USAGE_ERROR;
   }
 
   const projectPath = positionals[0];
@@ -815,7 +819,7 @@ export async function runUnrealCli(
   const tileSizeCm = tileSizeRaw !== undefined ? Number(tileSizeRaw) : undefined;
   if (tileSizeCm !== undefined && (!Number.isFinite(tileSizeCm) || tileSizeCm <= 0)) {
     io.error(`Error: --tile-size-cm must be a positive finite number (got "${tileSizeRaw}")`);
-    return 1;
+    return USAGE_ERROR;
   }
 
   const projectAbs = resolve(projectPath);

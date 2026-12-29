@@ -1,22 +1,22 @@
 # world-forge: how it works
 
-Mapped at 2026-12-29 from commit eaa4d6e by Atlas 1.28.0.
+Mapped at 2026-12-29 from commit 9c06d8d by Atlas 1.28.0.
 
 ## What this is
 
-17 parts, mostly TypeScript (647 files), JavaScript (8), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.
+17 parts, mostly TypeScript (648 files), JavaScript (8), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.
 
-## What changed since 2026-12-29 (ea04765)
+## What changed since 2026-12-29 (eaa4d6e)
 
-- CI now also runs packages/schema/src/__tests__/shared-utils-and-zero-casts.test.ts.
-- Release now also runs packages/schema/src/__tests__/shared-utils-and-zero-casts.test.ts.
-- packages/schema/src/ is now also read by packages/schema/src/__tests__/shared-utils-and-zero-casts.test.ts.
-- 4 files added and 25 changed content, across 10 parts.
+- .github/workflows/ci.yml is now also read by dogfood/__tests__/sync-version.test.ts.
+- packages/mcp/src/ is now read by packages/mcp/src/__tests__/mcp-server.test.ts.
+- the repository root was mixed and is now authored.
+- 1 file added, 1 removed and 30 changed content, across 8 parts.
 
 ## What comes in
 
-1. **CI.** On a pull request; on a push to main except when only **/*.md, LICENSE or docs/** change; on a schedule (`0 12 * * 1`), Monday at 12:00 UTC; or by hand. Runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/sync-version.mjs and 471 more; checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 314 more.
-2. **Release.** When a tag matching `v*` is pushed; or by hand. Runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/sync-version.mjs and 466 more; checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 314 more.
+1. **CI.** On a pull request; on a push to main except when only **/*.md, LICENSE or docs/** change; on a schedule (`0 12 * * 1`), Monday at 12:00 UTC; or by hand. Runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/sync-version.mjs and 472 more; checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 315 more.
+2. **Release.** When a tag matching `v*` is pushed; or by hand. Runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/sync-version.mjs and 467 more; checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 315 more.
 3. **Deploy site to GitHub Pages.** On a push to main touching 10 paths; or by hand. On main, it runs site/scripts/smoke-svgo.mjs, site/scripts/verify-site.mjs, packages/editor/src/ and 4 more; checks packages/export-ai-rpg/src/, packages/export-godot/src/, packages/export-unreal/src/ and 110 more.
 4. **OpenSSF Scorecard.** On a `branch_protection_rule` event; on a schedule (`41 4 * * 3`), Wednesday at 04:41 UTC; or by hand. Runs no file this map can see.
 5. **@world-forge/mcp** (the package people import). Loads packages/mcp/src/index.ts.
@@ -33,19 +33,18 @@ Mapped at 2026-12-29 from commit eaa4d6e by Atlas 1.28.0.
 
 ## What happens through CI
 
-1. The workflow runs scripts/check-pack.mjs, scripts/run-proofs.mjs and scripts/sync-version.mjs in scripts, 5 files in site, 19 files in dogfood, 9 files in e2e, packages/editor/src/ and packages/editor/vite.config.ts in editor, and 134 files in 6 more parts; it checks 34 files in dogfood, e2e/ in e2e, packages/export-ai-rpg/src/ in export-ai-rpg, packages/export-godot/src/ in export-godot, packages/export-unreal/src/ in export-unreal, and 110 files in 3 more parts.
+1. The workflow runs scripts/check-pack.mjs, scripts/run-proofs.mjs and scripts/sync-version.mjs in scripts, 5 files in site, 19 files in dogfood, 9 files in e2e, packages/editor/src/ and packages/editor/vite.config.ts in editor, and 135 files in 6 more parts; it checks 34 files in dogfood, e2e/ in e2e, packages/export-ai-rpg/src/ in export-ai-rpg, packages/export-godot/src/ in export-godot, packages/export-unreal/src/ in export-unreal, and 110 files in 3 more parts.
 2. That reaches the repository root (1 file).
-3. It writes to README.md, docs/c0-alignment/export-table.json, docs/c0-alignment/export-table.md, docs/c0-alignment/fixture-manifest.json and docs/c0-alignment/fixture-pack.json.
+3. It writes to docs/c0-alignment/export-table.json, docs/c0-alignment/export-table.md, docs/c0-alignment/fixture-manifest.json and docs/c0-alignment/fixture-pack.json.
 4. It uploads coverage to Codecov.
 
 ## Who reads the results
 
-- **README.md** is read by scripts/check-pack.mjs, and by 6 tests.
 - **docs/c0-alignment/** has no reader in this repository.
 
 ## The other doors
 
-**Release** runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/sync-version.mjs and 466 more, checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 314 more, reaches the repository root, writes to README.md, docs/c0-alignment/export-table.json, docs/c0-alignment/export-table.md, docs/c0-alignment/fixture-manifest.json and docs/c0-alignment/fixture-pack.json, publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm, and creates a GitHub release.
+**Release** runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/sync-version.mjs and 467 more, checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 315 more, reaches the repository root, writes to docs/c0-alignment/export-table.json, docs/c0-alignment/export-table.md, docs/c0-alignment/fixture-manifest.json and docs/c0-alignment/fixture-pack.json, publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm, and creates a GitHub release.
 
 **Deploy site to GitHub Pages** runs site/scripts/smoke-svgo.mjs, site/scripts/verify-site.mjs, packages/editor/src/ and 4 more and checks packages/export-ai-rpg/src/, packages/export-godot/src/, packages/export-unreal/src/ and 110 more on main, and deploys the site on main.
 
@@ -125,7 +124,6 @@ And 20 more candidates.
 
 ## Generated, never hand-edited
 
-- **README.md** has a block written by scripts/sync-version.mjs.
 - **docs/c0-alignment/export-table.json** is written by packages/export-ai-rpg/src/__tests__/c0-export-table.test.ts (a test).
 - **docs/c0-alignment/export-table.md** is written by packages/export-ai-rpg/src/__tests__/c0-export-table.test.ts (a test).
 - **docs/c0-alignment/fixture-manifest.json** is written by packages/export-ai-rpg/src/__tests__/c0-export-table.test.ts (a test).
@@ -135,7 +133,7 @@ And 20 more candidates.
 
 ## Hand-authored
 
-People write .claude/, .github/, .well-known/, assets/ and site/; 14 writes with paths built at run time may land here.
+People write .claude/, .github/, .well-known/, assets/, the repository root and site/; 14 writes with paths built at run time may land here.
 
 ## Where to start
 
@@ -147,7 +145,7 @@ Read those in order to follow one pull request end to end.
 
 - 22 imports could not be resolved: `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/core`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/modules`, which is not declared; and 19 more.
 - 24 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 21 more), so what they import is not known.
-- 14 writes and 26 reads use paths built at run time and are not named here.
+- 14 writes and 27 reads use paths built at run time and are not named here.
 - 48 writes go to places this repository does not track, so they are not listed as generated.
 - 27 writes and 105 reads go to a path their caller passes, not to this repository.
 - 4 writes go to the directory the command is run in (GodotPack/ and export/) or a path their caller passes, not to this repository.
