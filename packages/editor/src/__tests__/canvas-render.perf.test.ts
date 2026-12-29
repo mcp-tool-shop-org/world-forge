@@ -425,8 +425,10 @@ describe('b202e443: large-map render hot-loop parity & benchmark (200 zones, 10,
 
     expect(fullOpt.sink).toBeCloseTo(fullBase.sink, 4);
     expect(zoomOpt.sink).toBeCloseTo(zoomBase.sink, 4);
-    expect(fullOpt.meanMs).toBeLessThan(1.0);
-    expect(zoomOpt.meanMs).toBeLessThan(0.6);
+    // Use relative speedup rather than tight absolute wall-clock ms so V8 coverage
+    // instrumentation on shared CI runners cannot cause false-negative flakes.
+    expect(fullOpt.meanMs).toBeLessThan(fullBase.meanMs);
+    expect(zoomOpt.meanMs).toBeLessThan(zoomBase.meanMs);
     expect(fullSpeedup).toBeGreaterThanOrEqual(5);
     expect(zoomSpeedup).toBeGreaterThanOrEqual(5);
   });
