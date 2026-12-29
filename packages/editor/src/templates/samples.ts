@@ -274,6 +274,7 @@ const tavernCrossroads: WorldProject = {
     ],
     traits: [
       { id: 'charming', name: 'Charming', description: 'People warm to you quickly.', category: 'perk', effects: [{ type: 'grant-tag', tag: 'likeable' }] },
+      { id: 'restless', name: 'Restless', description: 'Cannot stay under one roof for long.', category: 'flaw', effects: [{ type: 'stat-modifier', stat: 'will', amount: -1 }] },
     ],
     disciplines: [],
     crossTitles: [],

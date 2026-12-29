@@ -91,7 +91,9 @@ describe('run-ai-rpg-smoke.ts exit gate (F-66a22d53 / F-9721d756)', () => {
             expect(stdout).toContain('deserialize_restores_location');
             expect(stdout).toContain('deserialize_restores_tick');
             expect(stdout).toContain('entryGate_refuses_unmet_entry');
-            expect(stdout).toContain('hazardBlocksEntry_uncalled_in_traversalCore_confirmed');
+            expect(stdout).toContain('bootContentPack_bare_ok_with_optional_equipment');
+            expect(stdout).toContain('bootContentPack_with_equipment_registry_ok');
+            expect(stdout).toContain('hazardBlocksEntry_enforced_in_traversalCore_430');
             const match = stdout.match(/Assertions: (\d+)\/(\d+) passed/);
             expect(match, 'prints an Assertions: N/N passed line').toBeTruthy();
             expect(Number(match![1])).toBe(Number(match![2]));

@@ -87,14 +87,16 @@ Options:
                             logs strict status per rebuild without exiting)
   --semantic-policy <mode>  Scoped 4-tier semantic mapping policy (export-only):
                             legacy (default, backward compatible), strict (fail-closed on
-                            semantic inversions/bypass edges; drop-with-ledger on ignored
-                            spawn conditions), preserve, approximate-with-scoped-consent,
-                            drop-with-ledger, or block.
+                            active semantic inversions; capabilities natively enforced by
+                            ai-rpg-engine@4.3.0 resolve as preserved), preserve,
+                            approximate-with-scoped-consent, drop-with-ledger, or block.
   --allow-approximation <id>
                             Grant scoped consent for a specific semantic mapping ID
-                            (export-only; repeatable or comma-separated). Valid IDs:
-                            district.safety-to-surveillance, item.hidden-to-contraband,
-                            item.hidden-spawn-condition-ignored, item.consumable-to-trinket,
+                            (export-only; repeatable or comma-separated). Active lossy IDs
+                            on 4.3.0: district.safety-to-surveillance,
+                            item.hidden-to-contraband, item.consumable-to-trinket.
+                            Engine-4.3.0-preserved IDs (accepted for config/legacy compat):
+                            item.hidden-spawn-condition-ignored,
                             zone.gated-edge-in-neighbors, hazard.passable-uncalled-in-engine,
                             entity.spawn-condition-ignored.
                             Cannot be combined with --semantic-policy block or preserve.

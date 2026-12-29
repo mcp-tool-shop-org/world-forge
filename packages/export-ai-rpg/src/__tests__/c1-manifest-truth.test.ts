@@ -39,17 +39,33 @@
 // and noted rather than silently fixed: a cross-repo pointer nobody follows is
 // how the DEFAULT_MODULES comment rotted in the first place.)
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import * as path from 'node:path';
+import type { ContentPack as EngineContentPack } from '@ai-rpg-engine/content-schema';
 import { createGame } from '@ai-rpg-engine/starter-fantasy';
+import {
+  applyStatus,
+  registerStatusDefinitions,
+  removeStatus,
+} from '@ai-rpg-engine/modules';
+import { bootContentPack } from '@ai-rpg-engine/modules/host';
+import {
+  createEquipmentModuleRegistry,
+  EQUIPMENT_CATALOG_FORMULA,
+} from '@ai-rpg-engine/equipment';
 import {
   DEFAULT_MODULES,
   ENGINE_VERSION_RANGE,
+  OPTIONAL_EQUIPMENT_MODULE,
   RETIRED_PHANTOM_MODULES,
   convertManifest,
   convertPackMeta,
 } from '../convert-pack.js';
+import { exportToEngine } from '../export.js';
 import type { WorldProject } from '@world-forge/schema';
 import { minimalProject } from '../../../schema/src/__tests__/fixtures/minimal.js';
+import { chapelExportableProject } from '../../../schema/src/__tests__/fixtures/chapel-exportable.js';
+import { vocabularyCoverageProject } from './fixtures/vocabulary-coverage.js';
 
 /** Module ids a real booted engine registered. The ground truth, not a list. */
 function registeredModuleIds(): string[] {
@@ -70,21 +86,23 @@ const projectWithCraftingStation: WorldProject = {
 };
 
 describe('C1/P2 — DEFAULT_MODULES carries no phantoms', () => {
-  it('the list shrank from 18 to 12, and every removal is accounted for', () => {
-    expect(DEFAULT_MODULES).toHaveLength(12);
+  it('the list shrank from 18 to 11 required core modules (+ optional equipment-core), and every removal is accounted for', () => {
+    expect(DEFAULT_MODULES).toHaveLength(11);
+    expect(DEFAULT_MODULES).not.toContain(OPTIONAL_EQUIPMENT_MODULE);
     expect(Object.keys(RETIRED_PHANTOM_MODULES)).toHaveLength(9);
-    // 18 = 12 kept + 9 retired − 3 near-misses that came back under a real name.
+    // 18 = 11 required + 1 optional (equipment-core) + 9 retired − 3 near-misses that came back under a real name.
     const remapped = Object.values(RETIRED_PHANTOM_MODULES).filter((v) => v !== null);
     expect(remapped).toHaveLength(3);
-    expect(DEFAULT_MODULES.length + Object.keys(RETIRED_PHANTOM_MODULES).length - remapped.length).toBe(18);
+    expect(DEFAULT_MODULES.length + 1 + Object.keys(RETIRED_PHANTOM_MODULES).length - remapped.length).toBe(18);
   });
 
-  it('none of the nine phantoms is back', () => {
+  it('none of the nine phantoms is back, and equipment-core is NOT classified as a phantom', () => {
     // Named explicitly rather than derived, because these are the specific ids
     // that shipped in every manifest this exporter ever wrote.
     for (const phantom of Object.keys(RETIRED_PHANTOM_MODULES)) {
       expect(DEFAULT_MODULES, `${phantom} is a phantom and must not return`).not.toContain(phantom);
     }
+    expect(Object.hasOwn(RETIRED_PHANTOM_MODULES, OPTIONAL_EQUIPMENT_MODULE)).toBe(false);
   });
 
   it('the three near-misses are replaced by their real counterparts', () => {
@@ -118,6 +136,17 @@ describe('C1/P2 — DEFAULT_MODULES carries no phantoms', () => {
 
   it('the manifest actually emits this list — when the project has crafting content', () => {
     expect(convertManifest(projectWithCraftingStation).modules).toEqual(DEFAULT_MODULES);
+  });
+
+  it('the manifest emits optionalModules:["equipment-core"] ONLY when the project defines items (15766e51)', () => {
+    expect(minimalProject.itemPlacements.length).toBeGreaterThan(0);
+    const withItems = convertManifest(minimalProject);
+    expect(withItems.modules).not.toContain(OPTIONAL_EQUIPMENT_MODULE);
+    expect(withItems.optionalModules).toEqual([OPTIONAL_EQUIPMENT_MODULE]);
+
+    const withoutItems = convertManifest({ ...minimalProject, itemPlacements: [] });
+    expect(withoutItems.modules).not.toContain(OPTIONAL_EQUIPMENT_MODULE);
+    expect(withoutItems.optionalModules).toBeUndefined();
   });
 
   it("F-f216da1a: 'crafting-core' is dropped when the project authors no crafting stations", () => {
@@ -172,21 +201,23 @@ describe('engine deps 3.x — every emitted module id resolves against a real bo
     expect(new Set(ids).size, 'the registry returned duplicate ids').toBe(ids.length);
   });
 
-  it('all twelve ids the manifest emits are real modules on a booted engine', () => {
+  it('all eleven required ids the manifest emits are real modules on a booted engine', () => {
     // The check EB-011 asked a human to perform and C0 measured the cost of
     // skipping: nine of eighteen ids named nothing, and rode along in every
     // manifest this exporter ever wrote because manifest validation checked
     // that `modules` was an array of strings and never resolved an id.
     //
     // F-f216da1a (swarm wave-4): uses projectWithCraftingStation, not
-    // minimalProject, so this test keeps proving what it always proved — ALL
-    // TWELVE ids resolve — now that minimalProject itself only emits eleven.
+    // minimalProject, so this test keeps proving every DEFAULT_MODULES id resolves.
+    // 15766e51 (4.3.0): equipment-core moved to optionalModules (11 required core modules).
     const registered = new Set(registeredModuleIds());
-    const modules = convertManifest(projectWithCraftingStation).modules;
-    expect(modules).toEqual(DEFAULT_MODULES);
-    const unresolved = modules.filter((id) => !registered.has(id));
+    const manifest = convertManifest(projectWithCraftingStation);
+    expect(manifest.modules).toEqual(DEFAULT_MODULES);
+    const unresolved = manifest.modules.filter((id) => !registered.has(id));
     expect(unresolved, `unresolved module ids: ${unresolved.join(', ')}`).toEqual([]);
-    expect(DEFAULT_MODULES).toHaveLength(12);
+    expect(DEFAULT_MODULES).toHaveLength(11);
+    expect(manifest.optionalModules).toEqual([OPTIONAL_EQUIPMENT_MODULE]);
+    expect(registered.has(OPTIONAL_EQUIPMENT_MODULE)).toBe(true);
   });
 
   it('and the nine retired phantoms resolve against nothing — the check discriminates', () => {
@@ -207,6 +238,140 @@ describe('engine deps 3.x — every emitted module id resolves against a real bo
       if (replacement === null) continue;
       expect(registered.has(replacement), `${replacement} should be real`).toBe(true);
       expect(registered.has(phantom), `${phantom} should not be`).toBe(false);
+    }
+  });
+});
+
+// --- 15766e51: Live bootContentPack conformance (bare + equipment-core) ---
+
+async function loadDogfoodWorld(relFromRepoRoot: string, exportName: string): Promise<WorldProject> {
+  const abs = path.resolve(import.meta.dirname, '../../../..', relFromRepoRoot);
+  const mod = await vi.importActual<Record<string, unknown>>(abs);
+  return mod[exportName] as WorldProject;
+}
+
+describe('15766e51 — exported worlds boot cleanly via live bootContentPack (bare + equipment-core)', () => {
+  it('all 4 reference worlds boot with ok:true on bare bootContentPack with an optional equipment-core advisory', async () => {
+    const proofProject = await loadDogfoodWorld('dogfood/worlds/multi-target-proof.ts', 'proofProject');
+    const saltRoadProject = await loadDogfoodWorld('dogfood/worlds/salt-road.ts', 'saltRoadProject');
+    const scaleMod = await vi.importActual<{ scaleForSandbox: (p: WorldProject) => WorldProject }>(
+      path.resolve(import.meta.dirname, '../../../../dogfood/worlds/sandbox-scale.ts'),
+    );
+    const worlds: Array<{ name: string; project: WorldProject }> = [
+      { name: 'chapel', project: chapelExportableProject },
+      { name: 'vocabulary-coverage', project: vocabularyCoverageProject },
+      { name: 'multi-target-proof', project: proofProject },
+      { name: 'salt-road', project: scaleMod.scaleForSandbox(saltRoadProject) },
+    ];
+
+    for (const { name, project } of worlds) {
+      const exported = exportToEngine(project);
+      expect(exported.success, `${name}: export failed`).toBe(true);
+      if (!exported.success) continue;
+
+      expect(exported.manifest.modules).not.toContain(OPTIONAL_EQUIPMENT_MODULE);
+      expect(exported.manifest.optionalModules).toEqual([OPTIONAL_EQUIPMENT_MODULE]);
+
+      const playerId = project.playerTemplate ? undefined : exported.contentPack.entities[0]?.id;
+      const booted = bootContentPack(
+        exported.contentPack as unknown as EngineContentPack,
+        {
+          manifest: exported.manifest,
+          seed: 42,
+          ...(playerId ? { playerId } : {}),
+        },
+      );
+      try {
+        expect(booted.ok, `${name}: bare bootContentPack errors: ${JSON.stringify(booted.errors)}`).toBe(true);
+        expect(booted.gateResult?.ok, `${name}: load gate failed`).toBe(true);
+        expect(booted.playable, `${name}: expected playable engine`).toBe(true);
+        expect(
+          booted.gateResult?.advisories.some(
+            (a) => a.path === 'gate.module-ids' && a.message.includes(OPTIONAL_EQUIPMENT_MODULE),
+          ),
+          `${name}: expected non-blocking optionalModules advisory for equipment-core`,
+        ).toBe(true);
+        const registeredIds = booted.engine.moduleManager.getModules().map((m) => m.id);
+        expect(registeredIds).not.toContain(OPTIONAL_EQUIPMENT_MODULE);
+      } finally {
+        booted.dispose();
+      }
+    }
+  });
+
+  it('bootContentPack with createEquipmentModuleRegistry registers equipment-core, exposes pack.items via EQUIPMENT_CATALOG_FORMULA, and clears the advisory', async () => {
+    const proofProject = await loadDogfoodWorld('dogfood/worlds/multi-target-proof.ts', 'proofProject');
+    const worlds: Array<{ name: string; project: WorldProject }> = [
+      { name: 'chapel', project: chapelExportableProject },
+      { name: 'vocabulary-coverage', project: vocabularyCoverageProject },
+      { name: 'multi-target-proof', project: proofProject },
+    ];
+
+    const equipmentRegistry = createEquipmentModuleRegistry({
+      statuses: {
+        registerDefinitions: registerStatusDefinitions,
+        apply: applyStatus,
+        remove: removeStatus,
+      },
+    });
+
+    for (const { name, project } of worlds) {
+      const exported = exportToEngine(project);
+      expect(exported.success, `${name}: export failed`).toBe(true);
+      if (!exported.success) continue;
+
+      const playerId = project.playerTemplate ? undefined : exported.contentPack.entities[0]?.id;
+      const booted = bootContentPack(
+        exported.contentPack as unknown as EngineContentPack,
+        {
+          manifest: exported.manifest,
+          seed: 42,
+          ...(playerId ? { playerId } : {}),
+          moduleRegistry: equipmentRegistry,
+        },
+      );
+      try {
+        expect(booted.ok, `${name}: equipment boot errors: ${JSON.stringify(booted.errors)}`).toBe(true);
+        expect(booted.gateResult?.ok, `${name}: load gate failed`).toBe(true);
+        const registeredIds = booted.engine.moduleManager.getModules().map((m) => m.id);
+        expect(registeredIds, `${name}: equipment-core should be registered`).toContain(OPTIONAL_EQUIPMENT_MODULE);
+        expect(
+          booted.gateResult?.advisories.some((a) => a.message.includes(OPTIONAL_EQUIPMENT_MODULE)),
+          `${name}: equipment-core advisory should clear when registered`,
+        ).toBe(false);
+        expect(booted.engine.moduleManager.formulas.has(EQUIPMENT_CATALOG_FORMULA)).toBe(true);
+        const catalogFn = booted.engine.moduleManager.formulas.get(EQUIPMENT_CATALOG_FORMULA);
+        const catalog = catalogFn() as { items?: Array<{ id: string }> } | Array<{ id: string }>;
+        const catalogIds = (Array.isArray(catalog) ? catalog : (catalog?.items ?? [])).map((i) => i.id);
+        for (const item of exported.contentPack.items) {
+          expect(catalogIds, `${name}: catalog missing exported item ${item.id}`).toContain(item.id);
+        }
+      } finally {
+        booted.dispose();
+      }
+    }
+  });
+
+  it('RED control: unregistered phantom id in required manifest.modules still fails bootContentPack load gate', () => {
+    const exported = exportToEngine(chapelExportableProject);
+    expect(exported.success).toBe(true);
+    if (!exported.success) throw new Error('export failed');
+
+    const badManifest = {
+      ...exported.manifest,
+      modules: [...exported.manifest.modules, 'faction-core'],
+    };
+    const booted = bootContentPack(
+      exported.contentPack as unknown as EngineContentPack,
+      { manifest: badManifest, seed: 42 },
+    );
+    try {
+      expect(booted.ok).toBe(false);
+      expect(booted.gateResult?.ok).toBe(false);
+      expect(booted.errors.some((e) => e.path === 'gate.module-ids')).toBe(true);
+      expect(booted.gateResult?.report).toContain('faction-core');
+    } finally {
+      booted.dispose();
     }
   });
 });

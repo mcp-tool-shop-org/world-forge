@@ -19,13 +19,18 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import type { ContentPack as EngineContentPack } from '@ai-rpg-engine/content-schema';
 import { createTestEngine } from '@ai-rpg-engine/core';
 import {
-  traversalCore,
+  createTraversalCore,
+  getWorldSpawnsState,
   hazardBlocksEntry,
   registerTypedHazards,
+  runWorldSpawnStep,
+  traversalCore,
   unregisterTypedHazards,
 } from '@ai-rpg-engine/modules';
+import { bootContentPack } from '@ai-rpg-engine/modules/host';
 
 import {
   createEmptyProject,
@@ -34,8 +39,8 @@ import {
 } from '../../packages/schema/src/index.js';
 import {
   exportToEngine,
+  LEGACY_ENGINE_CAPABILITIES_4_0,
   SEMANTIC_MAPPING_IDS,
-  type ExportError,
   type ExportResult,
   type SemanticMappingId,
 } from '../../packages/export-ai-rpg/src/index.js';
@@ -227,7 +232,7 @@ describe('F-a749e0a3: AI RPG runtime & semanticPolicy conformance', () => {
     expect(softEngine.world.locationId).toBe('zone-vault');
   });
 
-  it('(b) hazardBlocksEntry is uncalled in live traversal-core; strict policy blocks hazard.passable-uncalled-in-engine until consented', () => {
+  it('(b) hazardBlocksEntry is enforced on 4.3.0 bootContentPack/createTraversalCore and preserved under strict semanticPolicy', () => {
     const project = makeCleanTwoZoneProject('semantic-hazard-passable');
     project.hazardDefinitions = [
       {
@@ -242,39 +247,52 @@ describe('F-a749e0a3: AI RPG runtime & semanticPolicy conformance', () => {
     ];
     project.zones[1].hazardRefs = ['haz-chasm'];
 
-    // Strict preset blocks unconsented passable:'never'
-    const strictBlocked = exportToEngine(project, { semanticPolicy: 'strict' });
-    expect(strictBlocked.success).toBe(false);
-    if (!strictBlocked.success) {
-      const err = strictBlocked as ExportError;
-      expect(err.semanticBlockers?.some((b) => b.mappingId === 'hazard.passable-uncalled-in-engine')).toBe(true);
-    }
-
-    // Scoped consent permits export with an audited verdict
-    const consented = exportToEngine(project, {
-      semanticPolicy: {
-        preset: 'strict',
-        allowApproximations: ['hazard.passable-uncalled-in-engine'],
-      },
-    });
-    expect(consented.success).toBe(true);
-    if (!consented.success) return;
-    const verdict = consented.fidelity.policyVerdicts?.find(
+    // 6015fe44: on 4.3.0, strict preset preserves hazard passability with ZERO blockers
+    const strictRes = exportToEngine(project, { semanticPolicy: 'strict' });
+    expect(strictRes.success).toBe(true);
+    if (!strictRes.success) return;
+    const verdict = strictRes.fidelity.policyVerdicts?.find(
       (v) => v.mappingId === 'hazard.passable-uncalled-in-engine',
     );
     expect(verdict).toBeDefined();
-    expect(verdict?.effectiveAction).toBe('approximated');
-    expect(verdict?.consented).toBe(true);
-    expect(checkContentPackConformance(consented).ok).toBe(true);
+    expect(verdict?.effectiveAction).toBe('preserved');
+    expect(checkContentPackConformance(strictRes).ok).toBe(true);
 
-    // Live runtime verification: register typed hazards into hazard-interpreter,
-    // prove hazardBlocksEntry() returns blocked:true, yet traversal-core's
-    // moveHandler does NOT invoke hazardBlocksEntry() and permits entry anyway.
-    const engine = bootExportedZonesForTraversal(consented);
+    // Live runtime verification: createTraversalCore({ enforceHazardPassability: true }) refuses entry
+    const engine = createTestEngine({
+      modules: [createTraversalCore({ enforceHazardPassability: true })],
+      zones: strictRes.contentPack.zones.map((z) => ({
+        id: z.id,
+        roomId: z.id,
+        name: z.name,
+        tags: z.tags ?? [],
+        neighbors: z.neighbors ?? [],
+        light: z.light,
+        noise: z.noise,
+        hazards: z.hazards ?? [],
+        interactables: z.interactables ?? [],
+        ...(z.hazardRefs ? { hazardRefs: z.hazardRefs } : {}),
+      })),
+      entities: [{
+        id: 'player-1',
+        blueprintId: 'player-1',
+        type: 'player',
+        name: 'Tester',
+        tags: ['player'],
+        stats: { vigor: 5, instinct: 5, will: 5 },
+        resources: { hp: 30 },
+        statuses: [],
+        inventory: [],
+        zoneId: 'zone-hub',
+      }],
+      playerId: 'player-1',
+      startZone: 'zone-hub',
+      seed: 42,
+    });
     const gameId = engine.store.state.meta.gameId;
     registerTypedHazards(
       gameId,
-      consented.contentPack.hazardDefinitions ?? [],
+      strictRes.contentPack.hazardDefinitions ?? [],
       { 'zone-vault': ['haz-chasm'] },
     );
     try {
@@ -287,45 +305,58 @@ describe('F-a749e0a3: AI RPG runtime & semanticPolicy conformance', () => {
       expect(hazardCheck.hazardName).toBe('Bottomless Chasm');
 
       const moveEvents = engine.submitAction('move', { targetIds: ['zone-vault'] });
-      expect(moveEvents.some((e) => e.type === 'world.zone.entered')).toBe(true);
-      expect(engine.world.locationId).toBe('zone-vault');
+      expect(moveEvents.some((e) => e.type === 'world.zone.gate.refused')).toBe(true);
+      expect(moveEvents.some((e) => e.type === 'world.zone.entered')).toBe(false);
+      expect(engine.world.locationId).toBe('zone-hub');
     } finally {
       unregisterTypedHazards(gameId);
     }
   });
 
-  it('(c) per-edge exits.condition is fail-open in live traversal-core and blocked by zone.gated-edge-in-neighbors under strict', () => {
+  it('(c) per-edge exits.condition is natively enforced by live bootContentPack on 4.3.0 and preserved under strict', () => {
     const project = makeCleanTwoZoneProject('semantic-gated-edge');
     project.zones[0].exits[0].condition = 'flag:secret-lever';
+    project.playerTemplate = {
+      name: 'Tester',
+      baseStats: { vigor: 5, instinct: 5, will: 5 },
+      baseResources: { hp: 30 },
+      startingInventory: [],
+      startingEquipment: {},
+      spawnPointId: 'spawn-hub',
+      tags: ['player'],
+      custom: {},
+    };
 
     const strictRes = exportToEngine(project, { semanticPolicy: 'strict' });
-    expect(strictRes.success).toBe(false);
-    if (!strictRes.success) {
-      expect(strictRes.semanticBlockers?.some((b) => b.mappingId === 'zone.gated-edge-in-neighbors')).toBe(true);
-    }
-
-    const consented = exportToEngine(project, {
-      semanticPolicy: {
-        preset: 'strict',
-        allowApproximations: ['zone.gated-edge-in-neighbors'],
-      },
-    });
-    expect(consented.success).toBe(true);
-    if (!consented.success) return;
+    expect(strictRes.success).toBe(true);
+    if (!strictRes.success) return;
     expect(
-      consented.fidelity.policyVerdicts?.some(
-        (v) => v.mappingId === 'zone.gated-edge-in-neighbors' && v.effectiveAction === 'approximated' && v.consented,
+      strictRes.fidelity.policyVerdicts?.some(
+        (v) => v.mappingId === 'zone.gated-edge-in-neighbors' && v.effectiveAction === 'preserved',
       ),
     ).toBe(true);
 
-    // Live traversal-core proof: without flag:secret-lever, flat neighbors[] lets player walk right in
-    const engine = bootExportedZonesForTraversal(consented);
-    const events = engine.submitAction('move', { targetIds: ['zone-vault'] });
-    expect(events.some((e) => e.type === 'world.zone.entered')).toBe(true);
-    expect(engine.world.locationId).toBe('zone-vault');
+    // Live bootContentPack proof: unmet per-edge exits.condition refuses traversal until satisfied
+    const booted = bootContentPack(
+      strictRes.contentPack as unknown as EngineContentPack,
+      { manifest: strictRes.manifest, seed: 42 },
+    );
+    try {
+      expect(booted.ok, JSON.stringify(booted.errors)).toBe(true);
+      const blocked = booted.engine.submitAction('move', { targetIds: ['zone-vault'] });
+      expect(blocked.some((e) => e.type === 'world.zone.gate.refused')).toBe(true);
+      expect(booted.engine.world.locationId).toBe('zone-hub');
+
+      (booted.engine.store.state.globals as Record<string, unknown>)['secret-lever'] = true;
+      const entered = booted.engine.submitAction('move', { targetIds: ['zone-vault'] });
+      expect(entered.some((e) => e.type === 'world.zone.entered')).toBe(true);
+      expect(booted.engine.world.locationId).toBe('zone-vault');
+    } finally {
+      booted.dispose();
+    }
   });
 
-  it('(c) strict blocks every blocking SEMANTIC_MAPPING_IDS edge and passes when scoped consent is granted', () => {
+  it('(c) strict blocks the 3 active lossy SEMANTIC_MAPPING_IDS edges and passes when scoped consent is granted', () => {
     const blockingCases: Array<{
       mappingId: SemanticMappingId;
       mutate: (p: WorldProject) => void;
@@ -373,29 +404,6 @@ describe('F-a749e0a3: AI RPG runtime & semanticPolicy conformance', () => {
           });
         },
       },
-      {
-        mappingId: 'zone.gated-edge-in-neighbors',
-        mutate: (p) => {
-          p.zones[0].exits[0].condition = 'item:brass-key';
-        },
-      },
-      {
-        mappingId: 'hazard.passable-uncalled-in-engine',
-        mutate: (p) => {
-          p.hazardDefinitions = [
-            {
-              id: 'haz-lava',
-              name: 'Molten Trench',
-              effects: [{ kind: 'damage', amount: 8, tickOn: 'turn-end' }],
-              trigger: 'on-enter',
-              passable: 'flying-only',
-              blocksVision: false,
-              tags: ['fire'],
-            },
-          ];
-          p.zones[1].hazardRefs = ['haz-lava'];
-        },
-      },
     ];
 
     for (const tc of blockingCases) {
@@ -429,13 +437,23 @@ describe('F-a749e0a3: AI RPG runtime & semanticPolicy conformance', () => {
     }
   });
 
-  it('(c) strict drops un-enforced spawnCondition and hidden entity-container boot grants with honest ledger verdicts', () => {
-    const proj = makeCleanTwoZoneProject('strict-drop-with-ledger');
-    proj.entityPlacements[0].spawnCondition = 'time:night';
+  it('(c) strict preserves conditional entity spawns and hidden entity-container items on 4.3.0 (and still drops under legacy 4.0.0 opt-in)', () => {
+    const proj = makeCleanTwoZoneProject('strict-preserved-spawns');
+    proj.playerTemplate = {
+      name: 'Tester',
+      baseStats: { vigor: 5, instinct: 5, will: 5 },
+      baseResources: { hp: 30 },
+      startingInventory: [],
+      startingEquipment: {},
+      spawnPointId: 'spawn-hub',
+      tags: ['player'],
+      custom: {},
+    };
+    proj.entityPlacements[0].spawnCondition = 'flag:warden-called';
     proj.itemPlacements.push({
       itemId: 'item-pocket-ledger',
       name: 'Hidden Pocket Ledger',
-      zoneId: 'zone-hub',
+      zoneId: 'zone-vault',
       gridX: 2,
       gridY: 2,
       hidden: true,
@@ -444,24 +462,53 @@ describe('F-a749e0a3: AI RPG runtime & semanticPolicy conformance', () => {
       rarity: 'uncommon',
     });
 
-    // Under strict (consenting only item.hidden-to-contraband so the two drop-with-ledger rules execute)
-    const droppedRes = exportToEngine(proj, {
+    // Under default 4.3.0 capabilities: preserved and revealed once on zone entry via bootContentPack
+    const preservedRes = exportToEngine(proj, {
       semanticPolicy: {
         preset: 'strict',
         allowApproximations: ['item.hidden-to-contraband'],
       },
     });
-    expect(droppedRes.success).toBe(true);
-    if (!droppedRes.success) return;
+    expect(preservedRes.success).toBe(true);
+    if (!preservedRes.success) return;
 
-    const verdicts = droppedRes.fidelity.policyVerdicts ?? [];
-    const spawnVerdict = verdicts.find((v) => v.mappingId === 'entity.spawn-condition-ignored');
-    const hiddenContainerVerdict = verdicts.find((v) => v.mappingId === 'item.hidden-spawn-condition-ignored');
-    expect(spawnVerdict?.effectiveAction).toBe('dropped');
-    expect(hiddenContainerVerdict?.effectiveAction).toBe('dropped');
-    // Conditionally gated entity placement & hidden container itemPlacement are pruned from boot intake
-    expect(droppedRes.contentPack.placements.some((p) => p.entityId === 'npc-warden')).toBe(false);
-    expect(droppedRes.contentPack.itemPlacements.some((ip) => ip.itemId === 'item-pocket-ledger')).toBe(false);
-    expect(checkContentPackConformance(droppedRes).ok).toBe(true);
+    const verdicts = preservedRes.fidelity.policyVerdicts ?? [];
+    expect(verdicts.find((v) => v.mappingId === 'entity.spawn-condition-ignored')?.effectiveAction).toBe('preserved');
+    expect(verdicts.find((v) => v.mappingId === 'item.hidden-spawn-condition-ignored')?.effectiveAction).toBe('preserved');
+    expect(preservedRes.contentPack.placements.some((p) => p.entityId === 'npc-warden')).toBe(true);
+    const ledgerPlacement = preservedRes.contentPack.itemPlacements.find((ip) => ip.itemId === 'item-pocket-ledger');
+    expect(ledgerPlacement?.hidden).toBe(true);
+    expect(ledgerPlacement?.spawnCondition).toBeUndefined();
+    expect(checkContentPackConformance(preservedRes).ok).toBe(true);
+
+    const booted = bootContentPack(
+      preservedRes.contentPack as unknown as EngineContentPack,
+      { manifest: preservedRes.manifest, seed: 42 },
+    );
+    try {
+      expect(booted.ok, JSON.stringify(booted.errors)).toBe(true);
+      const spawns = getWorldSpawnsState(booted.engine.store.state);
+      expect(spawns?.pendingItems.filter((r) => r.itemId === 'item-pocket-ledger')).toHaveLength(1);
+      const reveal = runWorldSpawnStep(booted.engine, { enteredZoneId: 'zone-vault', actorId: booted.playerId });
+      expect(reveal.revealedItems.map((r) => r.itemId)).toEqual(['item-pocket-ledger']);
+      expect(
+        (booted.engine.store.state.entities['npc-warden']?.inventory ?? []).filter((id) => id === 'item-pocket-ledger'),
+      ).toEqual(['item-pocket-ledger']);
+    } finally {
+      booted.dispose();
+    }
+
+    // Legacy 4.0.0 opt-in still drops both conditional spawns
+    const legacyDropped = exportToEngine(proj, {
+      semanticPolicy: {
+        preset: 'strict',
+        allowApproximations: ['item.hidden-to-contraband'],
+        capabilities: LEGACY_ENGINE_CAPABILITIES_4_0,
+      },
+    });
+    expect(legacyDropped.success).toBe(true);
+    if (!legacyDropped.success) return;
+    expect(legacyDropped.contentPack.placements.some((p) => p.entityId === 'npc-warden')).toBe(false);
+    expect(legacyDropped.contentPack.itemPlacements.some((ip) => ip.itemId === 'item-pocket-ledger')).toBe(false);
   });
 });

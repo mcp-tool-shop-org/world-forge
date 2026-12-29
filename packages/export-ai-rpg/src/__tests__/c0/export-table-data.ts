@@ -184,7 +184,7 @@ const HAZARD_DEFINITION_ROWS: ExportRow[] = (
     ['effects[].stacking', 'enforced', 'refresh / stack / ignore. `ignore` has no applyStatus counterpart and is mapped explicitly rather than silently aliased.'],
     ['effects[].igniteChance', 'enforced', 'Ignite proc chance. The burn status id comes from a `burn:<id>` tag; absent that, ignite is REFUSED with what to declare.'],
     ['moveCostDelta', 'ignored-at-intake', 'Carried and REPORTED INERT: the engine has no movement-cost economy to spend into.'],
-    ['passable', 'uncalled-in-engine', 'yes / flying-only / never. Carried on wire, but UNCALLED in ai-rpg-engine@4.1.1: hazardBlocksEntry() exists in @ai-rpg-engine/modules (hazard-interpreter.ts:204) with zero production callers in traversal-core.ts (moveHandler checks only zones[].neighbors[] and ZoneState.entryGate).'],
+    ['passable', 'enforced', 'yes / flying-only / never. Carried on wire and enforced in ai-rpg-engine@4.3.0: movement-gate.ts checkZoneEntry() invokes hazardBlocksEntry() during movement (enabled by bootContentPack via createTraversalCore({ enforceHazardPassability: true })).'],
     ['blocksVision', 'ignored-at-intake', 'Carried and REPORTED INERT: no perception reader consumes a per-zone vision block yet.'],
     ['weatherConditions[]', 'ignored-at-intake', 'Gated on `globals.weather`. No weather source exists, so the hazard is treated ACTIVE and the gate is reported UNEVALUABLE — fail-OPEN here, unlike a gate’s fail-closed, because a hazard that silently stops existing is a floor the player crosses safely by accident.'],
     ['immuneTags[]', 'enforced', 'Checked against EntityState.tags before any effect. `tags` is the richest carried entity field in the lane.'],
@@ -323,8 +323,8 @@ const CONNECTION_ROWS: ExportRow[] = [
     channel: 'contentPack',
     packPath: 'connections[].condition.type',
     transform: 'compiled-through-parseSpawnCondition',
-    runtimeStatus: 'ignored-at-intake',
-    note: 'CLOSED BY swarm wave-32 (F-2d93b8d0). Carried on wire as compiled ConditionSpec ({type, params}), but NOT enforced at runtime in ai-rpg-engine@4.1.1: traversal-core.ts:58-77 walks only flat unconditional zones[].neighbors[] plus zone-wide ZoneState.entryGate, never per-edge connections[].condition (F-6e92770a).',
+    runtimeStatus: 'enforced',
+    note: 'CLOSED BY swarm wave-32 (F-2d93b8d0) + ai-rpg-engine@4.3.0 (6015fe44 / ad7d3059). Carried on wire as compiled ConditionSpec ({type, params}), hydrated into directed ZoneState.edgeGates with dedup and explicit-reverse-exit isolation, and enforced by movement-gate.ts.',
   },
 ];
 
@@ -535,7 +535,7 @@ export const EXPLICIT_ROWS: ExportRow[] = [
   // reason a row's PROSE is not self-verifying. Worth carrying: a table that
   // mechanically verifies 377 of 377 rows can still be wrong about what a row
   // MEANS, and `verified: true` is not `correct: true`.
-  { path: 'zones[].exits[].condition', class: 'carried-approximated', channel: 'contentPack', packPath: 'zones[].exits[].condition.type', transform: 'compiled-through-parseSpawnCondition', runtimeStatus: 'ignored-at-intake', note: 'CLOSED BY C1/P2 (row flipped by C3/P1). Compiles on wire into ConditionSpec ({type, params}) and decompiles on import, but NOT enforced at runtime in ai-rpg-engine@4.1.1: traversal-core.ts:58-77 walks only flat unconditional zones[].neighbors[] plus zone-wide ZoneState.entryGate, never per-edge exits[].condition (F-6e92770a).' },
+  { path: 'zones[].exits[].condition', class: 'carried-approximated', channel: 'contentPack', packPath: 'zones[].exits[].condition.type', transform: 'compiled-through-parseSpawnCondition', runtimeStatus: 'enforced', note: 'CLOSED BY C1/P2 + ai-rpg-engine@4.3.0 (6015fe44 / ad7d3059). Compiles on wire into ConditionSpec ({type, params}), hydrates into directed ZoneState.edgeGates with dedup, and is enforced during movement by movement-gate.ts.' },
   { path: 'zones[].backgroundId', class: 'carried-lossless', channel: 'assetBindings', packPath: 'zones{}.backgroundId', note: 'Survives only in the World-Forge-side asset binding map, which is NOT part of the ContentPack the engine loads.' },
   { path: 'zones[].tilesetId', class: 'carried-lossless', channel: 'assetBindings', packPath: 'zones{}.tilesetId', note: 'Same channel caveat as backgroundId.' },
 
@@ -776,7 +776,7 @@ export const EXPLICIT_ROWS: ExportRow[] = [
   // intended (a rich authoring grammar compiling to a closed engine-owned
   // format), and the class records the transform honestly rather than claiming
   // the value crossed unchanged.
-  { path: 'entityPlacements[].spawnCondition', class: 'carried-approximated', channel: 'contentPack', packPath: 'placements[].spawnCondition.type', transform: 'compiled-through-parseSpawnCondition', runtimeStatus: 'ignored-at-intake', note: 'CLOSED BY C3/P1. Compiles on wire into ConditionSpec ({type, params}) and decompiles on import, but IGNORED at runtime intake in ai-rpg-engine@4.1.1: intake.ts:709-720 places every placements[] record unconditionally at boot.' },
+  { path: 'entityPlacements[].spawnCondition', class: 'carried-approximated', channel: 'contentPack', packPath: 'placements[].spawnCondition.type', transform: 'compiled-through-parseSpawnCondition', runtimeStatus: 'enforced', note: 'CLOSED BY C3/P1 + ai-rpg-engine@4.3.0 (6015fe44). Compiles on wire into ConditionSpec ({type, params}) and is staged into world.modules["world-spawns"] for deferred runtime evaluation.' },
   { path: 'entityPlacements[].dialogueId', class: 'carried-lossless', channel: 'contentPack', packPath: 'placements[].dialogueId', note: 'CLOSED BY swarm wave-32 (F-c2cdc36d). Carried on ExportedPlacement (same channel as zoneId) and encoded as a dialogue:<id> tag on the blueprint.' },
   { path: 'entityPlacements[].ai.goals[]', class: 'no-channel', absence: { kind: 'value-absent', scope: [{ channel: 'contentPack', packPath: 'entities[]' }] }, note: 'Authored AI goals do not cross.' },
   { path: 'entityPlacements[].ai.fears[]', class: 'no-channel', absence: { kind: 'value-absent', scope: [{ channel: 'contentPack', packPath: 'entities[]' }] }, note: 'Authored AI fears do not cross. Scoped: an authored fear ("flooding") collides with an unrelated `pressureHotspots[].pressureType` value, which an unscoped proof reads as carriage.' },
@@ -805,7 +805,7 @@ export const EXPLICIT_ROWS: ExportRow[] = [
   { path: 'itemPlacements[].resourceModifiers{}', class: 'carried-lossless', channel: 'contentPack', packPath: 'items[].resourceModifiers{}', note: 'Omitted entirely when empty.' },
   { path: 'itemPlacements[].grantedTags[]', class: 'carried-lossless', channel: 'contentPack', packPath: 'items[].grantedTags[]', note: 'Omitted entirely when empty.' },
   { path: 'itemPlacements[].grantedVerbs[]', class: 'carried-lossless', channel: 'contentPack', packPath: 'items[].grantedVerbs[]', note: 'Omitted entirely when empty.' },
-  { path: 'itemPlacements[].hidden', class: 'carried-approximated', channel: 'contentPack', packPath: 'items[].provenance.flags[]', transform: 'boolean-reencoded-as-contraband-flag', runtimeStatus: 'semantic-mismatch', note: 'F-00bb820e: on items[], hidden:true re-encodes map visibility as economic legality flag `contraband` under legacy mode (F-06fd0fb3); on entity-container itemPlacements[], emitted spawnCondition:{type:"never"} is ignored by ai-rpg-engine@4.1.1 intake.ts:805-845 which grants the item unconditionally at boot.' },
+  { path: 'itemPlacements[].hidden', class: 'carried-approximated', channel: 'contentPack', packPath: 'items[].provenance.flags[]', transform: 'boolean-reencoded-as-contraband-flag', runtimeStatus: 'semantic-mismatch', note: 'F-00bb820e / 6015fe44: on items[], hidden:true still re-encodes map visibility as economic legality flag `contraband` under legacy mode (F-06fd0fb3); on entity-container itemPlacements[], ai-rpg-engine@4.3.0 omits the legacy synthetic `never` condition and stages hidden:true in world-spawns for single-grant reveal on zone entry.' },
   { path: 'itemPlacements[].iconId', class: 'carried-lossless', channel: 'assetBindings', packPath: 'items{}.iconId', note: 'Binding-map channel only; not in the ContentPack.' },
   { path: 'itemPlacements[].zoneId', class: 'no-channel', absence: { kind: 'key-absent', key: 'zoneId', scope: [{ channel: 'contentPack', packPath: 'items[]' }] }, note: 'Part B (gate.ts:91-110): engine has no zone-item vocabulary, so non-entity placements are dropped with fidelity reason engine-has-no-zone-items rather than written to ContentPack.itemPlacements.' },
   { path: 'itemPlacements[].gridX', class: 'no-channel', absence: { kind: 'key-absent', key: 'gridX', scope: [{ channel: 'contentPack', packPath: 'items[]' }] }, note: 'Scoped to items[] because Part B drops non-entity itemPlacements (gate.ts:91-110) while spawnPoints/buildings keep gridX.' },

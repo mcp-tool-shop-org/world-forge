@@ -251,14 +251,14 @@ describe('F-fbb6a79d: producer-generated golden wire-envelope conformance matrix
       expect(report.engineSchemaVersion).toMatch(/^\d+\.\d+\.\d+/);
     }
 
-    // Negative checkContentPackConformance: injecting a forbidden top-level key fails closed
+    // Negative checkContentPackConformance: injecting a forbidden top-level key outside ALLOWED_PACK_KEYS fails closed
     const poisonedPack = roundTripJson(release);
-    (poisonedPack.contentPack as unknown as Record<string, unknown>)._debug = { leaked: true };
+    (poisonedPack.contentPack as unknown as Record<string, unknown>)._unknownForbiddenKey = { leaked: true };
     const poisonedReport = checkContentPackConformance(poisonedPack);
     expect(poisonedReport.ok).toBe(false);
     expect(poisonedReport.semantic.ok).toBe(false);
-    expect(poisonedReport.semantic.forbiddenKeys).toContain('_debug');
-    expect(poisonedReport.routing.unknownKeys).toContain('_debug');
+    expect(poisonedReport.semantic.forbiddenKeys).toContain('_unknownForbiddenKey');
+    expect(poisonedReport.routing.unknownKeys).toContain('_unknownForbiddenKey');
   });
 
   it('classifies real Godot 4 and Unreal 5 export packs and refuses WorldProject unwrapping', () => {

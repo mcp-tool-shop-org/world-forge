@@ -699,7 +699,7 @@ export function exportToEngine(
     encounterAnchors = convertEncounterAnchors(project, warnings, fidelityEntries);
 
     // 8. Build manifest and pack metadata
-    manifest = convertManifest(project);
+    manifest = convertManifest(project, { hasItems: items.length > 0 });
     // AIR-B-008 / F-1ccde3cd: Pass warnings + fidelityEntries so genre/tone/difficulty/tagline
     // approximations reach both ExportResult.warnings and ExportResult.fidelity without console.warn noise.
     packMeta = convertPackMeta(project, warnings, fidelityEntries);
@@ -826,6 +826,22 @@ export function exportToEngine(
     const hazardPassableAction = resolveMappingAction(resolvedPolicy, 'hazard.passable-uncalled-in-engine');
     const exportedHazards: HazardDefinition[] = (project.hazardDefinitions ?? []).map((h) => {
       if (h.passable === 'never' || h.passable === 'flying-only') {
+        if (hazardPassableAction.effectiveAction === 'preserved') {
+          fidelityEntries.push({
+            domain: 'zones',
+            level: 'lossless',
+            severity: 'info',
+            entityId: h.id,
+            fieldPath: `hazardDefinitions.${h.id}.passable`,
+            message:
+              `Hazard "${h.id}" (${h.name}) passable:'${h.passable}' preserved for movement enforcement ` +
+              `in ai-rpg-engine@${resolvedPolicy.capabilities.engineVersion}.`,
+            reason: 'hazard-passable-preserved',
+            mappingId: 'hazard.passable-uncalled-in-engine',
+            policyTier: hazardPassableAction.configuredTier,
+          });
+          return h;
+        }
         if (hazardPassableAction.effectiveAction === 'dropped') {
           const msg =
             `Hazard "${h.id}" (${h.name}) stripped un-enforced passable:'${h.passable}' ` +
@@ -942,6 +958,7 @@ export function exportToEngine(
       manifest: {
         ...manifest,
         modules: [...manifest.modules],
+        ...(manifest.optionalModules ? { optionalModules: [...manifest.optionalModules] } : {}),
         contentPacks: [...manifest.contentPacks],
         contentHash: computeContentHash(finalPack),
       },
