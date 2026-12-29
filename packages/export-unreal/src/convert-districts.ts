@@ -32,7 +32,7 @@ export function convertDistricts(project: WorldProject): ConvertDistrictsResult 
   return { districts, fidelity };
 }
 
-function sortNumberRecord(source: Record<string, number>): Record<string, number> {
+export function sortNumberRecord(source: Record<string, number>): Record<string, number> {
   const out: Record<string, number> = {};
   for (const k of Object.keys(source).sort()) {
     out[k] = source[k];

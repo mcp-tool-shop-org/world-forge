@@ -329,20 +329,20 @@ describe('F-6f816356: non-mutating buildWorldScene and consistent nodeName/fidel
 });
 
 describe('F-4326ba83 & F-556da0cc: Godot CLI strict flags, stale cleanup, file --out precheck, and EPIPE', () => {
-    it('rejects unknown flags, duplicate --out, and flags-first invocations with exit 1', async () => {
+    it('rejects unknown flags, duplicate --out, and flags-first invocations with exit 2', async () => {
         const capUnknown = captureIo();
-        expect(await runGodotCli([validJsonPath, '--no-world-tsc'], capUnknown.io)).toBe(1);
+        expect(await runGodotCli([validJsonPath, '--no-world-tsc'], capUnknown.io)).toBe(2);
         expect(capUnknown.stderr.join('\n')).toContain("unknown option '--no-world-tsc'");
         expect(capUnknown.stderr.join('\n')).toContain('Did you mean --no-world-tscn?');
 
         const capDup = captureIo();
         expect(
             await runGodotCli([validJsonPath, '--out', join(tmpDir, 'a'), '--out', join(tmpDir, 'b')], capDup.io),
-        ).toBe(1);
+        ).toBe(2);
         expect(capDup.stderr.join('\n')).toContain('duplicate --out');
 
         const capLeading = captureIo();
-        expect(await runGodotCli(['--out', join(tmpDir, 'c'), validJsonPath], capLeading.io)).toBe(1);
+        expect(await runGodotCli(['--out', join(tmpDir, 'c'), validJsonPath], capLeading.io)).toBe(2);
         expect(capLeading.stderr.join('\n')).toContain('first argument');
     });
 

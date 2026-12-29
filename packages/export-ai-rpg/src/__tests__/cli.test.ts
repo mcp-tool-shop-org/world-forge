@@ -774,18 +774,38 @@ describe('CLI: world-forge-export', () => {
         `const cliUrl = ${JSON.stringify(pathToFileURL(CLI_PATH).href)};`,
         `const sig = process.env.TEST_WATCH_SIGNAL || 'SIGINT';`,
         `const triggerOn = process.env.TEST_WATCH_TRIGGER || 'initial';`,
+        `const waitStderr = process.env.TEST_WATCH_WAIT_STDERR || '';`,
         `process.argv = ['node', 'world-forge-export', ...process.argv.slice(2)];`,
-        `const origWrite = process.stdout.write.bind(process.stdout);`,
-        `let buf = '';`,
+        `const origOutWrite = process.stdout.write.bind(process.stdout);`,
+        `const origErrWrite = process.stderr.write.bind(process.stderr);`,
+        `let outBuf = '';`,
+        `let errAfterMarker = '';`,
+        `let markerSeen = false;`,
         `let sent = false;`,
+        `const marker = triggerOn === 'rebuild' ? '[watch:rebuild] Exported to' : '[watch:initial] Exported to';`,
+        `const maybeEmitSignal = () => {`,
+        `  if (sent || !markerSeen) return;`,
+        `  if (waitStderr && !errAfterMarker.includes(waitStderr)) return;`,
+        `  sent = true;`,
+        `  setImmediate(() => process.emit(sig, sig));`,
+        `};`,
         `process.stdout.write = (chunk, ...rest) => {`,
-        `  buf += typeof chunk === 'string' ? chunk : chunk.toString('utf8');`,
-        `  const marker = triggerOn === 'rebuild' ? '[watch:rebuild] Exported to' : '[watch:initial] Exported to';`,
-        `  if (!sent && buf.includes(marker)) {`,
-        `    sent = true;`,
-        `    setTimeout(() => process.emit(sig, sig), 30);`,
+        `  const res = origOutWrite(chunk, ...rest);`,
+        `  outBuf += typeof chunk === 'string' ? chunk : chunk.toString('utf8');`,
+        `  if (!markerSeen && outBuf.includes(marker)) {`,
+        `    markerSeen = true;`,
+        `    errAfterMarker = '';`,
         `  }`,
-        `  return origWrite(chunk, ...rest);`,
+        `  maybeEmitSignal();`,
+        `  return res;`,
+        `};`,
+        `process.stderr.write = (chunk, ...rest) => {`,
+        `  const res = origErrWrite(chunk, ...rest);`,
+        `  if (markerSeen) {`,
+        `    errAfterMarker += typeof chunk === 'string' ? chunk : chunk.toString('utf8');`,
+        `  }`,
+        `  maybeEmitSignal();`,
+        `  return res;`,
         `};`,
         `await import(cliUrl);`,
       ].join('\n'),
@@ -809,6 +829,7 @@ describe('CLI: world-forge-export', () => {
           ...process.env,
           TEST_WATCH_SIGNAL: 'SIGINT',
           TEST_WATCH_TRIGGER: 'rebuild',
+          TEST_WATCH_WAIT_STDERR: '[watch:--strict]',
         },
         stdio: ['ignore', 'pipe', 'pipe'],
       },
@@ -820,14 +841,15 @@ describe('CLI: world-forge-export', () => {
     let sigintSent = false;
 
     const maybeStopAfterRebuild = () => {
+      const strictCount = stderr.match(/\[watch:--strict\]/g)?.length ?? 0;
       if (
         !sigintSent &&
         process.platform !== 'win32' &&
         stdout.includes('[watch:rebuild] Exported to') &&
-        stderr.includes('[watch:--strict]')
+        strictCount >= 2
       ) {
         sigintSent = true;
-        setTimeout(() => child.kill('SIGINT'), 30);
+        child.kill('SIGINT');
       }
     };
 
@@ -905,9 +927,14 @@ describe('CLI: world-forge-export', () => {
 
       sigtermChild.stdout.on('data', (chunk) => {
         termStdout += chunk.toString('utf8');
-        if (!sigtermSent && process.platform !== 'win32' && termStdout.includes('[watch:initial] Exported to')) {
+        if (
+          !sigtermSent &&
+          process.platform !== 'win32' &&
+          termStdout.includes('[watch:initial] Exported to') &&
+          termStdout.includes('Fidelity:')
+        ) {
           sigtermSent = true;
-          setTimeout(() => sigtermChild.kill('SIGTERM'), 30);
+          sigtermChild.kill('SIGTERM');
         }
       });
       sigtermChild.on('exit', (code) => {

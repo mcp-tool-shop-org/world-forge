@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync, type FSWatcher } from 'node:fs';
 import { mkdtemp, writeFile, readFile, rename, rm, access } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -168,43 +168,107 @@ describe('watchProjectExport (AIR-FT-008)', () => {
     const outDir = join(workDir, 'out');
     await writeFile(projectPath, JSON.stringify(makeAiRpgValidProject('Burst-0'), null, 2));
 
-    const controller = new AbortController();
-    const events: WatchRebuildEvent[] = [];
-    let waiterInitial = waitForRebuild(events, (e) => e.attempt === 1);
-    let waiterBurst: ReturnType<typeof waitForRebuild> | null = null;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const controller = new AbortController();
+      const events: WatchRebuildEvent[] = [];
+      let emitFsChange: ((eventType: 'rename' | 'change', filename: string) => void) | null = null;
+      let watcherClosed = false;
 
-    const watchPromise = watchProjectExport({
-      projectPath,
-      outDir,
-      signal: controller.signal,
-      debounceMs: 120,
-      log: () => {},
-      error: () => {},
-      onRebuild: (ev) => {
-        events.push(ev);
-        waiterInitial.notify(ev);
-        waiterBurst?.notify(ev);
-      },
-    });
+      const fakeFsWatch = ((
+        _dir: unknown,
+        _opts: unknown,
+        listener?: (eventType: 'rename' | 'change', filename: string) => void,
+      ) => {
+        emitFsChange = listener ?? null;
+        return {
+          close: () => {
+            watcherClosed = true;
+          },
+          on: () => {},
+        } as unknown as FSWatcher;
+      }) as unknown as typeof import('node:fs').watch;
 
-    await waiterInitial.promise;
+      const createRebuildGate = (predicate: (ev: WatchRebuildEvent) => boolean) => {
+        let resolveFn!: (ev: WatchRebuildEvent) => void;
+        let done = false;
+        const promise = new Promise<WatchRebuildEvent>((res) => {
+          resolveFn = res;
+        });
+        const existing = events.find(predicate);
+        if (existing) {
+          done = true;
+          resolveFn(existing);
+        }
+        return {
+          promise,
+          notify: (ev: WatchRebuildEvent) => {
+            if (!done && predicate(ev)) {
+              done = true;
+              resolveFn(ev);
+            }
+          },
+        };
+      };
 
-    waiterBurst = waitForRebuild(events, (e) => e.attempt >= 2 && e.success);
-    for (let i = 1; i <= 5; i++) {
-      await writeFile(projectPath, JSON.stringify(makeAiRpgValidProject(`Burst-${i}`), null, 2));
+      const gateInitial = createRebuildGate((e) => e.attempt === 1);
+      let gateBurst: ReturnType<typeof createRebuildGate> | null = null;
+
+      const watchPromise = watchProjectExport({
+        projectPath,
+        outDir,
+        signal: controller.signal,
+        debounceMs: 120,
+        fsWatch: fakeFsWatch,
+        log: () => {},
+        error: () => {},
+        onRebuild: (ev) => {
+          events.push(ev);
+          gateInitial.notify(ev);
+          gateBurst?.notify(ev);
+        },
+      });
+
+      await gateInitial.promise;
+      expect(emitFsChange).not.toBeNull();
+
+      gateBurst = createRebuildGate((e) => e.attempt === 2 && e.success);
+      for (let i = 1; i <= 5; i++) {
+        await writeFile(projectPath, JSON.stringify(makeAiRpgValidProject(`Burst-${i}`), null, 2));
+        emitFsChange!('change', 'project.json');
+        if (i < 5) {
+          // Advance less than debounceMs between writes to verify trailing debounce resets on each write.
+          vi.advanceTimersByTime(60);
+        }
+      }
+
+      // Just before trailing debounce expires: still only the initial build has run.
+      vi.advanceTimersByTime(119);
+      await Promise.resolve();
+      expect(events).toHaveLength(1);
+
+      // Crossing the 120ms trailing window fires a single coalesced rebuild.
+      vi.advanceTimersByTime(1);
+      const burstEvent = await gateBurst.promise;
+      expect(burstEvent.trigger).toBe('change');
+      expect(burstEvent.success).toBe(true);
+
+      // Advancing well beyond another debounce window proves no stray extra rebuilds are scheduled.
+      vi.advanceTimersByTime(500);
+      await Promise.resolve();
+      expect(events).toHaveLength(2);
+
+      controller.abort();
+      const summary = await watchPromise;
+
+      expect(watcherClosed).toBe(true);
+      expect(summary.buildsCompleted).toBe(2);
+      expect(summary.buildsSucceeded).toBe(2);
+      const contentPack = JSON.parse(await readFile(join(outDir, 'content-pack.json'), 'utf8'));
+      expect(contentPack.zones[0].name).toBe('Burst-5');
+    } finally {
+      vi.useRealTimers();
     }
-
-    await waiterBurst.promise;
-    // Wait briefly beyond one debounce window to confirm no stray extra rebuilds run
-    await new Promise((r) => setTimeout(r, 180));
-    controller.abort();
-    const summary = await watchPromise;
-
-    // Coalesced burst: initial + 1 (or at most 2 if OS emitted a late flush) instead of 5 rebuilds
-    expect(summary.buildsCompleted).toBeGreaterThanOrEqual(2);
-    expect(summary.buildsCompleted).toBeLessThanOrEqual(3);
-    const contentPack = JSON.parse(await readFile(join(outDir, 'content-pack.json'), 'utf8'));
-    expect(contentPack.zones[0].name).toBe('Burst-5');
   });
 
   it('survives atomic rename-on-save across multiple saves and prunes stale optional sidecars', async () => {
