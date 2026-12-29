@@ -7,6 +7,10 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
 
   - package-ecosystem: "npm"
     directory: "/"
@@ -15,6 +19,17 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
+    groups:
+      ai-rpg-engine:
+        patterns:
+          - "@ai-rpg-engine/*"
+      vitest:
+        patterns:
+          - "vitest"
+          - "@vitest/*"
+      testing-library:
+        patterns:
+          - "@testing-library/*"
 
   - package-ecosystem: "npm"
     directory: "/site"
@@ -23,3 +38,15 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
+    groups:
+      astro-site:
+        patterns:
+          - "astro"
+          - "@astrojs/*"
+          - "@mcptoolshop/site-theme"
+          - "tailwindcss"
+          - "@tailwindcss/*"
+      site-security:
+        applies-to: security-updates
+        patterns:
+          - "*"

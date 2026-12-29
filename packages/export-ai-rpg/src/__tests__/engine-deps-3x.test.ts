@@ -87,48 +87,118 @@ function installedVersion(pkg: string): string {
   throw new Error(`${pkg} is not installed anywhere above ${import.meta.dirname}`);
 }
 
+type SemverTuple = [number, number, number];
+
+function parseSemver(version: string): SemverTuple {
+  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
+  if (!match) {
+    throw new Error(`Expected exact semver X.Y.Z, got "${version}"`);
+  }
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+function compareSemver(a: SemverTuple, b: SemverTuple): number {
+  if (a[0] !== b[0]) return a[0] - b[0];
+  if (a[1] !== b[1]) return a[1] - b[1];
+  return a[2] - b[2];
+}
+
+function parseEngineRange(range: string): { floor: SemverTuple; ceiling: SemverTuple } {
+  const floorMatch = /^>=(\d+\.\d+\.\d+)\s+<(\d+\.\d+\.\d+)$/.exec(range.trim());
+  if (!floorMatch) {
+    throw new Error(`Expected ">=X.Y.Z <A.B.C" engine range, got "${range}"`);
+  }
+  return {
+    floor: parseSemver(floorMatch[1]),
+    ceiling: parseSemver(floorMatch[2]),
+  };
+}
+
+function isWithinEngineRange(version: string, range: string): boolean {
+  const v = parseSemver(version);
+  const { floor, ceiling } = parseEngineRange(range);
+  return compareSemver(v, floor) >= 0 && compareSemver(v, ceiling) < 0;
+}
+
 describe('engine deps — the export lane targets the engine it claims to', () => {
-  it('declares all six @ai-rpg-engine ranges at ^4.0.0 — six is what the tree holds', () => {
+  it('declares all six @ai-rpg-engine deps and starter-fantasy in lockstep within ENGINE_VERSION_RANGE', () => {
     // The contract doc said "six". C0 repeated it. Both were right, but neither
     // had counted recently: this reads the manifest, so a seventh dependency
-    // added later cannot ride along undeclared.
+    // added later cannot ride along undeclared. Lockstep parity within
+    // ENGINE_VERSION_RANGE accepts valid minor updates (e.g. ^4.1.x, ^4.2.x)
+    // while rejecting split ranges or out-of-range major versions.
     const deps = declaredDeps();
     const engineRanges = Object.keys(deps).filter((k) => k.startsWith('@ai-rpg-engine/')).sort();
     expect(engineRanges).toEqual([...ENGINE_DEPS]);
-    for (const dep of ENGINE_DEPS) {
-      expect(deps[dep], `${dep} must target 4.0.0+`).toBe('^4.0.0');
-    }
+
     const pkg = JSON.parse(fs.readFileSync(OWN_PACKAGE_JSON, 'utf-8')) as {
       devDependencies: Record<string, string>;
     };
-    expect(pkg.devDependencies['@ai-rpg-engine/starter-fantasy']).toBe('^4.0.0');
+    const starterRange = pkg.devDependencies['@ai-rpg-engine/starter-fantasy'];
+    const allDeclared = [
+      ...ENGINE_DEPS.map((dep) => ({ dep, range: deps[dep] })),
+      { dep: '@ai-rpg-engine/starter-fantasy', range: starterRange },
+    ];
+
+    const firstRange = allDeclared[0].range;
+    expect(firstRange, 'declared @ai-rpg-engine range must be a caret semver range').toMatch(/^\^\d+\.\d+\.\d+$/);
+    const declaredFloor = firstRange.slice(1);
+    expect(
+      isWithinEngineRange(declaredFloor, ENGINE_VERSION_RANGE),
+      `declared floor ${declaredFloor} must fall within ${ENGINE_VERSION_RANGE}`,
+    ).toBe(true);
+
+    for (const { dep, range } of allDeclared) {
+      expect(range, `${dep} must match lockstep range ${firstRange}`).toBe(firstRange);
+    }
   });
 
-  it('resolves all seven at 4.0.0 — a declared range is not an installed version', () => {
+  it('resolves all seven @ai-rpg-engine packages in lockstep on disk within ENGINE_VERSION_RANGE', () => {
     // C0's item 1 was a statement about package.json; what actually determines
     // which types the converters compile against is what npm put on disk. The
     // first install of this errand produced a tree where the DECLARED ranges
     // were all 3.8.0 and `content-schema@3.8.0` still sat on `core@2.0.1`,
     // because npm kept the 2.x copies it already had for the transitive `*`
-    // ranges. The lockfile diff looked correct. This assertion is what that
-    // near-miss earned.
-    for (const dep of [...ENGINE_DEPS, '@ai-rpg-engine/starter-fantasy'] as const) {
-      expect(installedVersion(dep), `${dep} resolved below 4.0.0`).toBe('4.0.0');
+    // ranges. Asserting lockstep installed parity within ENGINE_VERSION_RANGE
+    // catches split trees and major drift without rejecting lockstep minor bumps.
+    const allPkgs = [...ENGINE_DEPS, '@ai-rpg-engine/starter-fantasy'] as const;
+    const versions = allPkgs.map((dep) => ({ dep, version: installedVersion(dep) }));
+    const lockstepVersion = versions[0].version;
+    const declaredFloor = declaredDeps()['@ai-rpg-engine/core'].replace(/^\^/, '');
+
+    expect(
+      isWithinEngineRange(lockstepVersion, ENGINE_VERSION_RANGE),
+      `installed engine version ${lockstepVersion} must fall within ${ENGINE_VERSION_RANGE}`,
+    ).toBe(true);
+    expect(
+      compareSemver(parseSemver(lockstepVersion), parseSemver(declaredFloor)),
+      `installed engine version ${lockstepVersion} must satisfy declared ^${declaredFloor}`,
+    ).toBeGreaterThanOrEqual(0);
+
+    for (const { dep, version } of versions) {
+      expect(version, `${dep} resolved to ${version}, expected lockstep ${lockstepVersion}`).toBe(lockstepVersion);
     }
   });
 
-  it('the emitted engineVersion range agrees with the range that is installed', () => {
+  it('the emitted engineVersion range agrees with the range that is declared and rejects out-of-range majors', () => {
     // Two independent claims about the same engine: the dep range in
     // package.json, and the `>=4.0.0 <5.0.0` this exporter stamps into every
     // manifest it writes. Nothing connected them, so bumping one and not the
     // other would ship packs advertising compatibility the exporter was never
     // compiled against.
-    const floor = /^>=(\d+\.\d+\.\d+)/.exec(ENGINE_VERSION_RANGE)?.[1];
-    const ceiling = /<(\d+)\.\d+\.\d+/.exec(ENGINE_VERSION_RANGE)?.[1];
-    expect(floor, `no floor in "${ENGINE_VERSION_RANGE}"`).toBeDefined();
-    expect(declaredDeps()['@ai-rpg-engine/core']).toBe(`^${floor}`);
-    // `^4.0.0` admits <5.0.0; the stamped range must not promise more.
-    expect(ceiling).toBe(`${Number(floor!.split('.')[0]) + 1}`);
+    const { floor, ceiling } = parseEngineRange(ENGINE_VERSION_RANGE);
+    // `^4.x.y` admits <5.0.0; the stamped range must not promise more.
+    expect(ceiling).toEqual([floor[0] + 1, 0, 0]);
+
+    const coreRange = declaredDeps()['@ai-rpg-engine/core'];
+    expect(coreRange).toMatch(/^\^\d+\.\d+\.\d+$/);
+    const coreFloor = parseSemver(coreRange.slice(1));
+    expect(coreFloor[0]).toBe(floor[0]);
+    expect(isWithinEngineRange(coreRange.slice(1), ENGINE_VERSION_RANGE)).toBe(true);
+
+    // Guardrail: next major (5.0.0) and previous major (3.9.9) must still fail range check.
+    expect(isWithinEngineRange(`${ceiling[0]}.0.0`, ENGINE_VERSION_RANGE)).toBe(false);
+    expect(isWithinEngineRange(`${floor[0] - 1}.9.9`, ENGINE_VERSION_RANGE)).toBe(false);
   });
 });
 

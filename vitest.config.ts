@@ -1,26 +1,79 @@
 import { defineConfig } from 'vitest/config';
+import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   test: {
-    // F-005 / F-d517b17e: two locations, not one monorepo-wide glob wearing a
-    // single point of failure. `packages/*/src/**/*.test.ts` covers the 6
-    // packages (all have real coverage as of this fix); `dogfood/**/*.test.ts`
-    // covers unit tests for the dogfood harness scripts themselves (e.g.
-    // godot-smoke-verdict.test.ts), which used to have nowhere to run from.
-    include: ['packages/*/src/**/*.test.ts', 'dogfood/**/*.test.ts'],
-    // `passWithNoTests` used to be `true` here. That meant a typo'd include
-    // glob (e.g. `*.test.ts` -> `*.tests.ts`) would make `vitest run` match
-    // ZERO files and still exit 0 — "all tests pass" when nothing ran, and
-    // `npm run verify` would report green with the suite silently skipped.
-    // vitest's own default (`passWithNoTests: false`) already fails a
-    // zero-match run, which is exactly the protection this needs — removed
-    // rather than left `true`, now that every package has real tests.
-    // dogfood/__tests__/vitest-include-floor.test.ts is the belt-and-braces
-    // check for the softer case (glob narrows to SOME files, not zero).
-    setupFiles: ['./vitest.setup.ts'],
+    // F-005 / F-d517b17e / d8c38fcf: split Node unit/dogfood tests and
+    // happy-dom React Testing Library UI tests into explicit Vitest projects.
+    // The Node project stays first so dogfood/__tests__/vitest-include-floor.test.ts
+    // continues to guard `packages/*/src/**/*.test.ts` and `dogfood/**/*.test.ts`.
+    projects: [
+      {
+        test: {
+          name: 'node',
+          environment: 'node',
+          include: ['packages/*/src/**/*.test.ts', 'dogfood/**/*.test.ts'],
+          setupFiles: ['./vitest.setup.ts'],
+        },
+      },
+      {
+        plugins: [react()],
+        test: {
+          name: 'editor-ui',
+          environment: 'happy-dom',
+          include: ['packages/editor/src/**/*.test.tsx'],
+          setupFiles: ['./vitest.setup.ts'],
+        },
+      },
+    ],
     coverage: {
       thresholds: {
-        lines: 64,
+        lines: 80,
+        statements: 79,
+        branches: 71,
+        functions: 71,
+        'packages/editor/src/**': {
+          lines: 72,
+          statements: 70,
+          branches: 62,
+          functions: 65,
+        },
+        'packages/schema/src/**': {
+          lines: 89,
+          statements: 88,
+          branches: 82,
+          functions: 84,
+        },
+        'packages/export-ai-rpg/src/**': {
+          lines: 88,
+          statements: 88,
+          branches: 73,
+          functions: 82,
+        },
+        'packages/export-godot/src/**': {
+          lines: 90,
+          statements: 90,
+          branches: 80,
+          functions: 85,
+        },
+        'packages/export-unreal/src/**': {
+          lines: 80,
+          statements: 80,
+          branches: 72,
+          functions: 77,
+        },
+        'packages/mcp/src/**': {
+          lines: 82,
+          statements: 80,
+          branches: 70,
+          functions: 82,
+        },
+        'packages/renderer-2d/src/**': {
+          lines: 93,
+          statements: 91,
+          branches: 82,
+          functions: 92,
+        },
       },
     },
   },
