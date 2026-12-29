@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [5.5.0] - 2026-12-28
+
+**Minor release adopting `@ai-rpg-engine/*@4.3.0` capability contracts, native Storyboard OS `world-forge-pack` v1.1.0 importing, typed Godot 4 `.tres` scripts & base-34 scene UIDs + `EntryGate` triggers, `16.9x–68.0x` Canvas2D rendering + scoped Zustand selectors, and tightened CI/dogfood/Astro verification (`4,384` Vitest tests across `299` files + `5/5` real-engine dogfood proofs).**
+
+### Added
+
+- **`@ai-rpg-engine/*@4.3.0` Capability Contracts & Clean `equipment-core` Boot (`@world-forge/export-ai-rpg`, `#124`):** Bumped all 7 `@ai-rpg-engine/*` dependencies in lockstep to `^4.3.0` (`ENGINE_VERSION_RANGE = '>=4.3.0 <5.0.0'`), added browser-safe static `ENGINE_CAPABILITIES` mirror with a Node-side exact-parity drift guard against `@ai-rpg-engine/content-schema@4.3.0`, unblocked directed edge gates, hazard passability, conditional entity spawns, and hidden item spawns as preserved lossless mappings, moved `'equipment-core'` to `manifest.optionalModules` so exported worlds boot cleanly through `bootContentPack` and `@ai-rpg-engine/cli@4.3.0`, and isolated explicit reverse exits from forward dual-gate conditions.
+- **Native Storyboard OS `world-forge-pack` v1.1.0 Importer (`@world-forge/export-ai-rpg`, `@world-forge/editor`, `#116`):** Extended `ImportFormat`, `detectImportFormat`, `importProject`, and `ImportModal` to detect and convert Storyboard OS `world-forge-pack` v1.1.0 exports into validated `WorldProject` documents with structured `FidelityReport` entries for dropped narrative fields.
+- **Typed Godot 4 `.tres` Resource Scripts, Base-34 UIDs & `EntryGate` Triggers (`@world-forge/export-godot`, `#116`):** Bundled five typed GDScript `Resource` classes attached via `ext_resource` headers in `.tres` files so Godot 4 preserves all custom properties, switched scene UIDs to deterministic 63-bit base-34 hashes and `project.godot` features to numeric `"4.4"` / `"GL Compatibility"`, fixed bound hazard callables in `world_runtime.gd`, and emitted zone-sized `EntryGate` `Area2D` triggers for gated zones (verified against headless `godot_console 4.7.stable`).
+
+### Performance
+
+- **Canvas2D Viewport Culling, Spatial Indices & Scoped Zustand Selectors (`@world-forge/editor`, `#115`):** Added `buildZoneElevationIndex`, `buildEncounterLayoutIndex`, `buildDistrictIndexMap`, and root-class-cached CSS theme tokens (`readCssVar`/`resolveCssColor`) with pre-elevation viewport culling (`16.9x–68.0x` draw speedup); added equality guards to `setHoveredZone`/`setViewport`, migrated 80 unscoped store subscriptions across 40 editor files to narrow/`useShallow` selectors (`0` unrelated re-renders during pan/zoom/hover), and made Canvas DOM observers & wheel listeners mount-only.
+
+### Fixed & Changed
+
+- **CI Consolidation, Dependabot Grouping, Dogfood Gate, React UI Tests & Astro Site Checks (`.github/`, `site/`, `packages/editor`, `#114`, `#124`):** Grouped lockstep `@ai-rpg-engine/*`, `vitest`, `testing-library`, and Astro security Dependabot updates, relaxed `engine-deps-3x.test.ts` to range lockstep parity, consolidated `ci.yml` to one Vitest coverage pass per Node leg, wired `npm run dogfood` into CI & `release.yml`, added 16 mounted React Testing Library panel tests with per-package coverage floors, added `astro check` + CodeQL-clean linear `verify-site.mjs`, and fixed `tavern-crossroads` missing flaw trait caught by `@ai-rpg-engine/content-schema@4.3.0`.
+
 ## [5.4.0] - 2026-12-25
 
 **Minor release adding zero-dependency wire envelopes, synchronous pure-TypeScript SHA-256 world revisions & transactional patch/slice primitives (`@world-forge/schema`), a scoped 4-tier AI RPG semantic mapping policy & Node runtime conformance verifier (`@world-forge/export-ai-rpg`), opt-in pure in-memory MCP workspace sessions + typed `structuredContent` across all 13 tools (`@world-forge/mcp`), AssetPanel-to-Canvas drag-and-drop, pointer-free keyboard numeric geometry authoring, mounted layout/dialogue templates & batch entity placement, `-65.9%` Vite entry bundle code-splitting (`@world-forge/editor`), and 168 dogfood-swarm health/security/polish fixes (`4,330` Vitest tests + `50` Playwright E2E specs + `5` real-engine proof suites).**
