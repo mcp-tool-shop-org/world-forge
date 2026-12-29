@@ -1,6 +1,6 @@
 # Scorecard
 
-> **Historical artifact — v4.4.0 (2026-05-01).** Not restamped for later minors. Current shipped state is [README.md](README.md), [SHIP_GATE.md](SHIP_GATE.md), and [CHANGELOG.md](CHANGELOG.md) (v5.5.0).
+> **Historical artifact — v4.4.0 (2026-05-01).** Not restamped for later minors. Current shipped state is [README.md](README.md), [SHIP_GATE.md](SHIP_GATE.md), and [CHANGELOG.md](CHANGELOG.md) (v5.5.1).
 > **Repo:** world-forge
 > **Type tags:** `[npm]` `[cli]` `[editor]`
 
