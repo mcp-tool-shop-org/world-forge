@@ -77,35 +77,35 @@ describe('CLI: world-forge-export-unreal', () => {
 
   it('rejects a missing input file with exit code 1', async () => {
     const { code, stderr } = await runCli([join(tmpDir, 'missing.json')]);
-    expect(code).not.toBe(0);
+    expect(code).toBe(1);
     expect(stderr).toContain('cannot read');
   });
 
   it('rejects invalid JSON with exit code 1', async () => {
     const { code, stderr } = await runCli([badJsonPath]);
-    expect(code).not.toBe(0);
+    expect(code).toBe(1);
     expect(stderr).toContain('not valid JSON');
     // F-487b492e: SyntaxError.message (token and/or position) must survive.
     expect(stderr).toMatch(/Unexpected token|position/i);
   });
 
-  it('errors when --out is passed with no value', async () => {
+  it('errors with exit code 2 when --out is passed with no value', async () => {
     const { code, stderr } = await runCli([validJsonPath, '--out']);
-    expect(code).not.toBe(0);
+    expect(code).toBe(2);
     expect(stderr).toContain('--out requires a path value');
   });
 
-  it('F-42820520: --out followed by another flag is a swallowed flag, not a directory', async () => {
+  it('F-42820520: --out followed by another flag is a swallowed flag, not a directory (exit 2)', async () => {
     const { code, stderr } = await runCli([validJsonPath, '--out', '--sign']);
-    expect(code).not.toBe(0);
+    expect(code).toBe(2);
     expect(stderr).toContain("does not start with '-'");
     expect(stderr).toContain('--sign');
     expect(stderr).toMatch(/swallowed flag/);
   });
 
-  it('F-42820520: --summary followed by another flag is a swallowed flag, not a pack dir', async () => {
+  it('F-42820520: --summary followed by another flag is a swallowed flag, not a pack dir (exit 2)', async () => {
     const { code, stderr } = await runCli(['--summary', '--verbose']);
-    expect(code).not.toBe(0);
+    expect(code).toBe(2);
     expect(stderr).toContain('--summary');
     expect(stderr).toContain('--verbose');
     expect(stderr).toMatch(/swallowed flag/);
@@ -120,48 +120,48 @@ describe('CLI: world-forge-export-unreal', () => {
     expect(stdout).toContain('--verify');
   });
 
-  it("F-c0271959: unknown flag --sgin is rejected with a --sign suggestion", async () => {
+  it("F-c0271959: unknown flag --sgin is rejected with exit 2 and a --sign suggestion", async () => {
     const { code, stderr } = await runCli([validJsonPath, '--sgin']);
-    expect(code).not.toBe(0);
+    expect(code).toBe(2);
     expect(stderr).toContain("unknown option '--sgin'");
     expect(stderr).toContain('Did you mean --sign?');
   });
 
-  it("F-c0271959 & F-1b7897a7: leading typo --verfiy suggests --verify without misleading project.json hint, while export typo --sgin includes it", async () => {
+  it("F-c0271959 & F-1b7897a7: leading typo --verfiy suggests --verify without misleading project.json hint, while export typo --sgin includes it (exit 2)", async () => {
     const { code, stderr } = await runCli(['--verfiy', './UnrealPack']);
-    expect(code).not.toBe(0);
+    expect(code).toBe(2);
     expect(stderr).toContain("unknown option '--verfiy'");
     expect(stderr).toContain('Did you mean --verify?');
     expect(stderr).not.toContain('project.json must be the first argument');
 
     const exportTypo = await runCli(['--sgin', validJsonPath]);
-    expect(exportTypo.code).not.toBe(0);
+    expect(exportTypo.code).toBe(2);
     expect(exportTypo.stderr).toContain("unknown option '--sgin'");
     expect(exportTypo.stderr).toContain('Did you mean --sign?');
     expect(exportTypo.stderr).toContain('project.json must be the first argument; flags follow.');
   });
 
-  it('F-c0271959: flags-first --out <dir> project.json is rejected', async () => {
+  it('F-c0271959: flags-first --out <dir> project.json is rejected with exit 2', async () => {
     const { code, stderr } = await runCli(['--out', join(tmpDir, 'flags-first-out'), validJsonPath]);
-    expect(code).not.toBe(0);
+    expect(code).toBe(2);
     expect(stderr).toContain('project.json must be the first argument; flags follow.');
   });
 
-  it('errors when --tile-size-cm is non-numeric', async () => {
+  it('errors with exit 2 when --tile-size-cm is non-numeric', async () => {
     const { code, stderr } = await runCli([validJsonPath, '--tile-size-cm', 'abc']);
-    expect(code).not.toBe(0);
+    expect(code).toBe(2);
     expect(stderr).toContain('positive finite number');
   });
 
-  it('errors when --tile-size-cm is negative', async () => {
+  it('errors with exit 2 when --tile-size-cm is negative', async () => {
     const { code, stderr } = await runCli([validJsonPath, '--tile-size-cm', '-5']);
-    expect(code).not.toBe(0);
+    expect(code).toBe(2);
     expect(stderr).toContain('positive finite number');
   });
 
   it('rejects an invalid project with exit code 1', async () => {
     const { code, stderr } = await runCli([invalidJsonPath]);
-    expect(code).not.toBe(0);
+    expect(code).toBe(1);
     expect(stderr).toContain('Validation failed');
   });
 
@@ -437,9 +437,9 @@ describe('CLI: world-forge-export-unreal', () => {
     expect(stdout).toContain('0 added, 0 removed, 0 changed');
   });
 
-  it('UE-FT-005: --diff with only one path exits non-zero', async () => {
+  it('UE-FT-005: --diff with only one path exits 2', async () => {
     const { code, stderr } = await runCli(['--diff', tmpDir]);
-    expect(code).not.toBe(0);
+    expect(code).toBe(2);
     expect(stderr).toContain('--diff requires two');
   });
 
@@ -519,7 +519,7 @@ describe('CLI: world-forge-export-unreal', () => {
     expect(districtFiles).toHaveLength(2);
 
     const diffRes = await runCli(['--diff', '-a', '-b']);
-    expect(diffRes.code).not.toBe(0);
+    expect(diffRes.code).toBe(2);
     expect(diffRes.stderr).toContain('--diff requires two');
   });
 
@@ -592,44 +592,44 @@ describe('CLI: world-forge-export-unreal', () => {
 
     // Typoed flag after --diff
     const diffTypo = await runCli(['--diff', packA, packB, '--detialed']);
-    expect(diffTypo.code).not.toBe(0);
+    expect(diffTypo.code).toBe(2);
     expect(diffTypo.stderr).toContain("unknown option '--detialed'");
     expect(diffTypo.stderr).toContain('Did you mean --detailed?');
     expect(diffTypo.stderr).not.toContain('project.json must be the first argument');
 
     // Unknown flag after --summary
     const sumBogus = await runCli(['--summary', packA, '--bogus']);
-    expect(sumBogus.code).not.toBe(0);
+    expect(sumBogus.code).toBe(2);
     expect(sumBogus.stderr).toContain("unknown option '--bogus'");
     expect(sumBogus.stderr).not.toContain('Did you mean');
 
     // Incompatible export flag with --summary / --verify
     const sumIncompat = await runCli(['--summary', packA, '--verbose']);
-    expect(sumIncompat.code).not.toBe(0);
+    expect(sumIncompat.code).toBe(2);
     expect(sumIncompat.stderr).toContain("cannot be used with --summary");
 
     const verIncompat = await runCli(['--verify', packA, '--sign']);
-    expect(verIncompat.code).not.toBe(0);
+    expect(verIncompat.code).toBe(2);
     expect(verIncompat.stderr).toContain("cannot be used with --verify");
 
     // Extra positional argument in export mode
     const extraPos = await runCli([validJsonPath, join(tmpDir, 'ignored-positional')]);
-    expect(extraPos.code).not.toBe(0);
+    expect(extraPos.code).toBe(2);
     expect(extraPos.stderr).toContain('unexpected argument');
     expect(extraPos.stderr).toContain('--out');
 
     // Duplicate --out and --tile-size-cm
     const dupOut = await runCli([validJsonPath, '--out', packA, '--out', packB]);
-    expect(dupOut.code).not.toBe(0);
+    expect(dupOut.code).toBe(2);
     expect(dupOut.stderr).toContain('duplicate --out');
 
     const dupTile = await runCli([validJsonPath, '--tile-size-cm', '100', '--tile-size-cm', '200']);
-    expect(dupTile.code).not.toBe(0);
+    expect(dupTile.code).toBe(2);
     expect(dupTile.stderr).toContain('duplicate --tile-size-cm');
 
     // Orphan --detailed in export mode
     const orphanDetailed = await runCli([validJsonPath, '--validate-only', '--detailed']);
-    expect(orphanDetailed.code).not.toBe(0);
+    expect(orphanDetailed.code).toBe(2);
     expect(orphanDetailed.stderr).toContain('--detailed is only valid with --diff');
 
     // Standalone --warnings-only (without --verbose) prints filtered fidelity warnings
@@ -668,7 +668,7 @@ describe('CLI: world-forge-export-unreal', () => {
 
     for (const distant of ['-x', '--bogus']) {
       const bad = await runCli([distant]);
-      expect(bad.code).not.toBe(0);
+      expect(bad.code).toBe(2);
       expect(bad.stderr).toContain(`unknown option '${distant}'`);
       expect(bad.stderr).not.toContain('Did you mean');
       expect(bad.stderr).not.toContain('project.json must be the first argument');
@@ -842,7 +842,7 @@ describe('CLI: world-forge-export-unreal', () => {
       ['--diff', '   ', tmpDir],
     ]) {
       const res = await runCli(args);
-      expect(res.code).toBe(1);
+      expect(res.code).toBe(2);
     }
 
     const { mkdir } = await import('node:fs/promises');
@@ -992,5 +992,32 @@ describe('CLI: world-forge-export-unreal', () => {
     const emptyRes = await runCli([emptyObjPath, '--validate-only']);
     expect(emptyRes.code).toBe(1);
     expect(emptyRes.stderr).toContain('Hint:');
+  });
+
+  it('7bba357d: documents exit code 2 in --help and returns exit 2 for bad CLI args vs exit 1 for runtime errors', async () => {
+    const helpRes = await runCli(['--help']);
+    expect(helpRes.code).toBe(0);
+    expect(helpRes.stdout).toMatch(/\n\s+2\s+invalid CLI usage/);
+
+    const usageCases: Array<{ args: string[]; pattern: RegExp }> = [
+      { args: ['--unknown-flag'], pattern: /unknown option/i },
+      { args: [validJsonPath, '--tile-size-cm'], pattern: /requires a numeric value/i },
+      { args: [validJsonPath, '--tile-size-cm=0'], pattern: /positive finite number/i },
+      { args: [validJsonPath, '--sign=true'], pattern: /does not take a value/i },
+      { args: ['--validate-only'], pattern: /expected a project\.json path/i },
+      { args: ['--summary', tmpDir, '--verify', tmpDir], pattern: /cannot be combined/i },
+      { args: [validJsonPath, '--version'], pattern: /cannot be combined/i },
+      { args: ['--diff=a'], pattern: /--diff requires two/i },
+    ];
+    for (const { args, pattern } of usageCases) {
+      const res = await runCli(args);
+      expect(res.code, `expected exit 2 for ${args.join(' ')}`).toBe(2);
+      expect(res.stderr).toMatch(pattern);
+    }
+
+    // Runtime/IO/verify errors stay exit 1
+    const missingSummary = await runCli(['--summary', join(tmpDir, 'missing-pack-dir')]);
+    expect(missingSummary.code).toBe(1);
+    expect(missingSummary.stderr).toContain('pack.json');
   });
 });

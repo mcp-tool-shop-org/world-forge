@@ -3,39 +3,68 @@
  * plus browser-safe barrel import graph guard (no node:fs/node:crypto in index.ts).
  */
 
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import { readFileSync, type FSWatcher } from 'node:fs';
 import { access, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { minimalProject } from '../../../schema/src/__tests__/fixtures/minimal.js';
 import { runGodotCli, USAGE, type CliIo } from '../cli.js';
+import { runWatchLoop } from '../watch.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const srcDir = resolve(__dirname, '..');
 
-function captureIo(): { stdout: string[]; stderr: string[]; io: CliIo } {
+function captureIo(): {
+    stdout: string[];
+    stderr: string[];
+    waitFor: (predicate: () => boolean, timeoutMs?: number) => Promise<void>;
+    io: CliIo;
+} {
     const stdout: string[] = [];
     const stderr: string[] = [];
+    const listeners: Array<() => void> = [];
+    const notify = () => {
+        for (const fn of listeners.slice()) fn();
+    };
+    const waitFor = (predicate: () => boolean, timeoutMs = 5000): Promise<void> => {
+        if (predicate()) return Promise.resolve();
+        return new Promise<void>((resolveWait, rejectWait) => {
+            const timer = setTimeout(() => {
+                const idx = listeners.indexOf(check);
+                if (idx !== -1) listeners.splice(idx, 1);
+                rejectWait(new Error(`Timed out after ${timeoutMs}ms waiting for condition`));
+            }, timeoutMs);
+            const check = () => {
+                if (!predicate()) return;
+                clearTimeout(timer);
+                const idx = listeners.indexOf(check);
+                if (idx !== -1) listeners.splice(idx, 1);
+                resolveWait();
+            };
+            listeners.push(check);
+        });
+    };
     return {
         stdout,
         stderr,
+        waitFor,
         io: {
-            log: (line: string) => stdout.push(line),
-            error: (line: string) => stderr.push(line),
-            stderrWrite: (line: string) => stderr.push(line),
+            log: (line: string) => {
+                stdout.push(line);
+                notify();
+            },
+            error: (line: string) => {
+                stderr.push(line);
+                notify();
+            },
+            stderrWrite: (line: string) => {
+                stderr.push(line);
+                notify();
+            },
         },
     };
-}
-
-async function waitFor(predicate: () => boolean, timeoutMs = 5000, intervalMs = 25): Promise<void> {
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-        if (predicate()) return;
-        await new Promise((r) => setTimeout(r, intervalMs));
-    }
-    throw new Error(`Timed out after ${timeoutMs}ms waiting for condition`);
 }
 
 const STATIC_FROM_RE =
@@ -100,13 +129,13 @@ describe('Godot browser-safe barrel guard', () => {
 });
 
 describe('world-forge-export-godot --watch', () => {
-    it('documents --watch in USAGE and rejects incompatible flags and non-project inputs with exit 1 + Hint', async () => {
+    it('documents --watch in USAGE and rejects incompatible flags (exit 2) and non-project inputs (exit 1) with Hint', async () => {
         expect(USAGE).toContain('--watch');
 
         const exportedDir = join(tmpDir, 'exported-pack');
         expect(await runGodotCli([validJsonPath, '--out', exportedDir], captureIo().io)).toBe(0);
 
-        const incompatibleCases: string[][] = [
+        const incompatibleFlagCases: string[][] = [
             [validJsonPath, '--watch', '--validate-only'],
             [validJsonPath, '--watch', '--dry-run'],
             [validJsonPath, '--watch', '--version'],
@@ -116,11 +145,21 @@ describe('world-forge-export-godot --watch', () => {
             [validJsonPath, '--watch', '--diff', exportedDir, exportedDir],
             [validJsonPath, '--watch', '--detailed'],
             ['--watch'],
+        ];
+
+        for (const args of incompatibleFlagCases) {
+            const cap = captureIo();
+            const code = await runGodotCli(args, cap.io);
+            expect(code, `expected exit 2 for ${args.join(' ')}`).toBe(2);
+            expect(cap.stderr.join('\n'), `expected Hint in ${args.join(' ')}`).toContain('Hint:');
+        }
+
+        const nonProjectInputCases: string[][] = [
             [exportedDir, '--watch'],
             [join(exportedDir, 'pack.json'), '--watch'],
         ];
 
-        for (const args of incompatibleCases) {
+        for (const args of nonProjectInputCases) {
             const cap = captureIo();
             const code = await runGodotCli(args, cap.io);
             expect(code, `expected exit 1 for ${args.join(' ')}`).toBe(1);
@@ -128,7 +167,77 @@ describe('world-forge-export-godot --watch', () => {
         }
     });
 
-    it('debounces burst writes, preserves last-known-good --out on invalid JSON/schema, handles atomic rename-on-save, and exits 0 on AbortSignal', async () => {
+    it('coalesces rapid burst events with exact trailing debounce (deterministic fake timers)', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            const cap = captureIo();
+            const ac = new AbortController();
+            let emitFsChange: ((eventType: 'rename' | 'change', filename: string) => void) | null = null;
+            let watcherClosed = false;
+            let buildCalls = 0;
+
+            const fakeWatchDir = ((
+                _dir: unknown,
+                _opts: unknown,
+                listener?: (eventType: 'rename' | 'change', filename: string) => void,
+            ) => {
+                emitFsChange = listener ?? null;
+                return {
+                    close: () => {
+                        watcherClosed = true;
+                    },
+                    on: () => {},
+                } as unknown as FSWatcher;
+            }) as unknown as typeof import('node:fs').watch;
+
+            const loopPromise = runWatchLoop({
+                projectPath: 'world.json',
+                projectAbs: join(tmpDir, 'world.json'),
+                outDir: join(tmpDir, 'fake-godot-watch-out'),
+                debounceMs: 120,
+                signal: ac.signal,
+                io: cap.io,
+                watchDir: fakeWatchDir,
+                buildOnce: async () => {
+                    buildCalls += 1;
+                    return { ok: true, summary: `build-${buildCalls}` };
+                },
+            });
+
+            await cap.waitFor(() => cap.stdout.some((l) => l.includes('Watching ')));
+            expect(buildCalls).toBe(1);
+            expect(emitFsChange).not.toBeNull();
+
+            // 5 rapid change notifications spaced below debounceMs reset the trailing timer each time.
+            for (let i = 0; i < 5; i++) {
+                emitFsChange!('change', 'world.json');
+                if (i < 4) vi.advanceTimersByTime(60);
+            }
+
+            // 119ms after final burst event: still no rebuild.
+            vi.advanceTimersByTime(119);
+            await Promise.resolve();
+            expect(buildCalls).toBe(1);
+
+            // +1ms reaches 120ms trailing debounce -> single coalesced rebuild.
+            vi.advanceTimersByTime(1);
+            await cap.waitFor(() => cap.stdout.filter((l) => l.includes('Rebuilt in ')).length === 1);
+            expect(buildCalls).toBe(2);
+
+            // Advance well beyond another debounce window -> no stray extra rebuilds.
+            vi.advanceTimersByTime(500);
+            await Promise.resolve();
+            expect(buildCalls).toBe(2);
+
+            ac.abort();
+            expect(await loopPromise).toBe(0);
+            expect(watcherClosed).toBe(true);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('rebuilds on burst writes, preserves last-known-good --out on invalid JSON/schema, handles atomic rename-on-save, and exits 0 on AbortSignal', async () => {
         const workDir = await mkdtemp(join(tmpDir, 'proj-'));
         const projPath = join(workDir, 'world.json');
         const outDir = join(tmpDir, 'godot-watch-out');
@@ -143,7 +252,7 @@ describe('world-forge-export-godot --watch', () => {
         );
 
         try {
-            await waitFor(() => cap.stdout.some((l) => l.includes('Watching ')));
+            await cap.waitFor(() => cap.stdout.some((l) => l.includes('Watching ')));
             expect(cap.stdout.some((l) => l.includes('Built in '))).toBe(true);
             expect(cap.stderr.some((l) => l.includes('--strict failed'))).toBe(true);
 
@@ -152,7 +261,7 @@ describe('world-forge-export-godot --watch', () => {
             await access(join(outDir, 'project.godot'));
             await access(join(outDir, 'world.tscn'));
 
-            // 1. Burst writes -> single debounced rebuild
+            // 1. Burst writes -> rebuild converges cleanly to final written content (Godot Burst 3)
             const beforeCount = cap.stdout.filter((l) => l.includes('Rebuilt in ')).length;
             for (let i = 1; i <= 3; i++) {
                 await writeFile(
@@ -160,24 +269,33 @@ describe('world-forge-export-godot --watch', () => {
                     JSON.stringify({ ...minimalProject, name: `Godot Burst ${i}` }, null, 2),
                 );
             }
-            await waitFor(() => cap.stdout.filter((l) => l.includes('Rebuilt in ')).length >= beforeCount + 1);
-            await new Promise((r) => setTimeout(r, 180));
-            expect(cap.stdout.filter((l) => l.includes('Rebuilt in ')).length).toBe(beforeCount + 1);
+            await cap.waitFor(() => {
+                if (cap.stdout.filter((l) => l.includes('Rebuilt in ')).length < beforeCount + 1) return false;
+                try {
+                    return JSON.parse(readFileSync(join(outDir, 'pack.json'), 'utf-8')).meta.name === 'Godot Burst 3';
+                } catch {
+                    return false;
+                }
+            });
+            const afterBurstRebuilds = cap.stdout.filter((l) => l.includes('Rebuilt in ')).length - beforeCount;
+            expect(afterBurstRebuilds).toBeGreaterThanOrEqual(1);
+            expect(afterBurstRebuilds).toBeLessThanOrEqual(3);
             const afterBurst = JSON.parse(await readFile(join(outDir, 'pack.json'), 'utf-8'));
             expect(afterBurst.meta.name).toBe('Godot Burst 3');
 
             // 2. Invalid JSON -> diagnostic on stderr, last-known-good preserved
             const errStart = cap.stderr.length;
             await writeFile(projPath, '{ broken');
-            await waitFor(() => cap.stderr.slice(errStart).some((l) => l.includes('not valid JSON')));
+            await cap.waitFor(() => cap.stderr.slice(errStart).some((l) => l.includes('not valid JSON')));
             const stillGood = JSON.parse(await readFile(join(outDir, 'pack.json'), 'utf-8'));
             expect(stillGood.meta.name).toBe('Godot Burst 3');
 
             // 3. Atomic rename-on-save recovery -> valid rebuild
+            const beforeRecoveryCount = cap.stdout.filter((l) => l.includes('Rebuilt in ')).length;
             const tmpSave = join(workDir, '.world.json.tmp');
             await writeFile(tmpSave, JSON.stringify({ ...minimalProject, name: 'Godot Recovered' }, null, 2));
             await rename(tmpSave, projPath);
-            await waitFor(() => cap.stdout.filter((l) => l.includes('Rebuilt in ')).length >= beforeCount + 2);
+            await cap.waitFor(() => cap.stdout.filter((l) => l.includes('Rebuilt in ')).length >= beforeRecoveryCount + 1);
             const recovered = JSON.parse(await readFile(join(outDir, 'pack.json'), 'utf-8'));
             expect(recovered.meta.name).toBe('Godot Recovered');
             const godotIni = await readFile(join(outDir, 'project.godot'), 'utf-8');

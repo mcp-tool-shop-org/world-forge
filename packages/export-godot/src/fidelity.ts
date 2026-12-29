@@ -36,7 +36,20 @@ export interface FidelitySummary {
     dropped: number;
     losslessPercent: number;
     byDomain: Partial<Record<FidelityDomain, DomainSummary>>;
+    /**
+     * UE-B-003 (d134ab9a): `true` when at least one entity placement was dropped
+     * during conversion (e.g. orphan zone reference) or `options.incomplete` was
+     * explicitly set. Lets a Godot loader fail-fast or warn when the pack is
+     * known-incomplete. Counts only dropped entities / explicit incomplete flags,
+     * not every `level: 'dropped'` fidelity entry (which includes expected
+     * lossy-projection drops like `landmarks` or `encounterAnchors`).
+     */
     incomplete: boolean;
+    /**
+     * UE-B-003 (d134ab9a): count of entity placements dropped during conversion.
+     * Mirrors `GodotEntityManifest.dropped.length` and is the canonical number
+     * the Godot loader should use to decide whether the entity manifest is complete.
+     */
     droppedEntityCount: number;
 }
 
@@ -47,7 +60,7 @@ export interface FidelityReport {
 
 export function summarizeFidelity(
     entries: FidelityEntry[],
-    options?: { droppedEntityCount?: number },
+    options?: { droppedEntityCount?: number; incomplete?: boolean },
 ): FidelitySummary {
     let lossless = 0;
     let approximated = 0;
@@ -75,14 +88,17 @@ export function summarizeFidelity(
         lossless,
         approximated,
         dropped,
-        losslessPercent: total > 0 ? Math.round((lossless / total) * 100) : 100,
+        losslessPercent: total === 0 ? 100 : Math.round((lossless / total) * 100),
         byDomain,
-        incomplete: dropped > 0 || droppedEntityCount > 0,
+        incomplete: options?.incomplete === true || droppedEntityCount > 0,
         droppedEntityCount,
     };
 }
 
-export function buildFidelityReport(entries: FidelityEntry[], options?: { droppedEntityCount?: number }): FidelityReport {
+export function buildFidelityReport(
+    entries: FidelityEntry[],
+    options?: { droppedEntityCount?: number; incomplete?: boolean },
+): FidelityReport {
     return {
         entries,
         summary: summarizeFidelity(entries, options),

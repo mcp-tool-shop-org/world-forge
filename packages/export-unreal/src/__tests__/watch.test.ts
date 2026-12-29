@@ -2,39 +2,69 @@
  * watch.test.ts — UE-FT-009 real node:fs --watch tests for world-forge-export-unreal.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { spawn } from 'node:child_process';
+import { readFileSync, type FSWatcher } from 'node:fs';
 import { access, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { minimalProject } from '../../../schema/src/__tests__/fixtures/minimal.js';
 import { runUnrealCli, type CliIo } from '../cli.js';
+import { runWatchLoop } from '../watch.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const CLI_PATH = resolve(__dirname, '../../dist/cli.js');
 
-function captureIo(): { stdout: string[]; stderr: string[]; io: CliIo } {
+function captureIo(): {
+  stdout: string[];
+  stderr: string[];
+  waitFor: (predicate: () => boolean, timeoutMs?: number) => Promise<void>;
+  io: CliIo;
+} {
   const stdout: string[] = [];
   const stderr: string[] = [];
+  const listeners: Array<() => void> = [];
+  const notify = () => {
+    for (const fn of listeners.slice()) fn();
+  };
+  const waitFor = (predicate: () => boolean, timeoutMs = 5000): Promise<void> => {
+    if (predicate()) return Promise.resolve();
+    return new Promise<void>((resolveWait, rejectWait) => {
+      const timer = setTimeout(() => {
+        const idx = listeners.indexOf(check);
+        if (idx !== -1) listeners.splice(idx, 1);
+        rejectWait(new Error(`Timed out after ${timeoutMs}ms waiting for condition`));
+      }, timeoutMs);
+      const check = () => {
+        if (!predicate()) return;
+        clearTimeout(timer);
+        const idx = listeners.indexOf(check);
+        if (idx !== -1) listeners.splice(idx, 1);
+        resolveWait();
+      };
+      listeners.push(check);
+    });
+  };
   return {
     stdout,
     stderr,
+    waitFor,
     io: {
-      log: (line: string) => stdout.push(line),
-      error: (line: string) => stderr.push(line),
-      stderrWrite: (line: string) => stderr.push(line),
+      log: (line: string) => {
+        stdout.push(line);
+        notify();
+      },
+      error: (line: string) => {
+        stderr.push(line);
+        notify();
+      },
+      stderrWrite: (line: string) => {
+        stderr.push(line);
+        notify();
+      },
     },
   };
-}
-
-async function waitFor(predicate: () => boolean, timeoutMs = 5000, intervalMs = 25): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (predicate()) return;
-    await new Promise((r) => setTimeout(r, intervalMs));
-  }
-  throw new Error(`Timed out after ${timeoutMs}ms waiting for condition`);
 }
 
 let tmpDir: string;
@@ -54,12 +84,12 @@ afterAll(async () => {
 });
 
 describe('UE-FT-009: world-forge-export-unreal --watch', () => {
-  it('rejects incompatible flags and non-project inputs with exit 1 + Hint', async () => {
+  it('rejects incompatible flags (exit 2) and non-project inputs (exit 1) with Hint', async () => {
     const outDir = join(tmpDir, 'incompat-out');
     const packDir = join(tmpDir, 'existing-pack');
     expect(await runUnrealCli([validJsonPath, '--out', packDir], captureIo().io)).toBe(0);
 
-    const incompatibleCases: string[][] = [
+    const incompatibleFlagCases: string[][] = [
       [validJsonPath, '--watch', '--validate-only'],
       [validJsonPath, '--watch', '--dry-run'],
       [validJsonPath, '--watch', '--version'],
@@ -69,11 +99,22 @@ describe('UE-FT-009: world-forge-export-unreal --watch', () => {
       ['--verify', packDir, '--watch'],
       ['--diff', packDir, packDir, '--watch'],
       ['--watch'],
+    ];
+
+    for (const args of incompatibleFlagCases) {
+      const cap = captureIo();
+      const code = await runUnrealCli(args, cap.io);
+      expect(code, `expected exit 2 for ${args.join(' ')}`).toBe(2);
+      const err = cap.stderr.join('\n');
+      expect(err, `expected Hint in ${args.join(' ')}`).toContain('Hint:');
+    }
+
+    const nonProjectInputCases: string[][] = [
       [packDir, '--watch'],
       [join(packDir, 'pack.json'), '--watch'],
     ];
 
-    for (const args of incompatibleCases) {
+    for (const args of nonProjectInputCases) {
       const cap = captureIo();
       const code = await runUnrealCli(args, cap.io);
       expect(code, `expected exit 1 for ${args.join(' ')}`).toBe(1);
@@ -90,7 +131,77 @@ describe('UE-FT-009: world-forge-export-unreal --watch', () => {
     void outDir;
   });
 
-  it('debounces burst writes, survives invalid JSON + validation errors, handles atomic rename-on-save, reports --strict, and stops cleanly on AbortSignal', async () => {
+  it('coalesces rapid burst events with exact trailing debounce (deterministic fake timers)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const cap = captureIo();
+      const ac = new AbortController();
+      let emitFsChange: ((eventType: 'rename' | 'change', filename: string) => void) | null = null;
+      let watcherClosed = false;
+      let buildCalls = 0;
+
+      const fakeWatchDir = ((
+        _dir: unknown,
+        _opts: unknown,
+        listener?: (eventType: 'rename' | 'change', filename: string) => void,
+      ) => {
+        emitFsChange = listener ?? null;
+        return {
+          close: () => {
+            watcherClosed = true;
+          },
+          on: () => {},
+        } as unknown as FSWatcher;
+      }) as unknown as typeof import('node:fs').watch;
+
+      const loopPromise = runWatchLoop({
+        projectPath: 'world.json',
+        projectAbs: join(tmpDir, 'world.json'),
+        outDir: join(tmpDir, 'fake-watch-out'),
+        debounceMs: 120,
+        signal: ac.signal,
+        io: cap.io,
+        watchDir: fakeWatchDir,
+        buildOnce: async () => {
+          buildCalls += 1;
+          return { ok: true, summary: `build-${buildCalls}` };
+        },
+      });
+
+      await cap.waitFor(() => cap.stdout.some((l) => l.includes('Watching ')));
+      expect(buildCalls).toBe(1);
+      expect(emitFsChange).not.toBeNull();
+
+      // 5 rapid change notifications spaced below debounceMs reset the trailing timer each time.
+      for (let i = 0; i < 5; i++) {
+        emitFsChange!('change', 'world.json');
+        if (i < 4) vi.advanceTimersByTime(60);
+      }
+
+      // 119ms after final burst event: still no rebuild.
+      vi.advanceTimersByTime(119);
+      await Promise.resolve();
+      expect(buildCalls).toBe(1);
+
+      // +1ms reaches 120ms trailing debounce -> single coalesced rebuild.
+      vi.advanceTimersByTime(1);
+      await cap.waitFor(() => cap.stdout.filter((l) => l.includes('Rebuilt in ')).length === 1);
+      expect(buildCalls).toBe(2);
+
+      // Advance well beyond another debounce window -> no stray extra rebuilds.
+      vi.advanceTimersByTime(500);
+      await Promise.resolve();
+      expect(buildCalls).toBe(2);
+
+      ac.abort();
+      expect(await loopPromise).toBe(0);
+      expect(watcherClosed).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('rebuilds on burst writes, survives invalid JSON + validation errors, handles atomic rename-on-save, reports --strict, and stops cleanly on AbortSignal', async () => {
     const workProjDir = await mkdtemp(join(tmpDir, 'proj-'));
     const projPath = join(workProjDir, 'world.json');
     const outDir = join(tmpDir, 'watch-out');
@@ -105,7 +216,7 @@ describe('UE-FT-009: world-forge-export-unreal --watch', () => {
     );
 
     try {
-      await waitFor(() => cap.stdout.some((l) => l.includes('Watching ')));
+      await cap.waitFor(() => cap.stdout.some((l) => l.includes('Watching ')));
       expect(cap.stdout.some((l) => l.includes('Built in '))).toBe(true);
       expect(cap.stderr.some((l) => l.includes('--strict failed'))).toBe(true);
 
@@ -113,7 +224,7 @@ describe('UE-FT-009: world-forge-export-unreal --watch', () => {
       expect(initialPack.Name).toBe(minimalProject.name);
       expect(initialPack.Signature).toBeDefined();
 
-      // 1. Burst writes (3 rapid writes inside 20ms) -> debounced into a single rebuild
+      // 1. Burst writes -> rebuild converges cleanly to final written content (Burst Name 3)
       const beforeCount = cap.stdout.filter((l) => l.includes('Rebuilt in ')).length;
       for (let i = 1; i <= 3; i++) {
         await writeFile(
@@ -121,31 +232,40 @@ describe('UE-FT-009: world-forge-export-unreal --watch', () => {
           JSON.stringify({ ...minimalProject, name: `Burst Name ${i}` }, null, 2),
         );
       }
-      await waitFor(() => cap.stdout.filter((l) => l.includes('Rebuilt in ')).length >= beforeCount + 1);
-      await new Promise((r) => setTimeout(r, 180));
-      expect(cap.stdout.filter((l) => l.includes('Rebuilt in ')).length).toBe(beforeCount + 1);
+      await cap.waitFor(() => {
+        if (cap.stdout.filter((l) => l.includes('Rebuilt in ')).length < beforeCount + 1) return false;
+        try {
+          return JSON.parse(readFileSync(join(outDir, 'pack.json'), 'utf-8')).Name === 'Burst Name 3';
+        } catch {
+          return false;
+        }
+      });
+      const afterBurstRebuilds = cap.stdout.filter((l) => l.includes('Rebuilt in ')).length - beforeCount;
+      expect(afterBurstRebuilds).toBeGreaterThanOrEqual(1);
+      expect(afterBurstRebuilds).toBeLessThanOrEqual(3);
       const afterBurst = JSON.parse(await readFile(join(outDir, 'pack.json'), 'utf-8'));
       expect(afterBurst.Name).toBe('Burst Name 3');
 
       // 2. Invalid JSON -> diagnostic logged to stderr, last-known-good --out preserved
       const errCountBefore = cap.stderr.length;
       await writeFile(projPath, '{ broken json !!!');
-      await waitFor(() => cap.stderr.slice(errCountBefore).some((l) => l.includes('not valid JSON')));
+      await cap.waitFor(() => cap.stderr.slice(errCountBefore).some((l) => l.includes('not valid JSON')));
       const stillGood = JSON.parse(await readFile(join(outDir, 'pack.json'), 'utf-8'));
       expect(stillGood.Name).toBe('Burst Name 3');
 
       // 3. Schema validation failure -> diagnostic logged, last-known-good --out preserved
       const valErrBefore = cap.stderr.length;
       await writeFile(projPath, JSON.stringify({ ...minimalProject, spawnPoints: [] }));
-      await waitFor(() => cap.stderr.slice(valErrBefore).some((l) => l.includes('Validation failed')));
+      await cap.waitFor(() => cap.stderr.slice(valErrBefore).some((l) => l.includes('Validation failed')));
       const stillGood2 = JSON.parse(await readFile(join(outDir, 'pack.json'), 'utf-8'));
       expect(stillGood2.Name).toBe('Burst Name 3');
 
       // 4. Atomic rename-on-save recovery -> rebuilds cleanly
+      const beforeRecoveryCount = cap.stdout.filter((l) => l.includes('Rebuilt in ')).length;
       const tmpSave = join(workProjDir, '.world.json.save.tmp');
       await writeFile(tmpSave, JSON.stringify({ ...minimalProject, name: 'Recovered Rename World' }, null, 2));
       await rename(tmpSave, projPath);
-      await waitFor(() => cap.stdout.filter((l) => l.includes('Rebuilt in ')).length >= beforeCount + 2);
+      await cap.waitFor(() => cap.stdout.filter((l) => l.includes('Rebuilt in ')).length >= beforeRecoveryCount + 1);
       const recovered = JSON.parse(await readFile(join(outDir, 'pack.json'), 'utf-8'));
       expect(recovered.Name).toBe('Recovered Rename World');
       expect(recovered.Signature).toBeDefined();

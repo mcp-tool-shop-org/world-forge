@@ -7,8 +7,9 @@
  * key fails `tsc --build` until it is classified covered or dropped with a
  * fidelity reason. `collectDroppedFieldFidelity` then emits a dropped-level
  * entry for every authored KNOWN_DROPPED field, so a landmark-only (or
- * progression-only) project cannot report losslessPercent 100 / incomplete
- * false while those domains silently vanish.
+ * progression-only) project cannot report losslessPercent 100 / dropped 0
+ * while those domains silently vanish (while `incomplete` remains reserved for
+ * genuine dropped entities or missing/corrupt outputs per UE-B-003).
  */
 
 import type { WorldProject } from '@world-forge/schema';
