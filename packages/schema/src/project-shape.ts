@@ -7,35 +7,99 @@
 // stays in validateProject.
 
 import type { WorldProject } from './project.js';
-import {
-  WORLD_PROJECT_OPTIONAL_ARRAY_FIELDS,
-  WORLD_PROJECT_REQUIRED_ARRAY_FIELDS,
-} from './project.js';
+import { WORLD_PROJECT_REQUIRED_ARRAY_FIELDS } from './project.js';
 import {
   DEFAULT_MODE,
   isValidMode,
   MODE_GRID_DEFAULTS,
   type AuthoringMode,
 } from './authoring-mode.js';
-import type { Zone, ZoneConnection, Landmark } from './spatial.js';
-import type { District, FactionPresence, PressureHotspot } from './districts.js';
 import type {
-  EntityPlacement,
-  ItemPlacement,
-  EncounterAnchor,
-  SpawnPoint,
+  ConnectionKind,
+  GravityDirection,
+  Interactable,
+  Landmark,
+  PhysicsMode,
+  TransitionEntity,
+  TransitionEntityType,
+  Zone,
+  ZoneConnection,
+  ZoneElevationRange,
+  ZoneEntryGate,
+  ZoneExit,
+} from './spatial.js';
+import type { District, FactionPresence, PatrolRoute, PressureHotspot } from './districts.js';
+import type {
   CraftingStation,
+  EncounterAnchor,
+  EntityAI,
+  EntityPlacement,
+  EntityRole,
+  ItemPlacement,
+  ItemRarity,
+  ItemSlot,
+  LootTable,
+  LootTableEntry,
   MarketNode,
+  SpawnPoint,
 } from './entities.js';
 import type { Building, Hub, Stronghold } from './town.js';
 import type { Stratum, StratumLink } from './stratum.js';
-import type { HazardDefinition } from './hazard.js';
-import type { DialogueDefinition, DialogueNode, DialogueChoice } from './dialogue.js';
+import type {
+  HazardDefinition,
+  HazardEffect,
+  HazardPassability,
+  HazardTrigger,
+} from './hazard.js';
+import type {
+  DialogueChoice,
+  DialogueCondition,
+  DialogueDefinition,
+  DialogueEffect,
+  DialogueNode,
+} from './dialogue.js';
 import type { PlayerTemplate } from './player-template.js';
-import type { BuildCatalogDefinition } from './build-catalog.js';
-import type { ProgressionTreeDefinition, ProgressionNode } from './progression-tree.js';
-import type { Tileset, TileLayer, TilePlacement, PropDefinition, PropPlacement } from './visual.js';
-import type { AssetEntry, AssetPack } from './assets.js';
+import type {
+  ArchetypeDefinition,
+  BackgroundDefinition,
+  BuildCatalogDefinition,
+  ClassEntanglement,
+  CrossDisciplineTitle,
+  DisciplineDefinition,
+  TraitDefinition,
+  TraitEffect,
+  TraitEffectType,
+} from './build-catalog.js';
+import type {
+  ProgressionEffect,
+  ProgressionNode,
+  ProgressionTreeDefinition,
+} from './progression-tree.js';
+import type {
+  AmbientLayer,
+  ParallaxLayer,
+  PropDefinition,
+  PropPlacement,
+  TileDefinition,
+  TileLayer,
+  TilePlacement,
+  Tileset,
+} from './visual.js';
+import type {
+  AssetEntry,
+  AssetKind,
+  AssetPack,
+  AssetProvenance,
+  PackCompatibility,
+} from './assets.js';
+import {
+  PRESENTATION_FACINGS,
+  PRESENTATION_VIEWS,
+  type PresentationActor,
+  type PresentationCell,
+  type WorldPresentation,
+} from './presentation.js';
+import { isPlainObject } from './shared-utils.js';
 
 /** Upper bounds for imported map dimensions to prevent main-thread hangs or memory spikes. */
 export const MAX_MAP_GRID_DIM = 4096;
@@ -67,31 +131,154 @@ export interface NormalizeProjectOptions {
   maxTileSize?: number;
 }
 
-/**
- * Optional arrays that a brand-new project still materializes as [].
- * lootTables / transitions / projectTags stay omitted (undefined is valid).
- */
-const EMPTY_PROJECT_OPTIONAL_ARRAYS = [
-  'buildings',
-  'hubs',
-  'strongholds',
-  'strata',
-  'stratumLinks',
-  'hazardDefinitions',
-] as const satisfies readonly (typeof WORLD_PROJECT_OPTIONAL_ARRAY_FIELDS)[number][];
+type PlainRecord = Record<string, unknown>;
+
+const TRAIT_EFFECT_TYPES: readonly TraitEffectType[] = Object.values({
+  'stat-modifier': 'stat-modifier',
+  'resource-modifier': 'resource-modifier',
+  'grant-tag': 'grant-tag',
+  'verb-access': 'verb-access',
+  'faction-modifier': 'faction-modifier',
+} satisfies Record<TraitEffectType, TraitEffectType>);
+
+const CONNECTION_KINDS: readonly ConnectionKind[] = Object.values({
+  passage: 'passage',
+  door: 'door',
+  stairs: 'stairs',
+  road: 'road',
+  portal: 'portal',
+  secret: 'secret',
+  hazard: 'hazard',
+  channel: 'channel',
+  route: 'route',
+  docking: 'docking',
+  warp: 'warp',
+  trail: 'trail',
+} satisfies Record<ConnectionKind, ConnectionKind>);
+
+const INTERACTABLE_TYPES: readonly Interactable['type'][] = Object.values({
+  inspect: 'inspect',
+  use: 'use',
+  enter: 'enter',
+  talk: 'talk',
+  none: 'none',
+} satisfies Record<Interactable['type'], Interactable['type']>);
+
+const LANDMARK_INTERACTION_TYPES: readonly Landmark['interactionType'][] = Object.values({
+  inspect: 'inspect',
+  use: 'use',
+  enter: 'enter',
+  talk: 'talk',
+  none: 'none',
+} satisfies Record<Landmark['interactionType'], Landmark['interactionType']>);
+
+const GRAVITY_DIRECTIONS: readonly GravityDirection[] = Object.values({
+  down: 'down',
+  up: 'up',
+  none: 'none',
+} satisfies Record<GravityDirection, GravityDirection>);
+
+const PHYSICS_MODES: readonly PhysicsMode[] = Object.values({
+  normal: 'normal',
+  platformer: 'platformer',
+  'zero-g': 'zero-g',
+  aquatic: 'aquatic',
+} satisfies Record<PhysicsMode, PhysicsMode>);
+
+type ZoneCollisionType = NonNullable<Zone['collisionType']>;
+const COLLISION_TYPES: readonly ZoneCollisionType[] = Object.values({
+  walkable: 'walkable',
+  water: 'water',
+  hazard: 'hazard',
+  void: 'void',
+  custom: 'custom',
+} satisfies Record<ZoneCollisionType, ZoneCollisionType>);
+
+type EffectTarget = NonNullable<DialogueEffect['target']>;
+const EFFECT_TARGETS: readonly EffectTarget[] = Object.values({
+  actor: 'actor',
+  target: 'target',
+  zone: 'zone',
+} satisfies Record<EffectTarget, EffectTarget>);
+
+const ENTITY_ROLES: readonly EntityRole[] = Object.values({
+  npc: 'npc',
+  enemy: 'enemy',
+  merchant: 'merchant',
+  'quest-giver': 'quest-giver',
+  companion: 'companion',
+  boss: 'boss',
+} satisfies Record<EntityRole, EntityRole>);
+
+const ITEM_SLOTS: readonly ItemSlot[] = Object.values({
+  weapon: 'weapon',
+  armor: 'armor',
+  trinket: 'trinket',
+  tool: 'tool',
+  accessory: 'accessory',
+  consumable: 'consumable',
+} satisfies Record<ItemSlot, ItemSlot>);
+
+const ITEM_RARITIES: readonly ItemRarity[] = Object.values({
+  common: 'common',
+  uncommon: 'uncommon',
+  rare: 'rare',
+  legendary: 'legendary',
+} satisfies Record<ItemRarity, ItemRarity>);
+
+const AMBIENT_LAYER_TYPES: readonly AmbientLayer['type'][] = Object.values({
+  fog: 'fog',
+  rain: 'rain',
+  dust: 'dust',
+  glow: 'glow',
+  shadow: 'shadow',
+  custom: 'custom',
+} satisfies Record<AmbientLayer['type'], AmbientLayer['type']>);
+
+const ASSET_KINDS: readonly AssetKind[] = Object.values({
+  portrait: 'portrait',
+  sprite: 'sprite',
+  background: 'background',
+  icon: 'icon',
+  tileset: 'tileset',
+} satisfies Record<AssetKind, AssetKind>);
+
+const HAZARD_TRIGGERS: readonly HazardTrigger[] = Object.values({
+  'on-enter': 'on-enter',
+  'per-turn': 'per-turn',
+  'on-exit': 'on-exit',
+  timed: 'timed',
+} satisfies Record<HazardTrigger, HazardTrigger>);
+
+const HAZARD_PASSABILITIES: readonly HazardPassability[] = Object.values({
+  yes: 'yes',
+  'flying-only': 'flying-only',
+  never: 'never',
+} satisfies Record<HazardPassability, HazardPassability>);
+
+type StatusStacking = Extract<HazardEffect, { kind: 'status' }>['stacking'];
+const STATUS_STACKINGS: readonly StatusStacking[] = Object.values({
+  refresh: 'refresh',
+  stack: 'stack',
+  ignore: 'ignore',
+} satisfies Record<StatusStacking, StatusStacking>);
+
+const TRANSITION_TYPES: readonly TransitionEntityType[] = Object.values({
+  elevator: 'elevator',
+  warp: 'warp',
+  transporter: 'transporter',
+  'cargo-lift': 'cargo-lift',
+  stairwell: 'stairwell',
+} satisfies Record<TransitionEntityType, TransitionEntityType>);
 
 /** Check whether an object key is a reserved prototype-pollution property name. */
 export function isDangerousObjectKey(key: string): boolean {
   return key === '__proto__' || key === 'constructor' || key === 'prototype';
 }
 
-function isPlainObject(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
-
 /** Shallowly copy own enumerable properties from an untrusted plain object while dropping dangerous keys. */
-function stripDangerousKeys<T extends Record<string, unknown>>(raw: Record<string, unknown>): T {
-  const out: Record<string, unknown> = {};
+function stripDangerousKeys(raw: PlainRecord): PlainRecord {
+  const out: PlainRecord = {};
   for (const [k, v] of Object.entries(raw)) {
     if (isDangerousObjectKey(k)) continue;
     Object.defineProperty(out, k, {
@@ -101,7 +288,7 @@ function stripDangerousKeys<T extends Record<string, unknown>>(raw: Record<strin
       configurable: true,
     });
   }
-  return out as T;
+  return out;
 }
 
 /** Safely copy finite numeric dictionaries from untrusted JSON without prototype pollution. */
@@ -162,6 +349,376 @@ function safeScalarRecord(v: unknown): Record<string, string | number | boolean>
   return out;
 }
 
+function str(v: unknown, fallback: string): string {
+  return typeof v === 'string' ? v : fallback;
+}
+
+function optStr(v: unknown): string | undefined {
+  return typeof v === 'string' ? v : undefined;
+}
+
+function finiteNum(v: unknown, fallback: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+}
+
+function optFiniteNum(v: unknown): number | undefined {
+  return typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+}
+
+function finitePositive(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
+}
+
+function optBool(v: unknown): boolean | undefined {
+  return typeof v === 'boolean' ? v : undefined;
+}
+
+function strArr(v: unknown, fallback: string[] = []): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : fallback;
+}
+
+function obj(v: unknown): PlainRecord | undefined {
+  return isPlainObject(v) ? stripDangerousKeys(v) : undefined;
+}
+
+function objArr(v: unknown): PlainRecord[] {
+  return Array.isArray(v)
+    ? v.filter(isPlainObject).map((el) => stripDangerousKeys(el))
+    : [];
+}
+
+function pickEnum<T extends string>(v: unknown, allowed: readonly T[]): T | undefined {
+  if (typeof v !== 'string') return undefined;
+  for (const item of allowed) {
+    if (item === v) return item;
+  }
+  return undefined;
+}
+
+function finiteNumberPair(v: unknown): readonly [number, number] | undefined {
+  if (
+    Array.isArray(v) &&
+    v.length === 2 &&
+    typeof v[0] === 'number' &&
+    Number.isFinite(v[0]) &&
+    typeof v[1] === 'number' &&
+    Number.isFinite(v[1])
+  ) {
+    return [v[0], v[1]];
+  }
+  return undefined;
+}
+
+function normalizeElevationRange(raw: unknown): ZoneElevationRange | undefined {
+  const er = obj(raw);
+  if (!er) return undefined;
+  const floor = optFiniteNum(er.floor);
+  const ceiling = optFiniteNum(er.ceiling);
+  if (floor === undefined || ceiling === undefined) return undefined;
+  return { floor, ceiling };
+}
+
+function normalizeZoneExit(ex: PlainRecord): ZoneExit {
+  const condition = optStr(ex.condition);
+  return {
+    targetZoneId: str(ex.targetZoneId, ''),
+    label: str(ex.label, ''),
+    ...(condition !== undefined ? { condition } : {}),
+  };
+}
+
+function normalizeInteractable(it: PlainRecord): Interactable {
+  const description = optStr(it.description);
+  return {
+    name: str(it.name, ''),
+    type: pickEnum(it.type, INTERACTABLE_TYPES) ?? 'none',
+    ...(description !== undefined ? { description } : {}),
+  };
+}
+
+function normalizeZoneEntryGate(raw: unknown): ZoneEntryGate | undefined {
+  const eg = obj(raw);
+  if (!eg) return undefined;
+  const reason = optStr(eg.reason);
+  return {
+    conditions: strArr(eg.conditions),
+    mode: eg.mode === 'soft' ? 'soft' : 'hard',
+    ...(reason !== undefined ? { reason } : {}),
+  };
+}
+
+function normalizeParallaxLayer(pl: PlainRecord): ParallaxLayer {
+  return {
+    id: str(pl.id, ''),
+    depth: finiteNum(pl.depth, 0),
+    assetRef: str(pl.assetRef, ''),
+    scrollFactor: finiteNum(pl.scrollFactor, 1),
+  };
+}
+
+function normalizeTraitEffect(raw: PlainRecord): TraitEffect {
+  const stat = optStr(raw.stat);
+  const resource = optStr(raw.resource);
+  const tag = optStr(raw.tag);
+  const verb = optStr(raw.verb);
+  const faction = optStr(raw.faction);
+  const amount = optFiniteNum(raw.amount);
+  return {
+    type: pickEnum(raw.type, TRAIT_EFFECT_TYPES) ?? 'stat-modifier',
+    ...(stat !== undefined ? { stat } : {}),
+    ...(resource !== undefined ? { resource } : {}),
+    ...(tag !== undefined ? { tag } : {}),
+    ...(verb !== undefined ? { verb } : {}),
+    ...(faction !== undefined ? { faction } : {}),
+    ...(amount !== undefined ? { amount } : {}),
+  };
+}
+
+function normalizeDialogueCondition(raw: PlainRecord): DialogueCondition {
+  return {
+    type: str(raw.type, ''),
+    params: safeScalarRecord(raw.params),
+  };
+}
+
+function normalizeDialogueEffect(raw: PlainRecord): DialogueEffect {
+  const target = pickEnum(raw.target, EFFECT_TARGETS);
+  return {
+    type: str(raw.type, ''),
+    ...(target !== undefined ? { target } : {}),
+    params: safeScalarRecord(raw.params),
+  };
+}
+
+function normalizeDialogueChoice(raw: PlainRecord): DialogueChoice {
+  const condRec = obj(raw.condition);
+  return {
+    id: str(raw.id, ''),
+    text: str(raw.text, ''),
+    nextNodeId: str(raw.nextNodeId, ''),
+    ...(condRec ? { condition: normalizeDialogueCondition(condRec) } : {}),
+    ...(raw.effects !== undefined
+      ? { effects: objArr(raw.effects).map(normalizeDialogueEffect) }
+      : {}),
+  };
+}
+
+function normalizeProgressionEffect(raw: PlainRecord): ProgressionEffect {
+  const target = pickEnum(raw.target, EFFECT_TARGETS);
+  return {
+    type: str(raw.type, ''),
+    ...(target !== undefined ? { target } : {}),
+    params: safeScalarRecord(raw.params),
+  };
+}
+
+function normalizeEntityAI(raw: unknown): EntityAI | undefined {
+  const ai = obj(raw);
+  if (!ai) return undefined;
+  const profileId = optStr(ai.profileId);
+  return {
+    ...(profileId !== undefined ? { profileId } : {}),
+    ...(ai.goals !== undefined ? { goals: strArr(ai.goals) } : {}),
+    ...(ai.fears !== undefined ? { fears: strArr(ai.fears) } : {}),
+  };
+}
+
+function normalizeAssetProvenance(raw: unknown): AssetProvenance | undefined {
+  const p = obj(raw);
+  if (!p) return undefined;
+  const source = optStr(p.source);
+  const author = optStr(p.author);
+  const license = optStr(p.license);
+  const createdAt = optStr(p.createdAt);
+  return {
+    ...(source !== undefined ? { source } : {}),
+    ...(author !== undefined ? { author } : {}),
+    ...(license !== undefined ? { license } : {}),
+    ...(createdAt !== undefined ? { createdAt } : {}),
+  };
+}
+
+function normalizePackCompatibility(raw: unknown): PackCompatibility | undefined {
+  const c = obj(raw);
+  if (!c) return undefined;
+  const minSchemaVersion = optStr(c.minSchemaVersion);
+  const engineVersion = optStr(c.engineVersion);
+  return {
+    ...(minSchemaVersion !== undefined ? { minSchemaVersion } : {}),
+    ...(engineVersion !== undefined ? { engineVersion } : {}),
+  };
+}
+
+function normalizeHazardEffect(raw: PlainRecord): HazardEffect | undefined {
+  switch (raw.kind) {
+    case 'damage': {
+      const amountIsPercentMaxHp = optBool(raw.amountIsPercentMaxHp);
+      const durationTicks = optFiniteNum(raw.durationTicks);
+      return {
+        kind: 'damage',
+        amount: finiteNum(raw.amount, 0),
+        ...(amountIsPercentMaxHp !== undefined ? { amountIsPercentMaxHp } : {}),
+        tickOn: raw.tickOn === 'turn-start' ? 'turn-start' : 'turn-end',
+        ...(durationTicks !== undefined ? { durationTicks } : {}),
+      };
+    }
+    case 'status':
+      return {
+        kind: 'status',
+        statusId: str(raw.statusId, ''),
+        chance: finiteNum(raw.chance, 1),
+        stacking: pickEnum(raw.stacking, STATUS_STACKINGS) ?? 'refresh',
+      };
+    case 'instakill':
+      return { kind: 'instakill' };
+    case 'ignite':
+      return {
+        kind: 'ignite',
+        igniteChance: finiteNum(raw.igniteChance, 1),
+      };
+    default:
+      return undefined;
+  }
+}
+
+function normalizeLootTableEntry(raw: PlainRecord): LootTableEntry {
+  const qtyRec = obj(raw.quantity);
+  const minQty = qtyRec ? optFiniteNum(qtyRec.min) : undefined;
+  const maxQty = qtyRec ? optFiniteNum(qtyRec.max) : undefined;
+  const condition = optStr(raw.condition);
+  const rarity = pickEnum(raw.rarity, ITEM_RARITIES);
+  return {
+    itemId: str(raw.itemId, ''),
+    weight: finiteNum(raw.weight, 1),
+    ...(minQty !== undefined && maxQty !== undefined
+      ? { quantity: { min: minQty, max: maxQty } }
+      : {}),
+    ...(condition !== undefined ? { condition } : {}),
+    ...(rarity !== undefined ? { rarity } : {}),
+  };
+}
+
+function normalizePresentation(rawPres: PlainRecord): WorldPresentation {
+  const rawZoneCells = obj(rawPres.zoneCells) ?? {};
+  const zoneCells: Record<string, PresentationCell> = {};
+  for (const [k, val] of Object.entries(rawZoneCells)) {
+    if (isDangerousObjectKey(k)) continue;
+    const pair = finiteNumberPair(val);
+    if (pair) {
+      Object.defineProperty(zoneCells, k, {
+        value: pair,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+    }
+  }
+
+  const occupancy: PresentationActor[] = objArr(rawPres.occupancy).map((row) => {
+    const why = optStr(row.why);
+    return {
+      id: str(row.id, ''),
+      character: str(row.character, ''),
+      zone: str(row.zone, ''),
+      cell: finiteNumberPair(row.cell) ?? [0, 0],
+      facing: pickEnum(row.facing, PRESENTATION_FACINGS) ?? PRESENTATION_FACINGS[0],
+      ...(row.y_sort_proof === 'front' ? { y_sort_proof: 'front' as const } : {}),
+      ...(why !== undefined ? { why } : {}),
+    };
+  });
+
+  return {
+    view: pickEnum(rawPres.view, PRESENTATION_VIEWS) ?? PRESENTATION_VIEWS[0],
+    tile: finiteNumberPair(rawPres.tile) ?? [256, 128],
+    span: finiteNum(rawPres.span, 3),
+    zoneCells,
+    ...(isPlainObject(rawPres.floor) ? { floor: safeStringRecord(rawPres.floor) } : {}),
+    occupancy,
+  };
+}
+
+function normalizeBuildCatalog(rawCatalog: unknown): BuildCatalogDefinition | undefined {
+  const c = obj(rawCatalog);
+  if (!c) return undefined;
+  const archetypes: ArchetypeDefinition[] = objArr(c.archetypes).map((ar) => ({
+    id: str(ar.id, ''),
+    name: str(ar.name, ''),
+    description: str(ar.description, ''),
+    statPriorities: safeNumericRecord(ar.statPriorities),
+    ...(ar.resourceOverrides !== undefined
+      ? { resourceOverrides: safeNumericRecord(ar.resourceOverrides) }
+      : {}),
+    startingTags: strArr(ar.startingTags),
+    ...(ar.startingInventory !== undefined
+      ? { startingInventory: strArr(ar.startingInventory) }
+      : {}),
+    progressionTreeId: str(ar.progressionTreeId, ''),
+    ...(ar.grantedVerbs !== undefined ? { grantedVerbs: strArr(ar.grantedVerbs) } : {}),
+  }));
+
+  const backgrounds: BackgroundDefinition[] = objArr(c.backgrounds).map((br) => ({
+    id: str(br.id, ''),
+    name: str(br.name, ''),
+    description: str(br.description, ''),
+    statModifiers: safeNumericRecord(br.statModifiers),
+    startingTags: strArr(br.startingTags),
+    ...(br.startingInventory !== undefined
+      ? { startingInventory: strArr(br.startingInventory) }
+      : {}),
+    ...(br.factionModifiers !== undefined
+      ? { factionModifiers: safeNumericRecord(br.factionModifiers) }
+      : {}),
+  }));
+
+  const traits: TraitDefinition[] = objArr(c.traits).map((tr) => ({
+    id: str(tr.id, ''),
+    name: str(tr.name, ''),
+    description: str(tr.description, ''),
+    category: tr.category === 'flaw' ? 'flaw' : 'perk',
+    effects: objArr(tr.effects).map(normalizeTraitEffect),
+    ...(tr.incompatibleWith !== undefined
+      ? { incompatibleWith: strArr(tr.incompatibleWith) }
+      : {}),
+  }));
+
+  const disciplines: DisciplineDefinition[] = objArr(c.disciplines).map((dr) => ({
+    id: str(dr.id, ''),
+    name: str(dr.name, ''),
+    description: str(dr.description, ''),
+    grantedVerb: str(dr.grantedVerb, ''),
+    passive: normalizeTraitEffect(obj(dr.passive) ?? {}),
+    drawback: normalizeTraitEffect(obj(dr.drawback) ?? {}),
+    ...(dr.requiredTags !== undefined ? { requiredTags: strArr(dr.requiredTags) } : {}),
+  }));
+
+  const crossTitles: CrossDisciplineTitle[] = objArr(c.crossTitles).map((ctr) => ({
+    archetypeId: str(ctr.archetypeId, ''),
+    disciplineId: str(ctr.disciplineId, ''),
+    title: str(ctr.title, ''),
+    tags: strArr(ctr.tags),
+  }));
+
+  const entanglements: ClassEntanglement[] = objArr(c.entanglements).map((enr) => ({
+    id: str(enr.id, ''),
+    archetypeId: str(enr.archetypeId, ''),
+    disciplineId: str(enr.disciplineId, ''),
+    description: str(enr.description, ''),
+    effects: objArr(enr.effects).map(normalizeTraitEffect),
+  }));
+
+  return {
+    statBudget: finiteNum(c.statBudget, 0),
+    maxTraits: finiteNum(c.maxTraits, 0),
+    requiredFlaws: finiteNum(c.requiredFlaws, 0),
+    archetypes,
+    backgrounds,
+    traits,
+    disciplines,
+    crossTitles,
+    entanglements,
+  };
+}
+
 /**
  * Positive format-discriminant check for WorldProject JSON objects.
  *
@@ -204,14 +761,6 @@ export function hasWorldProjectEvidence(data: unknown): data is Record<string, u
 export function createEmptyProject(mode?: AuthoringMode): WorldProject {
   const gridMode = mode !== undefined && isValidMode(mode) ? mode : DEFAULT_MODE;
   const grid = MODE_GRID_DEFAULTS[gridMode];
-  const requiredArrays = {} as { [K in typeof WORLD_PROJECT_REQUIRED_ARRAY_FIELDS[number]]: [] };
-  for (const field of WORLD_PROJECT_REQUIRED_ARRAY_FIELDS) {
-    requiredArrays[field] = [];
-  }
-  const optionalArrays = {} as { [K in typeof EMPTY_PROJECT_OPTIONAL_ARRAYS[number]]: [] };
-  for (const field of EMPTY_PROJECT_OPTIONAL_ARRAYS) {
-    optionalArrays[field] = [];
-  }
   return {
     id: 'new-project',
     name: 'Untitled World',
@@ -229,9 +778,34 @@ export function createEmptyProject(mode?: AuthoringMode): WorldProject {
       gridHeight: grid.height,
       tileSize: grid.tileSize,
     },
-    ...requiredArrays,
+    zones: [],
+    connections: [],
+    districts: [],
+    landmarks: [],
+    factionPresences: [],
+    pressureHotspots: [],
+    dialogues: [],
+    progressionTrees: [],
+    entityPlacements: [],
+    itemPlacements: [],
+    encounterAnchors: [],
+    spawnPoints: [],
+    craftingStations: [],
+    marketNodes: [],
+    tilesets: [],
+    tileLayers: [],
+    props: [],
+    propPlacements: [],
+    ambientLayers: [],
+    assets: [],
+    assetPacks: [],
     tones: ['atmospheric'],
-    ...optionalArrays,
+    buildings: [],
+    hubs: [],
+    strongholds: [],
+    strata: [],
+    stratumLinks: [],
+    hazardDefinitions: [],
   };
 }
 
@@ -256,7 +830,7 @@ export function normalizeProjectShape(
   if (!isPlainObject(raw)) return null;
   if (!options?.allowBareObject && !hasWorldProjectEvidence(raw)) return null;
 
-  const r = stripDangerousKeys<Record<string, unknown>>(raw);
+  const r = stripDangerousKeys(raw);
   const mode = typeof r.mode === 'string' && isValidMode(r.mode) ? r.mode : undefined;
   const empty = createEmptyProject(mode);
 
@@ -269,550 +843,615 @@ export function normalizeProjectShape(
       ? options.maxTileSize
       : MAX_MAP_TILE_SIZE;
 
-  function str(v: unknown, fallback: string): string {
-    return typeof v === 'string' ? v : fallback;
-  }
-  function finiteNum(v: unknown, fallback: number): number {
-    return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
-  }
-  function finitePositive(v: unknown): number | null {
-    return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
-  }
-  function strArr(v: unknown, fallback: string[] = []): string[] {
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : fallback;
-  }
-  function objArr<T>(v: unknown, fallback: T[] = []): T[] {
-    return Array.isArray(v)
-      ? (v.filter(isPlainObject).map((el) => stripDangerousKeys(el)) as unknown as T[])
-      : fallback;
-  }
-
   function normalizeMap(rawMap: unknown): WorldProject['map'] {
-    if (!isPlainObject(rawMap)) return empty.map;
-    const m = stripDangerousKeys<Record<string, unknown>>(rawMap);
+    const m = obj(rawMap);
+    if (!m) return empty.map;
     const rawTileSize = finitePositive(m.tileSize) ?? empty.map.tileSize;
     const rawGridW = finitePositive(m.gridWidth) ?? empty.map.gridWidth;
     const rawGridH = finitePositive(m.gridHeight) ?? empty.map.gridHeight;
-    const tileSize = Math.min(maxTileSize, rawTileSize);
-    const gridWidth = Math.min(maxGridDim, Math.max(1, Math.floor(rawGridW)));
-    const gridHeight = Math.min(maxGridDim, Math.max(1, Math.floor(rawGridH)));
     return {
-      ...empty.map,
-      ...(m as unknown as WorldProject['map']),
       id: str(m.id, empty.map.id),
       name: str(m.name, empty.map.name),
       description: str(m.description, empty.map.description),
-      tileSize,
-      gridWidth,
-      gridHeight,
+      tileSize: Math.min(maxTileSize, rawTileSize),
+      gridWidth: Math.min(maxGridDim, Math.max(1, Math.floor(rawGridW))),
+      gridHeight: Math.min(maxGridDim, Math.max(1, Math.floor(rawGridH))),
     };
   }
 
-  function normalizeBuildCatalog(rawCatalog: unknown): BuildCatalogDefinition | undefined {
-    if (!isPlainObject(rawCatalog)) return undefined;
-    const c = stripDangerousKeys<Record<string, unknown>>(rawCatalog);
+  const schemaVersion = optStr(r.schemaVersion);
+  const author = optStr(r.author);
+  const license = optStr(r.license);
+  const category = optStr(r.category);
+
+  const zones: Zone[] = objArr(r.zones).map((zr) => {
+    const parentDistrictId = optStr(zr.parentDistrictId);
+    const backgroundId = optStr(zr.backgroundId);
+    const tilesetId = optStr(zr.tilesetId);
+    const elevation = optFiniteNum(zr.elevation);
+    const elevationRange = normalizeElevationRange(zr.elevationRange);
+    const stratumId = optStr(zr.stratumId);
+    const entryGate = normalizeZoneEntryGate(zr.entryGate);
+    const skylineRef = optStr(zr.skylineRef);
+    const gravityOverride = optFiniteNum(zr.gravityOverride);
+    const gravityDirection = pickEnum(zr.gravityDirection, GRAVITY_DIRECTIONS);
+    const physicsMode = pickEnum(zr.physicsMode, PHYSICS_MODES);
+    const skyAtmosphereRef = optStr(zr.skyAtmosphereRef);
+    const directionalLightYaw = optFiniteNum(zr.directionalLightYaw);
+    const directionalLightPitch = optFiniteNum(zr.directionalLightPitch);
+    const skyLightIntensity = optFiniteNum(zr.skyLightIntensity);
+    const timeOfDay = optStr(zr.timeOfDay);
+    const collisionType = pickEnum(zr.collisionType, COLLISION_TYPES);
     return {
-      ...(c as unknown as BuildCatalogDefinition),
-      statBudget: finiteNum(c.statBudget, 0),
-      maxTraits: finiteNum(c.maxTraits, 0),
-      requiredFlaws: finiteNum(c.requiredFlaws, 0),
-      archetypes: objArr<BuildCatalogDefinition['archetypes'][number]>(c.archetypes).map((a) => {
-        const ar = a as unknown as Record<string, unknown>;
-        return {
-          ...a,
-          id: str(ar.id, ''),
-          name: str(ar.name, ''),
-          description: str(ar.description, ''),
-          statPriorities: safeNumericRecord(ar.statPriorities),
-          ...(ar.resourceOverrides !== undefined
-            ? { resourceOverrides: safeNumericRecord(ar.resourceOverrides) }
-            : {}),
-          startingTags: strArr(ar.startingTags),
-          ...(ar.startingInventory !== undefined ? { startingInventory: strArr(ar.startingInventory) } : {}),
-          progressionTreeId: str(ar.progressionTreeId, ''),
-          ...(ar.grantedVerbs !== undefined ? { grantedVerbs: strArr(ar.grantedVerbs) } : {}),
-        };
-      }),
-      backgrounds: objArr<BuildCatalogDefinition['backgrounds'][number]>(c.backgrounds).map((b) => {
-        const br = b as unknown as Record<string, unknown>;
-        return {
-          ...b,
-          id: str(br.id, ''),
-          name: str(br.name, ''),
-          description: str(br.description, ''),
-          statModifiers: safeNumericRecord(br.statModifiers),
-          startingTags: strArr(br.startingTags),
-          ...(br.startingInventory !== undefined ? { startingInventory: strArr(br.startingInventory) } : {}),
-          ...(br.factionModifiers !== undefined ? { factionModifiers: safeNumericRecord(br.factionModifiers) } : {}),
-        };
-      }),
-      traits: objArr<BuildCatalogDefinition['traits'][number]>(c.traits).map((t) => {
-        const tr = t as unknown as Record<string, unknown>;
-        return {
-          ...t,
-          id: str(tr.id, ''),
-          name: str(tr.name, ''),
-          description: str(tr.description, ''),
-          category: tr.category === 'flaw' ? 'flaw' : 'perk',
-          effects: objArr(tr.effects) as BuildCatalogDefinition['traits'][number]['effects'],
-          ...(tr.incompatibleWith !== undefined ? { incompatibleWith: strArr(tr.incompatibleWith) } : {}),
-        };
-      }),
-      disciplines: objArr<BuildCatalogDefinition['disciplines'][number]>(c.disciplines).map((d) => {
-        const dr = d as unknown as Record<string, unknown>;
-        return {
-          ...d,
-          id: str(dr.id, ''),
-          name: str(dr.name, ''),
-          description: str(dr.description, ''),
-          grantedVerb: str(dr.grantedVerb, ''),
-          ...(dr.requiredTags !== undefined ? { requiredTags: strArr(dr.requiredTags) } : {}),
-        };
-      }),
-      crossTitles: objArr<BuildCatalogDefinition['crossTitles'][number]>(c.crossTitles).map((ct) => {
-        const ctr = ct as unknown as Record<string, unknown>;
-        return {
-          ...ct,
-          archetypeId: str(ctr.archetypeId, ''),
-          disciplineId: str(ctr.disciplineId, ''),
-          title: str(ctr.title, ''),
-          tags: strArr(ctr.tags),
-        };
-      }),
-      entanglements: objArr<BuildCatalogDefinition['entanglements'][number]>(c.entanglements).map((en) => {
-        const enr = en as unknown as Record<string, unknown>;
-        return {
-          ...en,
-          id: str(enr.id, ''),
-          archetypeId: str(enr.archetypeId, ''),
-          disciplineId: str(enr.disciplineId, ''),
-          description: str(enr.description, ''),
-          effects: objArr(enr.effects) as BuildCatalogDefinition['entanglements'][number]['effects'],
-        };
-      }),
+      id: str(zr.id, ''),
+      name: str(zr.name, ''),
+      description: str(zr.description, ''),
+      tags: strArr(zr.tags),
+      gridX: finiteNum(zr.gridX, 0),
+      gridY: finiteNum(zr.gridY, 0),
+      gridWidth: finiteNum(zr.gridWidth, 1),
+      gridHeight: finiteNum(zr.gridHeight, 1),
+      light: finiteNum(zr.light, 0),
+      noise: finiteNum(zr.noise, 0),
+      neighbors: strArr(zr.neighbors),
+      exits: objArr(zr.exits).map(normalizeZoneExit),
+      hazards: strArr(zr.hazards),
+      interactables: objArr(zr.interactables).map(normalizeInteractable),
+      ...(parentDistrictId !== undefined ? { parentDistrictId } : {}),
+      ...(backgroundId !== undefined ? { backgroundId } : {}),
+      ...(tilesetId !== undefined ? { tilesetId } : {}),
+      ...(elevation !== undefined ? { elevation } : {}),
+      ...(elevationRange !== undefined ? { elevationRange } : {}),
+      ...(stratumId !== undefined ? { stratumId } : {}),
+      ...(zr.hazardRefs !== undefined ? { hazardRefs: strArr(zr.hazardRefs) } : {}),
+      ...(entryGate !== undefined ? { entryGate } : {}),
+      ...(zr.parallaxLayers !== undefined
+        ? { parallaxLayers: objArr(zr.parallaxLayers).map(normalizeParallaxLayer) }
+        : {}),
+      ...(skylineRef !== undefined ? { skylineRef } : {}),
+      ...(gravityOverride !== undefined ? { gravityOverride } : {}),
+      ...(gravityDirection !== undefined ? { gravityDirection } : {}),
+      ...(physicsMode !== undefined ? { physicsMode } : {}),
+      ...(skyAtmosphereRef !== undefined ? { skyAtmosphereRef } : {}),
+      ...(directionalLightYaw !== undefined ? { directionalLightYaw } : {}),
+      ...(directionalLightPitch !== undefined ? { directionalLightPitch } : {}),
+      ...(skyLightIntensity !== undefined ? { skyLightIntensity } : {}),
+      ...(timeOfDay !== undefined ? { timeOfDay } : {}),
+      ...(collisionType !== undefined ? { collisionType } : {}),
     };
-  }
+  });
+
+  const connections: ZoneConnection[] = objArr(r.connections).map((cr) => {
+    const label = optStr(cr.label);
+    const kind = pickEnum(cr.kind, CONNECTION_KINDS);
+    const condition = optStr(cr.condition);
+    return {
+      fromZoneId: str(cr.fromZoneId, ''),
+      toZoneId: str(cr.toZoneId, ''),
+      bidirectional: Boolean(cr.bidirectional),
+      ...(label !== undefined ? { label } : {}),
+      ...(kind !== undefined ? { kind } : {}),
+      ...(condition !== undefined ? { condition } : {}),
+    };
+  });
+
+  const districts: District[] = objArr(r.districts).map((dr) => {
+    const controllingFaction = optStr(dr.controllingFaction);
+    const ep = isPlainObject(dr.economyProfile) ? dr.economyProfile : undefined;
+    const rawMetrics = isPlainObject(dr.baseMetrics) ? dr.baseMetrics : {};
+    return {
+      id: str(dr.id, ''),
+      name: str(dr.name, ''),
+      zoneIds: strArr(dr.zoneIds),
+      tags: strArr(dr.tags),
+      ...(controllingFaction !== undefined ? { controllingFaction } : {}),
+      baseMetrics: {
+        commerce: finiteNum(rawMetrics.commerce, 50),
+        morale: finiteNum(rawMetrics.morale, 50),
+        safety: finiteNum(rawMetrics.safety, 50),
+        stability: finiteNum(rawMetrics.stability, 50),
+      },
+      economyProfile: {
+        supplyCategories: ep ? strArr(ep.supplyCategories) : [],
+        scarcityDefaults: ep ? safeNumericRecord(ep.scarcityDefaults) : {},
+      },
+    };
+  });
+
+  const landmarks: Landmark[] = objArr(r.landmarks).map((lr) => {
+    const iconId = optStr(lr.iconId);
+    return {
+      id: str(lr.id, ''),
+      name: str(lr.name, ''),
+      zoneId: str(lr.zoneId, ''),
+      description: str(lr.description, ''),
+      gridX: finiteNum(lr.gridX, 0),
+      gridY: finiteNum(lr.gridY, 0),
+      tags: strArr(lr.tags),
+      interactionType: pickEnum(lr.interactionType, LANDMARK_INTERACTION_TYPES) ?? 'none',
+      ...(iconId !== undefined ? { iconId } : {}),
+    };
+  });
+
+  const factionPresences: FactionPresence[] = objArr(r.factionPresences).map((fr) => {
+    const patrolRoutes: PatrolRoute[] | undefined =
+      fr.patrolRoutes !== undefined
+        ? objArr(fr.patrolRoutes).map((pr) => ({ zoneIds: strArr(pr.zoneIds) }))
+        : undefined;
+    return {
+      factionId: str(fr.factionId, ''),
+      districtIds: strArr(fr.districtIds),
+      influence: finiteNum(fr.influence, 0),
+      alertLevel: finiteNum(fr.alertLevel, 0),
+      ...(patrolRoutes !== undefined ? { patrolRoutes } : {}),
+    };
+  });
+
+  const pressureHotspots: PressureHotspot[] = objArr(r.pressureHotspots).map((hr) => ({
+    id: str(hr.id, ''),
+    zoneId: str(hr.zoneId, ''),
+    pressureType: str(hr.pressureType, ''),
+    baseProbability: finiteNum(hr.baseProbability, 0),
+    tags: strArr(hr.tags),
+  }));
+
+  const dialogues: DialogueDefinition[] = objArr(r.dialogues).map((dlr) => {
+    const rawNodes = isPlainObject(dlr.nodes) ? dlr.nodes : {};
+    const nodes: Record<string, DialogueNode> = {};
+    for (const [k, v] of Object.entries(rawNodes)) {
+      if (isDangerousObjectKey(k) || !isPlainObject(v)) continue;
+      const cleanNode = stripDangerousKeys(v);
+      const nextNodeId = optStr(cleanNode.nextNodeId);
+      const normalizedNode: DialogueNode = {
+        id: str(cleanNode.id, k),
+        speaker: str(cleanNode.speaker, ''),
+        text: str(cleanNode.text, ''),
+        ...(cleanNode.choices !== undefined
+          ? { choices: objArr(cleanNode.choices).map(normalizeDialogueChoice) }
+          : {}),
+        ...(cleanNode.effects !== undefined
+          ? { effects: objArr(cleanNode.effects).map(normalizeDialogueEffect) }
+          : {}),
+        ...(nextNodeId !== undefined ? { nextNodeId } : {}),
+      };
+      Object.defineProperty(nodes, k, {
+        value: normalizedNode,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+    }
+    return {
+      id: str(dlr.id, ''),
+      speakers: strArr(dlr.speakers),
+      entryNodeId: str(dlr.entryNodeId, ''),
+      nodes,
+    };
+  });
+
+  const progressionTrees: ProgressionTreeDefinition[] = objArr(r.progressionTrees).map((trr) => ({
+    id: str(trr.id, ''),
+    name: str(trr.name, ''),
+    currency: str(trr.currency, ''),
+    nodes: objArr(trr.nodes).map((nr): ProgressionNode => {
+      const description = optStr(nr.description);
+      return {
+        id: str(nr.id, ''),
+        name: str(nr.name, ''),
+        ...(description !== undefined ? { description } : {}),
+        cost: finiteNum(nr.cost, 0),
+        ...(nr.requires !== undefined ? { requires: strArr(nr.requires) } : {}),
+        effects: objArr(nr.effects).map(normalizeProgressionEffect),
+      };
+    }),
+  }));
+
+  const entityPlacements: EntityPlacement[] = objArr(r.entityPlacements).map((er) => {
+    const name = optStr(er.name);
+    const gridX = optFiniteNum(er.gridX);
+    const gridY = optFiniteNum(er.gridY);
+    const spawnCondition = optStr(er.spawnCondition);
+    const factionId = optStr(er.factionId);
+    const dialogueId = optStr(er.dialogueId);
+    const ai = normalizeEntityAI(er.ai);
+    const portraitId = optStr(er.portraitId);
+    const spriteId = optStr(er.spriteId);
+    return {
+      entityId: str(er.entityId, ''),
+      zoneId: str(er.zoneId, ''),
+      role: pickEnum(er.role, ENTITY_ROLES) ?? 'npc',
+      ...(name !== undefined ? { name } : {}),
+      ...(gridX !== undefined ? { gridX } : {}),
+      ...(gridY !== undefined ? { gridY } : {}),
+      ...(spawnCondition !== undefined ? { spawnCondition } : {}),
+      ...(factionId !== undefined ? { factionId } : {}),
+      ...(dialogueId !== undefined ? { dialogueId } : {}),
+      ...(isPlainObject(er.stats) ? { stats: safeNumericRecord(er.stats) } : {}),
+      ...(isPlainObject(er.resources) ? { resources: safeNumericRecord(er.resources) } : {}),
+      ...(ai !== undefined ? { ai } : {}),
+      ...(er.tags !== undefined ? { tags: strArr(er.tags) } : {}),
+      ...(isPlainObject(er.custom) ? { custom: safeStringRecord(er.custom) } : {}),
+      ...(portraitId !== undefined ? { portraitId } : {}),
+      ...(spriteId !== undefined ? { spriteId } : {}),
+    };
+  });
+
+  const itemPlacements: ItemPlacement[] = objArr(r.itemPlacements).map((ir) => {
+    const name = optStr(ir.name);
+    const description = optStr(ir.description);
+    const gridX = optFiniteNum(ir.gridX);
+    const gridY = optFiniteNum(ir.gridY);
+    const container = optStr(ir.container);
+    const slot = pickEnum(ir.slot, ITEM_SLOTS);
+    const rarity = pickEnum(ir.rarity, ITEM_RARITIES);
+    const iconId = optStr(ir.iconId);
+    const lootTableId = optStr(ir.lootTableId);
+    return {
+      itemId: str(ir.itemId, ''),
+      zoneId: str(ir.zoneId, ''),
+      hidden: Boolean(ir.hidden),
+      ...(name !== undefined ? { name } : {}),
+      ...(description !== undefined ? { description } : {}),
+      ...(gridX !== undefined ? { gridX } : {}),
+      ...(gridY !== undefined ? { gridY } : {}),
+      ...(container !== undefined ? { container } : {}),
+      ...(slot !== undefined ? { slot } : {}),
+      ...(rarity !== undefined ? { rarity } : {}),
+      ...(isPlainObject(ir.statModifiers) ? { statModifiers: safeNumericRecord(ir.statModifiers) } : {}),
+      ...(isPlainObject(ir.resourceModifiers)
+        ? { resourceModifiers: safeNumericRecord(ir.resourceModifiers) }
+        : {}),
+      ...(ir.grantedTags !== undefined ? { grantedTags: strArr(ir.grantedTags) } : {}),
+      ...(ir.grantedVerbs !== undefined ? { grantedVerbs: strArr(ir.grantedVerbs) } : {}),
+      ...(iconId !== undefined ? { iconId } : {}),
+      ...(lootTableId !== undefined ? { lootTableId } : {}),
+    };
+  });
+
+  const encounterAnchors: EncounterAnchor[] = objArr(r.encounterAnchors).map((er) => ({
+    id: str(er.id, ''),
+    zoneId: str(er.zoneId, ''),
+    encounterType: str(er.encounterType, ''),
+    enemyIds: strArr(er.enemyIds),
+    probability: finiteNum(er.probability, 0.5),
+    cooldownTurns: finiteNum(er.cooldownTurns, 0),
+    tags: strArr(er.tags),
+  }));
+
+  const spawnPoints: SpawnPoint[] = objArr(r.spawnPoints).map((sr) => ({
+    id: str(sr.id, ''),
+    zoneId: str(sr.zoneId, ''),
+    gridX: finiteNum(sr.gridX, 0),
+    gridY: finiteNum(sr.gridY, 0),
+    isDefault: Boolean(sr.isDefault),
+  }));
+
+  const craftingStations: CraftingStation[] = objArr(r.craftingStations).map((cr) => ({
+    id: str(cr.id, ''),
+    zoneId: str(cr.zoneId, ''),
+    stationType: str(cr.stationType, ''),
+    availableRecipes: strArr(cr.availableRecipes),
+  }));
+
+  const marketNodes: MarketNode[] = objArr(r.marketNodes).map((mr) => {
+    const merchantEntityId = optStr(mr.merchantEntityId);
+    return {
+      id: str(mr.id, ''),
+      zoneId: str(mr.zoneId, ''),
+      ...(merchantEntityId !== undefined ? { merchantEntityId } : {}),
+      supplyCategories: strArr(mr.supplyCategories),
+      priceModifier: finiteNum(mr.priceModifier, 1),
+      contrabandAvailable: Boolean(mr.contrabandAvailable),
+    };
+  });
+
+  const tilesets: Tileset[] = objArr(r.tilesets).map((tsr) => {
+    const tilesetId = str(tsr.id, '');
+    const imagePath = optStr(tsr.imagePath);
+    const imageWidth = optFiniteNum(tsr.imageWidth);
+    const imageHeight = optFiniteNum(tsr.imageHeight);
+    const tiles: TileDefinition[] = objArr(tsr.tiles).map((tr) => ({
+      id: str(tr.id, ''),
+      tilesetId: str(tr.tilesetId, tilesetId),
+      row: finiteNum(tr.row, 0),
+      col: finiteNum(tr.col, 0),
+      tags: strArr(tr.tags),
+      walkable: Boolean(tr.walkable),
+      opacity: finiteNum(tr.opacity, 1),
+    }));
+    return {
+      id: tilesetId,
+      name: str(tsr.name, ''),
+      tileWidth: finitePositive(tsr.tileWidth) ?? 32,
+      tileHeight: finitePositive(tsr.tileHeight) ?? 32,
+      ...(imagePath !== undefined ? { imagePath } : {}),
+      ...(imageWidth !== undefined ? { imageWidth } : {}),
+      ...(imageHeight !== undefined ? { imageHeight } : {}),
+      tiles,
+    };
+  });
+
+  const tileLayers: TileLayer[] = objArr(r.tileLayers).map((tlr) => {
+    const tiles: TilePlacement[] = objArr(tlr.tiles).map((tpr) => {
+      const id = optStr(tpr.id);
+      return {
+        ...(id !== undefined ? { id } : {}),
+        tileId: str(tpr.tileId, ''),
+        gridX: finiteNum(tpr.gridX, 0),
+        gridY: finiteNum(tpr.gridY, 0),
+      };
+    });
+    return {
+      id: str(tlr.id, ''),
+      name: str(tlr.name, ''),
+      zIndex: finiteNum(tlr.zIndex, 0),
+      tiles,
+    };
+  });
+
+  const props: PropDefinition[] = objArr(r.props).map((prr) => {
+    const imagePath = optStr(prr.imagePath);
+    return {
+      id: str(prr.id, ''),
+      name: str(prr.name, ''),
+      ...(imagePath !== undefined ? { imagePath } : {}),
+      width: finitePositive(prr.width) ?? 1,
+      height: finitePositive(prr.height) ?? 1,
+      tags: strArr(prr.tags),
+      walkable: Boolean(prr.walkable),
+      interactable: Boolean(prr.interactable),
+    };
+  });
+
+  const propPlacements: PropPlacement[] = objArr(r.propPlacements).map((ppr) => {
+    const zoneId = optStr(ppr.zoneId);
+    return {
+      id: str(ppr.id, ''),
+      propId: str(ppr.propId, ''),
+      gridX: finiteNum(ppr.gridX, 0),
+      gridY: finiteNum(ppr.gridY, 0),
+      ...(zoneId !== undefined ? { zoneId } : {}),
+    };
+  });
+
+  const ambientLayers: AmbientLayer[] = objArr(r.ambientLayers).map((alr) => {
+    const color = optStr(alr.color);
+    return {
+      id: str(alr.id, ''),
+      name: str(alr.name, ''),
+      zoneIds: strArr(alr.zoneIds),
+      type: pickEnum(alr.type, AMBIENT_LAYER_TYPES) ?? 'fog',
+      intensity: finiteNum(alr.intensity, 0.5),
+      ...(color !== undefined ? { color } : {}),
+    };
+  });
+
+  const assets: AssetEntry[] = objArr(r.assets).map((ar) => {
+    const version = optStr(ar.version);
+    const provenance = normalizeAssetProvenance(ar.provenance);
+    const packId = optStr(ar.packId);
+    return {
+      id: str(ar.id, ''),
+      kind: pickEnum(ar.kind, ASSET_KINDS) ?? 'sprite',
+      label: str(ar.label, ''),
+      path: str(ar.path, ''),
+      ...(version !== undefined ? { version } : {}),
+      tags: strArr(ar.tags),
+      ...(provenance !== undefined ? { provenance } : {}),
+      ...(packId !== undefined ? { packId } : {}),
+    };
+  });
+
+  const assetPacks: AssetPack[] = objArr(r.assetPacks).map((apr) => {
+    const description = optStr(apr.description);
+    const theme = optStr(apr.theme);
+    const source = optStr(apr.source);
+    const licenseField = optStr(apr.license);
+    const authorField = optStr(apr.author);
+    const compatibility = normalizePackCompatibility(apr.compatibility);
+    return {
+      id: str(apr.id, ''),
+      label: str(apr.label, ''),
+      version: str(apr.version, '1.0.0'),
+      ...(description !== undefined ? { description } : {}),
+      tags: strArr(apr.tags),
+      ...(theme !== undefined ? { theme } : {}),
+      ...(source !== undefined ? { source } : {}),
+      ...(licenseField !== undefined ? { license: licenseField } : {}),
+      ...(authorField !== undefined ? { author: authorField } : {}),
+      ...(compatibility !== undefined ? { compatibility } : {}),
+    };
+  });
 
   const next: WorldProject = {
-    ...empty,
-    ...(r as unknown as WorldProject),
-    mode: mode ?? empty.mode,
     id: str(r.id, empty.id),
     name: str(r.name, empty.name),
     description: str(r.description, empty.description),
     version: str(r.version, empty.version),
     genre: str(r.genre, empty.genre),
+    tones: strArr(r.tones, empty.tones),
     difficulty: str(r.difficulty, empty.difficulty),
     narratorTone: str(r.narratorTone, empty.narratorTone),
+    ...(schemaVersion !== undefined ? { schemaVersion } : {}),
+    mode: mode ?? empty.mode,
+    ...(author !== undefined ? { author } : {}),
+    ...(license !== undefined ? { license } : {}),
+    ...(category !== undefined ? { category } : {}),
     map: normalizeMap(r.map),
-    tones: strArr(r.tones, empty.tones),
-    zones: objArr<Zone>(r.zones, empty.zones).map((z) => {
-      const zr = z as unknown as Record<string, unknown>;
-      return {
-        ...z,
-        id: str(zr.id, ''),
-        name: str(zr.name, ''),
-        description: str(zr.description, ''),
-        tags: strArr(zr.tags),
-        gridX: finiteNum(zr.gridX, 0),
-        gridY: finiteNum(zr.gridY, 0),
-        gridWidth: finiteNum(zr.gridWidth, 1),
-        gridHeight: finiteNum(zr.gridHeight, 1),
-        light: finiteNum(zr.light, 0),
-        noise: finiteNum(zr.noise, 0),
-        neighbors: strArr(zr.neighbors),
-        exits: objArr(zr.exits) as Zone['exits'],
-        hazards: strArr(zr.hazards),
-        interactables: objArr(zr.interactables) as Zone['interactables'],
-        ...(zr.hazardRefs !== undefined ? { hazardRefs: strArr(zr.hazardRefs) } : {}),
-        ...(zr.parallaxLayers !== undefined ? { parallaxLayers: objArr(zr.parallaxLayers) as Zone['parallaxLayers'] } : {}),
-      };
-    }),
-    connections: objArr<ZoneConnection>(r.connections, empty.connections).map((c) => {
-      const cr = c as unknown as Record<string, unknown>;
-      return {
-        ...c,
-        fromZoneId: str(cr.fromZoneId, ''),
-        toZoneId: str(cr.toZoneId, ''),
-        bidirectional: Boolean(cr.bidirectional),
-      };
-    }),
-    districts: objArr<District>(r.districts, empty.districts).map((d) => {
-      const dr = d as unknown as Record<string, unknown>;
-      const ep = isPlainObject(dr.economyProfile) ? dr.economyProfile : undefined;
-      const rawMetrics = isPlainObject(dr.baseMetrics) ? dr.baseMetrics : {};
-      return {
-        ...d,
-        id: str(dr.id, ''),
-        name: str(dr.name, ''),
-        zoneIds: strArr(dr.zoneIds),
-        tags: strArr(dr.tags),
-        baseMetrics: {
-          commerce: finiteNum(rawMetrics.commerce, 50),
-          morale: finiteNum(rawMetrics.morale, 50),
-          safety: finiteNum(rawMetrics.safety, 50),
-          stability: finiteNum(rawMetrics.stability, 50),
-        },
-        economyProfile: {
-          supplyCategories: ep ? strArr(ep.supplyCategories) : [],
-          scarcityDefaults: ep ? safeNumericRecord(ep.scarcityDefaults) : {},
-        },
-      };
-    }),
-    landmarks: objArr<Landmark>(r.landmarks, empty.landmarks).map((l) => {
-      const lr = l as unknown as Record<string, unknown>;
-      return {
-        ...l,
-        id: str(lr.id, ''),
-        name: str(lr.name, ''),
-        zoneId: str(lr.zoneId, ''),
-        description: str(lr.description, ''),
-        gridX: finiteNum(lr.gridX, 0),
-        gridY: finiteNum(lr.gridY, 0),
-        tags: strArr(lr.tags),
-      };
-    }),
-    factionPresences: objArr<FactionPresence>(r.factionPresences, empty.factionPresences).map((f) => {
-      const fr = f as unknown as Record<string, unknown>;
-      return {
-        ...f,
-        factionId: str(fr.factionId, ''),
-        districtIds: strArr(fr.districtIds),
-        influence: finiteNum(fr.influence, 0),
-        alertLevel: finiteNum(fr.alertLevel, 0),
-      };
-    }),
-    pressureHotspots: objArr<PressureHotspot>(r.pressureHotspots, empty.pressureHotspots).map((h) => {
-      const hr = h as unknown as Record<string, unknown>;
-      return {
-        ...h,
-        id: str(hr.id, ''),
-        zoneId: str(hr.zoneId, ''),
-        pressureType: str(hr.pressureType, ''),
-        baseProbability: finiteNum(hr.baseProbability, 0),
-        tags: strArr(hr.tags),
-      };
-    }),
-    dialogues: objArr<DialogueDefinition>(r.dialogues, empty.dialogues).map((dl) => {
-      const dlr = dl as unknown as Record<string, unknown>;
-      const rawNodes = isPlainObject(dlr.nodes) ? dlr.nodes : {};
-      const nodes: Record<string, DialogueNode> = {};
-      for (const [k, v] of Object.entries(rawNodes)) {
-        if (isDangerousObjectKey(k) || !isPlainObject(v)) continue;
-        const cleanNode = stripDangerousKeys<Record<string, unknown>>(v);
-        const normalizedNode: DialogueNode = {
-          ...(cleanNode as unknown as DialogueNode),
-          id: str(cleanNode.id, k),
-          speaker: str(cleanNode.speaker, ''),
-          text: str(cleanNode.text, ''),
-          ...(cleanNode.choices !== undefined ? { choices: objArr<DialogueChoice>(cleanNode.choices) } : {}),
-          ...(cleanNode.effects !== undefined ? { effects: objArr(cleanNode.effects) as DialogueNode['effects'] } : {}),
-        };
-        Object.defineProperty(nodes, k, {
-          value: normalizedNode,
-          enumerable: true,
-          writable: true,
-          configurable: true,
-        });
-      }
-      return {
-        ...dl,
-        id: str(dlr.id, ''),
-        speakers: strArr(dlr.speakers),
-        entryNodeId: str(dlr.entryNodeId, ''),
-        nodes,
-      };
-    }),
-    progressionTrees: objArr<ProgressionTreeDefinition>(r.progressionTrees, empty.progressionTrees).map((tr) => {
-      const trr = tr as unknown as Record<string, unknown>;
-      return {
-        ...tr,
-        id: str(trr.id, ''),
-        name: str(trr.name, ''),
-        currency: str(trr.currency, ''),
-        nodes: objArr<ProgressionNode>(trr.nodes).map((n) => {
-          const nr = n as unknown as Record<string, unknown>;
-          return {
-            ...n,
-            id: str(nr.id, ''),
-            name: str(nr.name, ''),
-            ...(nr.requires !== undefined ? { requires: strArr(nr.requires) } : {}),
-            effects: (Array.isArray(nr.effects) ? objArr(nr.effects) : []) as ProgressionNode['effects'],
-          };
-        }),
-      };
-    }),
-    entityPlacements: objArr<EntityPlacement>(r.entityPlacements, empty.entityPlacements).map((e) => {
-      const er = e as unknown as Record<string, unknown>;
-      return {
-        ...e,
-        entityId: str(er.entityId, ''),
-        zoneId: str(er.zoneId, ''),
-        role: str(er.role, 'npc') as EntityPlacement['role'],
-        ...(er.tags !== undefined ? { tags: strArr(er.tags) } : {}),
-        ...(isPlainObject(er.stats) ? { stats: safeNumericRecord(er.stats) } : {}),
-        ...(isPlainObject(er.resources) ? { resources: safeNumericRecord(er.resources) } : {}),
-        ...(isPlainObject(er.custom) ? { custom: safeStringRecord(er.custom) } : {}),
-      };
-    }),
-    itemPlacements: objArr<ItemPlacement>(r.itemPlacements, empty.itemPlacements).map((it) => {
-      const ir = it as unknown as Record<string, unknown>;
-      return {
-        ...it,
-        itemId: str(ir.itemId, ''),
-        zoneId: str(ir.zoneId, ''),
-        hidden: Boolean(ir.hidden),
-        ...(isPlainObject(ir.statModifiers) ? { statModifiers: safeNumericRecord(ir.statModifiers) } : {}),
-        ...(isPlainObject(ir.resourceModifiers) ? { resourceModifiers: safeNumericRecord(ir.resourceModifiers) } : {}),
-        ...(ir.grantedTags !== undefined ? { grantedTags: strArr(ir.grantedTags) } : {}),
-        ...(ir.grantedVerbs !== undefined ? { grantedVerbs: strArr(ir.grantedVerbs) } : {}),
-      };
-    }),
-    encounterAnchors: objArr<EncounterAnchor>(r.encounterAnchors, empty.encounterAnchors).map((enc) => {
-      const er = enc as unknown as Record<string, unknown>;
-      return {
-        ...enc,
-        id: str(er.id, ''),
-        zoneId: str(er.zoneId, ''),
-        encounterType: str(er.encounterType, ''),
-        enemyIds: strArr(er.enemyIds),
-        probability: finiteNum(er.probability, 0.5),
-        cooldownTurns: finiteNum(er.cooldownTurns, 0),
-        tags: strArr(er.tags),
-      };
-    }),
-    spawnPoints: objArr<SpawnPoint>(r.spawnPoints, empty.spawnPoints).map((sp) => {
-      const sr = sp as unknown as Record<string, unknown>;
-      return {
-        ...sp,
-        id: str(sr.id, ''),
-        zoneId: str(sr.zoneId, ''),
-        gridX: finiteNum(sr.gridX, 0),
-        gridY: finiteNum(sr.gridY, 0),
-        isDefault: Boolean(sr.isDefault),
-      };
-    }),
-    craftingStations: objArr<CraftingStation>(r.craftingStations, empty.craftingStations).map((cs) => {
-      const cr = cs as unknown as Record<string, unknown>;
-      return {
-        ...cs,
-        id: str(cr.id, ''),
-        zoneId: str(cr.zoneId, ''),
-        stationType: str(cr.stationType, ''),
-        availableRecipes: strArr(cr.availableRecipes),
-      };
-    }),
-    marketNodes: objArr<MarketNode>(r.marketNodes, empty.marketNodes).map((mn) => {
-      const mr = mn as unknown as Record<string, unknown>;
-      return {
-        ...mn,
-        id: str(mr.id, ''),
-        zoneId: str(mr.zoneId, ''),
-        supplyCategories: strArr(mr.supplyCategories),
-        priceModifier: finiteNum(mr.priceModifier, 1),
-        contrabandAvailable: Boolean(mr.contrabandAvailable),
-      };
-    }),
-    tilesets: objArr<Tileset>(r.tilesets, empty.tilesets).map((ts) => {
-      const tsr = ts as unknown as Record<string, unknown>;
-      return {
-        ...ts,
-        id: str(tsr.id, ''),
-        name: str(tsr.name, ''),
-        tileWidth: finitePositive(tsr.tileWidth) ?? 32,
-        tileHeight: finitePositive(tsr.tileHeight) ?? 32,
-        tiles: objArr(tsr.tiles).map((t) => {
-          const tr = t as Record<string, unknown>;
-          return {
-            ...tr,
-            id: str(tr.id, ''),
-            row: finiteNum(tr.row, 0),
-            col: finiteNum(tr.col, 0),
-            opacity: finiteNum(tr.opacity, 1),
-            tags: strArr(tr.tags),
-          };
-        }) as Tileset['tiles'],
-      };
-    }),
-    tileLayers: objArr<TileLayer>(r.tileLayers, empty.tileLayers).map((tl) => {
-      const tlr = tl as unknown as Record<string, unknown>;
-      return {
-        ...tl,
-        id: str(tlr.id, ''),
-        name: str(tlr.name, ''),
-        zIndex: finiteNum(tlr.zIndex, 0),
-        tiles: objArr<TilePlacement>(tlr.tiles).map((tp) => {
-          const tpr = tp as unknown as Record<string, unknown>;
-          return {
-            ...tp,
-            tileId: str(tpr.tileId, ''),
-            gridX: finiteNum(tpr.gridX, 0),
-            gridY: finiteNum(tpr.gridY, 0),
-          };
-        }),
-      };
-    }),
-    props: objArr<PropDefinition>(r.props, empty.props).map((pr) => {
-      const prr = pr as unknown as Record<string, unknown>;
-      return {
-        ...pr,
-        id: str(prr.id, ''),
-        name: str(prr.name, ''),
-        width: finitePositive(prr.width) ?? 1,
-        height: finitePositive(prr.height) ?? 1,
-        tags: strArr(prr.tags),
-        walkable: Boolean(prr.walkable),
-        interactable: Boolean(prr.interactable),
-      };
-    }),
-    propPlacements: objArr<PropPlacement>(r.propPlacements, empty.propPlacements).map((pp) => {
-      const ppr = pp as unknown as Record<string, unknown>;
-      return {
-        ...pp,
-        id: str(ppr.id, ''),
-        propId: str(ppr.propId, ''),
-        zoneId: str(ppr.zoneId, ''),
-        gridX: finiteNum(ppr.gridX, 0),
-        gridY: finiteNum(ppr.gridY, 0),
-      };
-    }),
-    ambientLayers: objArr(r.ambientLayers, empty.ambientLayers).map((al) => {
-      const alr = al as unknown as Record<string, unknown>;
-      return {
-        ...al,
-        id: str(alr.id, ''),
-        name: str(alr.name, ''),
-        zoneIds: strArr(alr.zoneIds),
-      };
-    }) as WorldProject['ambientLayers'],
-    assets: objArr<AssetEntry>(r.assets, empty.assets).map((a) => {
-      const ar = a as unknown as Record<string, unknown>;
-      return {
-        ...a,
-        id: str(ar.id, ''),
-        label: str(ar.label, ''),
-        path: str(ar.path, ''),
-        tags: strArr(ar.tags),
-      };
-    }),
-    assetPacks: objArr<AssetPack>(r.assetPacks, empty.assetPacks).map((ap) => {
-      const apr = ap as unknown as Record<string, unknown>;
-      return {
-        ...ap,
-        id: str(apr.id, ''),
-        label: str(apr.label, ''),
-        version: str(apr.version, '1.0.0'),
-        tags: strArr(apr.tags),
-      };
-    }),
+    zones,
+    connections,
+    districts,
+    landmarks,
+    factionPresences,
+    pressureHotspots,
+    dialogues,
+    progressionTrees,
+    entityPlacements,
+    itemPlacements,
+    encounterAnchors,
+    spawnPoints,
+    craftingStations,
+    marketNodes,
+    tilesets,
+    tileLayers,
+    props,
+    propPlacements,
+    ambientLayers,
+    assets,
+    assetPacks,
   };
 
   // Optional-in-schema array fields: keep undefined when omitted, normalize when present.
-  if (r.projectTags === undefined) {
-    delete next.projectTags;
-  } else {
+  if (r.projectTags !== undefined) {
     next.projectTags = strArr(r.projectTags);
   }
 
-  if (r.buildings === undefined) {
-    delete next.buildings;
-  } else {
-    next.buildings = objArr<Building>(r.buildings).map((b) => {
-      const br = b as unknown as Record<string, unknown>;
-      return { ...b, id: str(br.id, ''), name: str(br.name, ''), zoneId: str(br.zoneId, ''), tags: strArr(br.tags) };
-    });
-  }
-
-  if (r.hubs === undefined) {
-    delete next.hubs;
-  } else {
-    next.hubs = objArr<Hub>(r.hubs).map((h) => {
-      const hr = h as unknown as Record<string, unknown>;
+  if (r.buildings !== undefined) {
+    next.buildings = objArr(r.buildings).map((br): Building => {
+      const zoneId = optStr(br.zoneId);
+      const interiorZoneId = optStr(br.interiorZoneId);
       return {
-        ...h,
-        id: str(hr.id, ''),
-        name: str(hr.name, ''),
-        zoneId: str(hr.zoneId, ''),
-        tags: strArr(hr.tags),
-        ...(hr.buildingIds !== undefined ? { buildingIds: strArr(hr.buildingIds) } : {}),
-        ...(hr.services !== undefined ? { services: strArr(hr.services) } : {}),
+        id: str(br.id, ''),
+        name: str(br.name, ''),
+        buildingType: str(br.buildingType, ''),
+        gridX: finiteNum(br.gridX, 0),
+        gridY: finiteNum(br.gridY, 0),
+        width: finiteNum(br.width, 1),
+        height: finiteNum(br.height, 1),
+        ...(zoneId !== undefined ? { zoneId } : {}),
+        ...(interiorZoneId !== undefined ? { interiorZoneId } : {}),
+        tags: strArr(br.tags),
       };
     });
   }
 
-  if (r.strongholds === undefined) {
-    delete next.strongholds;
-  } else {
-    next.strongholds = objArr<Stronghold>(r.strongholds).map((sh) => {
-      const shr = sh as unknown as Record<string, unknown>;
+  if (r.hubs !== undefined) {
+    next.hubs = objArr(r.hubs).map((hr): Hub => ({
+      id: str(hr.id, ''),
+      name: str(hr.name, ''),
+      zoneId: str(hr.zoneId, ''),
+      hubType: str(hr.hubType, ''),
+      serviceTypes: strArr(hr.serviceTypes),
+      connectedZoneIds: strArr(hr.connectedZoneIds),
+      tags: strArr(hr.tags),
+    }));
+  }
+
+  if (r.strongholds !== undefined) {
+    next.strongholds = objArr(r.strongholds).map((shr): Stronghold => {
+      const factionId = optStr(shr.factionId);
       return {
-        ...sh,
         id: str(shr.id, ''),
         name: str(shr.name, ''),
         zoneId: str(shr.zoneId, ''),
+        ...(factionId !== undefined ? { factionId } : {}),
+        defenseLevel: finiteNum(shr.defenseLevel, 0),
+        garrisonEntityIds: strArr(shr.garrisonEntityIds),
         tags: strArr(shr.tags),
-        ...(shr.facilities !== undefined ? { facilities: strArr(shr.facilities) } : {}),
       };
     });
   }
 
-  if (r.strata === undefined) {
-    delete next.strata;
-  } else {
-    next.strata = objArr<Stratum>(r.strata).map((st) => {
-      const strRec = st as unknown as Record<string, unknown>;
+  if (r.strata !== undefined) {
+    next.strata = objArr(r.strata).map((strRec): Stratum => {
+      const zRange = normalizeElevationRange(strRec.zRange);
       return {
-        ...st,
         id: str(strRec.id, ''),
         name: str(strRec.name, ''),
         order: finiteNum(strRec.order, 0),
+        ...(zRange !== undefined ? { zRange } : {}),
+        ...(strRec.visibleStrata !== undefined
+          ? { visibleStrata: strArr(strRec.visibleStrata) }
+          : {}),
         tags: strArr(strRec.tags),
-        ...(strRec.visibleStrata !== undefined ? { visibleStrata: strArr(strRec.visibleStrata) } : {}),
       };
     });
   }
 
-  if (r.stratumLinks === undefined) {
-    delete next.stratumLinks;
-  } else {
-    next.stratumLinks = objArr<StratumLink>(r.stratumLinks);
-  }
-
-  if (r.hazardDefinitions === undefined) {
-    delete next.hazardDefinitions;
-  } else {
-    next.hazardDefinitions = objArr<HazardDefinition>(r.hazardDefinitions).map((hz) => {
-      const hzr = hz as unknown as Record<string, unknown>;
-      return { ...hz, id: str(hzr.id, ''), name: str(hzr.name, ''), ...(hzr.tags !== undefined ? { tags: strArr(hzr.tags) } : {}) };
+  if (r.stratumLinks !== undefined) {
+    next.stratumLinks = objArr(r.stratumLinks).map((sl): StratumLink => {
+      const fromZoneId = optStr(sl.fromZoneId);
+      const toZoneId = optStr(sl.toZoneId);
+      return {
+        id: str(sl.id, ''),
+        fromStratumId: str(sl.fromStratumId, ''),
+        toStratumId: str(sl.toStratumId, ''),
+        ...(fromZoneId !== undefined ? { fromZoneId } : {}),
+        ...(toZoneId !== undefined ? { toZoneId } : {}),
+        bidirectional: Boolean(sl.bidirectional),
+        linkType: str(sl.linkType, ''),
+      };
     });
   }
 
-  if (r.lootTables === undefined) {
-    delete next.lootTables;
-  } else {
-    next.lootTables = objArr(r.lootTables).map((lt) => {
-      const ltr = lt as Record<string, unknown>;
-      return { ...ltr, id: str(ltr.id, ''), entries: objArr(ltr.entries) };
-    }) as WorldProject['lootTables'];
+  if (r.hazardDefinitions !== undefined) {
+    next.hazardDefinitions = objArr(r.hazardDefinitions).map((hzr): HazardDefinition => {
+      const moveCostDelta = optFiniteNum(hzr.moveCostDelta);
+      const passable = pickEnum(hzr.passable, HAZARD_PASSABILITIES);
+      const blocksVision = optBool(hzr.blocksVision);
+      const effects = objArr(hzr.effects)
+        .map(normalizeHazardEffect)
+        .filter((e): e is HazardEffect => e !== undefined);
+      return {
+        id: str(hzr.id, ''),
+        name: str(hzr.name, ''),
+        effects,
+        trigger: pickEnum(hzr.trigger, HAZARD_TRIGGERS) ?? 'on-enter',
+        ...(moveCostDelta !== undefined ? { moveCostDelta } : {}),
+        ...(passable !== undefined ? { passable } : {}),
+        ...(blocksVision !== undefined ? { blocksVision } : {}),
+        ...(hzr.weatherConditions !== undefined
+          ? { weatherConditions: strArr(hzr.weatherConditions) }
+          : {}),
+        ...(hzr.immuneTags !== undefined ? { immuneTags: strArr(hzr.immuneTags) } : {}),
+        tags: strArr(hzr.tags),
+      };
+    });
   }
 
-  if (r.transitions === undefined) {
-    delete next.transitions;
-  } else {
-    next.transitions = objArr(r.transitions).map((tr) => {
-      const trr = tr as Record<string, unknown>;
-      return { ...trr, id: str(trr.id, ''), zoneId: str(trr.zoneId, ''), targetZoneId: str(trr.targetZoneId, '') };
-    }) as WorldProject['transitions'];
+  if (r.lootTables !== undefined) {
+    next.lootTables = objArr(r.lootTables).map((ltr): LootTable => {
+      const rolls = optFiniteNum(ltr.rolls);
+      return {
+        id: str(ltr.id, ''),
+        ...(rolls !== undefined ? { rolls } : {}),
+        entries: objArr(ltr.entries).map(normalizeLootTableEntry),
+        ...(ltr.tags !== undefined ? { tags: strArr(ltr.tags) } : {}),
+      };
+    });
   }
 
-  // Optional singleton objects: delete if present-but-wrong-typed, sanitize nested records if present.
-  if (r.playerTemplate === undefined || !isPlainObject(r.playerTemplate)) {
-    delete next.playerTemplate;
-  } else {
-    const pt = stripDangerousKeys<Record<string, unknown>>(r.playerTemplate);
-    next.playerTemplate = {
-      ...(pt as unknown as PlayerTemplate),
+  if (r.transitions !== undefined) {
+    next.transitions = objArr(r.transitions).map((trr): TransitionEntity => {
+      const gridX = optFiniteNum(trr.gridX);
+      const gridY = optFiniteNum(trr.gridY);
+      const label = optStr(trr.label);
+      const animation = optStr(trr.animation);
+      const durationSeconds = optFiniteNum(trr.durationSeconds);
+      return {
+        id: str(trr.id, ''),
+        zoneId: str(trr.zoneId, ''),
+        targetZoneId: str(trr.targetZoneId, ''),
+        type: pickEnum(trr.type, TRANSITION_TYPES) ?? 'warp',
+        ...(gridX !== undefined ? { gridX } : {}),
+        ...(gridY !== undefined ? { gridY } : {}),
+        ...(label !== undefined ? { label } : {}),
+        ...(animation !== undefined ? { animation } : {}),
+        ...(durationSeconds !== undefined ? { durationSeconds } : {}),
+        ...(trr.tags !== undefined ? { tags: strArr(trr.tags) } : {}),
+      };
+    });
+  }
+
+  // Optional singleton objects: omit if present-but-wrong-typed, sanitize nested records if present.
+  const pt = obj(r.playerTemplate);
+  if (pt) {
+    const defaultArchetypeId = optStr(pt.defaultArchetypeId);
+    const defaultBackgroundId = optStr(pt.defaultBackgroundId);
+    const playerTemplate: PlayerTemplate = {
       name: str(pt.name, ''),
+      ...(defaultArchetypeId !== undefined ? { defaultArchetypeId } : {}),
+      ...(defaultBackgroundId !== undefined ? { defaultBackgroundId } : {}),
       baseStats: safeNumericRecord(pt.baseStats),
       baseResources: safeNumericRecord(pt.baseResources),
       startingInventory: strArr(pt.startingInventory),
@@ -821,18 +1460,17 @@ export function normalizeProjectShape(
       tags: strArr(pt.tags),
       custom: safeScalarRecord(pt.custom),
     };
+    next.playerTemplate = playerTemplate;
   }
 
-  if (r.buildCatalog === undefined || !isPlainObject(r.buildCatalog)) {
-    delete next.buildCatalog;
-  } else {
-    next.buildCatalog = normalizeBuildCatalog(r.buildCatalog);
+  const catalog = normalizeBuildCatalog(r.buildCatalog);
+  if (catalog) {
+    next.buildCatalog = catalog;
   }
 
-  if (r.presentation !== undefined && !isPlainObject(r.presentation)) {
-    delete next.presentation;
-  } else if (isPlainObject(r.presentation)) {
-    next.presentation = stripDangerousKeys<Record<string, unknown>>(r.presentation) as unknown as WorldProject['presentation'];
+  const pres = obj(r.presentation);
+  if (pres) {
+    next.presentation = normalizePresentation(pres);
   }
 
   return next;
@@ -847,13 +1485,12 @@ export function normalizeProjectShape(
  */
 export function backfillOmittedRequiredArrays(project: WorldProject): WorldProject {
   if (!isPlainObject(project)) return project;
-  const patches: Partial<WorldProject> = {};
-  let missing = false;
+  let next: WorldProject | null = null;
   for (const field of WORLD_PROJECT_REQUIRED_ARRAY_FIELDS) {
     if (project[field] === undefined) {
-      (patches as Record<string, unknown>)[field] = [];
-      missing = true;
+      if (next === null) next = { ...project };
+      next[field] = [];
     }
   }
-  return missing ? { ...project, ...patches } : project;
+  return next ?? project;
 }

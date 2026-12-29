@@ -254,6 +254,29 @@ function syncEndpointNeighbors(
   });
 }
 
+const REQUIRED_META_PATCH_KEYS = [
+  'id', 'name', 'description', 'version', 'genre', 'tones', 'difficulty', 'narratorTone',
+] as const;
+
+const OPTIONAL_META_PATCH_KEYS = [
+  'schemaVersion', 'mode', 'author', 'license', 'category', 'projectTags',
+] as const;
+
+function applyMetaPatchField<K extends keyof ProjectMetaPatch>(
+  target: WorldProject,
+  patch: ProjectMetaPatch,
+  key: K,
+): void {
+  if (!Object.hasOwn(patch, key)) return;
+  const val = patch[key];
+  if (val === undefined) {
+    Reflect.deleteProperty(target, key);
+  } else {
+    const cloned: WorldProject[K] = deepClone(val);
+    target[key] = cloned;
+  }
+}
+
 function applySingleOperation(p: WorldProject, op: WorldOperation): StepResult {
   if (!isPlainObj(op) || typeof op.type !== 'string') {
     return { ok: false, failure: { code: 'INVALID_OPERATION', message: 'Operation must be an object with a string "type".' } };
@@ -271,19 +294,11 @@ function applySingleOperation(p: WorldProject, op: WorldOperation): StepResult {
         };
       }
       const next: WorldProject = { ...p };
-      const allowed: readonly (keyof ProjectMetaPatch)[] = [
-        'id', 'name', 'description', 'version', 'genre', 'tones', 'difficulty',
-        'narratorTone', 'schemaVersion', 'mode', 'author', 'license', 'category', 'projectTags',
-      ];
-      for (const key of allowed) {
-        if (Object.hasOwn(op.patch, key)) {
-          const val = op.patch[key];
-          if (val === undefined) {
-            delete (next as unknown as Record<string, unknown>)[key];
-          } else {
-            (next as unknown as Record<string, unknown>)[key] = deepClone(val);
-          }
-        }
+      for (const key of REQUIRED_META_PATCH_KEYS) {
+        applyMetaPatchField(next, op.patch, key);
+      }
+      for (const key of OPTIONAL_META_PATCH_KEYS) {
+        applyMetaPatchField(next, op.patch, key);
       }
       return { ok: true, project: next };
     }

@@ -12,6 +12,7 @@ import type { DialogueDefinition } from './dialogue.js';
 import type { AssetEntry } from './assets.js';
 import { SCHEMA_VERSION } from './validate.js';
 import { computeWorldRevision } from './world-revision.js';
+import { isPlainObject } from './shared-utils.js';
 
 /** Collection names supported by `getWorldSlice`. */
 export type WorldSliceCollection =
@@ -116,12 +117,10 @@ export interface WorldSliceResult {
   slice: WorldSliceData;
 }
 
-function isPlainObj(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
+const isPlainObj = isPlainObject;
 
-function safeArray<T>(v: unknown): T[] {
-  return Array.isArray(v) ? (v.filter(isPlainObj) as unknown as T[]) : [];
+function safeArray<T>(v: readonly T[] | undefined | null): T[] {
+  return Array.isArray(v) ? v.filter((item): item is T => isPlainObject(item)) : [];
 }
 
 function hasAnyTag(candidate: readonly string[] | undefined, required: ReadonlySet<string>): boolean {

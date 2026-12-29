@@ -8,6 +8,7 @@ import type { WorldProject } from './project.js';
 import { hasWorldProjectEvidence, normalizeProjectShape } from './project-shape.js';
 import { PROJECT_BUNDLE_VERSION, type ProjectBundle } from './project-bundle.js';
 import type { KitBundleEnvelope } from './kit-bundle.js';
+import { isPlainObject } from './shared-utils.js';
 
 /** Canonical optional wire `format` tags across all 6 World Forge JSON formats. */
 export const WORLD_FORGE_WIRE_FORMATS = {
@@ -68,21 +69,35 @@ export type UnwrapWorldProjectErrorCode =
   | 'UNSUPPORTED_BUNDLE_VERSION'
   | 'INVALID_PROJECT';
 
-export type UnwrapWorldProjectResult =
-  | {
-      ok: true;
-      envelope: 'world-project' | 'project-bundle';
-      project: WorldProject;
-      bundleVersion?: number;
-      warnings: string[];
-    }
-  | {
-      ok: false;
-      code: UnwrapWorldProjectErrorCode;
-      envelope: WorldForgeEnvelopeKind;
-      message: string;
-      hint: string;
-    };
+/**
+ * Validated plain-object project payload returned when `unwrapWorldProjectEnvelope`
+ * is invoked with `{ normalize: false }`.
+ *
+ * Combines `WorldProject` with `Record<string, unknown>` so strict downstream
+ * validators and CLIs can pass the un-coerced object directly into `validateProject`
+ * or inspect raw wire properties without double casts.
+ */
+export type UnnormalizedWorldProject = WorldProject & Record<string, unknown>;
+
+export type UnwrapWorldProjectSuccess<TProject = WorldProject> = {
+  ok: true;
+  envelope: 'world-project' | 'project-bundle';
+  project: TProject;
+  bundleVersion?: number;
+  warnings: string[];
+};
+
+export type UnwrapWorldProjectFailure = {
+  ok: false;
+  code: UnwrapWorldProjectErrorCode;
+  envelope: WorldForgeEnvelopeKind;
+  message: string;
+  hint: string;
+};
+
+export type UnwrapWorldProjectResult<TProject = WorldProject> =
+  | UnwrapWorldProjectSuccess<TProject>
+  | UnwrapWorldProjectFailure;
 
 const FORMAT_TAG_TO_KIND: Readonly<Record<string, WorldForgeEnvelopeKind>> = {
   [WORLD_FORGE_WIRE_FORMATS.worldProject]: 'world-project',
@@ -93,8 +108,10 @@ const FORMAT_TAG_TO_KIND: Readonly<Record<string, WorldForgeEnvelopeKind>> = {
   [WORLD_FORGE_WIRE_FORMATS.unrealExportPack]: 'unreal-export-pack',
 };
 
-function isPlainObj(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
+const isPlainObj = isPlainObject;
+
+function toUnnormalizedWorldProject(raw: Record<string, unknown>): UnnormalizedWorldProject {
+  return raw as UnnormalizedWorldProject;
 }
 
 function classifyByStructure(
@@ -291,13 +308,25 @@ export function getEnvelopeLoadGuidanceError(kind: WorldForgeEnvelopeKind): stri
  */
 export function unwrapWorldProjectEnvelope(
   data: unknown,
+  options?: Omit<UnwrapWorldProjectOptions, 'normalize'> & { normalize?: true },
+): UnwrapWorldProjectResult<WorldProject>;
+export function unwrapWorldProjectEnvelope(
+  data: unknown,
+  options: Omit<UnwrapWorldProjectOptions, 'normalize'> & { normalize: false },
+): UnwrapWorldProjectResult<UnnormalizedWorldProject>;
+export function unwrapWorldProjectEnvelope(
+  data: unknown,
+  options: UnwrapWorldProjectOptions,
+): UnwrapWorldProjectResult<WorldProject | UnnormalizedWorldProject>;
+export function unwrapWorldProjectEnvelope(
+  data: unknown,
   options?: UnwrapWorldProjectOptions,
-): UnwrapWorldProjectResult {
+): UnwrapWorldProjectResult<WorldProject | UnnormalizedWorldProject> {
   const classification = classifyWorldForgeEnvelope(data, { fileName: options?.fileName });
   const maxVersion = options?.maxBundleVersion ?? PROJECT_BUNDLE_VERSION;
   const shouldNormalize = options?.normalize ?? true;
 
-  if (classification.kind === 'not-an-object') {
+  if (classification.kind === 'not-an-object' || !isPlainObj(data)) {
     return {
       ok: false,
       code: 'INVALID_INPUT',
@@ -307,7 +336,7 @@ export function unwrapWorldProjectEnvelope(
     };
   }
 
-  const raw = data as Record<string, unknown>;
+  const raw = data;
 
   if (classification.kind === 'starter-kit') {
     return {
@@ -400,7 +429,7 @@ export function unwrapWorldProjectEnvelope(
         ok: true,
         envelope: 'project-bundle',
         bundleVersion: version,
-        project: raw.project as unknown as WorldProject,
+        project: toUnnormalizedWorldProject(raw.project),
         warnings: classification.warnings,
       };
     }
@@ -430,7 +459,7 @@ export function unwrapWorldProjectEnvelope(
     return {
       ok: true,
       envelope: 'world-project',
-      project: raw as unknown as WorldProject,
+      project: toUnnormalizedWorldProject(raw),
       warnings: classification.warnings,
     };
   }

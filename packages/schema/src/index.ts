@@ -173,6 +173,9 @@ export type {
   ClassifyEnvelopeOptions,
   UnwrapWorldProjectOptions,
   UnwrapWorldProjectErrorCode,
+  UnnormalizedWorldProject,
+  UnwrapWorldProjectSuccess,
+  UnwrapWorldProjectFailure,
   UnwrapWorldProjectResult,
 } from './wire-envelope.js';
 export {
@@ -241,6 +244,42 @@ export {
 } from './flavor.js';
 
 export { safeDisplay } from './safe-display.js';
+
+export type { ElevationZoneLike } from './shared-utils.js';
+export {
+  isPlainObject,
+  stripUtf8Bom,
+  fallbackTileColor,
+  zoneElevationAt,
+} from './shared-utils.js';
+
+export type {
+  SemVer,
+  VersionCompareResult,
+  MigrationErrorCode,
+  MigrationError,
+  MigrationWarning,
+} from './semver.js';
+export {
+  parseSemVer,
+  compareSemVer,
+  isMigrationError,
+} from './semver.js';
+
+export type {
+  FidelityLevel,
+  FidelitySeverity,
+  FidelityEntry,
+  DomainSummary,
+  FidelitySummaryOptions,
+  FidelitySummary,
+  FidelityReport,
+} from './fidelity.js';
+export {
+  summarizeFidelity,
+  buildFidelityReport,
+  formatDroppedIdentities,
+} from './fidelity.js';
 
 export type { ValidationError, ValidationResult, ValidateOptions, ClosedUnionSet } from './validate.js';
 export {
