@@ -36,6 +36,8 @@ export interface WatchLoopOptions {
   signal?: AbortSignal;
   io: WatchIo;
   buildOnce: () => Promise<WatchBuildOutcome>;
+  /** Optional fs.watch override for deterministic debounce testing (defaults to node:fs watch). */
+  watchDir?: typeof fsWatch;
 }
 
 export function formatWatchTimestamp(date: Date = new Date()): string {
@@ -73,6 +75,7 @@ export async function runWatchLoop(options: WatchLoopOptions): Promise<number> {
     io,
     buildOnce,
     signal,
+    watchDir = fsWatch,
   } = options;
   const rawDebounce = options.debounceMs;
   const debounceMs =
@@ -169,7 +172,7 @@ export async function runWatchLoop(options: WatchLoopOptions): Promise<number> {
     let watcher: FSWatcher | undefined;
 
     try {
-      watcher = fsWatch(parentDir, { persistent: true }, (_eventType, filename) => {
+      watcher = watchDir(parentDir, { persistent: true }, (_eventType, filename) => {
         if (closed || signalAborted) return;
         if (!isMatchingWatchedBasename(filename, targetName)) return;
         if (debounceTimer !== undefined) {

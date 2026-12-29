@@ -89,7 +89,7 @@ describe('exportToGodot', () => {
         expect(result.contentPack.worldSceneTscn).toContain('metadata/entry_gate = "item:iron-key"');
     });
 
-    it('reports dropped fidelity (and incomplete) for authored landmarks (F-14eadaad)', () => {
+    it('reports dropped fidelity (without falsely marking pack incomplete) for authored landmarks (F-14eadaad / UE-B-003)', () => {
         const result = exportToGodot(minimalProject);
         expect(result.success).toBe(true);
         if (!result.success) return;
@@ -100,7 +100,8 @@ describe('exportToGodot', () => {
             'landmarks', 'encounterAnchors', 'factionPresences', 'pressureHotspots',
         ]));
         expect(droppedFields).not.toContain('playerTemplate');
-        expect(result.fidelity.summary.incomplete).toBe(true);
+        expect(result.fidelity.summary.droppedEntityCount).toBe(0);
+        expect(result.fidelity.summary.incomplete).toBe(false);
         expect(result.fidelity.summary.dropped).toBeGreaterThan(0);
         expect(result.fidelity.summary.losslessPercent).toBeLessThan(100);
     });

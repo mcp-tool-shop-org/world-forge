@@ -76,10 +76,10 @@ describe('CLI: world-forge-export-godot', () => {
         expect(cap.stdout.join('\n')).toContain('Usage: world-forge-export-godot');
     });
 
-    it('rejects swallowed --out (following token starts with -) with exit 1', async () => {
+    it('rejects swallowed --out (following token starts with -) with exit 2', async () => {
         const cap = capture();
         const code = await runGodotCli([validJsonPath, '--out', '--validate-only'], cap.io);
-        expect(code).toBe(1);
+        expect(code).toBe(2);
         const err = cap.stderr.join('\n');
         expect(err).toContain('--out requires a path');
         expect(err).toMatch(/swallowed flag/);
@@ -92,10 +92,10 @@ describe('CLI: world-forge-export-godot', () => {
         expect(existed).toBe(false);
     });
 
-    it('rejects --out with no value with exit 1', async () => {
+    it('rejects --out with no value with exit 2', async () => {
         const cap = capture();
         const code = await runGodotCli([validJsonPath, '--out'], cap.io);
-        expect(code).toBe(1);
+        expect(code).toBe(2);
         expect(cap.stderr.join('\n')).toContain('--out requires a path');
     });
 
@@ -273,7 +273,7 @@ describe('CLI: world-forge-export-godot', () => {
 
         for (const distant of ['-x', '--bogus']) {
             const capBad = capture();
-            expect(await runGodotCli([distant], capBad.io)).toBe(1);
+            expect(await runGodotCli([distant], capBad.io)).toBe(2);
             const err = capBad.stderr.join('\n');
             expect(err).toContain(`unknown option '${distant}'`);
             expect(err).not.toContain('Did you mean');
@@ -281,12 +281,12 @@ describe('CLI: world-forge-export-godot', () => {
         }
 
         const capHelpTypo = capture();
-        expect(await runGodotCli(['--hlp'], capHelpTypo.io)).toBe(1);
+        expect(await runGodotCli(['--hlp'], capHelpTypo.io)).toBe(2);
         expect(capHelpTypo.stderr.join('\n')).toContain('Did you mean --help?');
         expect(capHelpTypo.stderr.join('\n')).not.toContain('project.json must be the first argument');
 
         const capExportTypo = capture();
-        expect(await runGodotCli(['--verbos', validJsonPath], capExportTypo.io)).toBe(1);
+        expect(await runGodotCli(['--verbos', validJsonPath], capExportTypo.io)).toBe(2);
         expect(capExportTypo.stderr.join('\n')).toContain('Did you mean --verbose?');
         expect(capExportTypo.stderr.join('\n')).toContain('project.json must be the first argument');
     });
@@ -436,7 +436,7 @@ describe('CLI: world-forge-export-godot', () => {
         ]) {
             const cap = capture();
             const code = await runGodotCli(badArgs, cap.io);
-            expect(code).toBe(1);
+            expect(code).toBe(2);
             expect(cap.stderr.join('\n')).toContain('--out requires a path');
         }
 
@@ -642,5 +642,65 @@ describe('CLI: world-forge-export-godot', () => {
         const capEmpty = capture();
         expect(await runGodotCli([emptyObjPath, '--validate-only'], capEmpty.io)).toBe(1);
         expect(capEmpty.stderr.join('\n')).toContain('Hint:');
+    });
+
+    it('7bba357d: exits 2 on bad CLI arguments (and 1 on runtime/IO/validation errors), including on dist/cli.js', async () => {
+        const usageCases: Array<{ args: string[]; pattern: RegExp }> = [
+            { args: ['--unknown-flag'], pattern: /unknown option/i },
+            { args: [validJsonPath, '--out'], pattern: /--out requires a path/i },
+            { args: [validJsonPath, '--strict=true'], pattern: /does not take a value/i },
+            { args: ['--validate-only'], pattern: /expected a project\.json path/i },
+            { args: [validJsonPath, 'extra-positional'], pattern: /unexpected argument/i },
+            { args: [validJsonPath, '--watch', '--validate-only'], pattern: /cannot be combined/i },
+            { args: [validJsonPath, '--version'], pattern: /cannot be combined/i },
+        ];
+        for (const { args, pattern } of usageCases) {
+            const cap = capture();
+            expect(await runGodotCli(args, cap.io), `expected exit 2 for ${args.join(' ')}`).toBe(2);
+            expect(cap.stderr.join('\n')).toMatch(pattern);
+        }
+
+        // Runtime/IO/validation errors remain exit 1
+        const capMissing = capture();
+        expect(await runGodotCli([join(tmpDir, 'no-such-project.json')], capMissing.io)).toBe(1);
+        expect(capMissing.stderr.join('\n')).toContain('cannot read');
+
+        // Also verify USAGE documents exit code 2
+        expect(USAGE).toMatch(/\n\s+2\s+invalid CLI usage/);
+
+        // Real built dist/cli.js subprocess check
+        const distCli = resolve(dirname(fileURLToPath(import.meta.url)), '../../dist/cli.js');
+        try {
+            await access(distCli);
+        } catch {
+            return;
+        }
+        const runBuilt = (args: string[]) =>
+            new Promise<{ code: number; stdout: string; stderr: string }>((res) => {
+                execFile(process.execPath, [distCli, ...args], { timeout: 10_000 }, (err, stdout, stderr) => {
+                    const code = err
+                        ? typeof (err as NodeJS.ErrnoException & { code?: unknown }).code === 'number'
+                            ? (err as unknown as { code: number }).code
+                            : 1
+                        : 0;
+                    res({ code, stdout: String(stdout), stderr: String(stderr) });
+                });
+            });
+
+        const builtUnknown = await runBuilt(['--bogus-flag']);
+        expect(builtUnknown.code).toBe(2);
+        expect(builtUnknown.stderr).toContain("unknown option '--bogus-flag'");
+
+        const builtMissingOut = await runBuilt([validJsonPath, '--out']);
+        expect(builtMissingOut.code).toBe(2);
+        expect(builtMissingOut.stderr).toContain('--out requires a path');
+
+        const builtVersionShort = await runBuilt(['-V']);
+        expect(builtVersionShort.code).toBe(0);
+        expect(builtVersionShort.stdout).toMatch(/world-forge-export-godot v\d+\.\d+\.\d+/);
+
+        const builtMissingFile = await runBuilt([join(tmpDir, 'does-not-exist-bin.json')]);
+        expect(builtMissingFile.code).toBe(1);
+        expect(builtMissingFile.stderr).toContain('cannot read');
     });
 });

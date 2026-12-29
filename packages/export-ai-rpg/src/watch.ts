@@ -346,6 +346,8 @@ export interface WatchProjectExportOptions {
   error?: (...args: unknown[]) => void;
   /** Optional callback invoked after each compile attempt. */
   onRebuild?: (event: WatchRebuildEvent) => void;
+  /** Optional fs.watch override for deterministic debounce testing (defaults to node:fs watch). */
+  fsWatch?: typeof watch;
 }
 
 export interface WatchProjectExportResult {
@@ -387,6 +389,7 @@ export async function watchProjectExport(
     log = (...args: unknown[]) => console.log(...args),
     error = (...args: unknown[]) => console.error(...args),
     onRebuild,
+    fsWatch = watch,
   } = opts;
 
   const resolvedInput = resolve(projectPath);
@@ -644,7 +647,7 @@ export async function watchProjectExport(
       if (aborted) return;
       closeWatcher();
       try {
-        watcher = watch(parentDir, { persistent: true }, (_eventType, filename) => {
+        watcher = fsWatch(parentDir, { persistent: true }, (_eventType, filename) => {
           if (aborted) return;
           if (matchesWatchedFile(filename, targetName)) {
             scheduleDebouncedRebuild();

@@ -393,6 +393,7 @@ export function exportToGodot(
 
     const fidelityReport = buildFidelityReport(fidelityEntries, {
         droppedEntityCount: entitiesResult.manifest.dropped.length,
+        incomplete: entitiesResult.manifest.incomplete,
     });
 
     // Promote drop/approximation loss onto warnings[] so a warnings-only
