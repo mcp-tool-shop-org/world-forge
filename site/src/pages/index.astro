@@ -7,6 +7,7 @@ import FeatureGrid from '@mcptoolshop/site-theme/components/FeatureGrid.astro';
 import CodeCardGrid from '@mcptoolshop/site-theme/components/CodeCardGrid.astro';
 import ApiList from '@mcptoolshop/site-theme/components/ApiList.astro';
 import DataTable from '../components/DataTable.astro';
+import WorldInspector from '../components/WorldInspector.astro';
 import { authoringSurfaceGroups, config, exportTargetGuides } from '../site-config';
 
 const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : import.meta.env.BASE_URL + '/';
@@ -21,6 +22,7 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
   packageUrl={config.packageUrl}
   footerText={config.footerText}
   nav={[
+    { href: '#inspector', label: 'World Inspector' },
     ...config.sections.map((s) => ({
       href: `#${s.id}`,
       label: s.id === 'targets' ? 'Export Targets' : s.title,
@@ -29,6 +31,8 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
   ]}
 >
   <Hero {...config.hero} />
+
+  <WorldInspector />
 
   <section aria-label="Editor workspace preview" class="mt-12">
     <figure class="overflow-hidden rounded-2xl border border-edge bg-surface-raised">

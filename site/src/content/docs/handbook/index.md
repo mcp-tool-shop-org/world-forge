@@ -9,6 +9,7 @@ World Forge is a 2D / 2.5D world authoring studio that produces complete content
 
 <div class="wf-cta-row not-content">
   <a href="/world-forge/app/" class="wf-btn-primary">Launch Studio in Browser</a>
+  <a href="/world-forge/#inspector" class="wf-btn-secondary">Try Live World Inspector</a>
   <a href="/world-forge/handbook/getting-started/" class="wf-btn-secondary">Getting Started Guide</a>
 </div>
 

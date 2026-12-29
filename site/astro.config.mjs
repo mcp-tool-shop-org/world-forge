@@ -1,8 +1,11 @@
 // @ts-check
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import tailwindcss from '@tailwindcss/vite';
 
+const __dirname = dirname(fileURLToPath(import.meta.url));
 const SITE = 'https://mcp-tool-shop-org.github.io';
 const BASE = '/world-forge';
 const REPO_URL = 'https://github.com/mcp-tool-shop-org/world-forge';
@@ -43,7 +46,8 @@ export default defineConfig({
         { tag: 'meta', attrs: { name: 'twitter:image', content: OG_IMAGE_URL } },
       ],
       sidebar: [
-        { label: '← World Forge Home', link: '/' },
+        { label: '← World Forge Home & Inspector', link: '/' },
+        { label: 'Launch Studio (/app/)', link: '/app/' },
         {
           label: 'Handbook',
           items: [{ autogenerate: { directory: 'handbook' } }],
@@ -54,5 +58,15 @@ export default defineConfig({
   ],
   vite: {
     plugins: [tailwindcss()],
+    resolve: {
+      alias: {
+        '@world-forge/schema': resolve(__dirname, '../packages/schema/dist/index.js'),
+        '@world-forge/export-godot': resolve(__dirname, '../packages/export-godot/dist/export.js'),
+        '@world-forge/export-unreal': resolve(__dirname, '../packages/export-unreal/dist/export.js'),
+        '@world-forge/export-ai-rpg': resolve(__dirname, '../packages/export-ai-rpg/dist/index.js'),
+        [resolve(__dirname, '../packages/export-unreal/dist/signing.js')]: resolve(__dirname, './src/stubs/signing.ts'),
+        'node:crypto': resolve(__dirname, './src/stubs/crypto.ts'),
+      },
+    },
   },
 });

@@ -4,7 +4,6 @@
     ".github/",
     ".well-known/",
     "assets/",
-    "root",
     "site/"
   ],
   "breaks": [
@@ -18,7 +17,8 @@
         "export-godot",
         "export-unreal",
         "mcp",
-        "renderer-2d"
+        "renderer-2d",
+        "site"
       ],
       "importedByTests": [],
       "kind": "part",
@@ -30,7 +30,8 @@
       "importedBy": [
         "dogfood",
         "editor",
-        "mcp"
+        "mcp",
+        "site"
       ],
       "importedByTests": [],
       "kind": "part",
@@ -42,7 +43,8 @@
       "importedBy": [
         "dogfood",
         "editor",
-        "mcp"
+        "mcp",
+        "site"
       ],
       "importedByTests": [],
       "kind": "part",
@@ -54,12 +56,23 @@
       "importedBy": [
         "dogfood",
         "editor",
-        "mcp"
+        "mcp",
+        "site"
       ],
       "importedByTests": [],
       "kind": "part",
       "name": "export-unreal",
       "partLabel": "export-unreal"
+    },
+    {
+      "doors": 3,
+      "importedBy": [
+        "site"
+      ],
+      "importedByTests": [],
+      "kind": "part",
+      "name": "dogfood",
+      "partLabel": "dogfood"
     },
     {
       "doors": 5,
@@ -84,61 +97,100 @@
       "kind": "part",
       "name": "renderer-2d",
       "partLabel": "renderer-2d"
-    },
-    {
-      "doors": 2,
-      "importedBy": [],
-      "importedByTests": [
-        "dogfood"
-      ],
-      "kind": "part",
-      "name": "root",
-      "partLabel": "the repository root"
     }
   ],
   "changes": {
     "fileCounts": {
-      "added": 1,
+      "added": 6,
       "assigned": 0,
-      "changed": 30,
+      "changed": 24,
       "moved": 0,
-      "parts": 8,
-      "removed": 1,
+      "parts": 10,
+      "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "landing",
-        "sentence": ".github/workflows/ci.yml is now also read by dogfood/__tests__/sync-version.test.ts.",
+        "kind": "import-added",
+        "sentence": "site now imports dogfood.",
         "subjects": [
-          ".github/workflows/ci.yml",
-          "dogfood/__tests__/sync-version.test.ts"
+          "site",
+          "dogfood"
+        ]
+      },
+      {
+        "kind": "import-added",
+        "sentence": "site now imports export-ai-rpg.",
+        "subjects": [
+          "site",
+          "export-ai-rpg"
+        ]
+      },
+      {
+        "kind": "import-added",
+        "sentence": "site now imports export-godot.",
+        "subjects": [
+          "site",
+          "export-godot"
+        ]
+      },
+      {
+        "kind": "import-added",
+        "sentence": "And 2 more new imports between parts.",
+        "subjects": []
+      },
+      {
+        "kind": "landing",
+        "sentence": "README.md is now written by scripts/sync-version.mjs.",
+        "subjects": [
+          "README.md",
+          "scripts/sync-version.mjs"
         ]
       },
       {
         "kind": "landing",
-        "sentence": "packages/mcp/src/ is now read by packages/mcp/src/__tests__/mcp-server.test.ts.",
+        "sentence": "README.md is now read by dogfood/__tests__/check-pack.test.ts, packages/editor/src/__tests__/wave-2-editor-amend.test.ts, packages/editor/src/__tests__/wave18-v510-features.test.ts, packages/schema/src/__tests__/wave15-scripts-polish.test.ts, packages/schema/src/__tests__/wave18-pack-and-proofs.test.ts, packages/schema/src/__tests__/wave9-stage-b-robustness.test.ts, scripts/check-pack.mjs and scripts/sync-version.mjs.",
         "subjects": [
-          "packages/mcp/src/",
-          "packages/mcp/src/__tests__/mcp-server.test.ts"
+          "README.md",
+          "dogfood/__tests__/check-pack.test.ts",
+          "packages/editor/src/__tests__/wave-2-editor-amend.test.ts",
+          "packages/editor/src/__tests__/wave18-v510-features.test.ts",
+          "packages/schema/src/__tests__/wave15-scripts-polish.test.ts",
+          "packages/schema/src/__tests__/wave18-pack-and-proofs.test.ts",
+          "packages/schema/src/__tests__/wave9-stage-b-robustness.test.ts",
+          "scripts/check-pack.mjs",
+          "scripts/sync-version.mjs"
         ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "dogfood/worlds/multi-target-proof.worldforge.json is now read by site/src/lib/starter-worlds.ts.",
+        "subjects": [
+          "dogfood/worlds/multi-target-proof.worldforge.json",
+          "site/src/lib/starter-worlds.ts"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "And 2 more new writers and readers of places.",
+        "subjects": []
       },
       {
         "kind": "origin",
-        "sentence": "the repository root was mixed and is now authored.",
+        "sentence": "the repository root was authored and is now mixed.",
         "subjects": [
           "root"
         ]
       },
       {
         "kind": "counts",
-        "sentence": "1 file added, 1 removed and 30 changed content, across 8 parts.",
+        "sentence": "6 files added and 24 changed content, across 10 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "eaa4d6e65b7fe5cbabbf5ad1ec52e0329df6af76",
-      "generatedAt": "2026-12-29T07:51:02.926Z"
+      "commit": "9c06d8d534dff055ccf6064d4e8590c355817432",
+      "generatedAt": "2026-12-29T07:59:14.740Z"
     },
     "unchanged": false
   },
@@ -146,7 +198,7 @@
     {
       "a": "packages/mcp/src/__tests__/mcp-server.test.ts",
       "b": "packages/mcp/src/server.ts",
-      "either": 8,
+      "either": 9,
       "partLabels": [
         "mcp",
         "mcp"
@@ -156,7 +208,52 @@
         "mcp"
       ],
       "relation": "inside",
-      "shared": 7
+      "shared": 8
+    },
+    {
+      "a": "packages/mcp/src/__tests__/compass.test.ts",
+      "b": "packages/mcp/src/cli.ts",
+      "either": 6,
+      "partLabels": [
+        "mcp",
+        "mcp"
+      ],
+      "parts": [
+        "mcp",
+        "mcp"
+      ],
+      "relation": "inside",
+      "shared": 5
+    },
+    {
+      "a": "packages/mcp/src/cli.ts",
+      "b": "packages/mcp/src/compass.ts",
+      "either": 6,
+      "partLabels": [
+        "mcp",
+        "mcp"
+      ],
+      "parts": [
+        "mcp",
+        "mcp"
+      ],
+      "relation": "inside",
+      "shared": 5
+    },
+    {
+      "a": "packages/export-godot/src/__tests__/export.test.ts",
+      "b": "packages/export-godot/src/field-coverage.ts",
+      "either": 7,
+      "partLabels": [
+        "export-godot",
+        "export-godot"
+      ],
+      "parts": [
+        "export-godot",
+        "export-godot"
+      ],
+      "relation": "inside",
+      "shared": 5
     },
     {
       "a": "e2e/speed-panel-multi-step.spec.ts",
@@ -172,62 +269,17 @@
       ],
       "relation": "none",
       "shared": 4
-    },
-    {
-      "a": "packages/editor/src/panels/EntityProperties.tsx",
-      "b": "packages/editor/src/panels/ObjectListPanel.tsx",
-      "either": 6,
-      "partLabels": [
-        "editor",
-        "editor"
-      ],
-      "parts": [
-        "editor",
-        "editor"
-      ],
-      "relation": "inside",
-      "shared": 4
-    },
-    {
-      "a": "packages/editor/src/panels/PresetBrowser.tsx",
-      "b": "packages/editor/src/panels/ValidationPanel.tsx",
-      "either": 6,
-      "partLabels": [
-        "editor",
-        "editor"
-      ],
-      "parts": [
-        "editor",
-        "editor"
-      ],
-      "relation": "inside",
-      "shared": 4
-    },
-    {
-      "a": "packages/editor/src/panels/SearchOverlay.tsx",
-      "b": "packages/editor/src/panels/ValidationPanel.tsx",
-      "either": 8,
-      "partLabels": [
-        "editor",
-        "editor"
-      ],
-      "parts": [
-        "editor",
-        "editor"
-      ],
-      "relation": "inside",
-      "shared": 5
     }
   ],
   "changesTogetherNote": [
-    "6 files changed together with their own tests, as expected.",
+    "7 files changed together with their own tests, as expected.",
     "Confidence is low: fewer than 25 source files reach 10 revisions in the window.",
-    "Window: 180 days; a pair counts from 3 shared commits, since 12 source files reach 10 revisions; the floor rises to 10 when 25 do."
+    "Window: 180 days; a pair counts from 3 shared commits, since 13 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
-  "changesTogetherWithTests": 6,
-  "commit": "9c06d8d534dff055ccf6064d4e8590c355817432",
+  "changesTogetherWithTests": 7,
+  "commit": "b9d3d5e916e57adb1bd00694f236da9b6aa03bd0",
   "defaultBranch": "main",
-  "derived": "17 parts, mostly TypeScript (648 files), JavaScript (8), Astro (5), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
+  "derived": "17 parts, mostly TypeScript (652 files), JavaScript (8), Astro (6), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
     {
       "checks": [
@@ -255,6 +307,7 @@
       "file": ".github/workflows/ci.yml",
       "id": ".github/workflows/ci.yml",
       "landings": [
+        "README.md",
         "docs/c0-alignment/export-table.json",
         "docs/c0-alignment/export-table.md",
         "docs/c0-alignment/fixture-manifest.json",
@@ -266,7 +319,7 @@
         {
           "boundary": "dogfood",
           "depth": 0,
-          "files": 34
+          "files": 35
         },
         {
           "boundary": "e2e",
@@ -316,7 +369,7 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 11
+          "files": 16
         },
         {
           "boundary": "root",
@@ -442,7 +495,7 @@
         "site/src/"
       ],
       "runsCount": 115,
-      "runsMore": 472,
+      "runsMore": 476,
       "sends": [
         "uploads coverage to Codecov"
       ],
@@ -480,6 +533,7 @@
       "file": ".github/workflows/release.yml",
       "id": ".github/workflows/release.yml",
       "landings": [
+        "README.md",
         "docs/c0-alignment/export-table.json",
         "docs/c0-alignment/export-table.md",
         "docs/c0-alignment/fixture-manifest.json",
@@ -694,7 +748,7 @@
             "site/astro.config.mjs",
             "site/src/"
           ],
-          "runsMore": 4,
+          "runsMore": 8,
           "when": "on main"
         }
       ],
@@ -741,7 +795,12 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 11
+          "files": 16
+        },
+        {
+          "boundary": "dogfood",
+          "depth": 1,
+          "files": 1
         }
       ],
       "runs": [],
@@ -1236,9 +1295,29 @@
   ],
   "duplicatesLead": "These are candidates from names and call order, not a judgement.",
   "duplicatesNote": [
-    "And 20 more candidates."
+    "And 22 more candidates."
   ],
   "edges": [
+    {
+      "from": "dogfood",
+      "fromTests": false,
+      "to": "export-ai-rpg"
+    },
+    {
+      "from": "dogfood",
+      "fromTests": false,
+      "to": "export-godot"
+    },
+    {
+      "from": "dogfood",
+      "fromTests": false,
+      "to": "export-unreal"
+    },
+    {
+      "from": "dogfood",
+      "fromTests": false,
+      "to": "schema"
+    },
     {
       "from": "editor",
       "fromTests": false,
@@ -1303,6 +1382,13 @@
   "engine": "1.28.0",
   "generated": [
     {
+      "block": true,
+      "place": "README.md",
+      "writers": [
+        "scripts/sync-version.mjs"
+      ]
+    },
+    {
       "place": "docs/c0-alignment/export-table.json",
       "writers": [
         "packages/export-ai-rpg/src/__tests__/c0-export-table.test.ts (a test)"
@@ -1340,7 +1426,7 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-29T07:59:14.740Z",
+  "generatedAt": "2026-12-29T18:10:26.296Z",
   "limits": [
     "22 imports could not be resolved: `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/core`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/modules`, which is not declared; and 19 more.",
     "24 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 21 more), so what they import is not known.",
@@ -1374,6 +1460,13 @@
   },
   "parts": 17,
   "readers": [
+    {
+      "readers": [
+        "scripts/check-pack.mjs"
+      ],
+      "target": "README.md",
+      "tests": 6
+    },
     {
       "readers": [],
       "target": "docs/c0-alignment/"
@@ -1438,17 +1531,11 @@
       "writers": [
         "dogfood/run-godot-smoke.ts"
       ]
-    },
-    {
-      "place": "dogfood/worlds/multi-target-proof.worldforge.json",
-      "writers": [
-        "dogfood/multi-target-export-proof.ts"
-      ]
     }
   ],
   "unreadFiles": 24,
   "unreadNote": [],
   "untested": [],
   "untestedNote": [],
-  "written": 6
+  "written": 7
 }

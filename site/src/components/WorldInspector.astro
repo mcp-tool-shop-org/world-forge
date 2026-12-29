@@ -1,0 +1,1807 @@
+---
+import { FAULT_DESCRIPTORS, STARTER_WORLDS } from '../lib/world-inspector-core';
+
+const base = import.meta.env.BASE_URL.endsWith('/')
+  ? import.meta.env.BASE_URL
+  : import.meta.env.BASE_URL + '/';
+const initialWorld = STARTER_WORLDS[0];
+---
+
+<section id="inspector" aria-labelledby="wf-inspector-heading" class="mt-12 scroll-mt-8">
+  <div class="wf-inspector overflow-hidden rounded-2xl border border-edge bg-surface-raised">
+    <!-- Top Control Bar: Identity, Mode/Health Badges, Starter World Selector -->
+    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-edge px-5 py-4">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <h2 id="wf-inspector-heading" class="text-base font-semibold tracking-tight text-heading">
+          Live World Inspector
+        </h2>
+        <span
+          id="wf-mode-badge"
+          class="rounded-md border border-edge-interactive bg-surface px-2 py-0.5 font-mono text-xs text-muted"
+        >
+          {initialWorld.project.mode ?? 'dungeon'}
+        </span>
+        <span
+          id="wf-health-pill"
+          class="wf-pill-ready rounded-md px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums"
+        >
+          89/89 READY
+        </span>
+        <span
+          id="wf-schema-badge"
+          class="hidden rounded-md border border-edge bg-surface px-2 py-0.5 font-mono text-[11px] text-dim sm:inline-flex"
+        >
+          @world-forge/schema
+        </span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-medium text-dim">Starter World:</span>
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Starter World presets">
+          {STARTER_WORLDS.map((world, idx) => (
+            <button
+              type="button"
+              class:list={['wf-world-btn', idx === 0 && 'is-active']}
+              data-world-id={world.id}
+              aria-pressed={idx === 0 ? 'true' : 'false'}
+            >
+              {world.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+
+    <!-- Fault Injection & Studio Action Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-edge bg-surface/80 px-5 py-2.5">
+      <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Live fault injection controls">
+        <span class="text-xs font-medium text-dim">Fault Injection:</span>
+        {FAULT_DESCRIPTORS.map((fault) => (
+          <button
+            type="button"
+            class="wf-fault-btn"
+            data-fault-id={fault.id}
+            aria-pressed="false"
+            title={fault.shortDesc}
+          >
+            <span class="wf-fault-dot" aria-hidden="true"></span>
+            <span>{fault.label}</span>
+          </button>
+        ))}
+        <button
+          type="button"
+          id="wf-quick-fix-btn"
+          class="wf-fix-btn"
+          disabled
+        >
+          Quick Fix All
+        </button>
+      </div>
+
+      <a
+        id="wf-open-studio-link"
+        href={`${base}app/`}
+        data-base={base}
+        class="inline-flex items-center gap-1.5 rounded-md text-xs font-medium text-accent underline underline-offset-2 hover:text-heading"
+      >
+        <span>Open in Studio</span>
+        <span aria-hidden="true">→</span>
+      </a>
+    </div>
+
+    <!-- Inline Fault Alert Banner (shown only when real validation blocks export) -->
+    <div id="wf-fault-banner" class="wf-fault-banner" role="alert" hidden>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p id="wf-fault-banner-text" class="text-xs font-medium"></p>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="wf-inspect-errors-btn" class="wf-banner-btn">
+            Inspect Errors →
+          </button>
+          <button type="button" id="wf-banner-fix-btn" class="wf-banner-fix-btn">
+            Quick Fix All
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main 2-Column Workbench -->
+    <div class="grid grid-cols-1 gap-5 p-5 lg:grid-cols-12">
+      <!-- Left Column: Proportional SVG Spatial Zone & Connection Graph -->
+      <div class="flex flex-col gap-3 lg:col-span-6">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold text-heading">Spatial Zone &amp; Connection Graph</h3>
+            <p id="wf-world-tagline" class="mt-0.5 text-xs text-dim">{initialWorld.tagline}</p>
+          </div>
+          <span
+            id="wf-graph-counts"
+            class="rounded-md border border-edge bg-surface px-2 py-0.5 font-mono text-[11px] text-muted tabular-nums"
+          >
+            5 zones · 4 edges
+          </span>
+        </div>
+
+        <div class="wf-canvas-frame rounded-xl border border-edge bg-surface p-2">
+          <svg
+            id="wf-zone-svg"
+            viewBox="0 0 640 360"
+            class="block h-auto w-full select-none"
+            role="img"
+            aria-label="Spatial zone and connection graph for the selected World Forge starter world"
+          >
+            <defs>
+              <pattern id="wf-grid-pattern" width="24" height="24" patternUnits="userSpaceOnUse">
+                <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(113,113,122,0.16)" stroke-width="1" />
+              </pattern>
+              <marker id="wf-arrow-default" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+              </marker>
+              <marker id="wf-arrow-hazard" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185" />
+              </marker>
+              <marker id="wf-arrow-route" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+              </marker>
+            </defs>
+            <rect width="640" height="360" fill="url(#wf-grid-pattern)" />
+            <g id="wf-svg-districts"></g>
+            <g id="wf-svg-edges"></g>
+            <g id="wf-svg-zones"></g>
+            <g id="wf-svg-edge-labels"></g>
+          </svg>
+        </div>
+
+        <!-- Keyboard-Accessible Zone Selection Strip (WCAG 2.2 AA full keyboard parity) -->
+        <div class="flex flex-col gap-1.5">
+          <span class="text-[11px] font-medium text-dim">Select zone (click map or use keyboard buttons):</span>
+          <div id="wf-zone-chip-list" class="flex flex-wrap gap-1.5" role="group" aria-label="Select world zone"></div>
+        </div>
+
+        <!-- Graph Legend -->
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-edge-subtle pt-2.5 text-[11px] text-dim">
+          <span class="inline-flex items-center gap-1.5"><span class="wf-swatch wf-swatch-active" aria-hidden="true"></span>Selected zone</span>
+          <span class="inline-flex items-center gap-1.5"><span class="wf-swatch wf-swatch-strata" aria-hidden="true"></span>2.5D strata / elevation</span>
+          <span class="inline-flex items-center gap-1.5"><span class="wf-swatch wf-swatch-gate" aria-hidden="true"></span>Party / item gate</span>
+          <span class="inline-flex items-center gap-1.5"><span class="wf-swatch wf-swatch-fault" aria-hidden="true"></span>Validation fault</span>
+        </div>
+      </div>
+
+      <!-- Right Column: WAI-ARIA Tabbed Real-Schema & 3-Engine Inspector -->
+      <div class="flex flex-col lg:col-span-6">
+        <div
+          id="wf-main-tablist"
+          role="tablist"
+          aria-label="World inspection panels"
+          class="flex flex-wrap items-center gap-1 border-b border-edge"
+        >
+          <button
+            type="button"
+            role="tab"
+            id="wf-tab-zone"
+            aria-selected="true"
+            aria-controls="wf-panel-zone"
+            tabindex="0"
+            data-tab="zone"
+            class="wf-tab is-active"
+          >
+            Zone &amp; Entities
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="wf-tab-dialogue"
+            aria-selected="false"
+            aria-controls="wf-panel-dialogue"
+            tabindex="-1"
+            data-tab="dialogue"
+            class="wf-tab"
+          >
+            Dialogue
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="wf-tab-validation"
+            aria-selected="false"
+            aria-controls="wf-panel-validation"
+            tabindex="-1"
+            data-tab="validation"
+            class="wf-tab"
+          >
+            <span>Validation &amp; Deps</span>
+            <span id="wf-tab-val-badge" class="wf-tab-badge" hidden>0</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="wf-tab-export"
+            aria-selected="false"
+            aria-controls="wf-panel-export"
+            tabindex="-1"
+            data-tab="export"
+            class="wf-tab"
+          >
+            <span>3-Engine Export</span>
+            <span id="wf-tab-exp-badge" class="wf-tab-badge wf-tab-badge-ok">3/3</span>
+          </button>
+        </div>
+
+        <!-- Tab 1: Zone & Entities -->
+        <div
+          role="tabpanel"
+          id="wf-panel-zone"
+          aria-labelledby="wf-tab-zone"
+          tabindex="0"
+          class="wf-tabpanel pt-4"
+        >
+          <div id="wf-zone-detail" class="flex flex-col gap-3"></div>
+        </div>
+
+        <!-- Tab 2: Interactive Branching Dialogue Walker -->
+        <div
+          role="tabpanel"
+          id="wf-panel-dialogue"
+          aria-labelledby="wf-tab-dialogue"
+          tabindex="0"
+          hidden
+          class="wf-tabpanel pt-4"
+        >
+          <div id="wf-dialogue-detail" class="flex flex-col gap-3"></div>
+        </div>
+
+        <!-- Tab 3: Live 89-Check Validation & Dependency Scanner -->
+        <div
+          role="tabpanel"
+          id="wf-panel-validation"
+          aria-labelledby="wf-tab-validation"
+          tabindex="0"
+          hidden
+          class="wf-tabpanel pt-4"
+        >
+          <div id="wf-validation-detail" class="flex flex-col gap-3"></div>
+        </div>
+
+        <!-- Tab 4: Live 3-Engine Export Preview -->
+        <div
+          role="tabpanel"
+          id="wf-panel-export"
+          aria-labelledby="wf-tab-export"
+          tabindex="0"
+          hidden
+          class="wf-tabpanel pt-4"
+        >
+          <div class="flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div
+                id="wf-engine-tablist"
+                role="tablist"
+                aria-label="Export engine targets"
+                class="flex flex-wrap items-center gap-1.5"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  id="wf-eng-godot"
+                  aria-selected="true"
+                  aria-controls="wf-export-body"
+                  tabindex="0"
+                  data-engine="godot"
+                  class="wf-subtab is-active"
+                >
+                  Godot 4 (.tscn)
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id="wf-eng-airpg"
+                  aria-selected="false"
+                  aria-controls="wf-export-body"
+                  tabindex="-1"
+                  data-engine="ai-rpg"
+                  class="wf-subtab"
+                >
+                  AI RPG 4.x
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id="wf-eng-unreal"
+                  aria-selected="false"
+                  aria-controls="wf-export-body"
+                  tabindex="-1"
+                  data-engine="unreal"
+                  class="wf-subtab"
+                >
+                  Unreal Engine 5
+                </button>
+              </div>
+
+              <button type="button" id="wf-copy-export-btn" class="wf-copy-btn">
+                Copy Snippet
+              </button>
+            </div>
+
+            <div id="wf-export-body" role="tabpanel" aria-labelledby="wf-eng-godot" class="flex flex-col gap-3"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dual ARIA Live Regions -->
+    <div id="wf-live-polite" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div id="wf-live-assertive" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
+  </div>
+</section>
+
+<script>
+  import {
+    inspectWorld,
+    STARTER_WORLDS,
+    type EngineTargetId,
+    type FaultKind,
+    type WorldInspectionResult,
+  } from '../lib/world-inspector-core';
+  import type { Zone } from '@world-forge/schema';
+
+  type MainTabId = 'zone' | 'dialogue' | 'validation' | 'export';
+
+  const CONNECTION_COLORS: Record<string, { stroke: string; dash: string; marker: string }> = {
+    door: { stroke: '#34d399', dash: '', marker: 'wf-arrow-default' },
+    passage: { stroke: '#a1a1aa', dash: '', marker: 'wf-arrow-default' },
+    stairs: { stroke: '#a78bfa', dash: '5 3', marker: 'wf-arrow-default' },
+    road: { stroke: '#d4d4d8', dash: '', marker: 'wf-arrow-default' },
+    trail: { stroke: '#86efac', dash: '6 3', marker: 'wf-arrow-default' },
+    secret: { stroke: '#fbbf24', dash: '4 4', marker: 'wf-arrow-default' },
+    hazard: { stroke: '#fb7185', dash: '4 3', marker: 'wf-arrow-hazard' },
+    channel: { stroke: '#38bdf8', dash: '', marker: 'wf-arrow-route' },
+    route: { stroke: '#60a5fa', dash: '6 3', marker: 'wf-arrow-route' },
+    docking: { stroke: '#22d3ee', dash: '', marker: 'wf-arrow-route' },
+    portal: { stroke: '#c084fc', dash: '3 3', marker: 'wf-arrow-default' },
+    warp: { stroke: '#c084fc', dash: '3 3', marker: 'wf-arrow-default' },
+  };
+
+  function esc(value: unknown): string {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function svgEl(tag: string, attrs: Record<string, string | number>): SVGElement {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      el.setAttribute(k, String(v));
+    }
+    return el;
+  }
+
+  const state: {
+    worldId: string;
+    selectedZoneId: string;
+    activeTab: MainTabId;
+    activeEngine: EngineTargetId;
+    activeFaults: Set<FaultKind>;
+    dialogueNodeId: string | null;
+    inspection: WorldInspectionResult;
+  } = {
+    worldId: STARTER_WORLDS[0].id,
+    selectedZoneId: STARTER_WORLDS[0].project.zones[0]?.id ?? '',
+    activeTab: 'zone',
+    activeEngine: 'godot',
+    activeFaults: new Set<FaultKind>(),
+    dialogueNodeId: STARTER_WORLDS[0].project.dialogues[0]?.entryNodeId ?? null,
+    inspection: inspectWorld(STARTER_WORLDS[0].id, []),
+  };
+
+  const livePolite = document.getElementById('wf-live-polite');
+  const liveAssertive = document.getElementById('wf-live-assertive');
+
+  function announcePolite(msg: string) {
+    if (!livePolite) return;
+    livePolite.textContent = '';
+    requestAnimationFrame(() => {
+      livePolite.textContent = msg;
+    });
+  }
+
+  function announceAssertive(msg: string) {
+    if (!liveAssertive) return;
+    liveAssertive.textContent = '';
+    requestAnimationFrame(() => {
+      liveAssertive.textContent = msg;
+    });
+  }
+
+  function recompute() {
+    state.inspection = inspectWorld(state.worldId, [...state.activeFaults]);
+    const zones = state.inspection.project.zones;
+    if (!zones.some((z) => z.id === state.selectedZoneId)) {
+      state.selectedZoneId = zones[0]?.id ?? '';
+    }
+    const dlg = state.inspection.project.dialogues[0];
+    if (!dlg) {
+      state.dialogueNodeId = null;
+    } else if (!state.dialogueNodeId || !dlg.nodes[state.dialogueNodeId]) {
+      state.dialogueNodeId = dlg.entryNodeId;
+    }
+  }
+
+  function renderHeaderAndControls() {
+    const { entry, project, validation } = state.inspection;
+    const modeEl = document.getElementById('wf-mode-badge');
+    const healthEl = document.getElementById('wf-health-pill');
+    const schemaEl = document.getElementById('wf-schema-badge');
+    const taglineEl = document.getElementById('wf-world-tagline');
+    const countsEl = document.getElementById('wf-graph-counts');
+    const studioLink = document.getElementById('wf-open-studio-link') as HTMLAnchorElement | null;
+    const fixBtn = document.getElementById('wf-quick-fix-btn') as HTMLButtonElement | null;
+    const banner = document.getElementById('wf-fault-banner');
+    const bannerText = document.getElementById('wf-fault-banner-text');
+    const valBadge = document.getElementById('wf-tab-val-badge');
+    const expBadge = document.getElementById('wf-tab-exp-badge');
+
+    if (modeEl) modeEl.textContent = project.mode ?? 'dungeon';
+    if (schemaEl) schemaEl.textContent = `schema v${validation.schemaVersion}`;
+    if (taglineEl) taglineEl.textContent = entry.tagline;
+    if (countsEl) {
+      countsEl.textContent = `${project.zones.length} zones · ${project.connections.length} edges · ${project.districts.length} district${project.districts.length === 1 ? '' : 's'}`;
+    }
+
+    if (studioLink) {
+      const base = studioLink.dataset.base ?? '/world-forge/';
+      studioLink.href = `${base}app/${entry.studioQuery}`;
+    }
+
+    if (healthEl) {
+      if (validation.valid) {
+        healthEl.textContent = '89/89 READY';
+        healthEl.className = 'wf-pill-ready rounded-md px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums';
+      } else {
+        healthEl.textContent = `BLOCKED · ${validation.errorCount} ERR`;
+        healthEl.className = 'wf-pill-blocked rounded-md px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums';
+      }
+    }
+
+    const hasFaults = state.activeFaults.size > 0;
+    if (fixBtn) {
+      fixBtn.disabled = !hasFaults;
+      fixBtn.classList.toggle('is-active', hasFaults);
+    }
+
+    if (banner && bannerText) {
+      if (!validation.valid) {
+        banner.hidden = false;
+        const firstErr = validation.errors[0];
+        bannerText.textContent = `Validation blocked all 3 engine exports (${validation.errorCount} error${validation.errorCount === 1 ? '' : 's'}): ${firstErr ? `${firstErr.path} — ${firstErr.message}` : 'structural fault active.'}`;
+      } else {
+        banner.hidden = true;
+      }
+    }
+
+    if (valBadge) {
+      valBadge.hidden = validation.errorCount === 0;
+      valBadge.textContent = String(validation.errorCount);
+    }
+
+    if (expBadge) {
+      if (validation.valid) {
+        expBadge.textContent = '3/3';
+        expBadge.className = 'wf-tab-badge wf-tab-badge-ok';
+      } else {
+        expBadge.textContent = 'BLOCKED';
+        expBadge.className = 'wf-tab-badge';
+      }
+    }
+
+    document.querySelectorAll<HTMLButtonElement>('.wf-world-btn').forEach((btn) => {
+      const active = btn.dataset.worldId === state.worldId;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('.wf-fault-btn').forEach((btn) => {
+      const fid = btn.dataset.faultId as FaultKind;
+      const active = state.activeFaults.has(fid);
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  function renderSpatialGraph() {
+    const { project, faultedZoneIds } = state.inspection;
+    const svgDistricts = document.getElementById('wf-svg-districts');
+    const svgEdges = document.getElementById('wf-svg-edges');
+    const svgZones = document.getElementById('wf-svg-zones');
+    const svgEdgeLabels = document.getElementById('wf-svg-edge-labels');
+    const chipList = document.getElementById('wf-zone-chip-list');
+    if (!svgDistricts || !svgEdges || !svgZones || !svgEdgeLabels || !chipList) return;
+
+    svgDistricts.innerHTML = '';
+    svgEdges.innerHTML = '';
+    svgZones.innerHTML = '';
+    svgEdgeLabels.innerHTML = '';
+
+    const zones = project.zones;
+    if (zones.length === 0) return;
+
+    // Compute world bounding box from real grid coordinates
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const z of zones) {
+      minX = Math.min(minX, z.gridX);
+      minY = Math.min(minY, z.gridY);
+      maxX = Math.max(maxX, z.gridX + z.gridWidth);
+      maxY = Math.max(maxY, z.gridY + z.gridHeight);
+    }
+
+    const padX = 26;
+    const padY = 34;
+    const viewW = 640 - padX * 2;
+    const viewH = 360 - padY * 2;
+    const spanX = Math.max(1, maxX - minX);
+    const spanY = Math.max(1, maxY - minY);
+    const scaleX = viewW / spanX;
+    const scaleY = viewH / spanY;
+
+    const rects = new Map<string, { x: number; y: number; w: number; h: number; cx: number; cy: number; zone: Zone }>();
+    for (const z of zones) {
+      const rawW = z.gridWidth * scaleX;
+      const rawH = z.gridHeight * scaleY;
+      // Leave breathing room between adjacent zones for connection edge badges
+      const w = Math.max(108, Math.min(rawW * 0.86, 176));
+      const h = Math.max(58, Math.min(rawH * 0.84, 96));
+      const cx = padX + (z.gridX + z.gridWidth / 2 - minX) * scaleX;
+      const cy = padY + (z.gridY + z.gridHeight / 2 - minY) * scaleY;
+      const x = Math.max(16, Math.min(640 - w - 16, cx - w / 2));
+      const y = Math.max(24, Math.min(360 - h - 18, cy - h / 2));
+      rects.set(z.id, { x, y, w, h, cx: x + w / 2, cy: y + h / 2, zone: z });
+    }
+
+    // 1. District frames
+    const districtPalette = ['#34d399', '#818cf8', '#f59e0b'];
+    project.districts.forEach((dist, idx) => {
+      const memberRects = dist.zoneIds.map((id) => rects.get(id)).filter(Boolean) as Array<{
+        x: number; y: number; w: number; h: number;
+      }>;
+      if (memberRects.length === 0) return;
+      const dx1 = Math.max(6, Math.min(...memberRects.map((r) => r.x)) - 10);
+      const dy1 = Math.max(6, Math.min(...memberRects.map((r) => r.y)) - 18);
+      const dx2 = Math.min(634, Math.max(...memberRects.map((r) => r.x + r.w)) + 10);
+      const dy2 = Math.min(354, Math.max(...memberRects.map((r) => r.y + r.h)) + 14);
+      const color = districtPalette[idx % districtPalette.length];
+
+      svgDistricts.appendChild(
+        svgEl('rect', {
+          x: dx1,
+          y: dy1,
+          width: Math.max(20, dx2 - dx1),
+          height: Math.max(20, dy2 - dy1),
+          rx: 10,
+          fill: `${color}0d`,
+          stroke: `${color}45`,
+          'stroke-width': 1,
+          'stroke-dasharray': '5 4',
+        }),
+      );
+
+      const labelAtBottom = idx % 2 === 1;
+      const label = svgEl('text', {
+        x: labelAtBottom ? dx2 - 8 : dx1 + 8,
+        y: labelAtBottom ? dy2 - 4 : dy1 + 12,
+        'text-anchor': labelAtBottom ? 'end' : 'start',
+        fill: '#a1a1aa',
+        'font-size': 9.5,
+        'font-family': 'ui-monospace, SFMono-Regular, Menlo, monospace',
+      });
+      label.textContent = dist.controllingFaction
+        ? `${dist.name} · ${dist.controllingFaction}`
+        : dist.name;
+      svgDistricts.appendChild(label);
+    });
+
+    // 2. Connection edges (real topology + broken fault ghost target)
+    let hasBrokenGhost = false;
+    for (const conn of project.connections) {
+      const from = rects.get(conn.fromZoneId);
+      const to = rects.get(conn.toZoneId);
+      const kind = conn.kind ?? 'passage';
+      const style = CONNECTION_COLORS[kind] ?? CONNECTION_COLORS.passage;
+
+      if (from && to) {
+        const lineAttrs: Record<string, string | number> = {
+          x1: from.cx,
+          y1: from.cy,
+          x2: to.cx,
+          y2: to.cy,
+          stroke: conn.condition ? '#fbbf24' : style.stroke,
+          'stroke-width': 2,
+          'stroke-opacity': 0.85,
+        };
+        if (conn.condition) {
+          lineAttrs['stroke-dasharray'] = '5 3';
+        } else if (style.dash) {
+          lineAttrs['stroke-dasharray'] = style.dash;
+        }
+        if (!conn.bidirectional) {
+          lineAttrs['marker-end'] = `url(#${style.marker})`;
+        }
+        svgEdges.appendChild(svgEl('line', lineAttrs));
+
+        const mx = (from.cx + to.cx) / 2;
+        const my = (from.cy + to.cy) / 2;
+        const pillText = conn.condition ? `${kind} [cond]` : conn.bidirectional ? kind : `${kind} →`;
+        const pillW = Math.max(38, pillText.length * 6 + 10);
+        svgEdgeLabels.appendChild(
+          svgEl('rect', {
+            x: mx - pillW / 2,
+            y: my - 8.5,
+            width: pillW,
+            height: 17,
+            rx: 4,
+            fill: '#09090b',
+            stroke: conn.condition ? '#fbbf24' : '#3f3f46',
+            'stroke-width': 1,
+          }),
+        );
+        const t = svgEl('text', {
+          x: mx,
+          y: my + 3,
+          'text-anchor': 'middle',
+          fill: conn.condition ? '#fde68a' : '#e4e4e7',
+          'font-size': 9.5,
+          'font-family': 'ui-monospace, SFMono-Regular, Menlo, monospace',
+        });
+        t.textContent = pillText;
+        svgEdgeLabels.appendChild(t);
+      } else if (from && !to) {
+        // Broken target ghost node (visible when Break Exit Target fault is active!)
+        const gx = Math.min(560, Math.max(500, from.cx + 160));
+        const gy = Math.min(310, Math.max(42, from.cy - 20));
+        svgEdges.appendChild(
+          svgEl('line', {
+            x1: from.cx,
+            y1: from.cy,
+            x2: gx,
+            y2: gy,
+            stroke: '#fb7185',
+            'stroke-width': 2.2,
+            'stroke-dasharray': '5 3',
+            'marker-end': 'url(#wf-arrow-hazard)',
+          }),
+        );
+        if (!hasBrokenGhost) {
+          hasBrokenGhost = true;
+          svgEdgeLabels.appendChild(
+            svgEl('rect', {
+              x: gx - 58,
+              y: gy - 18,
+              width: 116,
+              height: 36,
+              rx: 6,
+              fill: '#4c0519',
+              stroke: '#fb7185',
+              'stroke-width': 1.5,
+              'stroke-dasharray': '4 2',
+            }),
+          );
+          const gt = svgEl('text', {
+            x: gx,
+            y: gy - 2,
+            'text-anchor': 'middle',
+            fill: '#fecdd3',
+            'font-size': 9.5,
+            'font-weight': 600,
+            'font-family': 'ui-monospace, SFMono-Regular, Menlo, monospace',
+          });
+          gt.textContent = 'MISSING TARGET';
+          svgEdgeLabels.appendChild(gt);
+          const gid = svgEl('text', {
+            x: gx,
+            y: gy + 11,
+            'text-anchor': 'middle',
+            fill: '#fda4af',
+            'font-size': 8.5,
+            'font-family': 'ui-monospace, SFMono-Regular, Menlo, monospace',
+          });
+          gid.textContent = conn.toZoneId;
+          svgEdgeLabels.appendChild(gid);
+        }
+      }
+    }
+
+    // 3. Zone nodes
+    const spawnZoneIds = new Set(project.spawnPoints.map((s) => s.zoneId));
+    for (const [id, r] of rects) {
+      const z = r.zone;
+      const isSelected = id === state.selectedZoneId;
+      const isFaulted = faultedZoneIds.includes(id);
+      const hasGate = Boolean(z.entryGate);
+      const hasStrata = z.elevation !== undefined || Boolean(z.stratumId);
+      const entCount = project.entityPlacements.filter((e) => e.zoneId === id).length;
+
+      const g = svgEl('g', {
+        class: 'wf-svg-zone-node',
+        'data-zone-id': id,
+        style: 'cursor: pointer;',
+      });
+
+      const stroke = isFaulted
+        ? '#fb7185'
+        : isSelected
+          ? '#34d399'
+          : hasGate
+            ? '#f59e0b'
+            : '#3f3f46';
+      const fill = isSelected ? '#052e22' : isFaulted ? '#2c0b16' : '#18181b';
+
+      g.appendChild(
+        svgEl('rect', {
+          x: r.x,
+          y: r.y,
+          width: r.w,
+          height: r.h,
+          rx: 8,
+          fill,
+          stroke,
+          'stroke-width': isSelected || isFaulted ? 2.2 : 1.2,
+        }),
+      );
+
+      // Zone name in crisp #fafafa ink (P2-2 contrast sharpness)
+      const maxNameChars = Math.max(12, Math.floor((r.w - 16) / 6.7));
+      const nameEl = svgEl('text', {
+        x: r.x + 9,
+        y: r.y + 19,
+        fill: '#fafafa',
+        'font-size': 11.5,
+        'font-weight': 600,
+        'font-family': 'Inter, system-ui, sans-serif',
+      });
+      nameEl.textContent = z.name.length > maxNameChars ? `${z.name.slice(0, maxNameChars - 1)}…` : z.name;
+      g.appendChild(nameEl);
+
+      // Meta subtitle line dynamically bounded to box width
+      const metaParts: string[] = [];
+      if (z.elevation !== undefined) metaParts.push(`z=${z.elevation}`);
+      else if (z.stratumId) metaParts.push(z.stratumId);
+      if (hasGate) metaParts.push('GATED');
+      if (spawnZoneIds.has(id)) metaParts.push('SPAWN');
+      if (entCount > 0) metaParts.push(`${entCount} ent`);
+      if (z.hazards.length > 0) metaParts.push(`${z.hazards.length} haz`);
+
+      const maxSubChars = Math.max(12, Math.floor((r.w - 16) / 5.7));
+      const subEl = svgEl('text', {
+        x: r.x + 9,
+        y: r.y + 35,
+        fill: isFaulted ? '#fda4af' : hasStrata ? '#c4b5fd' : '#a1a1aa',
+        'font-size': 9.2,
+        'font-family': 'ui-monospace, SFMono-Regular, Menlo, monospace',
+      });
+      const subStr = metaParts.join(' · ') || z.id;
+      subEl.textContent = subStr.length > maxSubChars ? `${subStr.slice(0, maxSubChars - 1)}…` : subStr;
+      g.appendChild(subEl);
+
+      // Light/Noise mini tag bottom-right
+      const lnEl = svgEl('text', {
+        x: r.x + r.w - 8,
+        y: r.y + r.h - 7,
+        'text-anchor': 'end',
+        fill: isSelected ? '#6ee7b7' : '#71717a',
+        'font-size': 9,
+        'font-family': 'ui-monospace, SFMono-Regular, Menlo, monospace',
+      });
+      lnEl.textContent = `L${z.light} N${z.noise}`;
+      g.appendChild(lnEl);
+
+      g.addEventListener('click', () => {
+        state.selectedZoneId = id;
+        renderSpatialGraph();
+        renderZonePanel();
+        announcePolite(`Selected zone ${z.name}.`);
+      });
+
+      svgZones.appendChild(g);
+    }
+
+    // 4. Synchronized keyboard-accessible zone buttons
+    chipList.innerHTML = zones
+      .map((z) => {
+        const active = z.id === state.selectedZoneId;
+        const faulted = faultedZoneIds.includes(z.id);
+        const badges: string[] = [];
+        if (z.elevation !== undefined) badges.push(`z=${z.elevation}`);
+        if (z.entryGate) badges.push('gated');
+        if (faulted) badges.push('fault');
+        return `<button type="button" class="wf-zone-chip${active ? ' is-active' : ''}${faulted ? ' is-fault' : ''}" data-zone-chip="${esc(z.id)}" aria-pressed="${active ? 'true' : 'false'}">
+          <span>${esc(z.name)}</span>
+          ${badges.length > 0 ? `<span class="wf-chip-meta">${esc(badges.join(' · '))}</span>` : ''}
+        </button>`;
+      })
+      .join('');
+
+    chipList.querySelectorAll<HTMLButtonElement>('[data-zone-chip]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const zid = btn.dataset.zoneChip ?? '';
+        const zone = project.zones.find((z) => z.id === zid);
+        state.selectedZoneId = zid;
+        renderSpatialGraph();
+        renderZonePanel();
+        if (zone) announcePolite(`Selected zone ${zone.name}.`);
+      });
+    });
+  }
+
+  function renderZonePanel() {
+    const host = document.getElementById('wf-zone-detail');
+    if (!host) return;
+    const { project } = state.inspection;
+    const zone = project.zones.find((z) => z.id === state.selectedZoneId) ?? project.zones[0];
+    if (!zone) {
+      host.innerHTML = `<p class="text-xs text-dim">No zones in this project.</p>`;
+      return;
+    }
+
+    const district = project.districts.find((d) => d.id === zone.parentDistrictId);
+    const entities = project.entityPlacements.filter((e) => e.zoneId === zone.id);
+    const items = project.itemPlacements.filter((i) => i.zoneId === zone.id);
+    const spawns = project.spawnPoints.filter((s) => s.zoneId === zone.id);
+    const encounters = project.encounterAnchors.filter((e) => e.zoneId === zone.id);
+    const lightPct = Math.max(0, Math.min(100, (zone.light / 10) * 100));
+    const noisePct = Math.max(0, Math.min(100, (zone.noise / 10) * 100));
+
+    const strataInfo =
+      zone.elevation !== undefined || zone.stratumId
+        ? `<div class="wf-card-sub">
+            <span class="wf-kicker">2.5D Elevation &amp; Stratum</span>
+            <p class="mt-1 font-mono text-xs text-heading">
+              stratum: <strong>${esc(zone.stratumId ?? 'default')}</strong>
+              ${zone.elevation !== undefined ? ` · elevation: <strong>${zone.elevation}</strong>` : ''}
+              ${zone.elevationRange ? ` · range: [${zone.elevationRange.floor}, ${zone.elevationRange.ceiling}]` : ''}
+            </p>
+          </div>`
+        : '';
+
+    const gateInfo = zone.entryGate
+      ? `<div class="wf-gate-card">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="wf-kicker-warn">Entry Gate (${esc(zone.entryGate.mode)})</span>
+            <span class="font-mono text-[11px] text-amber-200">${esc(zone.entryGate.conditions.join(' AND '))}</span>
+          </div>
+          <p class="mt-1 text-xs text-body">${esc(zone.entryGate.reason || '(no lock reason provided)')}</p>
+        </div>`
+      : '';
+
+    const entityHtml =
+      entities.length > 0
+        ? `<div class="flex flex-wrap gap-1.5">${entities
+            .map(
+              (e) => `<span class="wf-entity-pill">
+                <strong class="text-heading">${esc(e.name)}</strong>
+                <span class="font-mono text-[10px] text-accent">${esc(e.role)}</span>
+                ${e.spawnCondition ? `<span class="font-mono text-[10px] text-dim">${esc(e.spawnCondition)}</span>` : ''}
+              </span>`,
+            )
+            .join('')}</div>`
+        : `<p class="text-xs text-dim">No entities placed in this zone.</p>`;
+
+    const itemsHtml =
+      items.length > 0
+        ? `<div class="flex flex-wrap gap-1.5">${items
+            .map(
+              (i) => `<span class="wf-item-pill">
+                <span>${esc(i.name)}</span>
+                <span class="font-mono text-[10px] text-dim">${esc(i.slot ?? 'item')}${i.hidden ? ' · hidden' : ''}</span>
+              </span>`,
+            )
+            .join('')}</div>`
+        : `<p class="text-xs text-dim">No item placements in this zone.</p>`;
+
+    const hazardsHtml =
+      zone.hazards.length > 0 || (zone.hazardRefs && zone.hazardRefs.length > 0)
+        ? `<div class="flex flex-wrap gap-1.5">${[
+            ...zone.hazards,
+            ...(zone.hazardRefs ?? []),
+          ]
+            .map((h) => `<span class="wf-hazard-pill">${esc(h)}</span>`)
+            .join('')}</div>`
+        : `<p class="text-xs text-dim">No environmental hazards in this zone.</p>`;
+
+    host.innerHTML = `
+      <div class="wf-card-sub">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h4 class="text-sm font-semibold text-heading">${esc(zone.name)}</h4>
+          <span class="font-mono text-[11px] text-dim">${esc(zone.id)} · (${zone.gridX},${zone.gridY}) ${zone.gridWidth}×${zone.gridHeight}</span>
+        </div>
+        <p class="mt-1.5 text-xs leading-relaxed text-muted">${esc(zone.description)}</p>
+        <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+          ${district ? `<span class="wf-tag-pill">district: ${esc(district.name)}</span>` : ''}
+          ${spawns.map((s) => `<span class="wf-tag-pill wf-tag-accent">${s.isDefault ? 'default spawn' : 'spawn'}: ${esc(s.id)}</span>`).join('')}
+          ${zone.tags.map((t) => `<span class="wf-tag-pill">${esc(t)}</span>`).join('')}
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="wf-card-sub">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-dim">Light Level</span>
+            <span class="font-mono font-semibold text-accent tabular-nums">${zone.light}/10</span>
+          </div>
+          <div class="wf-meter-track mt-1.5"><div class="wf-meter-fill" style="width:${lightPct}%"></div></div>
+        </div>
+        <div class="wf-card-sub">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-dim">Ambient Noise</span>
+            <span class="font-mono font-semibold text-accent tabular-nums">${zone.noise}/10</span>
+          </div>
+          <div class="wf-meter-track mt-1.5"><div class="wf-meter-fill" style="width:${noisePct}%"></div></div>
+        </div>
+      </div>
+
+      ${strataInfo}
+      ${gateInfo}
+
+      <div class="wf-card-sub">
+        <div class="mb-2 flex items-center justify-between">
+          <span class="wf-kicker">Entities (${entities.length})</span>
+          ${encounters.length > 0 ? `<span class="font-mono text-[10px] text-amber-300">${encounters.length} encounter anchor</span>` : ''}
+        </div>
+        ${entityHtml}
+      </div>
+
+      <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div class="wf-card-sub">
+          <span class="wf-kicker mb-2 block">Items (${items.length})</span>
+          ${itemsHtml}
+        </div>
+        <div class="wf-card-sub">
+          <span class="wf-kicker mb-2 block">Hazards (${zone.hazards.length + (zone.hazardRefs?.length ?? 0)})</span>
+          ${hazardsHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderDialoguePanel() {
+    const host = document.getElementById('wf-dialogue-detail');
+    if (!host) return;
+    const { project } = state.inspection;
+    const dlg = project.dialogues[0];
+    if (!dlg) {
+      host.innerHTML = `<div class="wf-card-sub"><p class="text-xs text-dim">This starter world has no authored dialogue trees.</p></div>`;
+      return;
+    }
+
+    const nodeIds = Object.keys(dlg.nodes);
+    const activeNodeId =
+      state.dialogueNodeId && dlg.nodes[state.dialogueNodeId]
+        ? state.dialogueNodeId
+        : dlg.entryNodeId;
+    const node = dlg.nodes[activeNodeId];
+    if (!node) return;
+
+    const effectsHtml =
+      node.effects && node.effects.length > 0
+        ? `<div class="mt-2 flex flex-wrap gap-1.5">${node.effects
+            .map(
+              (ef) =>
+                `<span class="wf-tag-pill wf-tag-accent">effect: ${esc(ef.type)}(${esc(JSON.stringify(ef.params ?? {}))})</span>`,
+            )
+            .join('')}</div>`
+        : '';
+
+    const choices = node.choices ?? [];
+    const choicesHtml =
+      choices.length > 0
+        ? `<div class="mt-3 flex flex-col gap-1.5">${choices
+            .map(
+              (ch) => `<button type="button" class="wf-dialogue-choice" data-next-node="${esc(ch.nextNodeId)}">
+                <span>→ ${esc(ch.text)}</span>
+                <span class="font-mono text-[11px] text-accent">${esc(ch.nextNodeId)}</span>
+              </button>`,
+            )
+            .join('')}</div>`
+        : `<div class="mt-3 flex items-center justify-between border-t border-edge-subtle pt-2.5 text-xs text-dim">
+            <span>End of dialogue branch.</span>
+            <button type="button" class="wf-reset-dlg-btn" data-reset-dlg="1">Restart from entry</button>
+          </div>`;
+
+    host.innerHTML = `
+      <div class="wf-card-sub">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="font-mono text-xs font-semibold text-accent">${esc(dlg.id)}</span>
+            <span class="font-mono text-[11px] text-dim">${nodeIds.length} nodes · speakers: ${esc(dlg.speakers.join(', '))}</span>
+          </div>
+          <button type="button" class="wf-reset-dlg-btn" data-reset-dlg="1">Reset</button>
+        </div>
+
+        <div class="mt-3 rounded-lg border border-edge bg-surface-raised/60 p-3">
+          <div class="flex items-center justify-between gap-2 text-[11px]">
+            <span class="font-semibold text-heading">${esc(node.speaker)}</span>
+            <span class="font-mono text-dim">node: ${esc(node.id)}</span>
+          </div>
+          <p class="mt-1.5 text-xs leading-relaxed text-body">“${esc(node.text)}”</p>
+          ${effectsHtml}
+        </div>
+
+        ${choicesHtml}
+      </div>
+
+      <div class="wf-card-sub">
+        <span class="wf-kicker mb-2 block">All Authored Nodes (${nodeIds.length})</span>
+        <div class="flex flex-wrap gap-1.5">
+          ${nodeIds
+            .map(
+              (nid) => `<button type="button" class="wf-node-pill${nid === activeNodeId ? ' is-active' : ''}" data-next-node="${esc(nid)}">${esc(nid)}</button>`,
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
+
+    host.querySelectorAll<HTMLButtonElement>('[data-next-node]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.nextNode ?? dlg.entryNodeId;
+        state.dialogueNodeId = target;
+        renderDialoguePanel();
+        announcePolite(`Dialogue moved to node ${target}.`);
+      });
+    });
+
+    host.querySelectorAll<HTMLButtonElement>('[data-reset-dlg]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.dialogueNodeId = dlg.entryNodeId;
+        renderDialoguePanel();
+        announcePolite(`Dialogue reset to ${dlg.entryNodeId}.`);
+      });
+    });
+  }
+
+  function renderValidationPanel() {
+    const host = document.getElementById('wf-validation-detail');
+    if (!host) return;
+    const { validation, dependencies, advisory, review } = state.inspection;
+
+    const errorsHtml =
+      validation.errors.length > 0
+        ? `<div class="flex flex-col gap-1.5">${validation.errors
+            .map(
+              (err) => `<div class="wf-err-row">
+                <span class="font-mono text-[11px] font-semibold text-rose-300">${esc(err.path)}</span>
+                <span class="text-xs text-rose-100">${esc(err.message)}</span>
+              </div>`,
+            )
+            .join('')}</div>`
+        : `<div class="wf-ok-row">
+            <span class="font-mono text-xs font-semibold text-accent">✓ 0 structural errors</span>
+            <span class="text-xs text-muted">All 89 @world-forge/schema checks passed. All 3 engine exports unlocked.</span>
+          </div>`;
+
+    const brokenDeps = dependencies.edges.filter(
+      (e) => e.status === 'broken' || e.status === 'mismatched',
+    );
+    const brokenDepsHtml =
+      brokenDeps.length > 0
+        ? `<div class="mt-2 flex flex-col gap-1">${brokenDeps
+            .slice(0, 6)
+            .map(
+              (e) =>
+                `<p class="font-mono text-[11px] text-rose-300">✕ [${esc(e.domain)}] ${esc(e.message)}</p>`,
+            )
+            .join('')}</div>`
+        : `<p class="mt-2 text-xs text-dim">No broken or mismatched cross-references detected.</p>`;
+
+    const advItems = advisory.items.slice(0, 3);
+    const advisoryHtml =
+      advItems.length > 0
+        ? `<ul class="mt-1.5 space-y-1 text-xs text-muted">${advItems
+            .map((a) => `<li>• <span class="font-mono text-[11px] text-dim">[${esc(a.path)}]</span> ${esc(a.message)}</li>`)
+            .join('')}</ul>`
+        : `<p class="mt-1 text-xs text-dim">0 mode advisories for this world.</p>`;
+
+    host.innerHTML = `
+      <div class="wf-card-sub">
+        <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <span class="wf-kicker">Structural Validation (validateProject)</span>
+          <span class="font-mono text-[11px] text-muted">review.health: <strong class="text-heading">${esc(review.health)}</strong></span>
+        </div>
+        ${errorsHtml}
+      </div>
+
+      <div class="wf-card-sub">
+        <span class="wf-kicker mb-2 block">Dependency Graph (scanDependencies)</span>
+        <div class="grid grid-cols-5 gap-1.5 text-center font-mono text-[11px] tabular-nums">
+          <div class="wf-stat-box"><span class="text-dim block">Total</span><strong class="text-heading">${dependencies.summary.total}</strong></div>
+          <div class="wf-stat-box"><span class="text-dim block">OK</span><strong class="text-accent">${dependencies.summary.ok}</strong></div>
+          <div class="wf-stat-box"><span class="text-dim block">Broken</span><strong class="${dependencies.summary.broken > 0 ? 'text-rose-400' : 'text-heading'}">${dependencies.summary.broken}</strong></div>
+          <div class="wf-stat-box"><span class="text-dim block">Mismatch</span><strong class="${dependencies.summary.mismatched > 0 ? 'text-amber-300' : 'text-heading'}">${dependencies.summary.mismatched}</strong></div>
+          <div class="wf-stat-box"><span class="text-dim block">Orphan</span><strong class="text-muted">${dependencies.summary.orphaned}</strong></div>
+        </div>
+        ${brokenDepsHtml}
+      </div>
+
+      <div class="wf-card-sub">
+        <span class="wf-kicker block">Advisory Notes (${advisory.items.length})</span>
+        ${advisoryHtml}
+      </div>
+    `;
+  }
+
+  function renderExportPanel() {
+    const host = document.getElementById('wf-export-body');
+    const copyBtn = document.getElementById('wf-copy-export-btn') as HTMLButtonElement | null;
+    if (!host) return;
+
+    const preview = state.inspection.exports[state.activeEngine];
+    document.querySelectorAll<HTMLButtonElement>('.wf-subtab').forEach((btn) => {
+      const active = btn.dataset.engine === state.activeEngine;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      btn.setAttribute('tabindex', active ? '0' : '-1');
+      if (active) host.setAttribute('aria-labelledby', btn.id);
+    });
+
+    if (copyBtn) {
+      copyBtn.disabled = !preview.ok;
+    }
+
+    if (!preview.ok) {
+      host.innerHTML = `
+        <div class="wf-blocked-card">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-mono text-xs font-semibold text-rose-300">EXPORT BLOCKED — ${esc(preview.pkg)}</span>
+            <button type="button" id="wf-export-fix-btn" class="wf-banner-fix-btn">Quick Fix &amp; Re-Export</button>
+          </div>
+          <p class="mt-2 text-xs text-rose-100">
+            Structural errors block engine export until resolved so broken worlds never reach ${esc(preview.title)}. Lossless <code>.wfproject.json</code> saves remain available in Studio.
+          </p>
+          <div class="mt-2.5 flex flex-col gap-1">
+            ${preview.blockedErrors
+              .slice(0, 5)
+              .map(
+                (err) =>
+                  `<p class="font-mono text-[11px] text-rose-200">✕ ${esc(err.path)}: ${esc(err.message)}</p>`,
+              )
+              .join('')}
+          </div>
+        </div>
+      `;
+      document.getElementById('wf-export-fix-btn')?.addEventListener('click', () => {
+        clearAllFaults();
+      });
+      return;
+    }
+
+    host.innerHTML = `
+      <div class="wf-card-sub">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="font-mono text-xs font-semibold text-accent">${esc(preview.pkg)}</span>
+            <span class="ml-2 text-xs text-dim">${esc(preview.formatLabel)}</span>
+          </div>
+          <span class="font-mono text-[11px] text-muted">${esc(preview.snippetLabel)}</span>
+        </div>
+        <p class="mt-1.5 text-xs text-body">${esc(preview.artifactSummary)}</p>
+
+        <div class="mt-2.5 grid grid-cols-4 gap-1.5 text-center font-mono text-[11px] tabular-nums">
+          <div class="wf-stat-box"><span class="text-dim block">Lossless</span><strong class="text-accent">${preview.fidelity.lossless}</strong></div>
+          <div class="wf-stat-box"><span class="text-dim block">Approx</span><strong class="text-amber-300">${preview.fidelity.approximated}</strong></div>
+          <div class="wf-stat-box"><span class="text-dim block">Dropped</span><strong class="text-muted">${preview.fidelity.dropped}</strong></div>
+          <div class="wf-stat-box"><span class="text-dim block">Warnings</span><strong class="text-heading">${preview.warnings.length}</strong></div>
+        </div>
+      </div>
+
+      <pre class="wf-code-pre"><code>${esc(preview.snippet)}</code></pre>
+    `;
+  }
+
+  function switchMainTab(tab: MainTabId, focusTab = false) {
+    state.activeTab = tab;
+    const tabs: MainTabId[] = ['zone', 'dialogue', 'validation', 'export'];
+    for (const id of tabs) {
+      const btn = document.getElementById(`wf-tab-${id}`);
+      const panel = document.getElementById(`wf-panel-${id}`);
+      const active = id === tab;
+      if (btn) {
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        btn.setAttribute('tabindex', active ? '0' : '-1');
+        if (active && focusTab) btn.focus();
+      }
+      if (panel) panel.hidden = !active;
+    }
+  }
+
+  function clearAllFaults() {
+    if (state.activeFaults.size === 0) return;
+    state.activeFaults.clear();
+    recompute();
+    renderAll();
+    announceAssertive('All injected faults repaired. 89 of 89 validation checks passing and all 3 engine exports ready.');
+  }
+
+  function renderAll() {
+    renderHeaderAndControls();
+    renderSpatialGraph();
+    renderZonePanel();
+    renderDialoguePanel();
+    renderValidationPanel();
+    renderExportPanel();
+  }
+
+  // Wire Starter World buttons
+  document.querySelectorAll<HTMLButtonElement>('.wf-world-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextId = btn.dataset.worldId;
+      if (!nextId || nextId === state.worldId) return;
+      state.worldId = nextId;
+      state.activeFaults.clear();
+      recompute();
+      renderAll();
+      announcePolite(`Loaded ${state.inspection.entry.label} (${state.inspection.project.mode ?? 'dungeon'} mode, ${state.inspection.project.zones.length} zones).`);
+    });
+  });
+
+  // Wire Fault Injection toggles
+  document.querySelectorAll<HTMLButtonElement>('.wf-fault-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const fid = btn.dataset.faultId as FaultKind;
+      if (state.activeFaults.has(fid)) {
+        state.activeFaults.delete(fid);
+      } else {
+        state.activeFaults.add(fid);
+      }
+      recompute();
+      renderAll();
+      if (state.inspection.validation.valid) {
+        announceAssertive('Fault cleared. Validation is ready and all 3 engine exports are unlocked.');
+      } else {
+        announceAssertive(
+          `Fault injected. ${state.inspection.validation.errorCount} structural error(s) detected; 3-engine export is now blocked.`,
+        );
+      }
+    });
+  });
+
+  document.getElementById('wf-quick-fix-btn')?.addEventListener('click', clearAllFaults);
+  document.getElementById('wf-banner-fix-btn')?.addEventListener('click', clearAllFaults);
+  document.getElementById('wf-inspect-errors-btn')?.addEventListener('click', () => {
+    switchMainTab('validation', true);
+    announcePolite('Switched to Validation and Dependencies tab.');
+  });
+
+  // Wire WAI-ARIA Main Tabs (click + ArrowLeft/ArrowRight/Home/End)
+  const mainTabButtons = [...document.querySelectorAll<HTMLButtonElement>('#wf-main-tablist [role="tab"]')];
+  mainTabButtons.forEach((btn, idx) => {
+    btn.addEventListener('click', () => {
+      const tab = btn.dataset.tab as MainTabId;
+      switchMainTab(tab);
+      announcePolite(`Opened ${btn.textContent?.trim() ?? tab} tab.`);
+    });
+    btn.addEventListener('keydown', (e) => {
+      let nextIdx = -1;
+      if (e.key === 'ArrowRight') nextIdx = (idx + 1) % mainTabButtons.length;
+      else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + mainTabButtons.length) % mainTabButtons.length;
+      else if (e.key === 'Home') nextIdx = 0;
+      else if (e.key === 'End') nextIdx = mainTabButtons.length - 1;
+      if (nextIdx !== -1) {
+        e.preventDefault();
+        const nextBtn = mainTabButtons[nextIdx];
+        switchMainTab(nextBtn.dataset.tab as MainTabId, true);
+      }
+    });
+  });
+
+  // Wire WAI-ARIA 3-Engine Export Subtabs
+  const engineTabButtons = [...document.querySelectorAll<HTMLButtonElement>('#wf-engine-tablist [role="tab"]')];
+  engineTabButtons.forEach((btn, idx) => {
+    btn.addEventListener('click', () => {
+      state.activeEngine = btn.dataset.engine as EngineTargetId;
+      renderExportPanel();
+      announcePolite(`Switched export preview to ${btn.textContent?.trim()}.`);
+    });
+    btn.addEventListener('keydown', (e) => {
+      let nextIdx = -1;
+      if (e.key === 'ArrowRight') nextIdx = (idx + 1) % engineTabButtons.length;
+      else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + engineTabButtons.length) % engineTabButtons.length;
+      else if (e.key === 'Home') nextIdx = 0;
+      else if (e.key === 'End') nextIdx = engineTabButtons.length - 1;
+      if (nextIdx !== -1) {
+        e.preventDefault();
+        const nextBtn = engineTabButtons[nextIdx];
+        state.activeEngine = nextBtn.dataset.engine as EngineTargetId;
+        renderExportPanel();
+        nextBtn.focus();
+      }
+    });
+  });
+
+  // Wire Copy Snippet button with visual + screen-reader confirmation
+  const copyExportBtn = document.getElementById('wf-copy-export-btn') as HTMLButtonElement | null;
+  copyExportBtn?.addEventListener('click', async () => {
+    const preview = state.inspection.exports[state.activeEngine];
+    if (!preview.ok || !preview.snippet) return;
+    try {
+      await navigator.clipboard.writeText(preview.snippet);
+      copyExportBtn.textContent = 'Copied ✓';
+      copyExportBtn.classList.add('is-copied');
+      announcePolite(`Copied ${preview.title} export snippet to clipboard.`);
+      setTimeout(() => {
+        copyExportBtn.textContent = 'Copy Snippet';
+        copyExportBtn.classList.remove('is-copied');
+      }, 1800);
+    } catch {
+      announcePolite('Clipboard permission unavailable in this browser context.');
+    }
+  });
+
+  // Initial hydrate
+  recompute();
+  renderAll();
+</script>
+
+<style>
+  .wf-inspector :global(.wf-pill-ready) {
+    background-color: #022c22;
+    border: 1px solid #34d399;
+    color: #6ee7b7;
+  }
+
+  .wf-inspector :global(.wf-pill-blocked) {
+    background-color: #4c0519;
+    border: 1px solid #fb7185;
+    color: #fecdd3;
+  }
+
+  .wf-inspector :global(.wf-world-btn) {
+    border-radius: 0.5rem;
+    border: 1px solid #27272a;
+    background-color: #09090b;
+    padding: 0.3rem 0.65rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #a1a1aa;
+    cursor: pointer;
+    transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
+  }
+
+  .wf-inspector :global(.wf-world-btn:hover) {
+    border-color: #52525b;
+    color: #fafafa;
+  }
+
+  .wf-inspector :global(.wf-world-btn.is-active) {
+    border-color: #34d399;
+    background-color: #022c22;
+    color: #fafafa;
+  }
+
+  .wf-inspector :global(.wf-fault-btn) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: 0.5rem;
+    border: 1px solid #27272a;
+    background-color: #18181b;
+    padding: 0.275rem 0.6rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #d4d4d8;
+    cursor: pointer;
+    transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+  }
+
+  .wf-inspector :global(.wf-fault-btn:hover) {
+    border-color: #fb7185;
+    color: #fafafa;
+  }
+
+  .wf-inspector :global(.wf-fault-btn.is-active) {
+    border-color: #fb7185;
+    background-color: #4c0519;
+    color: #fecdd3;
+  }
+
+  .wf-inspector :global(.wf-fault-dot) {
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 9999px;
+    background-color: #fb7185;
+  }
+
+  .wf-inspector :global(.wf-fix-btn) {
+    border-radius: 0.5rem;
+    border: 1px solid #27272a;
+    background-color: #18181b;
+    padding: 0.275rem 0.7rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #71717a;
+    cursor: not-allowed;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+
+  .wf-inspector :global(.wf-fix-btn.is-active) {
+    border-color: #34d399;
+    background-color: #34d399;
+    color: #09090b;
+    cursor: pointer;
+  }
+
+  .wf-inspector :global(.wf-fix-btn.is-active:hover) {
+    background-color: #6ee7b7;
+  }
+
+  .wf-inspector :global(.wf-fault-banner) {
+    border-bottom: 1px solid #9f1239;
+    background-color: #2c0b16;
+    padding: 0.65rem 1.25rem;
+    color: #fecdd3;
+  }
+
+  .wf-inspector :global(.wf-banner-btn) {
+    border-radius: 0.45rem;
+    border: 1px solid #fb7185;
+    background-color: transparent;
+    padding: 0.25rem 0.6rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #fecdd3;
+    cursor: pointer;
+  }
+
+  .wf-inspector :global(.wf-banner-btn:hover) {
+    background-color: #4c0519;
+  }
+
+  .wf-inspector :global(.wf-banner-fix-btn) {
+    border-radius: 0.45rem;
+    border: 1px solid #34d399;
+    background-color: #34d399;
+    padding: 0.25rem 0.65rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #09090b;
+    cursor: pointer;
+  }
+
+  .wf-inspector :global(.wf-banner-fix-btn:hover) {
+    background-color: #6ee7b7;
+  }
+
+  .wf-inspector :global(.wf-zone-chip) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border-radius: 0.5rem;
+    border: 1px solid #27272a;
+    background-color: #09090b;
+    padding: 0.28rem 0.6rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #d4d4d8;
+    cursor: pointer;
+    transition: border-color 120ms ease, background-color 120ms ease;
+  }
+
+  .wf-inspector :global(.wf-zone-chip:hover) {
+    border-color: #52525b;
+    color: #fafafa;
+  }
+
+  .wf-inspector :global(.wf-zone-chip.is-active) {
+    border-color: #34d399;
+    background-color: #022c22;
+    color: #fafafa;
+  }
+
+  .wf-inspector :global(.wf-zone-chip.is-fault) {
+    border-color: #fb7185;
+  }
+
+  .wf-inspector :global(.wf-chip-meta) {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.65rem;
+    color: #6ee7b7;
+  }
+
+  .wf-inspector :global(.wf-zone-chip.is-fault .wf-chip-meta) {
+    color: #fda4af;
+  }
+
+  .wf-inspector :global(.wf-swatch) {
+    display: inline-block;
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 0.15rem;
+  }
+
+  .wf-inspector :global(.wf-swatch-active) {
+    background-color: #052e22;
+    border: 1.5px solid #34d399;
+  }
+
+  .wf-inspector :global(.wf-swatch-strata) {
+    background-color: #2e1065;
+    border: 1.5px solid #a78bfa;
+  }
+
+  .wf-inspector :global(.wf-swatch-gate) {
+    background-color: #451a03;
+    border: 1.5px solid #f59e0b;
+  }
+
+  .wf-inspector :global(.wf-swatch-fault) {
+    background-color: #4c0519;
+    border: 1.5px solid #fb7185;
+  }
+
+  .wf-inspector :global(.wf-tab) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    border-bottom: 2px solid transparent;
+    padding: 0.45rem 0.52rem;
+    font-size: 0.78rem;
+    font-weight: 500;
+    white-space: nowrap;
+    color: #a1a1aa;
+    background: transparent;
+    cursor: pointer;
+    transition: color 120ms ease, border-color 120ms ease;
+  }
+
+  .wf-inspector :global(.wf-tab:hover) {
+    color: #fafafa;
+  }
+
+  .wf-inspector :global(.wf-tab.is-active) {
+    border-bottom-color: #34d399;
+    color: #fafafa;
+  }
+
+  .wf-inspector :global(.wf-tab-badge) {
+    border-radius: 9999px;
+    background-color: #4c0519;
+    border: 1px solid #fb7185;
+    padding: 0.05rem 0.4rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.65rem;
+    color: #fecdd3;
+  }
+
+  .wf-inspector :global(.wf-tab-badge-ok) {
+    background-color: #022c22;
+    border-color: #34d399;
+    color: #6ee7b7;
+  }
+
+  .wf-inspector :global(.wf-card-sub) {
+    border-radius: 0.75rem;
+    border: 1px solid #27272a;
+    background-color: #09090b;
+    padding: 0.85rem 1rem;
+  }
+
+  .wf-inspector :global(.wf-kicker) {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #a1a1aa;
+  }
+
+  .wf-inspector :global(.wf-kicker-warn) {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #fbbf24;
+  }
+
+  .wf-inspector :global(.wf-gate-card) {
+    border-radius: 0.75rem;
+    border: 1px solid #b45309;
+    background-color: #1c1306;
+    padding: 0.75rem 1rem;
+  }
+
+  .wf-inspector :global(.wf-tag-pill) {
+    border-radius: 0.375rem;
+    border: 1px solid #27272a;
+    background-color: #18181b;
+    padding: 0.125rem 0.45rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.6875rem;
+    color: #d4d4d8;
+  }
+
+  .wf-inspector :global(.wf-tag-accent) {
+    border-color: #065f46;
+    background-color: #022c22;
+    color: #6ee7b7;
+  }
+
+  .wf-inspector :global(.wf-entity-pill),
+  .wf-inspector :global(.wf-item-pill) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    border-radius: 0.5rem;
+    border: 1px solid #27272a;
+    background-color: #18181b;
+    padding: 0.25rem 0.55rem;
+    font-size: 0.75rem;
+    color: #e4e4e7;
+  }
+
+  .wf-inspector :global(.wf-hazard-pill) {
+    border-radius: 0.5rem;
+    border: 1px solid #9f1239;
+    background-color: #2c0b16;
+    padding: 0.2rem 0.55rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.72rem;
+    color: #fecdd3;
+  }
+
+  .wf-inspector :global(.wf-meter-track) {
+    height: 0.375rem;
+    width: 100%;
+    overflow: hidden;
+    border-radius: 9999px;
+    background-color: #27272a;
+  }
+
+  .wf-inspector :global(.wf-meter-fill) {
+    height: 100%;
+    border-radius: 9999px;
+    background-color: #34d399;
+  }
+
+  .wf-inspector :global(.wf-dialogue-choice) {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border-radius: 0.5rem;
+    border: 1px solid #27272a;
+    background-color: #18181b;
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+    font-size: 0.75rem;
+    color: #e4e4e7;
+    cursor: pointer;
+    transition: border-color 120ms ease, background-color 120ms ease;
+  }
+
+  .wf-inspector :global(.wf-dialogue-choice:hover) {
+    border-color: #34d399;
+    background-color: #022c22;
+    color: #fafafa;
+  }
+
+  .wf-inspector :global(.wf-reset-dlg-btn),
+  .wf-inspector :global(.wf-copy-btn) {
+    border-radius: 0.45rem;
+    border: 1px solid #3f3f46;
+    background-color: #18181b;
+    padding: 0.25rem 0.6rem;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: #e4e4e7;
+    cursor: pointer;
+    transition: border-color 120ms ease, background-color 120ms ease;
+  }
+
+  .wf-inspector :global(.wf-reset-dlg-btn:hover),
+  .wf-inspector :global(.wf-copy-btn:hover:not(:disabled)) {
+    border-color: #34d399;
+    color: #fafafa;
+  }
+
+  .wf-inspector :global(.wf-copy-btn:disabled) {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .wf-inspector :global(.wf-copy-btn.is-copied) {
+    border-color: #34d399;
+    background-color: #022c22;
+    color: #6ee7b7;
+  }
+
+  .wf-inspector :global(.wf-node-pill) {
+    border-radius: 0.375rem;
+    border: 1px solid #27272a;
+    background-color: #18181b;
+    padding: 0.2rem 0.5rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.7rem;
+    color: #a1a1aa;
+    cursor: pointer;
+  }
+
+  .wf-inspector :global(.wf-node-pill.is-active) {
+    border-color: #34d399;
+    background-color: #022c22;
+    color: #6ee7b7;
+  }
+
+  .wf-inspector :global(.wf-err-row) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    border-radius: 0.5rem;
+    border: 1px solid #9f1239;
+    background-color: #2c0b16;
+    padding: 0.5rem 0.7rem;
+  }
+
+  .wf-inspector :global(.wf-ok-row) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    border-radius: 0.5rem;
+    border: 1px solid #065f46;
+    background-color: #022c22;
+    padding: 0.6rem 0.8rem;
+  }
+
+  .wf-inspector :global(.wf-stat-box) {
+    border-radius: 0.5rem;
+    border: 1px solid #27272a;
+    background-color: #18181b;
+    padding: 0.35rem 0.4rem;
+  }
+
+  .wf-inspector :global(.wf-subtab) {
+    border-radius: 0.5rem;
+    border: 1px solid #27272a;
+    background-color: #09090b;
+    padding: 0.3rem 0.65rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: #a1a1aa;
+    cursor: pointer;
+    transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+  }
+
+  .wf-inspector :global(.wf-subtab:hover) {
+    border-color: #52525b;
+    color: #fafafa;
+  }
+
+  .wf-inspector :global(.wf-subtab.is-active) {
+    border-color: #34d399;
+    background-color: #022c22;
+    color: #6ee7b7;
+  }
+
+  .wf-inspector :global(.wf-blocked-card) {
+    border-radius: 0.75rem;
+    border: 1px solid #9f1239;
+    background-color: #2c0b16;
+    padding: 0.9rem 1rem;
+  }
+
+  .wf-inspector :global(.wf-code-pre) {
+    margin: 0;
+    max-height: 22rem;
+    overflow: auto;
+    border-radius: 0.75rem;
+    border: 1px solid #27272a;
+    background-color: #09090b;
+    padding: 0.9rem 1rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.72rem;
+    line-height: 1.55;
+    color: #e4e4e7;
+    white-space: pre;
+  }
+</style>
