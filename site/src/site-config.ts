@@ -228,7 +228,7 @@ npx world-forge-export dogfood/worlds/multi-target-proof.worldforge.json --dry-r
       kind: 'features',
       id: 'surface',
       title: 'Authoring Surface',
-      subtitle: 'Grouped snapshot of shipped capabilities across v5.4.0, external requirements, and planned work.',
+      subtitle: 'Grouped snapshot of shipped capabilities across v5.5.0, external requirements, and planned work.',
       features: [],
     },
   ],
