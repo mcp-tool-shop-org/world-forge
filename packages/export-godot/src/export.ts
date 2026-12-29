@@ -32,6 +32,7 @@ import { collectDroppedFieldFidelity } from './field-coverage.js';
 import { serializeResource } from './tres-serializer.js';
 import { planAuthoredAssetCopies, type AssetFsAdapter, type GodotAssetCopy } from './copy-assets.js';
 import { PLAYER_MOVE_SCRIPT, PLAYER_SCRIPT_PATH, WORLD_RUNTIME_SCRIPT, WORLD_RUNTIME_SCRIPT_PATH } from './godot-project.js';
+import { RESOURCE_SCRIPT_FILES, RESOURCE_SCRIPT_PATHS, type GodotResourceClassName } from './resource-scripts.js';
 
 export type { GodotAssetCopy, AssetFsAdapter } from './copy-assets.js';
 
@@ -99,7 +100,7 @@ export interface GodotExportOptions {
     version?: string;
     /** When false, skip .tscn generation (worldSceneTscn is ''). Default true. */
     includeWorldTscn?: boolean;
-    /** Prefix for the per-project scene uid (default `wf` → uid://wf_<project.id>). */
+    /** Prefix hashed with project.id into a deterministic Godot 4 base-34 scene uid (default `wf`). */
     sceneUidPrefix?: string;
     /**
      * Directory used to resolve authored AssetEntry.path / tileset.imagePath /
@@ -385,6 +386,7 @@ export function exportToGodot(
             ...tresFiles,
             [PLAYER_SCRIPT_PATH]: PLAYER_MOVE_SCRIPT,
             [WORLD_RUNTIME_SCRIPT_PATH]: WORLD_RUNTIME_SCRIPT,
+            ...RESOURCE_SCRIPT_FILES,
         },
         worldSceneTscn,
     };
@@ -428,8 +430,8 @@ function collectTresFiles(parts: {
     items: GodotItemResource[];
 }): Record<string, string> {
     const files: Record<string, string> = {};
-    const put = (className: string, path: string, obj: object) => {
-        files[path] = serializeResource(className, obj as Record<string, unknown>);
+    const put = (className: GodotResourceClassName, path: string, obj: object) => {
+        files[path] = serializeResource(className, obj as Record<string, unknown>, RESOURCE_SCRIPT_PATHS[className]);
     };
     for (const z of parts.zones) put('GodotZoneResource', z.resourcePath, z);
     for (const d of parts.districts) put('GodotDistrictResource', d.resourcePath, d);

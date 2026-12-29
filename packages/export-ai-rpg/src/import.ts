@@ -7,7 +7,7 @@
  *
  * 1. **Format Detection** (`detectImportFormat`)
  *    Inspects the shape of parsed JSON to determine which import format it matches.
- *    Supported formats: `world-project`, `content-pack`, `export-result`, `project-bundle`.
+ *    Supported formats: `world-project`, `content-pack`, `export-result`, `project-bundle`, `world-forge-pack`.
  *
  * 2. **Conversion** (per-domain converter functions)
  *    Each domain (zones, entities, items, dialogues, etc.) has a dedicated import
@@ -106,8 +106,19 @@ import { importBuildCatalog } from './import-build-catalog.js';
 import { importProgressionTrees } from './import-progression-trees.js';
 import { importConnections } from './import-connections.js';
 import { importSpawnPoints } from './import-spawn-points.js';
+import {
+  WORLD_FORGE_PACK_FORMAT,
+  isWorldForgePackShape,
+  describeInvalidWorldForgePack,
+  importFromWorldForgePack,
+} from './import-world-forge-pack.js';
 
-export type ImportFormat = 'world-project' | 'content-pack' | 'export-result' | 'project-bundle';
+export type ImportFormat =
+  | 'world-project'
+  | 'content-pack'
+  | 'export-result'
+  | 'project-bundle'
+  | 'world-forge-pack';
 
 export interface ImportResult {
   success: true;
@@ -204,7 +215,7 @@ function looksLikeAssetBindingsSidecar(obj: Record<string, unknown>, keys: strin
 
 function describeUnrecognizedImportInput(data: unknown): string {
   const expectedSuffix =
-    'Expected a WorldProject (.map + .zones + .entityPlacements), ContentPack (.entities + .zones), ExportResult (.contentPack + .manifest), or ProjectBundle (.bundleVersion + .project).';
+    'Expected a WorldProject (.map + .zones + .entityPlacements), ContentPack (.entities + .zones), ExportResult (.contentPack + .manifest), ProjectBundle (.bundleVersion + .project), or Storyboard OS world-forge-pack (.format="world-forge-pack" + .zones + .playerStart).';
 
   if (!isPlainObject(data)) {
     if (Array.isArray(data)) {
@@ -254,6 +265,8 @@ function describeUnrecognizedImportInput(data: unknown): string {
   } else if (looksLikeAssetBindingsSidecar(data, keys)) {
     hint =
       'This looks like an AssetBindingMap (asset-bindings.json) sidecar — pass the pack directory to --from-pack <dir> so bindings load alongside content-pack.json.';
+  } else if (data.format === WORLD_FORGE_PACK_FORMAT) {
+    hint = describeInvalidWorldForgePack(data).message;
   } else if ('bundleVersion' in data) {
     hint = 'Near-miss ProjectBundle: found .bundleVersion, but required .project (WorldProject object) is missing.';
   } else if ('contentPack' in data) {
@@ -326,6 +339,9 @@ export function detectImportFormat(data: unknown): ImportFormat | null {
   if (!isPlainObject(data)) return null;
   const obj = data;
 
+  // Storyboard OS world-forge-pack (must check before ContentPack / WorldProject)
+  if (isWorldForgePackShape(obj)) return 'world-forge-pack';
+
   // ProjectBundle has bundleVersion + project (with WorldProject shape; must check before WorldProject)
   if ('bundleVersion' in obj && 'project' in obj
     && isPlainObject(obj.project)
@@ -361,6 +377,9 @@ export function importProject(data: unknown): ImportResult | ImportError {
 
   // EB-010 / F-4fb6c531: Explicit error path for null/unrecognized or partially malformed envelopes
   if (format === null) {
+    if (isPlainObject(data) && data.format === WORLD_FORGE_PACK_FORMAT) {
+      return describeInvalidWorldForgePack(data);
+    }
     if (isPlainObject(data) && 'bundleVersion' in data && 'project' in data) {
       const message = 'Invalid ProjectBundle: .project must be a WorldProject object containing .map (object), .zones (array), and .entityPlacements (array).';
       return {
@@ -383,6 +402,14 @@ export function importProject(data: unknown): ImportResult | ImportError {
       message,
       errors: [{ path: 'import', message }],
     };
+  }
+
+  if (format === 'world-forge-pack') {
+    try {
+      return importFromWorldForgePack(data);
+    } catch (err) {
+      return converterFailed(err);
+    }
   }
 
   if (format === 'world-project') {

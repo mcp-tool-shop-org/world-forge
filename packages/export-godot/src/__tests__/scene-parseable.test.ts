@@ -386,8 +386,8 @@ describe('quoted property values must be well-formed string literals (F-2d6bede0
     });
 });
 
-describe('header attribute sanitization and validation (F-693b66c0)', () => {
-    it('sanitizes hostile sceneUidPrefix values and keeps [gd_scene ...] well-formed', () => {
+describe('header attribute sanitization and validation (F-693b66c0 / 4acee214)', () => {
+    it('hashes hostile sceneUidPrefix values into valid Godot 4 base-34 UIDs and keeps [gd_scene ...] well-formed', () => {
         const input = {
             ...minimalInput(),
             projectId: 'my-world',
@@ -396,17 +396,25 @@ describe('header attribute sanitization and validation (F-693b66c0)', () => {
         const scene = buildWorldScene(input);
         const firstLine = scene.split('\n')[0];
         expect(firstLine).toMatch(/^\[gd_scene(?: [A-Za-z_][A-Za-z0-9_]*=(?:"(?:[^"\\]|\\.)*"|\d+))+\]$/);
-        expect(firstLine).toContain('uid="uid://bad__format_9__ext_resource_type__script__path__x___my_world"');
+        const uid = firstLine.match(/uid="([^"]+)"/)?.[1];
+        expect(uid).toMatch(/^uid:\/\/[a-y0-8]{1,13}$/);
         expect(scene).not.toContain('[ext_resource type="Script" path="x"]');
     });
 
     it('falls back to "wf" when sceneUidPrefix sanitizes to empty', () => {
-        const scene = buildWorldScene({
+        const defaultScene = buildWorldScene({
+            ...minimalInput(),
+            projectId: 'my-world',
+        });
+        const wsScene = buildWorldScene({
             ...minimalInput(),
             projectId: 'my-world',
             sceneUidPrefix: '   ',
         });
-        expect(scene.split('\n')[0]).toContain('uid="uid://wf_my_world"');
+        const defaultUid = defaultScene.split('\n')[0].match(/uid="([^"]+)"/)?.[1];
+        const wsUid = wsScene.split('\n')[0].match(/uid="([^"]+)"/)?.[1];
+        expect(defaultUid).toMatch(/^uid:\/\/[a-y0-8]{1,13}$/);
+        expect(wsUid).toBe(defaultUid);
     });
 
     it('refuses malformed [ext_resource ...] headers produced by raw quotes in resource paths', () => {

@@ -6,8 +6,19 @@ export type {
     GodotExportOptions, GodotExportResult, GodotExportError, GodotAssetCopy, AssetFsAdapter,
 } from './export.js';
 
-export { buildProjectGodot, PLAYER_SCRIPT_PATH, PLAYER_MOVE_SCRIPT, WORLD_RUNTIME_SCRIPT_PATH, WORLD_RUNTIME_SCRIPT } from './godot-project.js';
+export { buildProjectGodot, DEFAULT_GODOT_VERSION, PLAYER_SCRIPT_PATH, PLAYER_MOVE_SCRIPT, WORLD_RUNTIME_SCRIPT_PATH, WORLD_RUNTIME_SCRIPT } from './godot-project.js';
 export type { ProjectGodotOptions } from './godot-project.js';
+
+export {
+    RESOURCE_SCRIPT_PATHS,
+    RESOURCE_SCRIPT_FILES,
+    GODOT_ZONE_RESOURCE_SCRIPT,
+    GODOT_DISTRICT_RESOURCE_SCRIPT,
+    GODOT_DIALOGUE_RESOURCE_SCRIPT,
+    GODOT_LOOT_TABLE_RESOURCE_SCRIPT,
+    GODOT_ITEM_RESOURCE_SCRIPT,
+} from './resource-scripts.js';
+export type { GodotResourceClassName } from './resource-scripts.js';
 
 export { planAuthoredAssetCopies, resourcePathToRel, isRemoteAssetUri } from './copy-assets.js';
 
@@ -66,7 +77,7 @@ export type { GodotHazardPlacement, ConvertHazardsResult } from './convert-hazar
 export { convertGates } from './convert-gates.js';
 export type { GodotZoneGate, ConvertGatesResult } from './convert-gates.js';
 
-export { buildWorldScene, uniquifyRootNodeNames, RESERVED_ROOT_NODE_NAMES } from './scene-builder.js';
+export { buildWorldScene, uniquifyRootNodeNames, RESERVED_ROOT_NODE_NAMES, encodeGodotSceneUid } from './scene-builder.js';
 export type { SceneBuildInput } from './scene-builder.js';
 
 export { serializeTres, objectToTresFields, serializeResource } from './tres-serializer.js';

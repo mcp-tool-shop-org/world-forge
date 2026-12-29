@@ -6,8 +6,10 @@
  * anything that isn't a scene node but needs to be loadable as a Resource.
  *
  * Format:
- *   [gd_resource type="Resource" script_class="<ClassName>" format=3]
+ *   [gd_resource type="Resource" script_class="<ClassName>" load_steps=2 format=3]
+ *   [ext_resource type="Script" path="res://scripts/resources/<script>.gd" id="1_script"]
  *   [resource]
+ *   script = ExtResource("1_script")
  *   key = value
  *   nested/key = value
  */
@@ -22,20 +24,37 @@ export type TresValue = TresPrimitive | TresPrimitive[] | TresValue[] | { [key: 
 
 const TRES_CLASS_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const TRES_FIELD_KEY_RE = /^[A-Za-z_][A-Za-z0-9_/]*$/;
+// eslint-disable-next-line no-control-regex
+const TRES_UNSAFE_PATH_RE = /[\x00-\x1f\x7f"]/;
 
 /**
  * Serialize a set of fields into a .tres resource file body.
  * @param className The GDScript class_name for this resource type.
  * @param fields Key-value pairs to serialize.
+ * @param scriptPath Optional res:// path to the backing GDScript Resource class.
+ *                   When provided, emits `load_steps=2`, `[ext_resource type="Script" ...]`,
+ *                   and `script = ExtResource("1_script")` so Godot 4 preserves all properties.
  */
-export function serializeTres(className: string, fields: TresField[]): string {
+export function serializeTres(className: string, fields: TresField[], scriptPath?: string): string {
     if (!TRES_CLASS_NAME_RE.test(className)) {
         throw new Error(`Invalid .tres script_class identifier: ${JSON.stringify(className)}`);
     }
     const lines: string[] = [];
-    lines.push(`[gd_resource type="Resource" script_class="${className}" format=3]`);
-    lines.push('');
-    lines.push('[resource]');
+    if (scriptPath !== undefined) {
+        if (typeof scriptPath !== 'string' || scriptPath.trim().length === 0 || TRES_UNSAFE_PATH_RE.test(scriptPath)) {
+            throw new Error(`Invalid .tres script resource path: ${JSON.stringify(scriptPath)}`);
+        }
+        lines.push(`[gd_resource type="Resource" script_class="${className}" load_steps=2 format=3]`);
+        lines.push('');
+        lines.push(`[ext_resource type="Script" path="${escapeString(scriptPath)}" id="1_script"]`);
+        lines.push('');
+        lines.push('[resource]');
+        lines.push('script = ExtResource("1_script")');
+    } else {
+        lines.push(`[gd_resource type="Resource" script_class="${className}" format=3]`);
+        lines.push('');
+        lines.push('[resource]');
+    }
 
     for (const field of fields) {
         if (!TRES_FIELD_KEY_RE.test(field.key) || field.key.endsWith('/') || field.key.includes('//')) {
@@ -103,11 +122,15 @@ const TRES_SKIP_KEYS = new Set(['resourcePath', 'nodeName']);
  * Serialize a converted resource object into a .tres body, omitting
  * scene-only fields (`resourcePath`, `nodeName`).
  */
-export function serializeResource(className: string, obj: Record<string, unknown>): string {
+export function serializeResource(
+    className: string,
+    obj: Record<string, unknown>,
+    scriptPath?: string,
+): string {
     const fields: TresField[] = [];
     for (const [key, value] of Object.entries(obj)) {
         if (value === undefined || TRES_SKIP_KEYS.has(key)) continue;
         fields.push({ key, value: value as TresValue });
     }
-    return serializeTres(className, fields);
+    return serializeTres(className, fields, scriptPath);
 }

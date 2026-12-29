@@ -131,7 +131,7 @@ describe('CLI: world-forge-export-godot', () => {
         expect(code).toBe(0);
         const godot = await readFile(join(outDir, 'project.godot'), 'utf-8');
         expect(godot).toContain('config_version=5');
-        expect(godot).toContain('PackedStringArray("4.x")');
+        expect(godot).toContain('PackedStringArray("4.4", "GL Compatibility")');
         expect(godot).toContain('run/main_scene="res://world.tscn"');
         expect(godot).toContain('[input]');
         expect(godot).toContain('ui_left=');
@@ -368,7 +368,7 @@ describe('CLI: world-forge-export-godot', () => {
         expect(strictCode).toBe(0);
     });
 
-    it('F-e577582e: world_runtime.gd defers initial binding and watches node_added / scene changes', async () => {
+    it('F-e577582e / aaa92534 / f599528e: world_runtime.gd uses bound-callable checks for hazards & wf_gate_areas and CLI writes resource scripts', async () => {
         const outDir = join(tmpDir, 'runtime-autoload-out');
         const cap = capture();
         const code = await runGodotCli([validJsonPath, '--out', outDir], cap.io);
@@ -379,6 +379,28 @@ describe('CLI: world-forge-export-godot', () => {
         expect(runtime).toContain('func _process(_delta: float) -> void:');
         expect(runtime).toContain('if current != _bound_scene:');
         expect(runtime).toContain('func _wire_hazard(node: Node) -> void:');
+        expect(runtime).toContain('var cb := _on_hazard_entered.bind(node)');
+        expect(runtime).toContain('if not node.body_entered.is_connected(cb):');
+        expect(runtime).toContain('node.body_entered.connect(cb)');
+        expect(runtime).toContain('func _wire_gate_area(node: Node) -> void:');
+        expect(runtime).toContain('var cb := _on_gate_entered.bind(node)');
+        expect(runtime).toContain('wf_gate_areas');
+        expect(runtime).toContain('func _on_gate_entered(body: Node, area: Area2D) -> void:');
+        // Hazard handler no longer logs duplicate gate messages
+        const hazardFn = runtime.slice(
+            runtime.indexOf('func _on_hazard_entered('),
+            runtime.indexOf('func _on_gate_entered('),
+        );
+        expect(hazardFn).not.toContain('[world_runtime] gate');
+
+        // Typed resource scripts are written under scripts/resources/
+        const zoneScript = await readFile(join(outDir, 'scripts', 'resources', 'godot_zone_resource.gd'), 'utf-8');
+        expect(zoneScript).toContain('class_name GodotZoneResource');
+        expect(zoneScript).toContain('extends Resource');
+
+        // project.godot emits numeric 4.4 and GL Compatibility features
+        const projectGodot = await readFile(join(outDir, 'project.godot'), 'utf-8');
+        expect(projectGodot).toContain('config/features=PackedStringArray("4.4", "GL Compatibility")');
     });
 
     it('F-5e27c90a: refuses symlinked world_data/ or assets/ directories without deleting or writing outside --out', async () => {
