@@ -1,5 +1,13 @@
 {
   "extends": "astro/tsconfigs/strict",
+  "compilerOptions": {
+    "paths": {
+      "@world-forge/schema": ["../packages/schema/dist/index.d.ts"],
+      "@world-forge/export-godot": ["../packages/export-godot/dist/index.d.ts"],
+      "@world-forge/export-unreal": ["../packages/export-unreal/dist/index.d.ts"],
+      "@world-forge/export-ai-rpg": ["../packages/export-ai-rpg/dist/index.d.ts"]
+    }
+  },
   "include": [".astro/types.d.ts", "**/*"],
   "exclude": ["dist"]
 }
