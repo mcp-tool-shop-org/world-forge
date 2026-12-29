@@ -33,8 +33,7 @@ const domainLabels: Record<Domain, string> = {
 const domainOrder: Domain[] = ['world', 'entities', 'items', 'dialogue', 'player', 'builds', 'progression', 'assets', 'packs', 'strata', 'hazards', 'town', 'loot', 'transitions', 'deps'];
 
 export function ValidationPanel() {
-  const { project } = useProjectStore();
-  const { setSelectedZone, setRightTab, setBuildsSubTab, setFocusTarget } = useEditorStore();
+  const project = useProjectStore((s) => s.project);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
   const result = useMemo(() => validateProject(project), [project]);
@@ -59,6 +58,7 @@ export function ValidationPanel() {
   // F-001: routing decisions now live in the single shared navigationForError
   // helper (validation-helpers.ts) instead of being duplicated here.
   const handleClick = (err: ValidationError) => {
+    const { setSelectedZone, setRightTab, setBuildsSubTab, setFocusTarget } = useEditorStore.getState();
     const focus = { domain: classifyError(err), subPath: err.path, timestamp: Date.now() };
     const nav = navigationForError(err, project);
     if (nav.selectZoneId) setSelectedZone(nav.selectZoneId);
@@ -143,7 +143,7 @@ export function ValidationPanel() {
                 {isRefError(err) && depIssueCount > 0 && (
                   <button
                     type="button"
-                    onClick={() => setRightTab('deps')}
+                    onClick={() => useEditorStore.getState().setRightTab('deps')}
                     title="Open Dependency Manager to repair"
                     style={{ fontSize: 10, color: 'var(--wf-warning-text)', whiteSpace: 'nowrap', textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer', padding: 0, flexShrink: 0 }}
                   >
@@ -200,7 +200,7 @@ function AdvisorySuggestions({ items, collapsed, toggle }: {
 
 /** Returns the total issue count for use in the bottom bar badge. */
 export function useIssueCount(): number {
-  const { project } = useProjectStore();
+  const project = useProjectStore((s) => s.project);
   return useMemo(() => validateProject(project).errors.length, [project]);
 }
 

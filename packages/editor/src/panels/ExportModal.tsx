@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import {
   runEngineExport, runUnrealExport, runGodotExport, downloadJsonSync, createScopedExportSession,
   type ExportCallbacks, type ExportEnv, type ExportReceipt, type ExportStatus,
@@ -205,11 +206,17 @@ export function TargetReadinessSummary({
 }
 
 export function ExportModal({ onClose, project: projectOverride }: { onClose: () => void; project?: WorldProject }) {
-  const { project: storeProject } = useProjectStore();
+  const storeProject = useProjectStore((s) => s.project);
   const project = projectOverride ?? storeProject;
-  const { setRightTab, setBuildsSubTab, setFocusTarget, setSelectedZone, markExported } = useEditorStore();
-  const importSnapshot = useEditorStore((s) => s.importSnapshot);
-  const importFidelity = useEditorStore((s) => s.importFidelity);
+  const { setRightTab, setBuildsSubTab, setFocusTarget, setSelectedZone, markExported, importSnapshot, importFidelity } = useEditorStore(useShallow((s) => ({
+    setRightTab: s.setRightTab,
+    setBuildsSubTab: s.setBuildsSubTab,
+    setFocusTarget: s.setFocusTarget,
+    setSelectedZone: s.setSelectedZone,
+    markExported: s.markExported,
+    importSnapshot: s.importSnapshot,
+    importFidelity: s.importFidelity,
+  })));
   const importSourceFormat = useEditorStore((s) => s.importSourceFormat);
   const activeKitId = useEditorStore((s) => s.activeKitId);
   const projectBundleSource = useEditorStore((s) => s.projectBundleSource);

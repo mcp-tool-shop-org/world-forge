@@ -17,6 +17,7 @@ import type {
 } from '@world-forge/schema';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, getSelectionCount, type SelectionSet } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { decodeTileHitId, tileHitId } from '../hit-testing.js';
 import { PanelHeader } from './shared.js';
 import { buttonBase, buttonDangerFull } from '../ui/styles.js';
@@ -143,11 +144,33 @@ export function ExtendedSelectionInspector() {
     updateHub, removeHub,
     updateStronghold, removeStronghold,
     removeSelected,
-  } = useProjectStore();
+  } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    updateMarketNode: s.updateMarketNode,
+    removeMarketNode: s.removeMarketNode,
+    updateCraftingStation: s.updateCraftingStation,
+    removeCraftingStation: s.removeCraftingStation,
+    updateBuilding: s.updateBuilding,
+    removeBuilding: s.removeBuilding,
+    updateHub: s.updateHub,
+    removeHub: s.removeHub,
+    updateStronghold: s.updateStronghold,
+    removeStronghold: s.removeStronghold,
+    removeSelected: s.removeSelected,
+  })));
   const {
     selection, selectZone, clearSelection, setTool,
     setActiveProp, setActiveTile, setActiveTileLayer, setFocusTarget,
-  } = useEditorStore();
+  } = useEditorStore(useShallow((s) => ({
+    selection: s.selection,
+    selectZone: s.selectZone,
+    clearSelection: s.clearSelection,
+    setTool: s.setTool,
+    setActiveProp: s.setActiveProp,
+    setActiveTile: s.setActiveTile,
+    setActiveTileLayer: s.setActiveTileLayer,
+    setFocusTarget: s.setFocusTarget,
+  })));
 
   const target = resolveExtendedSelectionTarget(selection, project);
   if (!target) return null;

@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { assignZonesToDistrictInProject } from '../zone-attached.js';
 import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { ScenePreview } from './ScenePreview.js';
 import { getModeProfile } from '../mode-profiles.js';
 import { MissingAssetNotice, PanelHeader, VisibilityToggle, prefersReducedMotion } from './shared.js';
@@ -22,8 +23,23 @@ import {
 } from './zone-2d5-helpers.js';
 
 export function ZoneProperties() {
-  const { project, updateProject, updateZone, removeZone, addSpawnPoint, setZoneStratum, setZoneHazardRefs, setZoneEntryGate } = useProjectStore();
-  const { selection, setSelectedZone, selectSpawn, clearSelection, setFocusTarget } = useEditorStore();
+  const { project, updateProject, updateZone, removeZone, addSpawnPoint, setZoneStratum, setZoneHazardRefs, setZoneEntryGate } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    updateProject: s.updateProject,
+    updateZone: s.updateZone,
+    removeZone: s.removeZone,
+    addSpawnPoint: s.addSpawnPoint,
+    setZoneStratum: s.setZoneStratum,
+    setZoneHazardRefs: s.setZoneHazardRefs,
+    setZoneEntryGate: s.setZoneEntryGate,
+  })));
+  const { selection, setSelectedZone, selectSpawn, clearSelection, setFocusTarget } = useEditorStore(useShallow((s) => ({
+    selection: s.selection,
+    setSelectedZone: s.setSelectedZone,
+    selectSpawn: s.selectSpawn,
+    clearSelection: s.clearSelection,
+    setFocusTarget: s.setFocusTarget,
+  })));
   const jumpToWorldSection = (domain: 'strata' | 'hazards') => {
     clearSelection();
     setFocusTarget({ domain, timestamp: Date.now() });
@@ -349,8 +365,10 @@ export function ZoneProperties() {
  * `updateZone` which routes through the undo/redo stack in zustand.
  */
 function Advanced25DSection({ zone }: { zone: Zone }) {
-  const { updateZone } = useProjectStore();
-  const project = useProjectStore((s) => s.project);
+  const { project, updateZone } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    updateZone: s.updateZone,
+  })));
   const parallaxChoices = filterParallaxAssets(project.assets);
   const skylineChoices = filterSkylineAssets(project.assets);
 

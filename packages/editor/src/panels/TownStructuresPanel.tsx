@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { PanelHeader, EmptyState, useFocusHighlight } from './shared.js';
 import { buttonBase } from '../ui/styles.js';
 
@@ -29,8 +30,19 @@ export function TownStructuresPanel() {
     addBuilding, updateBuilding, removeBuilding,
     addHub, updateHub, removeHub,
     addStronghold, updateStronghold, removeStronghold,
-  } = useProjectStore();
-  const { selection } = useEditorStore();
+  } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    addBuilding: s.addBuilding,
+    updateBuilding: s.updateBuilding,
+    removeBuilding: s.removeBuilding,
+    addHub: s.addHub,
+    updateHub: s.updateHub,
+    removeHub: s.removeHub,
+    addStronghold: s.addStronghold,
+    updateStronghold: s.updateStronghold,
+    removeStronghold: s.removeStronghold,
+  })));
+  const selection = useEditorStore((s) => s.selection);
   const zoneId = getSelectedZoneId(selection);
   const focusRef = useFocusHighlight('town');
   if (!zoneId) return null;

@@ -58,7 +58,7 @@ export function createProjectFromKit(kit: StarterKit, projectName?: string): Wor
 }
 
 export function TemplateManager({ onClose, initialTab }: Props) {
-  const { loadProject } = useProjectStore();
+  const loadProject = useProjectStore((s) => s.loadProject);
   const dirty = useProjectStore((s) => s.dirty);
   const resetChecklist = useEditorStore((s) => s.resetChecklist);
   const setActiveKitId = useEditorStore((s) => s.setActiveKitId);

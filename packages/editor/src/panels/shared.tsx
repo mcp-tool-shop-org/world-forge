@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { useEditorStore } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { buttonDangerFull, buttonFullWidth } from '../ui/styles.js';
 
 /** Keyboard handler — fires callback on Enter or Space, matching button semantics. */
@@ -307,7 +308,10 @@ export function MissingAssetNotice({
 /** Scrolls into view and pulses the border when focusTarget matches the given domain. */
 export function useFocusHighlight(domain: string) {
   const ref = useRef<HTMLDivElement>(null);
-  const { focusTarget, setFocusTarget } = useEditorStore();
+  const { focusTarget, setFocusTarget } = useEditorStore(useShallow((s) => ({
+    focusTarget: s.focusTarget,
+    setFocusTarget: s.setFocusTarget,
+  })));
 
   useEffect(() => {
     if (!focusTarget || focusTarget.domain !== domain) return;

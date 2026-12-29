@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, getSelectedZoneId, getSelectionCount } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { nextId } from '../ids.js';
 import type { ItemRarity, ItemSlot } from '@world-forge/schema';
 import { DraftRecordInput, MissingAssetNotice, PanelHeader, EmptyState, useFocusHighlight } from './shared.js';
@@ -27,8 +28,18 @@ const grid2: CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr', 
  * addItemPlacement lives in editor-core when present.
  */
 export function ItemProperties() {
-  const { project, updateProject } = useProjectStore();
-  const { selection, selectZone, clearSelection, setFocusTarget, activeTool, setTool } = useEditorStore();
+  const { project, updateProject } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    updateProject: s.updateProject,
+  })));
+  const { selection, selectZone, clearSelection, setFocusTarget, activeTool, setTool } = useEditorStore(useShallow((s) => ({
+    selection: s.selection,
+    selectZone: s.selectZone,
+    clearSelection: s.clearSelection,
+    setFocusTarget: s.setFocusTarget,
+    activeTool: s.activeTool,
+    setTool: s.setTool,
+  })));
   const zoneId = getSelectedZoneId(selection);
   const singleSelectedItemId = !zoneId && getSelectionCount(selection) === 1 && (selection.items?.length ?? 0) === 1
     ? selection.items![0]

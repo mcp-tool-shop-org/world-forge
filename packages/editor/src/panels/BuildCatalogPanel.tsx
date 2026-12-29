@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, type BuildsSubTab } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { DraftRecordInput, EmptyState, onEnter, useFocusHighlight } from './shared.js';
 import { isDangerousObjectKey } from '../storage-safety.js';
 import { sectionHeader as sectionTitle, labelText as labelStyle, inputBase as inputStyle, buttonFullWidth as addBtnStyle, buttonCompact as smallBtnStyle, buttonRemove as xBtnStyle, cardItem as itemStyle, hintText as hintStyle, activeTabBg as ACTIVE_TAB_BG } from '../ui/styles.js';
@@ -33,8 +34,33 @@ export function BuildCatalogPanel() {
     addTrait, updateTrait, removeTrait,
     addDiscipline, updateDiscipline, removeDiscipline,
     addCrossTitle, updateCrossTitle, removeCrossTitle, addEntanglement, updateEntanglement, removeEntanglement,
-  } = useProjectStore();
-  const { buildsSubTab, setBuildsSubTab } = useEditorStore();
+  } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    setBuildCatalog: s.setBuildCatalog,
+    updateBuildCatalogConfig: s.updateBuildCatalogConfig,
+    addArchetype: s.addArchetype,
+    updateArchetype: s.updateArchetype,
+    removeArchetype: s.removeArchetype,
+    addBackground: s.addBackground,
+    updateBackground: s.updateBackground,
+    removeBackground: s.removeBackground,
+    addTrait: s.addTrait,
+    updateTrait: s.updateTrait,
+    removeTrait: s.removeTrait,
+    addDiscipline: s.addDiscipline,
+    updateDiscipline: s.updateDiscipline,
+    removeDiscipline: s.removeDiscipline,
+    addCrossTitle: s.addCrossTitle,
+    updateCrossTitle: s.updateCrossTitle,
+    removeCrossTitle: s.removeCrossTitle,
+    addEntanglement: s.addEntanglement,
+    updateEntanglement: s.updateEntanglement,
+    removeEntanglement: s.removeEntanglement,
+  })));
+  const { buildsSubTab, setBuildsSubTab } = useEditorStore(useShallow((s) => ({
+    buildsSubTab: s.buildsSubTab,
+    setBuildsSubTab: s.setBuildsSubTab,
+  })));
   const focusRef = useFocusHighlight('builds');
   const cat = project.buildCatalog;
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});

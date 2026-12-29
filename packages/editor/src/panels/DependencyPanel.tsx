@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, type SelectionKind, type SelectionSet, type FocusTarget, type RightTab } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { scanDependencies, type DependencyEdge, type DepDomain, type WorldProject } from '@world-forge/schema';
 import { repairsForEdge, batchRepair, type RepairAction } from '../repairs.js';
 import { computeFrameViewport, getCanvasSize } from '../frame-helpers.js';
@@ -259,11 +260,26 @@ export function navigateToDependencyEdge(
 }
 
 export function DependencyPanel() {
-  const { project, updateProject } = useProjectStore();
+  const { project, updateProject } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    updateProject: s.updateProject,
+  })));
   const {
     selectZone, selectEntity, selectLandmark, selectSpawn, selectEncounter, selectKind, selectConnection,
     setSelection, setViewport, setRightTab, setFocusTarget,
-  } = useEditorStore();
+  } = useEditorStore(useShallow((s) => ({
+    selectZone: s.selectZone,
+    selectEntity: s.selectEntity,
+    selectLandmark: s.selectLandmark,
+    selectSpawn: s.selectSpawn,
+    selectEncounter: s.selectEncounter,
+    selectKind: s.selectKind,
+    selectConnection: s.selectConnection,
+    setSelection: s.setSelection,
+    setViewport: s.setViewport,
+    setRightTab: s.setRightTab,
+    setFocusTarget: s.setFocusTarget,
+  })));
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [relinkEdge, setRelinkEdge] = useState<DependencyEdge | null>(null);
 
@@ -493,7 +509,7 @@ export function DependencyPanel() {
 
 /** Returns the count of non-ok, non-informational dependency edges. */
 export function useDependencyCount(): number {
-  const { project } = useProjectStore();
+  const project = useProjectStore((s) => s.project);
   return useMemo(() => {
     const r = scanDependencies(project);
     return r.summary.broken + r.summary.mismatched + r.summary.orphaned;

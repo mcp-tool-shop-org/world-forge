@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useMemo, useCallback, Fragment } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { safePersistLocalStorage } from '../storage-safety.js';
 import { usePresetStore } from '../presets/preset-store.js';
 import { computeFrameViewport, getCanvasSize } from '../frame-helpers.js';
@@ -241,11 +242,23 @@ export async function downloadReviewMarkdown(
 }
 
 export function SearchOverlay() {
-  const { project } = useProjectStore();
+  const project = useProjectStore((s) => s.project);
   const {
     setShowSearch, selectZone, selectEntity, selectLandmark, selectSpawn, selectEncounter, selectConnection,
     setSelection, setViewport, setRightTab, setFocusTarget,
-  } = useEditorStore();
+  } = useEditorStore(useShallow((s) => ({
+    setShowSearch: s.setShowSearch,
+    selectZone: s.selectZone,
+    selectEntity: s.selectEntity,
+    selectLandmark: s.selectLandmark,
+    selectSpawn: s.selectSpawn,
+    selectEncounter: s.selectEncounter,
+    selectConnection: s.selectConnection,
+    setSelection: s.setSelection,
+    setViewport: s.setViewport,
+    setRightTab: s.setRightTab,
+    setFocusTarget: s.setFocusTarget,
+  })));
 
   const [query, setQuery] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);

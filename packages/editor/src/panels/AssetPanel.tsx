@@ -21,7 +21,8 @@ export function isGenericAssetName(name: string): boolean {
 const labelStyle: React.CSSProperties = labelText;
 
 export function AssetPanel() {
-  const { project, addAsset, updateAsset, removeAsset, addAssetPack, updateAssetPack, removeAssetPack } = useProjectStore();
+  const project = useProjectStore((s) => s.project);
+  const { addAsset, updateAsset, removeAsset, addAssetPack, updateAssetPack, removeAssetPack } = useProjectStore.getState();
   const setDraggingAsset = useEditorStore((s) => s.setDraggingAsset);
   const [filterKind, setFilterKind] = useState<AssetKind | ''>('');
   const [search, setSearch] = useState('');

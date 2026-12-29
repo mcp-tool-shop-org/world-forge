@@ -1,8 +1,57 @@
+let cachedRoot: Element | null = null;
+let cachedClassName = '';
+let cachedGetComputedStyle: typeof getComputedStyle | null = null;
+let cachedComputedStyle: CSSStyleDeclaration | null = null;
+const cachedCssVars = new Map<string, string>();
+const cachedResolvedColors = new Map<string, string>();
+
+/** Clear cached CSS custom properties (e.g., on theme toggle or in unit tests). */
+export function clearCssVarCache(): void {
+  cachedRoot = null;
+  cachedClassName = '';
+  cachedGetComputedStyle = null;
+  cachedComputedStyle = null;
+  cachedCssVars.clear();
+  cachedResolvedColors.clear();
+}
+
+function getRootClassName(root: Element): string {
+  if (typeof root.className === 'string') return root.className;
+  if (root.classList) return String(root.classList);
+  return '';
+}
+
+function ensureCssVarCache(): CSSStyleDeclaration | null {
+  if (typeof document === 'undefined' || typeof getComputedStyle === 'undefined') return null;
+  const root = document.documentElement;
+  if (!root) return null;
+  const className = getRootClassName(root);
+  if (
+    cachedRoot !== root ||
+    cachedClassName !== className ||
+    cachedGetComputedStyle !== getComputedStyle ||
+    cachedComputedStyle === null
+  ) {
+    cachedRoot = root;
+    cachedClassName = className;
+    cachedGetComputedStyle = getComputedStyle;
+    cachedComputedStyle = getComputedStyle(root);
+    cachedCssVars.clear();
+    cachedResolvedColors.clear();
+  }
+  return cachedComputedStyle;
+}
+
 /** Read a CSS custom property from :root, with a fallback for canvas / Node. */
 export function readCssVar(name: string, fallback: string): string {
-  if (typeof document === 'undefined' || typeof getComputedStyle === 'undefined') return fallback;
   try {
-    const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const styles = ensureCssVarCache();
+    if (!styles) return fallback;
+    let raw = cachedCssVars.get(name);
+    if (raw === undefined) {
+      raw = styles.getPropertyValue(name).trim();
+      cachedCssVars.set(name, raw);
+    }
     return raw || fallback;
   } catch {
     return fallback;
@@ -12,6 +61,23 @@ export function readCssVar(name: string, fallback: string): string {
 /** Resolve `var(--token)` / `var(--token, fallback)` or pass a raw color through. */
 export function resolveCssColor(value: string, fallback: string): string {
   const trimmed = value.trim();
+  if (!trimmed.startsWith('var(')) return trimmed || fallback;
+  try {
+    const styles = ensureCssVarCache();
+    if (styles) {
+      const cacheKey = `${trimmed}\0${fallback}`;
+      const hit = cachedResolvedColors.get(cacheKey);
+      if (hit !== undefined) return hit;
+      const m = /^var\(\s*(--[\w-]+)\s*(?:,\s*(.+))?\)$/.exec(trimmed);
+      if (!m) return trimmed || fallback;
+      const innerFallback = (m[2] ?? fallback).trim();
+      const resolved = readCssVar(m[1], innerFallback);
+      cachedResolvedColors.set(cacheKey, resolved);
+      return resolved;
+    }
+  } catch {
+    // Fall through to uncached resolution below.
+  }
   const m = /^var\(\s*(--[\w-]+)\s*(?:,\s*(.+))?\)$/.exec(trimmed);
   if (!m) return trimmed || fallback;
   const innerFallback = (m[2] ?? fallback).trim();

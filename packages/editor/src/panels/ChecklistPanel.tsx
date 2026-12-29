@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, type RightTab, type EditorTool } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { useModalStore } from '../store/modal-store.js';
 import { HOTKEY_BINDINGS, getHotkeyList } from '../hotkeys.js';
 import { getModeProfile } from '../mode-profiles.js';
@@ -25,9 +26,15 @@ interface Step {
 }
 
 export function ChecklistPanel() {
-  const { project } = useProjectStore();
-  const { hasExported, setRightTab, setLeftCollapsed, setTool, dismissChecklist } = useEditorStore();
-  const activeKitId = useEditorStore((s) => s.activeKitId);
+  const project = useProjectStore((s) => s.project);
+  const { hasExported, setRightTab, setLeftCollapsed, setTool, dismissChecklist, activeKitId } = useEditorStore(useShallow((s) => ({
+    hasExported: s.hasExported,
+    setRightTab: s.setRightTab,
+    setLeftCollapsed: s.setLeftCollapsed,
+    setTool: s.setTool,
+    dismissChecklist: s.dismissChecklist,
+    activeKitId: s.activeKitId,
+  })));
   const { kits } = useKitStore();
 
   const profile = useMemo(() => getModeProfile(project.mode), [project.mode]);

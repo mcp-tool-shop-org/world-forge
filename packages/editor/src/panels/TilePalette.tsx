@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { fallbackTileColor } from '../tile-render.js';
 import { buttonBase } from '../ui/styles.js';
 import { toSafeCssImageUrl } from '../ui/safe-css-url.js';
@@ -31,11 +32,27 @@ export function tileSwatchStyle(tileset: Tileset, def: TileDefinition, size: num
  * seeds floor/wall/water/door tiles so the user can paint immediately without art.
  */
 export function TilePalette() {
-  const { project, addTileset, updateTileset, addTileLayer, removeTileLayer } = useProjectStore();
+  const { project, addTileset, updateTileset, addTileLayer, removeTileLayer } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    addTileset: s.addTileset,
+    updateTileset: s.updateTileset,
+    addTileLayer: s.addTileLayer,
+    removeTileLayer: s.removeTileLayer,
+  })));
   const {
     activeTool, activeTilesetId, activeTileId, activeTileLayerId, tileEraseMode,
     setActiveTileset, setActiveTile, setActiveTileLayer, toggleTileEraseMode,
-  } = useEditorStore();
+  } = useEditorStore(useShallow((s) => ({
+    activeTool: s.activeTool,
+    activeTilesetId: s.activeTilesetId,
+    activeTileId: s.activeTileId,
+    activeTileLayerId: s.activeTileLayerId,
+    tileEraseMode: s.tileEraseMode,
+    setActiveTileset: s.setActiveTileset,
+    setActiveTile: s.setActiveTile,
+    setActiveTileLayer: s.setActiveTileLayer,
+    toggleTileEraseMode: s.toggleTileEraseMode,
+  })));
 
   if (activeTool !== 'tile-paint') return null;
 

@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { PanelHeader, EmptyState } from './shared.js';
 import { buttonBase } from '../ui/styles.js';
 import { ItemProperties } from './ItemProperties.js';
@@ -25,8 +26,16 @@ export function EconomyPanel() {
     project,
     addMarketNode, updateMarketNode, removeMarketNode,
     addCraftingStation, updateCraftingStation, removeCraftingStation,
-  } = useProjectStore();
-  const { selection } = useEditorStore();
+  } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    addMarketNode: s.addMarketNode,
+    updateMarketNode: s.updateMarketNode,
+    removeMarketNode: s.removeMarketNode,
+    addCraftingStation: s.addCraftingStation,
+    updateCraftingStation: s.updateCraftingStation,
+    removeCraftingStation: s.removeCraftingStation,
+  })));
+  const selection = useEditorStore((s) => s.selection);
   const zoneId = getSelectedZoneId(selection);
   if (!zoneId) return null;
 

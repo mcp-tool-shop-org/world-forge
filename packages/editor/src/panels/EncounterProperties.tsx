@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { isAiRpgEncounterAnchorType } from '@world-forge/schema';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { getModeProfile } from '../mode-profiles.js';
 import { PanelHeader, VisibilityToggle } from './shared.js';
 import { labelText, inputCompact, labelText as sharedLabelStyle, inputBase as sharedInputStyle, buttonDangerFull as deleteBtnStyle } from '../ui/styles.js';
@@ -33,8 +34,15 @@ export function EncounterTypeInput({
 }
 
 export function EncounterProperties() {
-  const { project, updateEncounter, removeEncounter } = useProjectStore();
-  const { selection, clearSelection } = useEditorStore();
+  const { project, updateEncounter, removeEncounter } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    updateEncounter: s.updateEncounter,
+    removeEncounter: s.removeEncounter,
+  })));
+  const { selection, clearSelection } = useEditorStore(useShallow((s) => ({
+    selection: s.selection,
+    clearSelection: s.clearSelection,
+  })));
 
   const encId = selection.encounters.length === 1 ? selection.encounters[0] : null;
   const enc = encId ? project.encounterAnchors.find((e) => e.id === encId) : null;

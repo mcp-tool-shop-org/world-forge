@@ -34,11 +34,15 @@ interface VisibleTreeNode {
 }
 
 export function ObjectListPanel() {
-  const { project, updateProject } = useProjectStore();
+  const project = useProjectStore((s) => s.project);
+  const { updateProject } = useProjectStore.getState();
+  const selection = useEditorStore((s) => s.selection);
+  const selectedConnection = useEditorStore((s) => s.selectedConnection);
+  const hiddenIds = useEditorStore((s) => s.hiddenIds);
   const {
-    selection, selectedConnection, selectZone, selectEntity, selectLandmark, selectSpawn, selectEncounter, selectConnection,
-    setSelection, setViewport, setRightTab, setLeftCollapsed, setTool, setFocusTarget, hiddenIds,
-  } = useEditorStore();
+    selectZone, selectEntity, selectLandmark, selectSpawn, selectEncounter, selectConnection,
+    setSelection, setViewport, setRightTab, setLeftCollapsed, setTool, setFocusTarget,
+  } = useEditorStore.getState();
 
   // ED-B-002: orphaned encounters surface as a dedicated group so the user
   // can see, select, and repair work that would otherwise be invisible.
