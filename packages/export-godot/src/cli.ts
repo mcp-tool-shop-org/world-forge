@@ -41,13 +41,14 @@ Pack format version: ${GODOT_PACK_FORMAT_VERSION}
   pack format version, not a frozen field list.
 
 Produces (under --out) a Godot 4 project root (File>Open Project):
-  project.godot            — config_version=5, features 4.x, run/main_scene=res://world.tscn,
+  project.godot            — config_version=5, features 4.4 + GL Compatibility, run/main_scene=res://world.tscn,
                              [autoload] WorldRuntime="*res://scripts/world_runtime.gd"
   world.tscn               — playable Godot 4 scene (omit with --no-world-tscn)
   world_data/              — .tres bodies at the res://-stripped resourcePath (exporter-managed; pruned on re-export)
   assets/                  — copied authored textures (exporter-managed; unreferenced files pruned on re-export)
   scripts/player.gd        — CharacterBody2D move script
   scripts/world_runtime.gd — WorldRuntime autoload singleton (hazards & zone entry gates)
+  scripts/resources/*.gd   — typed GDScript Resource classes attached to exported .tres files
   pack.json                — GodotContentPack JSON (meta, zones, zoneGates, files, …)
   fidelity.json            — lossless / approximated / dropped report
 

@@ -56,7 +56,19 @@ describe('exportToGodot', () => {
             expect(path).toMatch(/^res:\/\/world_data\//);
             expect(contentPack.files[path]).toBeDefined();
             expect(contentPack.files[path]).toContain('[gd_resource type="Resource"');
+            expect(contentPack.files[path]).toContain('load_steps=2 format=3]');
+            expect(contentPack.files[path]).toMatch(/\[ext_resource type="Script" path="res:\/\/scripts\/resources\/godot_[a-z_]+\.gd" id="1_script"\]/);
+            expect(contentPack.files[path]).toContain('script = ExtResource("1_script")');
             expect(contentPack.files[path]).toContain('[resource]');
+        }
+        for (const scriptPath of [
+            'res://scripts/resources/godot_zone_resource.gd',
+            'res://scripts/resources/godot_district_resource.gd',
+            'res://scripts/resources/godot_dialogue_resource.gd',
+            'res://scripts/resources/godot_loot_table_resource.gd',
+            'res://scripts/resources/godot_item_resource.gd',
+        ]) {
+            expect(contentPack.files[scriptPath]).toContain('extends Resource');
         }
         expect(contentPack.files[contentPack.zones[0].resourcePath]).toContain('id = "zone-entrance"');
     });
@@ -93,16 +105,19 @@ describe('exportToGodot', () => {
         expect(result.fidelity.summary.losslessPercent).toBeLessThan(100);
     });
 
-    it('derives a per-project scene uid so two worlds do not collide (F-a5afd9fd)', () => {
-        const a = exportToGodot({ ...minimalProject, id: 'world-alpha' });
+    it('derives a deterministic Godot 4 base-34 per-project scene uid so two worlds do not collide (F-a5afd9fd / 4acee214)', () => {
+        const a1 = exportToGodot({ ...minimalProject, id: 'world-alpha' });
+        const a2 = exportToGodot({ ...minimalProject, id: 'world-alpha' });
         const b = exportToGodot({ ...minimalProject, id: 'world-beta' });
-        expect(a.success && b.success).toBe(true);
-        if (!a.success || !b.success) return;
-        const uidA = a.contentPack.worldSceneTscn.match(/uid="([^"]+)"/)?.[1];
+        expect(a1.success && a2.success && b.success).toBe(true);
+        if (!a1.success || !a2.success || !b.success) return;
+        const uidA1 = a1.contentPack.worldSceneTscn.match(/uid="([^"]+)"/)?.[1];
+        const uidA2 = a2.contentPack.worldSceneTscn.match(/uid="([^"]+)"/)?.[1];
         const uidB = b.contentPack.worldSceneTscn.match(/uid="([^"]+)"/)?.[1];
-        expect(uidA).toBe('uid://wf_world_alpha');
-        expect(uidB).toBe('uid://wf_world_beta');
-        expect(uidA).not.toBe(uidB);
+        expect(uidA1).toMatch(/^uid:\/\/[a-y0-8]{1,13}$/);
+        expect(uidB).toMatch(/^uid:\/\/[a-y0-8]{1,13}$/);
+        expect(uidA1).toBe(uidA2);
+        expect(uidA1).not.toBe(uidB);
     });
 
     it('returns GodotExportError (not a thrown exception) when assertParseable refuses (F-4d1e1c1e)', () => {

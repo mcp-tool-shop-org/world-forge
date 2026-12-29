@@ -1,4 +1,4 @@
-// ImportModal.tsx — import WorldProject / ContentPack / ExportResult / ProjectBundle JSON
+// ImportModal.tsx — import WorldProject / ContentPack / ExportResult / ProjectBundle / world-forge-pack JSON
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useProjectStore } from '../store/project-store.js';
@@ -16,18 +16,20 @@ import { applyBundleImport, canConfirmImport, detectUnsupportedImportEnvelope, d
 
 interface Props { onClose: () => void }
 
-const FORMAT_LABELS: Record<ImportFormat, string> = {
+export const FORMAT_LABELS: Record<ImportFormat, string> = {
   'world-project': 'WorldProject (lossless)',
   'content-pack': 'ContentPack (lossy)',
   'export-result': 'ExportResult (lossy)',
   'project-bundle': 'ProjectBundle (lossless)',
+  'world-forge-pack': 'Storyboard OS Pack (world-forge-pack, lossy)',
 };
 
-const FORMAT_COLORS: Record<ImportFormat, React.CSSProperties> = {
+export const FORMAT_COLORS: Record<ImportFormat, React.CSSProperties> = {
   'world-project': { background: 'color-mix(in srgb, var(--wf-success) 18%, var(--wf-bg-panel))', color: 'var(--wf-success-text)', border: '1px solid var(--wf-success)' },
   'content-pack': { background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', color: 'var(--wf-warning-text)', border: '1px solid var(--wf-warning)' },
   'export-result': { background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', color: 'var(--wf-warning-text)', border: '1px solid var(--wf-warning)' },
   'project-bundle': { background: 'color-mix(in srgb, var(--wf-success) 18%, var(--wf-bg-panel))', color: 'var(--wf-success-text)', border: '1px solid var(--wf-success)' },
+  'world-forge-pack': { background: 'color-mix(in srgb, var(--wf-warning) 18%, var(--wf-bg-panel))', color: 'var(--wf-warning-text)', border: '1px solid var(--wf-warning)' },
 };
 
 export function ImportModal({ onClose }: Props) {
@@ -199,7 +201,7 @@ export function ImportModal({ onClose }: Props) {
 
         {/* Intro guidance — F-2af64456 */}
         <div data-testid="wf-import-format-hint" style={{ fontSize: 12, color: 'var(--wf-text-muted)', marginBottom: 12, lineHeight: 1.4 }}>
-          Accepts World Forge bundles (<code>.wfproject.json</code>), project saves (<code>.json</code>), and AI RPG Engine content packs.
+          Accepts World Forge bundles (<code>.wfproject.json</code>), project saves (<code>.json</code>), AI RPG Engine content packs, and Storyboard OS packs (<code>world-forge-pack</code>).
           {' '}For starter kits (<code>.wfkit.json</code>), use <strong>New &rarr; Starter Kits &rarr; Import Kit</strong>.
         </div>
 

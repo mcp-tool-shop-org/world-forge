@@ -145,7 +145,7 @@ failure, with path + message + a fix hint.
 
 - `version` — override the project version string stamped into `contentPack.meta.version`.
 - `includeWorldTscn` — emit `worldSceneTscn` (default `true`; pass `false` for JSON pack + `.tres` resources only).
-- `sceneUidPrefix` — prefix for the deterministic scene UID (default `'wf'` → `uid://wf_<project.id>`).
+- `sceneUidPrefix` — prefix hashed with `project.id` into a deterministic Godot 4 base-34 scene UID (default `'wf'` → `uid://[a-y0-8]{1,13}`).
 - `assetBaseDir` & `assetFs` — resolve and plan local image copies (`result.assetCopies`) relative to `assetBaseDir`. In Node, pass `nodeAssetFs` from `@world-forge/export-godot/copy-assets` (omitted from the root `@world-forge/export-godot` entry so browser bundles stay free of `node:fs` and `node:path`).
 - `allowOutsideBaseDir` — opt-in boolean allowing authored asset paths to resolve outside `assetBaseDir` (default `false`).
 - `joinGraph` — emit the minimal `ai-rpg-stage` join graph instead of the playable pawn scene (default `false`).

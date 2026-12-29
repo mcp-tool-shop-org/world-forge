@@ -168,6 +168,8 @@ export function buildWorldScene(input: SceneBuildInput): string {
     const hazardShapes = collectHazardShapes(input.hazards ?? []);
     // Zone gravity override Area2D shapes (one RectangleShape2D per gravity zone).
     const gravityShapes = collectGravityShapes(zones);
+    // Zone entry gate trigger Area2D shapes (one RectangleShape2D per gated zone; omitted on joinGraph).
+    const gateShapes = joinGraph ? { blocks: [] as string[], shapeIdByZone: new Map<string, string>() } : collectGateShapes(zones, input.zoneGates);
     // Shared Area2D trigger shape so fallback transitions fire body_entered.
     const transitionShapes = collectTransitionShapes(
         input.transitions,
@@ -184,6 +186,7 @@ export function buildWorldScene(input: SceneBuildInput): string {
         + pawnSteps
         + subResources.blocks.length + tileResources.subBlocks.length
         + buildingShapes.blocks.length + hazardShapes.length + gravityShapes.blocks.length
+        + gateShapes.blocks.length
         + transitionShapes.length
         + 1;
     lines.push(`[gd_scene load_steps=${loadSteps} format=3${sceneUidAttribute(input.projectId, input.sceneUidPrefix)}]`);
@@ -221,6 +224,10 @@ export function buildWorldScene(input: SceneBuildInput): string {
         lines.push('');
     }
     for (const block of gravityShapes.blocks) {
+        lines.push(block);
+        lines.push('');
+    }
+    for (const block of gateShapes.blocks) {
         lines.push(block);
         lines.push('');
     }
@@ -304,6 +311,20 @@ export function buildWorldScene(input: SceneBuildInput): string {
         }
         lines.push('');
         emitZoneVisualRuntime(lines, zone, w, h, gravityShapes.shapeIdByZone.get(zone.id));
+
+        const gateShapeId = gateShapes.shapeIdByZone.get(zone.id);
+        if (gate && gateShapeId) {
+            lines.push(`[node name="EntryGate" type="Area2D" parent="${zone.nodeName}" groups=["wf_gate_areas"]]`);
+            lines.push(`metadata/zone_id = ${quoted(zone.id)}`);
+            lines.push(`metadata/entry_gate = ${quoted(gate.conditions.join(';'))}`);
+            lines.push(`metadata/entry_gate_mode = ${quoted(gate.mode)}`);
+            if (gate.reason) lines.push(`metadata/entry_gate_reason = ${quoted(gate.reason)}`);
+            lines.push('');
+            lines.push(`[node name="Region" type="CollisionShape2D" parent="${zone.nodeName}/EntryGate"]`);
+            lines.push(`position = Vector2(${w / 2}, ${h / 2})`);
+            lines.push(`shape = SubResource("${gateShapeId}")`);
+            lines.push('');
+        }
 
         // Collision — top-down walkable interiors must NOT get a filled AABB
         // StaticBody2D (default layer/mask 1 blocked CharacterBody2D from the
@@ -1082,6 +1103,27 @@ function collectGravityShapes(zones: GodotZoneResource[]): { blocks: string[]; s
     return { blocks, shapeIdByZone };
 }
 
+function collectGateShapes(
+    zones: GodotZoneResource[],
+    zoneGates?: Record<string, GodotZoneGate>,
+): { blocks: string[]; shapeIdByZone: Map<string, string> } {
+    const blocks: string[] = [];
+    const shapeIdByZone = new Map<string, string>();
+    if (!zoneGates) return { blocks, shapeIdByZone };
+    for (let i = 0; i < zones.length; i++) {
+        const zone = zones[i];
+        if (!Object.prototype.hasOwnProperty.call(zoneGates, zone.id)) continue;
+        const { w, h } = zoneExtent(zone);
+        const id = `GateShape_${i}`;
+        blocks.push(
+            `[sub_resource type="RectangleShape2D" id="${id}"]\n` +
+            `size = Vector2(${w}, ${h})`,
+        );
+        shapeIdByZone.set(zone.id, id);
+    }
+    return { blocks, shapeIdByZone };
+}
+
 interface BuildingShapeSet {
     /** RectangleShape2D sub-resource declaration blocks, in declaration order. */
     blocks: string[];
@@ -1416,11 +1458,45 @@ function quoted(s: string): string {
     return `"${escapeGodot(s)}"`;
 }
 
+const GODOT_UID_ALPHABET = 'abcdefghijklmnopqrstuvwxy012345678';
+const FNV64_OFFSET_BASIS = 0xcbf29ce484222325n;
+const FNV64_PRIME = 0x100000001b3n;
+const UINT64_MASK = 0xffffffffffffffffn;
+const INT63_MASK = 0x7fffffffffffffffn;
+
+/**
+ * Deterministic 63-bit hash encoded in Godot 4's ResourceUID base-34 alphabet
+ * (`a`-`y`, `0`-`8`, 1..13 characters). Pure JS — browser-safe without `node:crypto`.
+ */
+export function encodeGodotSceneUid(input: string): string {
+    let hash = FNV64_OFFSET_BASIS;
+    for (let i = 0; i < input.length; i++) {
+        const code = input.charCodeAt(i);
+        hash ^= BigInt(code & 0xff);
+        hash = (hash * FNV64_PRIME) & UINT64_MASK;
+        if (code > 0xff) {
+            hash ^= BigInt((code >>> 8) & 0xff);
+            hash = (hash * FNV64_PRIME) & UINT64_MASK;
+        }
+    }
+    let id = hash & INT63_MASK;
+    if (id === 0n) id = 1n;
+
+    const chars: string[] = [];
+    let rem = id;
+    while (rem > 0n) {
+        chars.push(GODOT_UID_ALPHABET[Number(rem % 34n)]);
+        rem /= 34n;
+    }
+    chars.reverse();
+    return chars.join('');
+}
+
 function sceneUidAttribute(projectId: string | undefined, prefix: string | undefined): string {
     const id = (projectId ?? '').trim();
     if (!id) return '';
     const safePrefix = sanitizeNodeName((prefix ?? '').trim()).toLowerCase() || 'wf';
-    const token = `${safePrefix}_${sanitizeNodeName(id).toLowerCase()}`;
+    const token = encodeGodotSceneUid(`${safePrefix}:${id}`);
     return ` uid="uid://${token}"`;
 }
 

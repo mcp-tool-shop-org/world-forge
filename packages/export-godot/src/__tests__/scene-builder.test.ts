@@ -683,7 +683,7 @@ describe('buildWorldScene — typed hazards (world modeling)', () => {
 });
 
 describe('buildWorldScene — zone entry gates (world modeling)', () => {
-    it('emits entry gate metadata on a gated zone node', () => {
+    it('emits entry gate metadata and an EntryGate Area2D trigger area on a gated zone node (aaa92534)', () => {
         const tscn = buildWorldScene({
             ...baseInput([makeZone()]),
             zoneGates: { 'zone-a': { zoneId: 'zone-a', conditions: ['party-level:>=10', 'item:iron-key'], mode: 'hard', reason: 'You need the Iron Key.' } },
@@ -696,6 +696,26 @@ describe('buildWorldScene — zone entry gates (world modeling)', () => {
         const nextNode = tscn.indexOf('\n[node ', zoneAt);
         expect(reasonAt).toBeGreaterThan(zoneAt);
         expect(nextNode).toBeGreaterThan(reasonAt);
+
+        expect(tscn).toContain('[sub_resource type="RectangleShape2D" id="GateShape_0"]\nsize = Vector2(160, 96)');
+        expect(tscn).toContain('[node name="EntryGate" type="Area2D" parent="ZoneA" groups=["wf_gate_areas"]]');
+        expect(tscn).toContain('[node name="Region" type="CollisionShape2D" parent="ZoneA/EntryGate"]\nposition = Vector2(80, 48)\nshape = SubResource("GateShape_0")');
+        const ext = (tscn.match(/\[ext_resource /g) ?? []).length;
+        const sub = (tscn.match(/\[sub_resource /g) ?? []).length;
+        const header = tscn.match(/load_steps=(\d+)/);
+        expect(Number(header?.[1])).toBe(ext + sub + 1);
+    });
+
+    it('preserves joinGraph output without EntryGate trigger areas for gated zones', () => {
+        const tscn = buildWorldScene({
+            ...baseInput([makeZone()]),
+            zoneGates: { 'zone-a': { zoneId: 'zone-a', conditions: ['item:iron-key'], mode: 'hard' } },
+            joinGraph: true,
+        });
+        expect(tscn).toContain('groups=["wf_gated_zones"]');
+        expect(tscn).toContain('metadata/entry_gate = "item:iron-key"');
+        expect(tscn).not.toContain('GateShape_');
+        expect(tscn).not.toContain('name="EntryGate"');
     });
 
     it('omits the reason line when no reason is authored', () => {
@@ -707,9 +727,11 @@ describe('buildWorldScene — zone entry gates (world modeling)', () => {
         expect(tscn).not.toContain('metadata/entry_gate_reason');
     });
 
-    it('emits no gate metadata for an ungated zone', () => {
+    it('emits no gate metadata or EntryGate area for an ungated zone', () => {
         const tscn = buildWorldScene(baseInput([makeZone()]));
         expect(tscn).not.toContain('metadata/entry_gate');
+        expect(tscn).not.toContain('GateShape_');
+        expect(tscn).not.toContain('name="EntryGate"');
     });
 });
 
@@ -908,13 +930,18 @@ describe('buildWorldScene — TransitionShape tileSize (F-cb8a70e5)', () => {
     });
 });
 
-describe('buildWorldScene — per-project uid (F-a5afd9fd)', () => {
-    it('two different projectIds produce two different uid= values', () => {
-        const a = buildWorldScene({ ...baseInput([makeZone()]), projectId: 'world-alpha' });
+describe('buildWorldScene — per-project uid (F-a5afd9fd / 4acee214)', () => {
+    it('two different projectIds produce deterministic, distinct Godot 4 base-34 uid= values', () => {
+        const a1 = buildWorldScene({ ...baseInput([makeZone()]), projectId: 'world-alpha' });
+        const a2 = buildWorldScene({ ...baseInput([makeZone()]), projectId: 'world-alpha' });
         const b = buildWorldScene({ ...baseInput([makeZone()]), projectId: 'world-beta' });
-        expect(a).toContain('uid="uid://wf_world_alpha"');
-        expect(b).toContain('uid="uid://wf_world_beta"');
-        expect(a.match(/uid="([^"]+)"/)?.[1]).not.toBe(b.match(/uid="([^"]+)"/)?.[1]);
+        const uidA1 = a1.match(/uid="([^"]+)"/)?.[1];
+        const uidA2 = a2.match(/uid="([^"]+)"/)?.[1];
+        const uidB = b.match(/uid="([^"]+)"/)?.[1];
+        expect(uidA1).toMatch(/^uid:\/\/[a-y0-8]{1,13}$/);
+        expect(uidB).toMatch(/^uid:\/\/[a-y0-8]{1,13}$/);
+        expect(uidA1).toBe(uidA2);
+        expect(uidA1).not.toBe(uidB);
     });
 
     it('omits uid when no projectId is provided so Godot can assign one', () => {
