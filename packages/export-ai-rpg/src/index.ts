@@ -19,7 +19,8 @@ export type { ExportedPlayerTemplate } from './convert-player-template.js';
 export { convertBuildCatalog } from './convert-build-catalog.js';
 export type { ExportedBuildCatalog } from './convert-build-catalog.js';
 export { convertProgressionTrees } from './convert-progression-trees.js';
-export { convertManifest, convertPackMeta } from './convert-pack.js';
+export { convertManifest, convertPackMeta, OPTIONAL_EQUIPMENT_MODULE } from './convert-pack.js';
+export type { ConvertManifestOptions } from './convert-pack.js';
 export { exportToEngine, collectAssetBindings, checkAiRpgExportReadiness, splitExportFailureErrors } from './export.js';
 export type {
   AiRpgReadinessCheck,
@@ -52,6 +53,9 @@ export type {
 export { listAiRpgDialogueSpeakerBlockers } from './convert-dialogues.js';
 export type { AiRpgDialogueSpeakerBlocker } from './convert-dialogues.js';
 export {
+  ENGINE_CAPABILITIES,
+  LEGACY_ENGINE_CAPABILITIES_4_0,
+  isMappingPreservedByEngine,
   SEMANTIC_MAPPING_IDS,
   SEMANTIC_POLICY_TIERS,
   SEMANTIC_POLICY_PRESETS,
@@ -64,6 +68,7 @@ export {
   summarizePolicyVerdicts,
 } from './semantic-policy.js';
 export type {
+  EngineCapabilities,
   SemanticPolicyTier,
   SemanticPolicyPreset,
   SemanticPolicyMode,

@@ -99,19 +99,19 @@ describe('F-be4e4ebc: @world-forge/export-ai-rpg/conformance (thin pre-boot Node
     );
   });
 
-  it('rejects forbidden top-level keys (_debug), manifest hash tampering, and blocked policy verdicts', () => {
+  it('rejects forbidden top-level keys outside ALLOWED_PACK_KEYS, manifest hash tampering, and blocked policy verdicts', () => {
     const exported = exportToEngine(makeMinimalValidProject());
     if (!exported.success) throw new Error('export failed');
 
-    // 1. Forbidden _debug key on ContentPack
-    const withDebug = structuredClone(exported);
-    (withDebug.contentPack as unknown as Record<string, unknown>)._debug = { leak: true };
-    const debugReport = checkContentPackConformance(withDebug);
-    expect(debugReport.ok).toBe(false);
-    expect(debugReport.gate.ok).toBe(false);
-    expect(debugReport.semantic.ok).toBe(false);
-    expect(debugReport.semantic.forbiddenKeys).toContain('_debug');
-    expect(debugReport.routing.unknownKeys).toContain('_debug');
+    // 1. Forbidden unknown top-level key on ContentPack (outside ALLOWED_PACK_KEYS)
+    const withForbidden = structuredClone(exported);
+    (withForbidden.contentPack as unknown as Record<string, unknown>)._unknownForbiddenKey = { leak: true };
+    const forbiddenReport = checkContentPackConformance(withForbidden);
+    expect(forbiddenReport.ok).toBe(false);
+    expect(forbiddenReport.gate.ok).toBe(false);
+    expect(forbiddenReport.semantic.ok).toBe(false);
+    expect(forbiddenReport.semantic.forbiddenKeys).toContain('_unknownForbiddenKey');
+    expect(forbiddenReport.routing.unknownKeys).toContain('_unknownForbiddenKey');
 
     // 2. Tampered manifest contentHash
     const tamperedHash = structuredClone(exported);

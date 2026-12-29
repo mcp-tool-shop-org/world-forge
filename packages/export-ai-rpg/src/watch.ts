@@ -177,7 +177,7 @@ export function printWarningsAndFidelityList(
     if (fidelity.policySummary) {
       const ps = fidelity.policySummary;
       log(
-        `  Semantic policy (${ps.mode}): ${ps.total} verdict(s) (${ps.approximated} approximated, ${ps.dropped} dropped, ${ps.blocked} blocked)`,
+        `  Semantic policy (${ps.mode}): ${ps.total} verdict(s) (${ps.preserved} preserved, ${ps.approximated} approximated, ${ps.dropped} dropped, ${ps.blocked} blocked)`,
       );
     }
     for (const e of fidelity.entries) {
@@ -188,7 +188,7 @@ export function printWarningsAndFidelityList(
     if (fidelity.policySummary) {
       const ps = fidelity.policySummary;
       log(
-        `  Semantic policy (${ps.mode}): ${ps.total} verdict(s) (${ps.approximated} approximated, ${ps.dropped} dropped, ${ps.blocked} blocked)`,
+        `  Semantic policy (${ps.mode}): ${ps.total} verdict(s) (${ps.preserved} preserved, ${ps.approximated} approximated, ${ps.dropped} dropped, ${ps.blocked} blocked)`,
       );
     }
   }
@@ -243,7 +243,7 @@ export function printVerboseSuccess(
   if (exportResult.fidelity.policySummary) {
     const ps = exportResult.fidelity.policySummary;
     log(
-      `  Semantic Policy: ${ps.mode} (${ps.total} verdict(s): ${ps.approximated} approximated, ${ps.dropped} dropped, ${ps.blocked} blocked)`,
+      `  Semantic Policy: ${ps.mode} (${ps.total} verdict(s): ${ps.preserved} preserved, ${ps.approximated} approximated, ${ps.dropped} dropped, ${ps.blocked} blocked)`,
     );
   }
   log(`  Fidelity entries: ${exportResult.fidelity.entries.length}`);

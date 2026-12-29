@@ -318,7 +318,21 @@ export function convertZones(
     const zoneGatedFindings = gatedFindingsByZone.get(z.id) ?? [];
     const prunedTargets = new Set<string>();
     for (const f of zoneGatedFindings) {
-      if (gatedEdgeAction.effectiveAction === 'dropped') {
+      if (gatedEdgeAction.effectiveAction === 'preserved') {
+        fidelity?.push({
+          domain: 'zones',
+          level: 'lossless',
+          severity: 'info',
+          entityId: z.id,
+          fieldPath: f.fieldPath,
+          message:
+            `Zone "${z.id}" gated ${f.sourceKind} condition "${f.condition}" to "${f.targetZoneId}" ` +
+            `preserved for directed ZoneState.edgeGates enforcement in ai-rpg-engine@${resolvedPolicy.capabilities.engineVersion}.`,
+          reason: 'zone-gated-edge-preserved',
+          mappingId: 'zone.gated-edge-in-neighbors',
+          policyTier: gatedEdgeAction.configuredTier,
+        });
+      } else if (gatedEdgeAction.effectiveAction === 'dropped') {
         if (f.failOpenBypass && f.gatedOnly && !prunedTargets.has(f.targetZoneId)) {
           prunedTargets.add(f.targetZoneId);
           const msg =

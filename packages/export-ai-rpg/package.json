@@ -58,15 +58,15 @@
   ],
   "//": "ai-rpg-engine/* deps: see src/ENGINE_CONTRACT.md for the 4.x API surface this exporter depends on and what a future 5.x bump has to re-verify.",
   "dependencies": {
-    "@ai-rpg-engine/character-creation": "^4.0.0",
-    "@ai-rpg-engine/content-schema": "^4.0.0",
-    "@ai-rpg-engine/core": "^4.0.0",
-    "@ai-rpg-engine/equipment": "^4.0.0",
-    "@ai-rpg-engine/modules": "^4.0.0",
-    "@ai-rpg-engine/pack-registry": "^4.0.0",
+    "@ai-rpg-engine/character-creation": "^4.3.0",
+    "@ai-rpg-engine/content-schema": "^4.3.0",
+    "@ai-rpg-engine/core": "^4.3.0",
+    "@ai-rpg-engine/equipment": "^4.3.0",
+    "@ai-rpg-engine/modules": "^4.3.0",
+    "@ai-rpg-engine/pack-registry": "^4.3.0",
     "@world-forge/schema": "*"
   },
   "devDependencies": {
-    "@ai-rpg-engine/starter-fantasy": "^4.0.0"
+    "@ai-rpg-engine/starter-fantasy": "^4.3.0"
   }
 }

@@ -113,19 +113,35 @@ export function convertPlacements(
         record.spawnCondition = { type: parsed.type, params: parsed.params ?? {} };
         if (parsed.type !== 'always') {
           const label = ep.name || ep.entityId;
-          fidelity?.push({
-            domain: 'entities',
-            level: 'approximated',
-            severity: 'warning',
-            entityId: ep.entityId,
-            fieldPath: 'spawnCondition',
-            message:
-              `Entity "${ep.entityId}" (${label}) spawnCondition "${ep.spawnCondition}" compiled to wire, ` +
-              `but ai-rpg-engine@4.0.0/4.1.1 intake.ts:709-720 places entities unconditionally at boot.`,
-            reason: 'entity-spawn-condition-ignored-at-boot',
-            mappingId: 'entity.spawn-condition-ignored',
-            policyTier: spawnAction.configuredTier,
-          });
+          if (spawnAction.effectiveAction === 'preserved') {
+            fidelity?.push({
+              domain: 'entities',
+              level: 'lossless',
+              severity: 'info',
+              entityId: ep.entityId,
+              fieldPath: 'spawnCondition',
+              message:
+                `Entity "${ep.entityId}" (${label}) spawnCondition "${ep.spawnCondition}" compiled to wire ` +
+                `for deferred world-spawns evaluation in ai-rpg-engine@${resolvedPolicy.capabilities.engineVersion}.`,
+              reason: 'entity-spawn-condition-preserved',
+              mappingId: 'entity.spawn-condition-ignored',
+              policyTier: spawnAction.configuredTier,
+            });
+          } else {
+            fidelity?.push({
+              domain: 'entities',
+              level: 'approximated',
+              severity: 'warning',
+              entityId: ep.entityId,
+              fieldPath: 'spawnCondition',
+              message:
+                `Entity "${ep.entityId}" (${label}) spawnCondition "${ep.spawnCondition}" compiled to wire, ` +
+                `but ai-rpg-engine@4.0.0/4.1.1 intake.ts:709-720 places entities unconditionally at boot.`,
+              reason: 'entity-spawn-condition-ignored-at-boot',
+              mappingId: 'entity.spawn-condition-ignored',
+              policyTier: spawnAction.configuredTier,
+            });
+          }
         }
       }
     }

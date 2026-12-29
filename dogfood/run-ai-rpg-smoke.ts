@@ -46,10 +46,16 @@ import type {
     TestEngine,
 } from '@ai-rpg-engine/core';
 import type {
+    applyStatus as ApplyStatusFn,
+    createTraversalCore as CreateTraversalCoreFn,
     hazardBlocksEntry as HazardBlocksEntryFn,
+    registerStatusDefinitions as RegisterStatusDefinitionsFn,
     registerTypedHazards as RegisterTypedHazardsFn,
+    removeStatus as RemoveStatusFn,
     unregisterTypedHazards as UnregisterTypedHazardsFn,
 } from '@ai-rpg-engine/modules';
+import type { bootContentPack as BootContentPackFn } from '@ai-rpg-engine/modules/host';
+import type { createEquipmentModuleRegistry as CreateEquipmentModuleRegistryFn } from '@ai-rpg-engine/equipment';
 
 const __dirname = typeof import.meta.dirname === 'string'
     ? import.meta.dirname
@@ -104,9 +110,15 @@ let clearRegistry: () => void;
 let createTestEngine: (options: HarnessOptions) => TestEngine;
 let EngineClass: typeof Engine;
 let traversalCore: EngineModule;
+let createTraversalCore: typeof CreateTraversalCoreFn;
 let hazardBlocksEntry: typeof HazardBlocksEntryFn;
 let registerTypedHazards: typeof RegisterTypedHazardsFn;
 let unregisterTypedHazards: typeof UnregisterTypedHazardsFn;
+let applyStatus: typeof ApplyStatusFn;
+let registerStatusDefinitions: typeof RegisterStatusDefinitionsFn;
+let removeStatus: typeof RemoveStatusFn;
+let bootContentPack: typeof BootContentPackFn;
+let createEquipmentModuleRegistry: typeof CreateEquipmentModuleRegistryFn;
 
 async function loadEngineModules() {
     const cs = await import('@ai-rpg-engine/content-schema');
@@ -125,9 +137,19 @@ async function loadEngineModules() {
 
     const mods = await import('@ai-rpg-engine/modules');
     traversalCore = mods.traversalCore;
+    createTraversalCore = mods.createTraversalCore;
     hazardBlocksEntry = mods.hazardBlocksEntry;
     registerTypedHazards = mods.registerTypedHazards;
     unregisterTypedHazards = mods.unregisterTypedHazards;
+    applyStatus = mods.applyStatus;
+    registerStatusDefinitions = mods.registerStatusDefinitions;
+    removeStatus = mods.removeStatus;
+
+    const host = await import('@ai-rpg-engine/modules/host');
+    bootContentPack = host.bootContentPack;
+
+    const eq = await import('@ai-rpg-engine/equipment');
+    createEquipmentModuleRegistry = eq.createEquipmentModuleRegistry;
 }
 
 function projectAllowedContentPack(
@@ -538,9 +560,47 @@ async function main() {
             `events=${gateRefusal.map((e) => e.type).join(', ')} loc=${engine.world.locationId}`,
         );
     }
-    // 10b. Verify hazardBlocksEntry drift check against traversalCore on a blocking hazard
-    const hazardDriftEngine = createTestEngine({
-        modules: [traversalCore],
+    // 10b. Verify 4.3.0 bootContentPack (bare + equipment-core registry) & enforced hazard passability
+    const bootPlayerId = result.contentPack.playerTemplate ? undefined : exportedEntities[0]?.id;
+    const bareBoot = bootContentPack(enginePack, {
+        manifest: result.manifest,
+        seed: 42,
+        ...(bootPlayerId ? { playerId: bootPlayerId } : {}),
+    });
+    try {
+        assert(
+            bareBoot.ok && bareBoot.gateResult?.ok === true,
+            'bootContentPack_bare_ok_with_optional_equipment',
+            bareBoot.ok ? undefined : JSON.stringify(bareBoot.errors),
+        );
+    } finally {
+        bareBoot.dispose();
+    }
+    const eqBoot = bootContentPack(enginePack, {
+        manifest: result.manifest,
+        seed: 42,
+        ...(bootPlayerId ? { playerId: bootPlayerId } : {}),
+        moduleRegistry: createEquipmentModuleRegistry({
+            statuses: {
+                registerDefinitions: registerStatusDefinitions,
+                apply: applyStatus,
+                remove: removeStatus,
+            },
+        }),
+    });
+    try {
+        const hasEquip = eqBoot.engine.moduleManager.getModules().some((m) => m.id === 'equipment-core');
+        assert(
+            eqBoot.ok && eqBoot.gateResult?.ok === true && hasEquip,
+            'bootContentPack_with_equipment_registry_ok',
+            `ok=${String(eqBoot.ok)}, hasEquip=${String(hasEquip)}`,
+        );
+    } finally {
+        eqBoot.dispose();
+    }
+
+    const hazardEnforcedEngine = createTestEngine({
+        modules: [createTraversalCore({ enforceHazardPassability: true })],
         zones: [
             { id: 'z-a', roomId: 'z-a', name: 'A', tags: [], neighbors: ['z-b'], light: 5, noise: 1 },
             { id: 'z-b', roomId: 'z-b', name: 'B', tags: [], neighbors: ['z-a'], light: 5, noise: 1, hazardRefs: ['haz-block'] },
@@ -553,7 +613,7 @@ async function main() {
         startZone: 'z-a',
         seed: 7,
     });
-    const driftGameId = hazardDriftEngine.store.state.meta.gameId;
+    const driftGameId = hazardEnforcedEngine.store.state.meta.gameId;
     registerTypedHazards(
         driftGameId,
         [{
@@ -569,29 +629,30 @@ async function main() {
     );
     try {
         const hBlock = hazardBlocksEntry(
-            hazardDriftEngine.store.state,
+            hazardEnforcedEngine.store.state,
             'z-b',
-            hazardDriftEngine.entity('p-1'),
+            hazardEnforcedEngine.entity('p-1'),
         );
-        const hMove = hazardDriftEngine.submitAction('move', { targetIds: ['z-b'] });
-        // Pin the documented runtime gap: hazardBlocksEntry returns blocked:true while traversalCore does not invoke it
+        const hMove = hazardEnforcedEngine.submitAction('move', { targetIds: ['z-b'] });
         assert(
-            hBlock.blocked === true && hMove.some((e) => e.type === 'world.zone.entered'),
-            'hazardBlocksEntry_uncalled_in_traversalCore_confirmed',
-            `hazardBlocksEntry.blocked=${String(hBlock.blocked)}, moveEvents=${hMove.map((e) => e.type).join(', ')}`,
+            hBlock.blocked === true &&
+                hMove.some((e) => e.type === 'world.zone.gate.refused') &&
+                hazardEnforcedEngine.world.locationId === 'z-a',
+            'hazardBlocksEntry_enforced_in_traversalCore_430',
+            `hazardBlocksEntry.blocked=${String(hBlock.blocked)}, moveEvents=${hMove.map((e) => e.type).join(', ')}, loc=${hazardEnforcedEngine.world.locationId}`,
         );
     } finally {
         unregisterTypedHazards(driftGameId);
     }
 
-    // 10c. Verify semantic policy ledger honestly records proofProject's lossy mappings
-    const verdictMappingIds = new Set((result.fidelity.policyVerdicts ?? []).map((v) => v.mappingId));
+    // 10c. Verify semantic policy ledger honestly records active lossy mappings & 4.3.0 preserved verdicts
+    const verdictsById = new Map((result.fidelity.policyVerdicts ?? []).map((v) => [v.mappingId, v]));
     assert(
-        verdictMappingIds.has('district.safety-to-surveillance') &&
-            verdictMappingIds.has('item.consumable-to-trinket') &&
-            verdictMappingIds.has('entity.spawn-condition-ignored'),
-        'policy_verdicts_honestly_report_lossy_mappings',
-        `verdicts=${[...verdictMappingIds].join(', ')}`,
+        verdictsById.get('district.safety-to-surveillance')?.effectiveAction === 'approximated' &&
+            verdictsById.get('item.consumable-to-trinket')?.effectiveAction === 'approximated' &&
+            verdictsById.get('entity.spawn-condition-ignored')?.effectiveAction === 'preserved',
+        'policy_verdicts_honestly_report_lossy_and_preserved_mappings',
+        `verdicts=${[...verdictsById.entries()].map(([k, v]) => `${k}=${v.effectiveAction}`).join(', ')}`,
     );
 
     if (process.env.WORLD_FORGE_FORCE_AI_RPG_FAIL === '1') {

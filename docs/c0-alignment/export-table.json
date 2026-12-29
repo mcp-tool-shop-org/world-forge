@@ -32,25 +32,24 @@
       "none": 92,
       "unclassified": 191,
       "raw-passthrough": 77,
-      "ignored-at-intake": 7,
+      "enforced": 22,
       "semantic-mismatch": 3,
-      "enforced": 18,
-      "uncalled-in-engine": 1
+      "ignored-at-intake": 4
     }
   },
   "exporterSelfReport": {
     "fidelitySummary": {
       "total": 33,
-      "lossless": 10,
-      "approximated": 18,
+      "lossless": 15,
+      "approximated": 13,
       "dropped": 5,
-      "losslessPercent": 30,
+      "losslessPercent": 45,
       "observed": true,
       "byDomain": {
         "zones": {
           "total": 7,
-          "lossless": 0,
-          "approximated": 7,
+          "lossless": 2,
+          "approximated": 5,
           "dropped": 0
         },
         "districts": {
@@ -61,8 +60,8 @@
         },
         "entities": {
           "total": 4,
-          "lossless": 1,
-          "approximated": 3,
+          "lossless": 4,
+          "approximated": 0,
           "dropped": 0
         },
         "items": {
@@ -1180,14 +1179,14 @@
     {
       "path": "connections[].condition",
       "class": "carried-approximated",
-      "runtimeStatus": "ignored-at-intake",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "connections[].condition.type",
       "transform": "compiled-through-parseSpawnCondition",
       "absenceProof": null,
       "verified": true,
       "evidence": "transform \"compiled-through-parseSpawnCondition\" → contentPack:connections[].condition.type (2 values); semantics asserted separately",
-      "note": "CLOSED BY swarm wave-32 (F-2d93b8d0). Carried on wire as compiled ConditionSpec ({type, params}), but NOT enforced at runtime in ai-rpg-engine@4.1.1: traversal-core.ts:58-77 walks only flat unconditional zones[].neighbors[] plus zone-wide ZoneState.entryGate, never per-edge connections[].condition (F-6e92770a)."
+      "note": "CLOSED BY swarm wave-32 (F-2d93b8d0) + ai-rpg-engine@4.3.0 (6015fe44 / ad7d3059). Carried on wire as compiled ConditionSpec ({type, params}), hydrated into directed ZoneState.edgeGates with dedup and explicit-reverse-exit isolation, and enforced by movement-gate.ts."
     },
     {
       "path": "connections[].fromZoneId",
@@ -1900,14 +1899,14 @@
     {
       "path": "entityPlacements[].spawnCondition",
       "class": "carried-approximated",
-      "runtimeStatus": "ignored-at-intake",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "placements[].spawnCondition.type",
       "transform": "compiled-through-parseSpawnCondition",
       "absenceProof": null,
       "verified": true,
       "evidence": "transform \"compiled-through-parseSpawnCondition\" → contentPack:placements[].spawnCondition.type (3 values); semantics asserted separately",
-      "note": "CLOSED BY C3/P1. Compiles on wire into ConditionSpec ({type, params}) and decompiles on import, but IGNORED at runtime intake in ai-rpg-engine@4.1.1: intake.ts:709-720 places every placements[] record unconditionally at boot."
+      "note": "CLOSED BY C3/P1 + ai-rpg-engine@4.3.0 (6015fe44). Compiles on wire into ConditionSpec ({type, params}) and is staged into world.modules[\"world-spawns\"] for deferred runtime evaluation."
     },
     {
       "path": "entityPlacements[].spriteId",
@@ -2200,14 +2199,14 @@
     {
       "path": "hazardDefinitions[].passable",
       "class": "carried-lossless",
-      "runtimeStatus": "uncalled-in-engine",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "hazardDefinitions[].passable",
       "transform": null,
       "absenceProof": null,
       "verified": true,
       "evidence": "3 authored values match contentPack:hazardDefinitions[].passable exactly",
-      "note": "CLOSED BY C3/P3. yes / flying-only / never. Carried on wire, but UNCALLED in ai-rpg-engine@4.1.1: hazardBlocksEntry() exists in @ai-rpg-engine/modules (hazard-interpreter.ts:204) with zero production callers in traversal-core.ts (moveHandler checks only zones[].neighbors[] and ZoneState.entryGate)."
+      "note": "CLOSED BY C3/P3. yes / flying-only / never. Carried on wire and enforced in ai-rpg-engine@4.3.0: movement-gate.ts checkZoneEntry() invokes hazardBlocksEntry() during movement (enabled by bootContentPack via createTraversalCore({ enforceHazardPassability: true }))."
     },
     {
       "path": "hazardDefinitions[].tags[]",
@@ -2423,7 +2422,7 @@
       "absenceProof": null,
       "verified": true,
       "evidence": "transform \"boolean-reencoded-as-contraband-flag\" → contentPack:items[].provenance.flags[] (1 values); semantics asserted separately",
-      "note": "F-00bb820e: on items[], hidden:true re-encodes map visibility as economic legality flag `contraband` under legacy mode (F-06fd0fb3); on entity-container itemPlacements[], emitted spawnCondition:{type:\"never\"} is ignored by ai-rpg-engine@4.1.1 intake.ts:805-845 which grants the item unconditionally at boot."
+      "note": "F-00bb820e / 6015fe44: on items[], hidden:true still re-encodes map visibility as economic legality flag `contraband` under legacy mode (F-06fd0fb3); on entity-container itemPlacements[], ai-rpg-engine@4.3.0 omits the legacy synthetic `never` condition and stages hidden:true in world-spawns for single-grant reveal on zone entry."
     },
     {
       "path": "itemPlacements[].iconId",
@@ -4396,14 +4395,14 @@
     {
       "path": "zones[].exits[].condition",
       "class": "carried-approximated",
-      "runtimeStatus": "ignored-at-intake",
+      "runtimeStatus": "enforced",
       "channel": "contentPack",
       "packPath": "zones[].exits[].condition.type",
       "transform": "compiled-through-parseSpawnCondition",
       "absenceProof": null,
       "verified": true,
       "evidence": "transform \"compiled-through-parseSpawnCondition\" → contentPack:zones[].exits[].condition.type (4 values); semantics asserted separately",
-      "note": "CLOSED BY C1/P2 (row flipped by C3/P1). Compiles on wire into ConditionSpec ({type, params}) and decompiles on import, but NOT enforced at runtime in ai-rpg-engine@4.1.1: traversal-core.ts:58-77 walks only flat unconditional zones[].neighbors[] plus zone-wide ZoneState.entryGate, never per-edge exits[].condition (F-6e92770a)."
+      "note": "CLOSED BY C1/P2 + ai-rpg-engine@4.3.0 (6015fe44 / ad7d3059). Compiles on wire into ConditionSpec ({type, params}), hydrates into directed ZoneState.edgeGates with dedup, and is enforced during movement by movement-gate.ts."
     },
     {
       "path": "zones[].exits[].label",

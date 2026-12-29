@@ -66,7 +66,18 @@ export const DIFFICULTY_MAP: Record<string, PackDifficulty> = {
 //     These are why the old list read plausible: each named a real capability
 //     under a name the engine does not use.
 //   - nine were already correct and are unchanged.
-/** @internal Exported for drift-guard tests only (AIR-A-005/006, C1-MANIFEST-1). */
+/**
+ * Core modules registered by `bootContentPack` in `@ai-rpg-engine/modules/host`
+ * (and by shipped starters).
+ *
+ * `equipment-core` lives in `@ai-rpg-engine/equipment` (outside
+ * `@ai-rpg-engine/modules`'s minimal install boundary) and is emitted in
+ * `manifest.optionalModules` when the project defines items (`15766e51`), so
+ * exported worlds boot cleanly on bare `bootContentPack` and automatically
+ * activate `equip`/`unequip` when a host passes `createEquipmentModuleRegistry`.
+ *
+ * @internal Exported for drift-guard tests only (AIR-A-005/006, C1-MANIFEST-1).
+ */
 export const DEFAULT_MODULES = [
   'combat-core',
   'traversal-core',
@@ -76,11 +87,13 @@ export const DEFAULT_MODULES = [
   'district-core',
   'rumor-propagation',
   'companion-core',
-  'equipment-core',
   'economy-core',
   'opportunity-core',
   'crafting-core',
 ];
+
+/** Optional equipment module id emitted in `manifest.optionalModules` when items are exported (`15766e51`). */
+export const OPTIONAL_EQUIPMENT_MODULE = 'equipment-core';
 
 /**
  * Module ids this exporter used to emit that do not exist in the engine.
@@ -111,7 +124,12 @@ export const RETIRED_PHANTOM_MODULES: Readonly<Record<string, string | null>> = 
  * `pack_format` int with a supported range. The engine's load gate now enforces
  * this, so it is a checked claim rather than a comment.
  */
-export const ENGINE_VERSION_RANGE = '>=4.0.0 <5.0.0';
+export const ENGINE_VERSION_RANGE = '>=4.3.0 <5.0.0';
+
+export interface ConvertManifestOptions {
+  /** Override whether exported items exist (defaults to `(project.itemPlacements?.length ?? 0) > 0`). */
+  hasItems?: boolean;
+}
 
 /**
  * Convert project metadata → engine `GameManifest`.
@@ -120,25 +138,25 @@ export const ENGINE_VERSION_RANGE = '>=4.0.0 <5.0.0';
  * not guard against missing nested properties and will throw if input is
  * malformed. (AIR-B-006)
  *
- * **F-f216da1a (swarm wave-4):** `modules` used to be `DEFAULT_MODULES`
- * verbatim, unconditionally — so a project with ZERO authored crafting
- * stations still shipped a manifest claiming `'crafting-core'` was active,
- * while `ContentPack.craftingStations` carried nothing for that module to
- * act on. "Silently claiming a module that isn't there is the worse half of
- * that bug" (the finding's own words) — this closes it by gating the ONE
- * module id with a direct, checkable 1:1 content correspondence
- * (`craftingStations` ↔ `'crafting-core'`, per the C0 audit's own
- * DROPPED_CONTAINERS note: "the engine ships a `crafting-core` module").
- * The other ids in `DEFAULT_MODULES` (notably `'economy-core'`,
- * `'opportunity-core'`) have no such single-field correspondence — economy
- * systems plausibly matter even with zero placed market NODES specifically
- * (e.g. item pricing) — so they are deliberately left unconditional here;
- * narrowing them is out of this finding's scope.
+ * **F-f216da1a (swarm wave-4):** `crafting-core` is gated on
+ * `project.craftingStations.length > 0`.
+ *
+ * **15766e51 (4.3.0):** `equipment-core` is NOT in required `modules` (because
+ * `@ai-rpg-engine/modules` intentionally omits `@ai-rpg-engine/equipment` from
+ * its minimal install boundary). Instead, when the project defines items,
+ * `equipment-core` is emitted in `optionalModules` so bare `bootContentPack`
+ * succeeds with an advisory and equipment-enabled hosts activate it via
+ * `createEquipmentModuleRegistry`.
  */
-export function convertManifest(project: WorldProject): GameManifest {
+export function convertManifest(
+  project: WorldProject,
+  options?: ConvertManifestOptions,
+): GameManifest {
   const modules = project.craftingStations.length > 0
-    ? DEFAULT_MODULES
+    ? [...DEFAULT_MODULES]
     : DEFAULT_MODULES.filter((m) => m !== 'crafting-core');
+  const hasItems = options?.hasItems ?? ((project.itemPlacements?.length ?? 0) > 0);
+  const optionalModules = hasItems ? [OPTIONAL_EQUIPMENT_MODULE] : undefined;
   return {
     id: project.id,
     title: project.name,
@@ -146,6 +164,7 @@ export function convertManifest(project: WorldProject): GameManifest {
     engineVersion: ENGINE_VERSION_RANGE,
     ruleset: 'standard-v1',
     modules,
+    ...(optionalModules ? { optionalModules } : {}),
     contentPacks: [project.id],
   };
 }

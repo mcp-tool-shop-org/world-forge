@@ -24,6 +24,7 @@ import {
   applyContentPack,
   computeContentHash as computeEngineContentHash,
   ENCOUNTER_ANCHOR_TYPES,
+  ENGINE_CAPABILITIES as LIVE_ENGINE_CAPABILITIES,
   EVALUATED_NOT_MAPPED_KEYS,
   runLoadGate,
   SIM_AFFECTING_KEYS as ENGINE_SIM_AFFECTING_KEYS,
@@ -39,6 +40,7 @@ import { ENGINE_VERSION_RANGE } from '../convert-pack.js';
 import { computeContentHash, SIM_AFFECTING_KEYS } from '../content-hash.js';
 import { AI_RPG_ENCOUNTER_ANCHOR_TYPES, listAiRpgEncounterBlockers } from '../encounter-types.js';
 import { exportToEngine } from '../export.js';
+import { ENGINE_CAPABILITIES } from '../semantic-policy.js';
 import { vocabularyCoverageProject } from './fixtures/vocabulary-coverage.js';
 
 /** This package's own manifest — the source of truth for what it declares. */
@@ -335,5 +337,29 @@ describe('4.0.0 content-hash decision — browser-safe twin stays standalone and
     );
     expect(contentHashSrc).not.toMatch(/from\s+['"]node:crypto['"]/);
     expect(contentHashSrc).not.toMatch(/from\s+['"]@ai-rpg-engine\//);
+  });
+});
+
+describe('6015fe44 — browser-safe ENGINE_CAPABILITIES mirror stays in exact parity with @ai-rpg-engine/content-schema', () => {
+  it('ENGINE_CAPABILITIES in semantic-policy.ts deep-equals live ENGINE_CAPABILITIES from @ai-rpg-engine/content-schema', () => {
+    expect(ENGINE_CAPABILITIES).toEqual(LIVE_ENGINE_CAPABILITIES);
+    expect(Object.isFrozen(ENGINE_CAPABILITIES)).toBe(true);
+    expect(ENGINE_CAPABILITIES).toMatchObject({
+      engineVersion: '4.3.0',
+      directedEdgeGates: true,
+      hazardPassability: true,
+      conditionalEntitySpawns: true,
+      hiddenItemSpawns: true,
+      optionalModules: true,
+    });
+  });
+
+  it('semantic-policy.ts remains strictly browser-safe with zero node:* or runtime @ai-rpg-engine/* imports', () => {
+    const policySrc = fs.readFileSync(
+      path.resolve(import.meta.dirname, '../semantic-policy.ts'),
+      'utf-8',
+    );
+    expect(policySrc).not.toMatch(/from\s+['"]node:/);
+    expect(policySrc).not.toMatch(/^\s*import\s+(?!type\b).*from\s+['"]@ai-rpg-engine\//m);
   });
 });

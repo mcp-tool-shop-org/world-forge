@@ -1,8 +1,8 @@
 # ai-rpg-engine — Engine API Contract
 
-This exporter depends on the **ai-rpg-engine 4.x** API and its dependency
+This exporter depends on the **ai-rpg-engine 4.3.x** API and its dependency
 ranges say so: all six `@ai-rpg-engine/*` runtime ranges (plus
-`@ai-rpg-engine/starter-fantasy` in `devDependencies`) are `^4.0.0`.
+`@ai-rpg-engine/starter-fantasy` in `devDependencies`) are `^4.3.0`.
 
 They were `^2.x` from the engine's 3.0.0 release until 2026-07-29, through
 eight minor releases, because the checklist below said "work through these
@@ -30,17 +30,28 @@ value is imported at runtime by the production code):
 | `PackMetadata`, `PackGenre`, `PackTone`, `PackDifficulty` | `pack-registry` | string enums, mapped in `convert-pack.ts` via `TONE_MAP` / `GENRE_MAP` / `DIFFICULTY_MAP` |
 | `ItemDefinition` | `equipment` | `slot`: `weapon\|armor\|accessory\|tool\|trinket`; `rarity`: `common\|uncommon\|rare\|legendary` |
 
-Runtime assumptions, as they stand at 4.0.0:
+Runtime assumptions, as they stand at 4.3.0:
 
 - `GameManifest.engineVersion` carries a **range**, `ENGINE_VERSION_RANGE =
-  '>=4.0.0 <5.0.0'` (`convert-pack.ts`), in both the manifest and the pack
+  '>=4.3.0 <5.0.0'` (`convert-pack.ts`), in both the manifest and the pack
   metadata. It used to be the literal `'2.0.0'` in both places. The engine's
   load gate reads it, so it is a checked claim rather than a comment.
 - The stage moves `ENGINE_REF` and `FORGE_REF` together, so a forge pack is
   always checked against the engine it was built for, and the stage's CI is the
   proof.
-- `DEFAULT_MODULES` names twelve modules, every one of which resolves against
-  a booted engine. Enforced by a test, not by this sentence — see item 3.
+- `DEFAULT_MODULES` names eleven core modules registered by `bootContentPack`
+  in `@ai-rpg-engine/modules/host` (and by shipped starters). `equipment-core`
+  lives in `@ai-rpg-engine/equipment` (outside `@ai-rpg-engine/modules`'s
+  minimal install boundary) and is emitted in `manifest.optionalModules` when a
+  project defines items (`15766e51`), so bare `bootContentPack` passes with an
+  advisory and equipment-enabled hosts activate it via
+  `createEquipmentModuleRegistry`. Enforced live by `c1-manifest-truth.test.ts`.
+- `ENGINE_CAPABILITIES` in `semantic-policy.ts` is a browser-safe static mirror
+  of `@ai-rpg-engine/content-schema@4.3.0`'s `ENGINE_CAPABILITIES` (`6015fe44`),
+  pinned by exact deep equality in `__tests__/engine-deps-3x.test.ts`. Directed
+  edge gates, hazard passability, conditional entity spawns, and hidden item
+  spawns are natively preserved on 4.3.0; hidden items omit the legacy
+  synthetic `never` condition.
 - `DialogueNode.text` is `string | TextBlock[]` (`schemas.d.ts:218`).
   `convert-dialogues.ts` writes a plain string, which the union admits.
 - `EntityBlueprint.type` is a bare `string` with no enum and no validation.
@@ -178,14 +189,16 @@ So `src/content-hash.ts` stays standalone, pinned by tests in
   worlds and asserts that `src/content-hash.ts` imports neither `node:crypto`
   nor `@ai-rpg-engine/*`.
 
-## The 4.x bump (completed) & next major (5.x)
+## The 4.3.0 bump (completed) & next major (5.x)
 
-The `^4.0.0` bump landed on 2026-11-25 and shipped with `5.0.0` (`engine-deps-3x.test.ts`
-pins all seven `@ai-rpg-engine/*` packages at `^4.0.0` / `4.0.0` and checks
-`ENGINE_VERSION_RANGE = '>=4.0.0 <5.0.0'`). When the engine cuts **5.x**, bump the
-ranges **first** — that is the lesson of the eight releases this document spent
-describing an engine that no longer existed. Then work these against the
-compiler and the suite:
+The `^4.3.0` bump landed across `6015fe44`, `15766e51`, and `ad7d3059`
+(`engine-deps-3x.test.ts` pins all seven `@ai-rpg-engine/*` packages in lockstep
+at `^4.3.0` / `4.3.0`, asserts `ENGINE_VERSION_RANGE = '>=4.3.0 <5.0.0'`, and
+asserts exact deep equality between the browser-safe `ENGINE_CAPABILITIES` mirror
+in `semantic-policy.ts` and `@ai-rpg-engine/content-schema`'s live
+`ENGINE_CAPABILITIES`). When the engine cuts **5.x**, bump the ranges **first**
+— that is the lesson of the eight releases this document spent describing an
+engine that no longer existed. Then work these against the compiler and the suite:
 
 1. [x] Bump the six `@ai-rpg-engine/*` ranges (done for 4.x; repeat for 5.x),
        then verify what npm actually installed (`npm ls @ai-rpg-engine/core` —

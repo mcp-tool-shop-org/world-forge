@@ -1124,16 +1124,16 @@ describe('CLI: world-forge-export', () => {
     expect(packCheckOk.code).toBe(0);
     expect(packCheckOk.stdout).toContain('Conformance (PASS');
 
-    // Tampering content-pack.json with forbidden _debug key fails --from-pack --conformance with exit 1
+    // Tampering content-pack.json with a forbidden key outside ALLOWED_PACK_KEYS fails --from-pack --conformance with exit 1
     const packJsonPath = join(confPackDir, 'content-pack.json');
     const packObj = JSON.parse(await readFile(packJsonPath, 'utf-8')) as Record<string, unknown>;
-    packObj._debug = { bad: true };
+    packObj._unknownForbiddenKey = { bad: true };
     await writeFile(packJsonPath, JSON.stringify(packObj, null, 2));
 
     const packCheckFail = await runCli(['--from-pack', confPackDir, '--validate-only', '--conformance']);
     expect(packCheckFail.code).toBe(1);
     expect(packCheckFail.stdout).toContain('Conformance (FAIL');
-    expect(packCheckFail.stderr).toContain('_debug');
+    expect(packCheckFail.stderr).toContain('_unknownForbiddenKey');
   });
 });
 

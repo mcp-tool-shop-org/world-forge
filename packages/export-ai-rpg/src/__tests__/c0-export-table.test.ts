@@ -342,31 +342,29 @@ describe('C0/P1 — the machine-readable artifact', () => {
     expect(JSON.stringify(artifact)).toBe(JSON.stringify(again));
     expect(artifact.rows.every((r) => r.verified)).toBe(true);
 
-    // F-94f790d4: Runtime execution truth assertions separated from wire carriage.
+    // F-94f790d4 / 6015fe44: Runtime execution truth assertions separated from wire carriage (ai-rpg-engine@4.3.0).
     const rowByPath = new Map(artifact.rows.map((r) => [r.path, r]));
 
     const hazardPassable = rowByPath.get('hazardDefinitions[].passable')!;
-    expect(hazardPassable.runtimeStatus).toBe('uncalled-in-engine');
+    expect(hazardPassable.runtimeStatus).toBe('enforced');
     expect(hazardPassable.note).toContain('hazardBlocksEntry');
-    expect(hazardPassable.note).toContain('zero production callers');
-    expect(hazardPassable.note).not.toContain('Enforced in the move handler');
+    expect(hazardPassable.note).toContain('4.3.0');
 
     const exitCond = rowByPath.get('zones[].exits[].condition')!;
-    expect(exitCond.runtimeStatus).toBe('ignored-at-intake');
-    expect(exitCond.note).toContain('traversal-core.ts:58-77');
-    expect(exitCond.note).toContain('entryGate');
+    expect(exitCond.runtimeStatus).toBe('enforced');
+    expect(exitCond.note).toContain('edgeGates');
 
     const connCond = rowByPath.get('connections[].condition')!;
-    expect(connCond.runtimeStatus).toBe('ignored-at-intake');
-    expect(connCond.note).toContain('traversal-core.ts:58-77');
+    expect(connCond.runtimeStatus).toBe('enforced');
+    expect(connCond.note).toContain('edgeGates');
 
     const entitySpawn = rowByPath.get('entityPlacements[].spawnCondition')!;
-    expect(entitySpawn.runtimeStatus).toBe('ignored-at-intake');
-    expect(entitySpawn.note).toContain('intake.ts:709-720');
+    expect(entitySpawn.runtimeStatus).toBe('enforced');
+    expect(entitySpawn.note).toContain('world-spawns');
 
     const itemHidden = rowByPath.get('itemPlacements[].hidden')!;
     expect(itemHidden.runtimeStatus).toBe('semantic-mismatch');
-    expect(itemHidden.note).toContain('intake.ts:805-845');
+    expect(itemHidden.note).toContain('world-spawns');
 
     const districtSafety = rowByPath.get('districts[].baseMetrics.safety')!;
     expect(districtSafety.runtimeStatus).toBe('semantic-mismatch');
@@ -386,7 +384,7 @@ describe('C0/P1 — the machine-readable artifact', () => {
 
     const renderedMd = renderMarkdown(artifact);
     expect(renderedMd).toContain('| Field | Class | Runtime | Channel | Image | Note |');
-    expect(renderedMd).toContain('| `hazardDefinitions[].passable` | carried-lossless | uncalled-in-engine |');
+    expect(renderedMd).toContain('| `hazardDefinitions[].passable` | carried-lossless | enforced |');
     expect(renderedMd).toContain('| `zones[].entryGate.mode` | carried-lossless | enforced |');
 
     const outDir = path.resolve(import.meta.dirname, '../../../../docs/c0-alignment');

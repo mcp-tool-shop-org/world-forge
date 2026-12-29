@@ -123,7 +123,21 @@ export function convertItemPlacements(
 
     if (ip.hidden) {
       const label = ip.name || ip.itemId;
-      if (hiddenSpawnAction.effectiveAction === 'dropped') {
+      if (hiddenSpawnAction.effectiveAction === 'preserved') {
+        // 6015fe44: engine 4.3.0+ stages hidden itemPlacements in world-spawns and
+        // reveals them once on zone entry — omit the legacy synthetic 'never' condition.
+        fidelity?.push({
+          domain: 'items',
+          level: 'lossless',
+          severity: 'info',
+          entityId: ip.itemId,
+          fieldPath: 'hidden',
+          message: `Hidden item "${ip.itemId}" (${label}) placed on entity "${containerEntityId}" with hidden:true for deferred world-spawns reveal.`,
+          reason: 'hidden-item-placement-deferred-spawn',
+          mappingId: 'item.hidden-spawn-condition-ignored',
+          policyTier: hiddenSpawnAction.configuredTier,
+        });
+      } else if (hiddenSpawnAction.effectiveAction === 'dropped') {
         const msg = `Hidden item "${ip.itemId}" (${label}) on entity "${containerEntityId}" omitted from ContentPack.itemPlacements (semantic policy drop-with-ledger: ai-rpg-engine intake.ts:805-845 ignores spawnCondition and would grant the hidden item at boot).`;
         warnings?.push(msg);
         fidelity?.push({
@@ -138,22 +152,23 @@ export function convertItemPlacements(
           policyTier: hiddenSpawnAction.configuredTier,
         });
         continue;
+      } else {
+        const compiled = parseSpawnCondition('never');
+        if (compiled) {
+          record.spawnCondition = { type: compiled.type, params: compiled.params ?? {} };
+        }
+        fidelity?.push({
+          domain: 'items',
+          level: 'approximated',
+          severity: 'warning',
+          entityId: ip.itemId,
+          fieldPath: 'hidden',
+          message: `Hidden item "${ip.itemId}" (${label}) placed on entity "${containerEntityId}": the engine gives the item at boot and does not read spawnCondition.`,
+          reason: 'hidden-item-placement-given-at-boot',
+          mappingId: 'item.hidden-spawn-condition-ignored',
+          policyTier: hiddenSpawnAction.configuredTier,
+        });
       }
-      const compiled = parseSpawnCondition('never');
-      if (compiled) {
-        record.spawnCondition = { type: compiled.type, params: compiled.params ?? {} };
-      }
-      fidelity?.push({
-        domain: 'items',
-        level: 'approximated',
-        severity: 'warning',
-        entityId: ip.itemId,
-        fieldPath: 'hidden',
-        message: `Hidden item "${ip.itemId}" (${label}) placed on entity "${containerEntityId}": the engine gives the item at boot and does not read spawnCondition.`,
-        reason: 'hidden-item-placement-given-at-boot',
-        mappingId: 'item.hidden-spawn-condition-ignored',
-        policyTier: hiddenSpawnAction.configuredTier,
-      });
     }
 
     out.push(record);
