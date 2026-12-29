@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { assignZonesToDistrictInProject } from '../zone-attached.js';
 import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { frameBounds } from '../viewport.js';
 import { getCanvasSize } from '../frame-helpers.js';
 import { inputBase as sharedInputStyle } from '../ui/styles.js';
@@ -15,8 +16,24 @@ export function DistrictPanel() {
     project, updateProject, addDistrict, updateDistrict, removeDistrict,
     addFaction, updateFaction, removeFaction,
     addPressureHotspot, updatePressureHotspot, removePressureHotspot,
-  } = useProjectStore();
-  const { selection, setSelection, setViewport } = useEditorStore();
+  } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    updateProject: s.updateProject,
+    addDistrict: s.addDistrict,
+    updateDistrict: s.updateDistrict,
+    removeDistrict: s.removeDistrict,
+    addFaction: s.addFaction,
+    updateFaction: s.updateFaction,
+    removeFaction: s.removeFaction,
+    addPressureHotspot: s.addPressureHotspot,
+    updatePressureHotspot: s.updatePressureHotspot,
+    removePressureHotspot: s.removePressureHotspot,
+  })));
+  const { selection, setSelection, setViewport } = useEditorStore(useShallow((s) => ({
+    selection: s.selection,
+    setSelection: s.setSelection,
+    setViewport: s.setViewport,
+  })));
   const selectedZoneId = getSelectedZoneId(selection);
   const [expanded, setExpanded] = useState<string | null>(null);
 

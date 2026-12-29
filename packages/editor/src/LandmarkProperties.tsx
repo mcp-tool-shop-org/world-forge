@@ -1,14 +1,22 @@
 import type { CSSProperties } from 'react';
 import { useProjectStore } from './store/project-store.js';
 import { useEditorStore } from './store/editor-store.js';
+import { useShallow } from './store/use-shallow.js';
 import { MissingAssetNotice, PanelHeader, VisibilityToggle } from './panels/shared.js';
 import { labelText, inputCompact, buttonDangerFull as deleteBtnStyle } from './ui/styles.js';
 
 const INTERACTION_TYPES = ['inspect', 'use', 'enter', 'talk', 'none'] as const;
 
 export function LandmarkProperties() {
-  const { project, updateLandmark, removeLandmark } = useProjectStore();
-  const { selection, clearSelection } = useEditorStore();
+  const { project, updateLandmark, removeLandmark } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    updateLandmark: s.updateLandmark,
+    removeLandmark: s.removeLandmark,
+  })));
+  const { selection, clearSelection } = useEditorStore(useShallow((s) => ({
+    selection: s.selection,
+    clearSelection: s.clearSelection,
+  })));
 
   const lmId = selection.landmarks.length === 1 ? selection.landmarks[0] : null;
   const lm = lmId ? project.landmarks.find((l) => l.id === lmId) : null;

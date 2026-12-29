@@ -16,18 +16,37 @@ export const TOOL_PALETTE_TOOLS: { id: EditorTool; label: string; key: string; i
   ({ id, label, key, icon }) => ({ id, label, key, icon }),
 );
 
+function ToolPaletteZoomReadout() {
+  const zoomPercent = useEditorStore((s) => Math.round(s.viewport.zoom * 100));
+  return <span style={{ fontSize: 11, color: 'var(--wf-text-primary)', minWidth: 36, textAlign: 'center' }}>{zoomPercent}%</span>;
+}
+
 export function ToolPalette() {
+  const activeTool = useEditorStore((s) => s.activeTool);
+  const selection = useEditorStore((s) => s.selection);
+  const showGrid = useEditorStore((s) => s.showGrid);
+  const showConnections = useEditorStore((s) => s.showConnections);
+  const showEntities = useEditorStore((s) => s.showEntities);
+  const showLandmarks = useEditorStore((s) => s.showLandmarks);
+  const showSpawns = useEditorStore((s) => s.showSpawns);
+  const showTown = useEditorStore((s) => s.showTown);
+  const showBackgrounds = useEditorStore((s) => s.showBackgrounds);
+  const showTiles = useEditorStore((s) => s.showTiles);
+  const showProps = useEditorStore((s) => s.showProps);
+  const showAmbient = useEditorStore((s) => s.showAmbient);
+  const showMinimap = useEditorStore((s) => s.showMinimap);
+  const showElevation = useEditorStore((s) => s.showElevation);
+  const snapToObjects = useEditorStore((s) => s.snapToObjects);
+  const showPerfStats = useEditorStore((s) => s.showPerfStats);
+  const showRendererDiagnostics = useEditorStore((s) => s.showRendererDiagnostics);
   const {
-    activeTool, setTool, selection,
-    showGrid, showConnections, showEntities, showLandmarks, showSpawns, showTown, showBackgrounds, showTiles, showProps, showAmbient, showMinimap, showElevation,
-    snapToObjects, toggleSnapToObjects,
-    toggleGrid, toggleConnections, toggleEntities, toggleLandmarks, toggleSpawns, toggleTown, toggleBackgrounds, toggleTiles, toggleProps, toggleAmbient, toggleMinimap, toggleElevation,
-    viewport, setViewport, resetViewport,
-    showPerfStats, togglePerfStats,
-    showRendererDiagnostics, toggleRendererDiagnostics,
-  } = useEditorStore();
+    setTool, toggleSnapToObjects,
+    toggleGrid, toggleConnections, toggleEntities, toggleLandmarks, toggleSpawns, toggleTown,
+    toggleBackgrounds, toggleTiles, toggleProps, toggleAmbient, toggleMinimap, toggleElevation,
+    setViewport, resetViewport, togglePerfStats, toggleRendererDiagnostics,
+  } = useEditorStore.getState();
   const selectedZoneId = getSelectedZoneId(selection);
-  const { project } = useProjectStore();
+  const project = useProjectStore((s) => s.project);
   const tileSize = project.map.tileSize;
 
   // F-2514135c: ED-FT-003 helper had zero callers; editor-store rehydrates
@@ -108,8 +127,6 @@ export function ToolPalette() {
     }
   };
 
-  const zoomPercent = Math.round(viewport.zoom * 100);
-
   const btnStyle = {
     ...buttonBase, padding: '2px 6px', fontSize: 11, borderRadius: 3,
   };
@@ -184,9 +201,9 @@ export function ToolPalette() {
 
       <div style={{ marginTop: 12, fontSize: 11, color: 'var(--wf-text-muted)' }}>Viewport</div>
       <div style={{ display: 'flex', gap: 4, marginBottom: 4, alignItems: 'center' }}>
-        <button type="button" aria-label="Zoom in" title="Zoom in" style={btnStyle} onClick={() => setViewport({ zoom: Math.min(MAX_ZOOM, viewport.zoom + 0.1) })}>+</button>
-        <span style={{ fontSize: 11, color: 'var(--wf-text-primary)', minWidth: 36, textAlign: 'center' }}>{zoomPercent}%</span>
-        <button type="button" aria-label="Zoom out" title="Zoom out" style={btnStyle} onClick={() => setViewport({ zoom: Math.max(MIN_ZOOM, viewport.zoom - 0.1) })}>-</button>
+        <button type="button" aria-label="Zoom in" title="Zoom in" style={btnStyle} onClick={() => setViewport({ zoom: Math.min(MAX_ZOOM, useEditorStore.getState().viewport.zoom + 0.1) })}>+</button>
+        <ToolPaletteZoomReadout />
+        <button type="button" aria-label="Zoom out" title="Zoom out" style={btnStyle} onClick={() => setViewport({ zoom: Math.max(MIN_ZOOM, useEditorStore.getState().viewport.zoom - 0.1) })}>-</button>
       </div>
       <div style={{ display: 'flex', gap: 4, marginBottom: 4, flexWrap: 'wrap' }}>
         <button type="button" style={btnStyle} onClick={fitToContent}>Fit</button>

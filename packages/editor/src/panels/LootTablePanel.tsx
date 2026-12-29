@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useProjectStore } from '../store/project-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { nextId } from '../ids.js';
 import type { ItemRarity, LootTable } from '@world-forge/schema';
 import { validateSpawnCondition } from '@world-forge/schema';
@@ -27,7 +28,10 @@ const entryCard: CSSProperties = { border: '1px solid var(--wf-border-default)',
  * updateProject; addLootTable lives in editor-core when present.
  */
 export function LootTablePanel() {
-  const { project, updateProject } = useProjectStore();
+  const { project, updateProject } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    updateProject: s.updateProject,
+  })));
   const focusRef = useFocusHighlight('loot');
   const tables = project.lootTables ?? [];
   const itemIds = project.itemPlacements.map((i) => i.itemId);

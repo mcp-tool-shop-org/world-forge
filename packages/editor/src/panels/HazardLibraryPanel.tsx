@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useProjectStore } from '../store/project-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { PanelHeader, EmptyState, useFocusHighlight } from './shared.js';
 import { buttonBase } from '../ui/styles.js';
 import type { HazardEffect } from '@world-forge/schema';
@@ -31,7 +32,12 @@ function defaultEffect(kind: HazardEffect['kind']): HazardEffect {
  * Zones opt into hazards via the Hazards checklist in ZoneProperties.
  */
 export function HazardLibraryPanel() {
-  const { project, addHazardDefinition, updateHazardDefinition, removeHazardDefinition } = useProjectStore();
+  const { project, addHazardDefinition, updateHazardDefinition, removeHazardDefinition } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    addHazardDefinition: s.addHazardDefinition,
+    updateHazardDefinition: s.updateHazardDefinition,
+    removeHazardDefinition: s.removeHazardDefinition,
+  })));
   const hazards = project.hazardDefinitions ?? [];
   // F-001: lets Validation/Export "jump to error" scroll-to and pulse this
   // panel for hazardDefinitions errors instead of navigating with no

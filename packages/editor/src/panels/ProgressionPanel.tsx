@@ -3,6 +3,7 @@
 import { useState, useMemo } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { EmptyState, useFocusHighlight } from './shared.js';
 import { sectionHeader as sectionTitle, labelText as labelStyle, inputBase as inputStyle, buttonFullWidth as addBtnStyle, buttonCompact as smallBtnStyle, buttonRemove as xBtnStyle, cardItem as itemStyle, hintText as hintStyle } from '../ui/styles.js';
 import type { ProgressionNode, ProgressionEffect } from '@world-forge/schema';
@@ -19,8 +20,19 @@ const STARTER_TREE = {
 
 export function ProgressionPanel() {
   const { project, addProgressionTree, updateProgressionTree, removeProgressionTree,
-    addProgressionNode, updateProgressionNode, removeProgressionNode } = useProjectStore();
-  const { selectEntity, setRightTab } = useEditorStore();
+    addProgressionNode, updateProgressionNode, removeProgressionNode } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    addProgressionTree: s.addProgressionTree,
+    updateProgressionTree: s.updateProgressionTree,
+    removeProgressionTree: s.removeProgressionTree,
+    addProgressionNode: s.addProgressionNode,
+    updateProgressionNode: s.updateProgressionNode,
+    removeProgressionNode: s.removeProgressionNode,
+  })));
+  const { selectEntity, setRightTab } = useEditorStore(useShallow((s) => ({
+    selectEntity: s.selectEntity,
+    setRightTab: s.setRightTab,
+  })));
   const focusRef = useFocusHighlight('progression');
   const [selectedTreeId, setSelectedTreeId] = useState<string | null>(null);
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);

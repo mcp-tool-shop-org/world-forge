@@ -1,6 +1,7 @@
 import { MAX_MAP_GRID_DIM } from '@world-forge/schema';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { PanelHeader, VisibilityToggle } from './shared.js';
 import { applySpawnDefault } from './landmark-spawn-helpers.js';
 import { labelText, inputCompact, buttonDangerFull as deleteBtnStyle } from '../ui/styles.js';
@@ -14,8 +15,16 @@ const inputStyle: React.CSSProperties = inputCompact;
  * Supports pointer-free keyboard authoring for Grid X, Grid Y, Zone reassignment, and Default toggle.
  */
 export function SpawnProperties() {
-  const { project, updateProject, updateSpawnPoint, removeSpawnPoint } = useProjectStore();
-  const { selection, clearSelection } = useEditorStore();
+  const { project, updateProject, updateSpawnPoint, removeSpawnPoint } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    updateProject: s.updateProject,
+    updateSpawnPoint: s.updateSpawnPoint,
+    removeSpawnPoint: s.removeSpawnPoint,
+  })));
+  const { selection, clearSelection } = useEditorStore(useShallow((s) => ({
+    selection: s.selection,
+    clearSelection: s.clearSelection,
+  })));
 
   const id = selection.spawns.length === 1 ? selection.spawns[0] : null;
   const sp = id ? project.spawnPoints.find((s) => s.id === id) : null;

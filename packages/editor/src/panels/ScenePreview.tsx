@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { AssetEntry } from '@world-forge/schema';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { assembleSceneData } from './scene-preview-utils.js';
 import { EmptyState, MissingAssetNotice, ROLE_TOKEN } from './shared.js';
 import { colorToRgba } from '../ui/css-var.js';
@@ -156,8 +157,20 @@ function StageImageBanner({
 }
 
 export function ScenePreview({ zoneId }: { zoneId: string }) {
-  const { project, updateZone, updateEntity, updateLandmark, updateProject } = useProjectStore();
-  const { showBackgrounds, showEntities, showLandmarks, showSpawns, showAmbient } = useEditorStore();
+  const { project, updateZone, updateEntity, updateLandmark, updateProject } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    updateZone: s.updateZone,
+    updateEntity: s.updateEntity,
+    updateLandmark: s.updateLandmark,
+    updateProject: s.updateProject,
+  })));
+  const { showBackgrounds, showEntities, showLandmarks, showSpawns, showAmbient } = useEditorStore(useShallow((s) => ({
+    showBackgrounds: s.showBackgrounds,
+    showEntities: s.showEntities,
+    showLandmarks: s.showLandmarks,
+    showSpawns: s.showSpawns,
+    showAmbient: s.showAmbient,
+  })));
   const [collapsed, setCollapsed] = useState(false);
   const [brokenKeys, setBrokenKeys] = useState<Record<string, true>>({});
 

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useProjectStore } from '../store/project-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { EmptyState, useFocusHighlight } from './shared.js';
 import { sectionHeader as sectionTitle, labelText as labelStyle, inputBase as inputStyle, buttonFullWidth as addBtnStyle, buttonRemove as xBtnStyle, hintText as hintStyle } from '../ui/styles.js';
 import {
@@ -13,7 +14,11 @@ import {
 } from './player-template-helpers.js';
 
 export function PlayerTemplatePanel() {
-  const { project, setPlayerTemplate, updatePlayerTemplate } = useProjectStore();
+  const { project, setPlayerTemplate, updatePlayerTemplate } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    setPlayerTemplate: s.setPlayerTemplate,
+    updatePlayerTemplate: s.updatePlayerTemplate,
+  })));
   const focusRef = useFocusHighlight('player');
   const pt = project.playerTemplate;
   const defaultSpawnId = pickDefaultSpawnPointId(project.spawnPoints);

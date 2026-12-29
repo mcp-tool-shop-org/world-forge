@@ -92,6 +92,10 @@ jobs:
         working-directory: site
         run: npm run test:svgo
 
+      - name: Type-check Astro site & content
+        working-directory: site
+        run: npm run check
+
       - name: Build site
         working-directory: site
         run: npm run build
@@ -103,6 +107,10 @@ jobs:
           npm --workspace=packages/editor run build -- --outDir ../../site/dist/app --emptyOutDir
           rm -f site/dist/app/logo.png
           test -f site/dist/app/index.html
+
+      - name: Verify built site links & output
+        working-directory: site
+        run: npm run verify:site -- --require-app
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
