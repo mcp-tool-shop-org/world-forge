@@ -80,13 +80,15 @@ jobs:
       - name: Dependency audit
         run: npm audit --audit-level=high
       - run: npm run build
-      # Consolidated single Vitest pass per Node matrix leg (7c18acb9):
+      # Consolidated single Vitest pass per Node matrix leg (7c18acb9 / 225b6d60):
       # replaces the previous duplicate `npm test` + `Re-run suite with coverage`
-      # passes, enforces vitest.config.ts coverage thresholds on every leg, and
-      # skips automatically when `npm ci` or `npm run build` fails.
+      # passes, enforces vitest.config.ts coverage thresholds on every leg, emits
+      # vitest-report.json so `Version + documented-count drift gate` reuses the
+      # real count without spawning a second full Vitest run, and skips
+      # automatically when `npm ci` or `npm run build` fails.
       - name: Test suite with coverage
         id: coverage
-        run: npx vitest run --coverage --coverage.reportOnFailure --reporter=default --reporter=junit --outputFile.junit=junit.xml
+        run: npx vitest run --coverage --coverage.reportOnFailure --reporter=default --reporter=junit --outputFile.junit=junit.xml --reporter=json --outputFile.json=vitest-report.json
       # F-1256813c class-fix (swept with F-2ed74a5c): typecheck:dogfood already
       # exists as an npm script; CI never invoked it. Same class as Playwright —
       # gate exists, no consequence. Node 24 only; tsc does not differ by Node.
@@ -98,17 +100,15 @@ jobs:
       - name: Dogfood proofs
         if: matrix.node-version == 24
         run: npm run dogfood
-      # DOCS-B-003: scripts/sync-version.mjs --check has always been able to fail
-      # on a drifted version token, a stale "N tests" figure, or a packages/*
-      # version that no longer matches root — and nothing ever ran it. The gate
-      # existed and was not connected to any consequence, which is why four public
-      # surfaces drifted to four DIFFERENT wrong values for the same fact. It
-      # measures the real suite, so it runs as its own explicit step (never via
-      # prebuild) and only on the Active LTS leg, since the answer cannot differ
-      # by Node version.
+      # DOCS-B-003 / 225b6d60: scripts/sync-version.mjs --check fails on a
+      # drifted version token, a stale "N tests" figure, or a packages/*
+      # version that no longer matches root. It runs as its own explicit step
+      # (never via prebuild) on the Active LTS leg only, reusing vitest-report.json
+      # from `Test suite with coverage` above via --vitest-report instead of
+      # spawning a duplicate full Vitest run.
       - name: Version + documented-count drift gate
         if: matrix.node-version == 24
-        run: npm run check-version
+        run: node scripts/sync-version.mjs --check --vitest-report vitest-report.json
       # F-c3504879: SHIP_GATE D checked off `npm pack --dry-run` includes
       # dist/ README.md LICENSE. No job ran pack. Node 24 only — tarball
       # contents do not differ by Node version.
