@@ -1,4 +1,4 @@
-import type { SiteConfig } from '@mcptoolshop/site-theme';
+import type { DefaultSiteConfig } from '@mcptoolshop/site-theme';
 // Version is sourced from the root workspace package.json at build time so the
 // landing page hero always reflects the current release (see INF-B-001). Do not
 // hardcode the version string below — bumping root package.json is sufficient.
@@ -93,7 +93,7 @@ export const authoringSurfaceGroups: SurfaceCapabilityGroup[] = [
   },
 ];
 
-export const config: SiteConfig = {
+export const config: DefaultSiteConfig = {
   title: 'World Forge',
   description: '2D / 2.5D world authoring studio with peer export lanes for AI RPG Engine, Unreal Engine 5, and Godot 4.',
   logoBadge: 'WF',

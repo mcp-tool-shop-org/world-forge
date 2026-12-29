@@ -69,7 +69,9 @@ jobs:
       - name: Atlas check
         if: matrix.node-version == 24
         run: npx --yes @dogfood-lab/atlas@1.28.0 check
-      - run: npm ci
+      - name: Install dependencies
+        id: install
+        run: npm ci
       # F-059ff1b5: SHIP_GATE D. Shipping Hygiene checks off "Dependency
       # scanning runs in CI (npm audit in verify)". verify is still
       # build+test (package.json is out of this domain); this step is the
@@ -78,13 +80,24 @@ jobs:
       - name: Dependency audit
         run: npm audit --audit-level=high
       - run: npm run build
-      - run: npm test
+      # Consolidated single Vitest pass per Node matrix leg (7c18acb9):
+      # replaces the previous duplicate `npm test` + `Re-run suite with coverage`
+      # passes, enforces vitest.config.ts coverage thresholds on every leg, and
+      # skips automatically when `npm ci` or `npm run build` fails.
+      - name: Test suite with coverage
+        id: coverage
+        run: npx vitest run --coverage --coverage.reportOnFailure --reporter=default --reporter=junit --outputFile.junit=junit.xml
       # F-1256813c class-fix (swept with F-2ed74a5c): typecheck:dogfood already
       # exists as an npm script; CI never invoked it. Same class as Playwright —
       # gate exists, no consequence. Node 24 only; tsc does not differ by Node.
       - name: Dogfood typecheck
         if: matrix.node-version == 24
         run: npm run typecheck:dogfood
+      # d8c38fcf: Run the end-to-end export/engine proof runners on Node 24.
+      # Missing Godot is SKIPPED (godotOptional: true); any runner failure exits 1.
+      - name: Dogfood proofs
+        if: matrix.node-version == 24
+        run: npm run dogfood
       # DOCS-B-003: scripts/sync-version.mjs --check has always been able to fail
       # on a drifted version token, a stale "N tests" figure, or a packages/*
       # version that no longer matches root — and nothing ever ran it. The gate
@@ -102,26 +115,13 @@ jobs:
       - name: Pack contents (SHIP_GATE D)
         if: matrix.node-version == 24
         run: node scripts/check-pack.mjs
-      # INF-B-004: Coverage runs every matrix leg so artifacts are uploaded
-      # unconditionally, not gated to a single Node version.
-      # F-6a9332cf: id so Upload can tell skipped (tests already failed,
-      # coverage/ never written) from ran-but-empty. success() || failure()
-      # still collects an artifact on a red test leg; cancelled jobs skip.
-      # F-e61d16bc: this is a second full vitest run, not a coverage-only
-      # collector. A red required-check step must name the suite, not the
-      # reporter — keep id: coverage for the skip-gated upload below.
-      - name: Re-run suite with coverage
-        id: coverage
-        if: success() || failure()
-        run: npx vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=junit.xml
       # The codecov job below uploads what these two steps save; this job
-      # never holds an OIDC token. Coverage is saved when the tests passed,
-      # and test results whenever they ran, failures included, because a
-      # failing test is what that report exists to show. A save step with no
-      # file to save fails the job. overwrite lets a re-run of this job
-      # replace the artifact its earlier attempt saved.
+      # never holds an OIDC token. Coverage is saved when install and tests
+      # succeeded, and test results whenever tests actually ran (failures
+      # included), gated on `steps.install.outcome == 'success'` so a broken
+      # `npm ci` never cascades into upload-artifact errors.
       - name: Save coverage for Codecov
-        if: ${{ env.COVERAGE_LEG == 'true' }}
+        if: ${{ env.COVERAGE_LEG == 'true' && steps.install.outcome == 'success' && steps.coverage.outcome == 'success' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: codecov-coverage
@@ -130,7 +130,7 @@ jobs:
           retention-days: 3
           overwrite: true
       - name: Save test results for Codecov
-        if: ${{ !cancelled() && env.COVERAGE_LEG == 'true' && steps.coverage.outcome != 'skipped' }}
+        if: ${{ !cancelled() && env.COVERAGE_LEG == 'true' && steps.install.outcome == 'success' && steps.coverage.outcome != 'skipped' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: codecov-test-results
@@ -138,23 +138,15 @@ jobs:
           if-no-files-found: error
           retention-days: 3
           overwrite: true
-      # INF-B-004: Upload coverage artifacts every run so failing runs on older
-      # Node versions still yield debuggable artifacts. Vitest does not produce a
-      # separate "test output" directory by default — only the coverage/ directory
-      # is authoritative, so that's what we upload.
-      # F-6a9332cf: do not treat a skipped Coverage as missing files — that
-      # overwrites the test-failure Andon with 'No files were found'. Keep
-      # if-no-files-found: error for the Coverage-ran-but-wrote-nothing case.
+      # INF-B-004: Upload coverage artifacts every run when tests actually ran
+      # so failing runs on older Node versions still yield debuggable artifacts,
+      # while skipping cleanly when `npm ci` or build failed before Vitest ran.
       - name: Upload coverage artifacts
-        if: always() && steps.coverage.conclusion != 'skipped'
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.coverage.outcome != 'skipped' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: coverage-node-${{ matrix.node-version }}
           path: coverage/
-          # F-7c57e7b2: ignore let a coverage run that exited 0 without
-          # writing coverage/ stay green and produce no artifact — a weaker
-          # sibling of the removed Codecov continue-on-error. Missing
-          # coverage/ now fails the required check.
           if-no-files-found: error
 
   codecov:
@@ -303,6 +295,9 @@ jobs:
       - name: Verify SVGO security overrides
         working-directory: site
         run: npm run test:svgo
+      - name: Type-check Astro site & content
+        working-directory: site
+        run: npm run check
       - name: Build handbook
         working-directory: site
         run: npm run build
@@ -313,3 +308,6 @@ jobs:
           npm --workspace=packages/editor run build -- --outDir ../../site/dist/app --emptyOutDir
           rm -f site/dist/app/logo.png
           test -f site/dist/app/index.html
+      - name: Verify built site links & output
+        working-directory: site
+        run: npm run verify:site -- --require-app
