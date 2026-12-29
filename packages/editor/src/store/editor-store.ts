@@ -518,7 +518,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   /** Select a connection (clears object selection) */
   selectConnection: (from, to) => set({ selectedConnection: { from, to }, selection: { ...EMPTY_SELECTION } }),
 
-  setHoveredZone: (id) => set({ hoveredZoneId: id }),
+  setHoveredZone: (id) => set((s) => (s.hoveredZoneId === id ? s : { hoveredZoneId: id })),
   setConnectionStart: (id) => set({ connectionStart: id }),
   setPendingConnectionKind: (kind) => set({ pendingConnectionKind: kind }),
   toggleSnapToObjects: () => set((s) => ({ snapToObjects: !s.snapToObjects })),
@@ -542,8 +542,24 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     });
     return { showElevation: next };
   }),
-  setViewport: (vp) => set((s) => ({ viewport: sanitizeViewport(vp, s.viewport) })),
-  resetViewport: () => set({ viewport: { ...DEFAULT_VIEWPORT } }),
+  setViewport: (vp) => set((s) => {
+    const next = sanitizeViewport(vp, s.viewport);
+    if (
+      next.panX === s.viewport.panX &&
+      next.panY === s.viewport.panY &&
+      next.zoom === s.viewport.zoom
+    ) {
+      return s;
+    }
+    return { viewport: next };
+  }),
+  resetViewport: () => set((s) => (
+    s.viewport.panX === DEFAULT_VIEWPORT.panX &&
+    s.viewport.panY === DEFAULT_VIEWPORT.panY &&
+    s.viewport.zoom === DEFAULT_VIEWPORT.zoom
+      ? s
+      : { viewport: { ...DEFAULT_VIEWPORT } }
+  )),
   dismissChecklist: () => set((s) => ({
     checklistDismissed: true,
     rightTab: s.rightTab === 'guide' ? 'map' : s.rightTab,

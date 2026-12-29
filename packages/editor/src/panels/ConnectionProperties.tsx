@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, getSelectedConnection } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import type { ConnectionKind, AuthoringMode } from '@world-forge/schema';
 import { getModeProfile } from '../mode-profiles.js';
 import { PanelHeader } from './shared.js';
@@ -30,8 +31,15 @@ export function getOrderedKinds(mode: AuthoringMode | undefined): { preferred: C
 }
 
 export function ConnectionProperties() {
-  const { project, updateConnection, removeConnection } = useProjectStore();
-  const { selectedConnection, clearSelection } = useEditorStore();
+  const { project, updateConnection, removeConnection } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    updateConnection: s.updateConnection,
+    removeConnection: s.removeConnection,
+  })));
+  const { selectedConnection, clearSelection } = useEditorStore(useShallow((s) => ({
+    selectedConnection: s.selectedConnection,
+    clearSelection: s.clearSelection,
+  })));
   const conn = selectedConnection
     ? project.connections.find(
         (c) => c.fromZoneId === selectedConnection.from && c.toZoneId === selectedConnection.to,

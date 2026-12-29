@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { useProjectStore } from '../store/project-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { EmptyState, useFocusHighlight } from './shared.js';
 import { sectionHeader as sectionTitle, labelText as labelStyle, inputBase as inputStyle, buttonFullWidth as addBtnStyle, buttonCompact as smallBtnStyle, buttonRemove as xBtnStyle, cardItem as itemStyle, hintText as hintStyle } from '../ui/styles.js';
 import type { DialogueDefinition, DialogueNode, DialogueChoice, DialogueEffect } from '@world-forge/schema';
@@ -99,7 +100,15 @@ export function createDialogueFromTemplate(
 
 export function DialoguePanel() {
   const { project, addDialogue, updateDialogue, removeDialogue,
-    addDialogueNode, updateDialogueNode, removeDialogueNode } = useProjectStore();
+    addDialogueNode, updateDialogueNode, removeDialogueNode } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    addDialogue: s.addDialogue,
+    updateDialogue: s.updateDialogue,
+    removeDialogue: s.removeDialogue,
+    addDialogueNode: s.addDialogueNode,
+    updateDialogueNode: s.updateDialogueNode,
+    removeDialogueNode: s.removeDialogueNode,
+  })));
   const focusRef = useFocusHighlight('dialogue');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);

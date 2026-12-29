@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { buildReviewSnapshot, AUTHORING_MODES, VALID_GENRES, VALID_TONES, VALID_DIFFICULTIES, type ReviewSnapshot, type HealthStatus, type AuthoringMode } from '@world-forge/schema';
 import { reviewSnapshotToMarkdown, reviewSnapshotToJSON, summaryFilename } from '../review/export-summary.js';
 import { buttonBase } from '../ui/styles.js';
@@ -63,8 +64,16 @@ const HEALTH_BG: Record<HealthStatus, string> = {
 // ── Component ───────────────────────────────────────────────
 
 export function ReviewPanel() {
-  const { project } = useProjectStore();
-  const { setRightTab, setSelectedZone, activeKitId, importSourceFormat, projectBundleSource, importFidelity, hasExported } = useEditorStore();
+  const project = useProjectStore((s) => s.project);
+  const { setRightTab, setSelectedZone, activeKitId, importSourceFormat, projectBundleSource, importFidelity, hasExported } = useEditorStore(useShallow((s) => ({
+    setRightTab: s.setRightTab,
+    setSelectedZone: s.setSelectedZone,
+    activeKitId: s.activeKitId,
+    importSourceFormat: s.importSourceFormat,
+    projectBundleSource: s.projectBundleSource,
+    importFidelity: s.importFidelity,
+    hasExported: s.hasExported,
+  })));
   const { kits } = useKitStore();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const activeKit = activeKitId ? kits.find((k) => k.id === activeKitId) : undefined;
@@ -336,7 +345,10 @@ const identityInputStyle: React.CSSProperties = {
 
 /** F-b97d277c: name/mode/genre/version/tones/difficulty were frozen after New Project. */
 function ProjectIdentityFields() {
-  const { project, updateProject } = useProjectStore();
+  const { project, updateProject } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    updateProject: s.updateProject,
+  })));
 
   return (
     <div style={{ marginBottom: 6 }}>
@@ -438,14 +450,17 @@ function ProjectIdentityFields() {
 
 /** Hook for external use: returns current health status for bottom bar. */
 export function useReviewHealth(): HealthStatus {
-  const { project } = useProjectStore();
+  const project = useProjectStore((s) => s.project);
   return useMemo(() => buildReviewSnapshot(project).health, [project]);
 }
 
 // ── FT-035: Project Metadata editor ────────────────────────
 
 function ProjectMetadataFields() {
-  const { project, updateProject } = useProjectStore();
+  const { project, updateProject } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    updateProject: s.updateProject,
+  })));
 
   const setField = (field: 'author' | 'license' | 'category', value: string) => {
     updateProject((p) => ({ ...p, [field]: value || undefined }), `Set ${field}`);

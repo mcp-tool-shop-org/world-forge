@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import type { EntityPlacement, EntityRole } from '@world-forge/schema';
 import { DraftRecordInput, MissingAssetNotice, PanelHeader, VisibilityToggle } from './shared.js';
 import { labelText, inputCompact, buttonDangerFull as deleteBtnStyle, buttonFullWidth } from '../ui/styles.js';
@@ -14,8 +15,17 @@ const labelStyle: React.CSSProperties = labelText;
 const inputStyle: React.CSSProperties = inputCompact;
 
 export function EntityProperties() {
-  const { project, updateEntity, removeEntity } = useProjectStore();
-  const { selection, activeTool, clearSelection, selectEntity } = useEditorStore();
+  const { project, updateEntity, removeEntity } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    updateEntity: s.updateEntity,
+    removeEntity: s.removeEntity,
+  })));
+  const { selection, activeTool, clearSelection, selectEntity } = useEditorStore(useShallow((s) => ({
+    selection: s.selection,
+    activeTool: s.activeTool,
+    clearSelection: s.clearSelection,
+    selectEntity: s.selectEntity,
+  })));
   const [activeRole, setActiveRole] = useState<EntityRole | 'all'>('all');
 
   const entityId = selection.entities.length === 1 ? selection.entities[0] : null;
@@ -37,7 +47,10 @@ export function EntityProperties() {
 }
 
 function EntityInspector({ entity, onDelete }: { entity: EntityPlacement; onDelete: () => void }) {
-  const { project, updateEntity } = useProjectStore();
+  const { project, updateEntity } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    updateEntity: s.updateEntity,
+  })));
   const zone = project.zones.find((z) => z.id === entity.zoneId);
   const condErr = spawnConditionMessage(entity.spawnCondition);
   const patch = (updates: Partial<EntityPlacement>) => updateEntity(entity.entityId, updates);
@@ -151,8 +164,11 @@ function EntityPlacePalette({
   setActiveRole: (r: EntityRole | 'all') => void;
   onSelect: (id: string) => void;
 }) {
-  const { project, batchPlaceEntities } = useProjectStore();
-  const { selection } = useEditorStore();
+  const { project, batchPlaceEntities } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    batchPlaceEntities: s.batchPlaceEntities,
+  })));
+  const selection = useEditorStore((s) => s.selection);
   const selectedZoneId = getSelectedZoneId(selection);
   const defaultZoneId = selectedZoneId ?? project.zones[0]?.id ?? '';
   const [batchZoneId, setBatchZoneId] = useState<string>(defaultZoneId);

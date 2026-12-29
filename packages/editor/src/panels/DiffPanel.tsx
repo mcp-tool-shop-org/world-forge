@@ -20,7 +20,7 @@ const DOMAIN_LABELS: Record<FidelityDomain, string> = {
 const STATUS_COLORS = STATUS_TOKEN;
 
 export function DiffPanel() {
-  const { project } = useProjectStore();
+  const project = useProjectStore((s) => s.project);
   const snapshot = useEditorStore((s) => s.importSnapshot);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 

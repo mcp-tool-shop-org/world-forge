@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useProjectStore } from '../store/project-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { PanelHeader, EmptyState, useFocusHighlight } from './shared.js';
 import { buttonBase } from '../ui/styles.js';
 
@@ -23,7 +24,15 @@ export function StrataPanel() {
     project,
     addStratum, updateStratum, removeStratum,
     addStratumLink, updateStratumLink, removeStratumLink,
-  } = useProjectStore();
+  } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    addStratum: s.addStratum,
+    updateStratum: s.updateStratum,
+    removeStratum: s.removeStratum,
+    addStratumLink: s.addStratumLink,
+    updateStratumLink: s.updateStratumLink,
+    removeStratumLink: s.removeStratumLink,
+  })));
 
   const strata = project.strata ?? [];
   const links = project.stratumLinks ?? [];

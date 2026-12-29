@@ -3,13 +3,22 @@
 import { useState } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, getSelectionCount } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import type { AlignAxis, DistributeAxis } from '../layout.js';
 import { buttonBase, buttonAccent, inputBase, selectBase } from '../ui/styles.js';
 import { deleteSelectedZonesOnly, batchDeleteConfirmMessage } from './batch-zone-delete.js';
 
 export function SelectionActionsPanel() {
-  const { project, updateProject, alignSelected, distributeSelected } = useProjectStore();
-  const { selection, clearSelection } = useEditorStore();
+  const { project, updateProject, alignSelected, distributeSelected } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    updateProject: s.updateProject,
+    alignSelected: s.alignSelected,
+    distributeSelected: s.distributeSelected,
+  })));
+  const { selection, clearSelection } = useEditorStore(useShallow((s) => ({
+    selection: s.selection,
+    clearSelection: s.clearSelection,
+  })));
   const [tagInput, setTagInput] = useState('');
 
   const count = getSelectionCount(selection);

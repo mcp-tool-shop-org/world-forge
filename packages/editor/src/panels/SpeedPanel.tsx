@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useMemo, Fragment } from 'react';
 import { useEditorStore } from '../store/editor-store.js';
 import { useProjectStore } from '../store/project-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { notifySpeedPanelLoadWarnings, useSpeedPanelPins } from '../store/speed-panel-store.js';
 import {
   COMMAND_REGISTRY,
@@ -116,8 +117,20 @@ export function SpeedPanel({
     selectedConnection,
     lastPanelAction,
     recentPanelActions,
-  } = useEditorStore();
-  const { project } = useProjectStore();
+  } = useEditorStore(useShallow((s) => ({
+    speedPanelPosition: s.speedPanelPosition,
+    speedPanelContext: s.speedPanelContext,
+    speedPanelHits: s.speedPanelHits,
+    setSpeedPanelContext: s.setSpeedPanelContext,
+    closeSpeedPanel: s.closeSpeedPanel,
+    speedPanelEditMode: s.speedPanelEditMode,
+    toggleSpeedPanelEditMode: s.toggleSpeedPanelEditMode,
+    selection: s.selection,
+    selectedConnection: s.selectedConnection,
+    lastPanelAction: s.lastPanelAction,
+    recentPanelActions: s.recentPanelActions,
+  })));
+  const project = useProjectStore((s) => s.project);
   const {
     pinnedIds,
     togglePin,

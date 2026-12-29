@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { nextId } from '../ids.js';
 import type { TransitionEntityType } from '@world-forge/schema';
 import { PanelHeader, EmptyState, useFocusHighlight } from './shared.js';
@@ -25,8 +26,11 @@ const grid2: CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(0, 
  * because App.tsx is editor-core. Mutates via updateProject.
  */
 export function TransitionProperties() {
-  const { project, updateProject } = useProjectStore();
-  const { selection } = useEditorStore();
+  const { project, updateProject } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    updateProject: s.updateProject,
+  })));
+  const selection = useEditorStore((s) => s.selection);
   const zoneId = getSelectedZoneId(selection);
   const focusRef = useFocusHighlight('transitions');
   if (!zoneId) return null;

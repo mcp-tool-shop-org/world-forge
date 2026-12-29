@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import type { WorldProject } from '@world-forge/schema';
 import { useProjectStore, createEmptyProject } from '../store/project-store.js';
 import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { usePresetStore, StoragePersistError } from '../presets/preset-store.js';
 import { pushToast } from '../ui/Toast.js';
 import type { RegionPreset, EncounterPreset } from '../presets/types.js';
@@ -137,8 +138,19 @@ export function PresetBrowser() {
   const [confirmTarget, setConfirmTarget] = useState<{ preset: RegionPreset | EncounterPreset; type: SubTab } | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
-  const { project, dirty, updateProject, loadProject, applyRegionPreset, createEncounterFromPreset } = useProjectStore();
-  const { selection, selectEncounter, selectZone } = useEditorStore();
+  const { project, dirty, updateProject, loadProject, applyRegionPreset, createEncounterFromPreset } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    dirty: s.dirty,
+    updateProject: s.updateProject,
+    loadProject: s.loadProject,
+    applyRegionPreset: s.applyRegionPreset,
+    createEncounterFromPreset: s.createEncounterFromPreset,
+  })));
+  const { selection, selectEncounter, selectZone } = useEditorStore(useShallow((s) => ({
+    selection: s.selection,
+    selectEncounter: s.selectEncounter,
+    selectZone: s.selectZone,
+  })));
   const {
     regionPresets, encounterPresets, loadPresets,
     saveRegionPreset, deleteRegionPreset, duplicateRegionPreset,

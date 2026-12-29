@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
+import { useShallow } from '../store/use-shallow.js';
 import { buttonBase, inputBase as inputStyle, labelText as labelStyle } from '../ui/styles.js';
 import { pushToast } from '../ui/Toast.js';
 import { checkInlineAssetPath } from '../file-load.js';
@@ -24,8 +25,16 @@ export function propSwatch(def: PropDefinition, size: number): CSSProperties {
  * Click the canvas to place the active prop; placement count shows on each row.
  */
 export function PropPalette() {
-  const { project, addProp, updateProp } = useProjectStore();
-  const { activeTool, activePropId, setActiveProp } = useEditorStore();
+  const { project, addProp, updateProp } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    addProp: s.addProp,
+    updateProp: s.updateProp,
+  })));
+  const { activeTool, activePropId, setActiveProp } = useEditorStore(useShallow((s) => ({
+    activeTool: s.activeTool,
+    activePropId: s.activePropId,
+    setActiveProp: s.setActiveProp,
+  })));
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [imageAlertById, setImageAlertById] = useState<Record<string, { tone: 'error' | 'warning'; text: string }>>({});
 

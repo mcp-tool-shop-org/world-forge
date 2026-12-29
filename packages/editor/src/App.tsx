@@ -24,6 +24,8 @@ import { ScopedErrorBoundary } from './ErrorBoundary.js';
 import { validateProject } from '@world-forge/schema';
 import { prepareProjectImport } from './projects/index.js';
 import { useEditorStore, getSelectedZoneId, getSelectionCount, reconcileRightTab, type EditorTool, type RightTab } from './store/editor-store.js';
+import { useShallow } from './store/use-shallow.js';
+import { clearCssVarCache } from './ui/css-var.js';
 import { notifySpeedPanelLoadWarnings } from './store/speed-panel-store.js';
 import { ToastHost, pushToast } from './ui/Toast.js';
 import { useModalStore } from './store/modal-store.js';
@@ -114,14 +116,46 @@ export function getInitialTheme(): 'dark' | 'light' {
   return 'dark';
 }
 
+function StatusBarZoom() {
+  const zoomPct = useEditorStore((s) => Math.round(s.viewport.zoom * 100));
+  return <span style={{ flexShrink: 0 }}>Zoom: {zoomPct}%</span>;
+}
+
 export function App() {
-  const { project, dirty, revision, loadProject, markClean, undo, redo, getUndoCount, getRedoCount, getUndoLabel, getRedoLabel } = useProjectStore();
+  const { project, dirty, revision, loadProject, markClean, undo, redo, getUndoCount, getRedoCount, getUndoLabel, getRedoLabel } = useProjectStore(useShallow((s) => ({
+    project: s.project,
+    dirty: s.dirty,
+    revision: s.revision,
+    loadProject: s.loadProject,
+    markClean: s.markClean,
+    undo: s.undo,
+    redo: s.redo,
+    getUndoCount: s.getUndoCount,
+    getRedoCount: s.getRedoCount,
+    getUndoLabel: s.getUndoLabel,
+    getRedoLabel: s.getRedoLabel,
+  })));
   const {
     activeTool, setTool, selection, selectedConnection, clearSelection,
     leftCollapsed, setLeftCollapsed,
     rightTab: rawRightTab, setRightTab, rightCollapsed, setRightCollapsed,
-    viewport, checklistDismissed, showSpeedPanel, showMinimap,
-  } = useEditorStore();
+    checklistDismissed, showSpeedPanel, showMinimap,
+  } = useEditorStore(useShallow((s) => ({
+    activeTool: s.activeTool,
+    setTool: s.setTool,
+    selection: s.selection,
+    selectedConnection: s.selectedConnection,
+    clearSelection: s.clearSelection,
+    leftCollapsed: s.leftCollapsed,
+    setLeftCollapsed: s.setLeftCollapsed,
+    rightTab: s.rightTab,
+    setRightTab: s.setRightTab,
+    rightCollapsed: s.rightCollapsed,
+    setRightCollapsed: s.setRightCollapsed,
+    checklistDismissed: s.checklistDismissed,
+    showSpeedPanel: s.showSpeedPanel,
+    showMinimap: s.showMinimap,
+  })));
   const selectedZoneId = getSelectedZoneId(selection);
   const selectionCount = getSelectionCount(selection);
   const importFidelity = useEditorStore((s) => s.importFidelity);
@@ -153,6 +187,7 @@ export function App() {
     document.body.classList.toggle('dark', theme === 'dark');
     document.documentElement.classList.toggle('light', theme === 'light');
     document.documentElement.classList.toggle('dark', theme === 'dark');
+    clearCssVarCache();
     safePersistLocalStorage('wf-theme', theme, {
       contextLabel: 'theme preference',
       warnOnceKey: 'wf-theme',
@@ -1192,7 +1227,7 @@ export function App() {
         <span style={{ flexShrink: 0 }}>Zones: {project.zones.length}</span>
         <span style={{ flexShrink: 0 }}>Entities: {project.entityPlacements.length}</span>
         <span style={{ flexShrink: 0 }}>Assets: {project.assets.length}</span>
-        <span style={{ flexShrink: 0 }}>Zoom: {Math.round(viewport.zoom * 100)}%</span>
+        <StatusBarZoom />
         {selectionCount > 0 && <span style={{ flexShrink: 0 }}>Selected: {selectionCount}</span>}
         <div style={{ flex: 1, minWidth: 4 }} />
         {issueCount > 0 ? (
