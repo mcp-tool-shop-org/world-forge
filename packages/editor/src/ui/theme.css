@@ -52,7 +52,7 @@
   --wf-on-danger:    #ffffff;
 
   /* ── Borders ──────────────────────────────────────── */
-  --wf-border-default: #30363d;
+  --wf-border-default: #858e99;
   --wf-border-subtle:  #21262d;
 
   /* ── Shadows ──────────────────────────────────────── */
@@ -143,7 +143,7 @@ html.light, body.light {
   --wf-on-danger:    #ffffff;
 
   /* ── Borders ──────────────────────────────────────── */
-  --wf-border-default: #bbbbbb;
+  --wf-border-default: #686868;
   --wf-border-subtle:  #d0d7de;
 
   /* ── Shadows ──────────────────────────────────────── */
