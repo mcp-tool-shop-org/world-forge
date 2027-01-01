@@ -31,6 +31,33 @@ import {
 } from './helpers';
 
 test.describe('Editor browser smoke', () => {
+  test('landmarks, skip links and notification channels survive narrow reflow', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1, name: 'World Forge' })).toBeVisible();
+    await expect(page.getByRole('banner')).toBeVisible();
+    await expect(page.getByRole('complementary', { name: 'Authoring tools' })).toBeVisible();
+    const canvas = page.getByRole('main', { name: 'World canvas' });
+    const inspector = page.getByRole('complementary', { name: 'Inspector' });
+    const host = page.getByTestId('wf-toast-host');
+    await expect(host.locator('[role="status"]')).toHaveAttribute('aria-live', 'polite');
+    await expect(host.locator('[role="alert"]')).toHaveAttribute('aria-live', 'assertive');
+    await page.getByRole('link', { name: 'Skip to world canvas' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(canvas).toBeFocused();
+    await page.getByRole('link', { name: 'Skip to inspector' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(inspector).toBeFocused();
+    await page.addStyleTag({ content: 'body { font-size: 200% } footer *, header button { font-size: 1em !important }' });
+    const status = page.getByRole('contentinfo');
+    await status.scrollIntoViewIfNeeded();
+    await expect(status).toBeInViewport();
+    for (const region of [page.locator('.wf-workbench'), status, canvas, inspector]) {
+      expect(await region.evaluate(el => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    }
+    expect(await status.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  });
+
   test('boots and renders the top bar', async ({ page }) => {
     await page.goto('/');
     // The top bar should contain the World Forge logo/label
