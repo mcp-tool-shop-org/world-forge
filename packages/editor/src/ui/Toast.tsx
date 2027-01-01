@@ -90,7 +90,6 @@ export function ToastHost({ shiftForMinimap = false }: { shiftForMinimap?: boole
     return () => { _listeners.delete(setToasts); };
   }, []);
 
-  if (toasts.length === 0) return null;
 
   // F-69a1f39b: absolute in the canvas well (same containing block as the
   // minimap). Viewport-fixed + inspector inset made shiftForMinimap land on
@@ -108,19 +107,26 @@ export function ToastHost({ shiftForMinimap = false }: { shiftForMinimap?: boole
         right,
         zIndex: 'var(--wf-z-toast)' as unknown as number,
         display: 'flex', flexDirection: 'column', gap: 6,
-        pointerEvents: 'none',
+        pointerEvents: 'none', maxWidth: 'calc(100% - 16px)', overflowWrap: 'anywhere',
       }}
     >
+      {/* Keep both channels mounted before the first queue update. Buttons
+          remain outside them so dismiss controls are not announced as text. */}
+      {(['info', 'error'] as const).map(kind => {
+        const live = liveRegionForKind(kind);
+        return (
+          <div key={kind} className="wf-live" role={live.role} aria-live={live.ariaLive} aria-relevant="additions text">
+            {toasts.filter(t => liveRegionForKind(t.kind).role === live.role)
+              .map(t => <div key={t.id}>{t.message}</div>)}
+          </div>
+        );
+      })}
       {toasts.map((t) => {
         const c = KIND_COLORS[t.kind];
-        const live = liveRegionForKind(t.kind);
         const sticky = t.kind === 'error' || t.kind === 'warning' || t.durationMs === 0;
         return (
           <div
             key={t.id}
-            role={live.role}
-            aria-live={live.ariaLive}
-            aria-atomic="true"
             style={{
               background: c.bg, color: c.fg, padding: '6px 12px',
               borderRadius: 6, fontSize: 12, fontWeight: 500,
