@@ -515,11 +515,13 @@ export function App() {
   }, [saveMenuOpen]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
+    <div className="wf-workbench">
+      <a className="wf-skip" href="#wf-canvas">Skip to world canvas</a>
+      <a className="wf-skip" href="#wf-inspector">Skip to inspector</a>
       {/* Top bar — F-4ba7e396: toolbarRow + layout tokens; Save menu; wrap; pin Export. */}
-      <div style={toolbarRow}>
-        <img src={MARK_SRC} alt="World Forge" width={24} height={24} style={{ height: 24, width: 24, flexShrink: 0 }} />
-        <strong style={{ color: 'var(--wf-accent-text)', whiteSpace: 'nowrap', flexShrink: 0 }}>World Forge</strong>
+      <header style={toolbarRow}>
+        <img src={MARK_SRC} alt="" width={24} height={24} style={{ height: 24, width: 24, flexShrink: 0 }} />
+        <h1 style={{ margin: 0, fontSize: 'inherit', color: 'var(--wf-accent-text)' }}><strong>World Forge</strong></h1>
         <span
           title={project.name}
           style={{
@@ -741,7 +743,7 @@ export function App() {
         </button>
         <button onClick={() => openModal('export')} style={{ ...buttonPrimary, marginLeft: 'auto' }}>Export</button>
         <input ref={fileInput} type="file" accept=".json,.wfproject.json" style={{ display: 'none' }} onChange={handleFileChange} />
-      </div>
+      </header>
 
       {/* F-c4dc0d85: cross-tab localStorage autosave collision banner */}
       {crossTabConflict && (
@@ -946,9 +948,9 @@ export function App() {
       )}
 
       {/* Main area */}
-      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+      <div className="wf-work-area">
         {/* Left sidebar */}
-        <div style={{
+        <aside aria-label="Authoring tools" style={{
           width: leftCollapsed ? 36 : 'var(--wf-sidebar-width)',
           background: 'var(--wf-bg-app)', borderRight: '1px solid var(--wf-border-default)',
           overflow: 'hidden', display: 'flex', flexDirection: 'column',
@@ -977,10 +979,10 @@ export function App() {
               </ScopedErrorBoundary>
             </div>
           )}
-        </div>
+        </aside>
 
         {/* Canvas */}
-        <div style={{ flex: 1, position: 'relative', minWidth: 0, overflow: 'hidden' }}>
+        <main id="wf-canvas" aria-label="World canvas" tabIndex={-1} style={{ flex: 1, position: 'relative', minWidth: 0, overflow: 'hidden' }}>
           <ScopedErrorBoundary variant="panel" surfaceName="Canvas" resetKey={project.id}>
             <Canvas onSave={handleSave} />
           </ScopedErrorBoundary>
@@ -1035,10 +1037,10 @@ export function App() {
           {showSpeedPanel && <SpeedPanel onSave={handleSave} />}
           {/* F-69a1f39b: same containing block as the minimap (canvas well), not viewport-fixed. */}
           <ToastHost shiftForMinimap={showMinimap && project.zones.length > 0} />
-        </div>
+        </main>
 
         {/* Right sidebar */}
-        <div style={{
+        <aside id="wf-inspector" aria-label="Inspector" tabIndex={-1} style={{
           width: rightCollapsed ? 36 : 'var(--wf-inspector-width)',
           background: 'var(--wf-bg-app)', borderLeft: '1px solid var(--wf-border-default)',
           display: 'flex', flexDirection: 'column', overflow: 'hidden',
@@ -1210,20 +1212,20 @@ export function App() {
               </div>
             </>
           )}
-        </div>
+        </aside>
       </div>
 
       {/* Bottom bar */}
-      <div
+      <footer
         data-testid="wf-status-line"
         style={{
         display: 'flex', alignItems: 'center', gap: 12, padding: '4px 12px',
-        height: 'var(--wf-bottombar-height)', boxSizing: 'border-box',
-        overflow: 'hidden', whiteSpace: 'nowrap',
+        minHeight: 'var(--wf-bottombar-height)', boxSizing: 'border-box',
+        flexWrap: 'wrap', flexShrink: 0, rowGap: 4, overflowWrap: 'anywhere',
         background: 'var(--wf-bg-panel)', borderTop: '1px solid var(--wf-border-default)', fontSize: 11, color: 'var(--wf-text-muted)',
       }}>
-        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>Mode: {getModeProfile(project.mode).icon} {getModeProfile(project.mode).label}</span>
-        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>Tool: {formatActiveToolLabel(activeTool)}</span>
+        <span>Mode: {getModeProfile(project.mode).icon} {getModeProfile(project.mode).label}</span>
+        <span>Tool: {formatActiveToolLabel(activeTool)}</span>
         <span style={{ flexShrink: 0 }}>Zones: {project.zones.length}</span>
         <span style={{ flexShrink: 0 }}>Entities: {project.entityPlacements.length}</span>
         <span style={{ flexShrink: 0 }}>Assets: {project.assets.length}</span>
@@ -1245,7 +1247,7 @@ export function App() {
         ) : (
           <span style={{ color: 'var(--wf-success-text)', flexShrink: 0 }}>Valid</span>
         )}
-      </div>
+      </footer>
 
       <ScopedErrorBoundary
         variant="panel"
