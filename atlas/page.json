@@ -101,98 +101,26 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 6,
+      "added": 1,
       "assigned": 0,
-      "changed": 24,
+      "changed": 5,
       "moved": 0,
-      "parts": 10,
+      "parts": 3,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "import-added",
-        "sentence": "site now imports dogfood.",
-        "subjects": [
-          "site",
-          "dogfood"
-        ]
-      },
-      {
-        "kind": "import-added",
-        "sentence": "site now imports export-ai-rpg.",
-        "subjects": [
-          "site",
-          "export-ai-rpg"
-        ]
-      },
-      {
-        "kind": "import-added",
-        "sentence": "site now imports export-godot.",
-        "subjects": [
-          "site",
-          "export-godot"
-        ]
-      },
-      {
-        "kind": "import-added",
-        "sentence": "And 2 more new imports between parts.",
-        "subjects": []
-      },
-      {
-        "kind": "landing",
-        "sentence": "README.md is now written by scripts/sync-version.mjs.",
-        "subjects": [
-          "README.md",
-          "scripts/sync-version.mjs"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "README.md is now read by dogfood/__tests__/check-pack.test.ts, packages/editor/src/__tests__/wave-2-editor-amend.test.ts, packages/editor/src/__tests__/wave18-v510-features.test.ts, packages/schema/src/__tests__/wave15-scripts-polish.test.ts, packages/schema/src/__tests__/wave18-pack-and-proofs.test.ts, packages/schema/src/__tests__/wave9-stage-b-robustness.test.ts, scripts/check-pack.mjs and scripts/sync-version.mjs.",
-        "subjects": [
-          "README.md",
-          "dogfood/__tests__/check-pack.test.ts",
-          "packages/editor/src/__tests__/wave-2-editor-amend.test.ts",
-          "packages/editor/src/__tests__/wave18-v510-features.test.ts",
-          "packages/schema/src/__tests__/wave15-scripts-polish.test.ts",
-          "packages/schema/src/__tests__/wave18-pack-and-proofs.test.ts",
-          "packages/schema/src/__tests__/wave9-stage-b-robustness.test.ts",
-          "scripts/check-pack.mjs",
-          "scripts/sync-version.mjs"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "dogfood/worlds/multi-target-proof.worldforge.json is now read by site/src/lib/starter-worlds.ts.",
-        "subjects": [
-          "dogfood/worlds/multi-target-proof.worldforge.json",
-          "site/src/lib/starter-worlds.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "And 2 more new writers and readers of places.",
-        "subjects": []
-      },
-      {
-        "kind": "origin",
-        "sentence": "the repository root was authored and is now mixed.",
-        "subjects": [
-          "root"
-        ]
-      },
-      {
         "kind": "counts",
-        "sentence": "6 files added and 24 changed content, across 10 parts.",
+        "sentence": "Nothing structural changed since 2026-12-29; 1 file added and 5 changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "9c06d8d534dff055ccf6064d4e8590c355817432",
-      "generatedAt": "2026-12-29T07:59:14.740Z"
+      "commit": "b9d3d5e916e57adb1bd00694f236da9b6aa03bd0",
+      "generatedAt": "2026-12-29T18:10:26.296Z"
     },
-    "unchanged": false
+    "unchanged": true
   },
   "changesTogether": [
     {
@@ -277,9 +205,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 13 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 7,
-  "commit": "b9d3d5e916e57adb1bd00694f236da9b6aa03bd0",
+  "commit": "3096c6f323e2b2e72c865c321c181a10c1fac112",
   "defaultBranch": "main",
-  "derived": "17 parts, mostly TypeScript (652 files), JavaScript (8), Astro (6), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
+  "derived": "17 parts, mostly TypeScript (653 files), JavaScript (8), Astro (6), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
     {
       "checks": [
@@ -329,7 +257,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 306
+          "files": 307
         },
         {
           "boundary": "export-ai-rpg",
@@ -495,7 +423,7 @@
         "site/src/"
       ],
       "runsCount": 115,
-      "runsMore": 476,
+      "runsMore": 477,
       "sends": [
         "uploads coverage to Codecov"
       ],
@@ -555,7 +483,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 306
+          "files": 307
         },
         {
           "boundary": "export-ai-rpg",
@@ -712,7 +640,7 @@
         "packages/schema/src/__tests__/zone-exits-validation.test.ts"
       ],
       "runsCount": 111,
-      "runsMore": 467,
+      "runsMore": 468,
       "sends": [
         "publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm",
         "creates a GitHub release"
@@ -760,7 +688,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 306
+          "files": 307
         },
         {
           "boundary": "export-ai-rpg",
@@ -1426,7 +1354,7 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-29T18:10:26.296Z",
+  "generatedAt": "2027-01-01T05:37:54.878Z",
   "limits": [
     "22 imports could not be resolved: `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/core`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/modules`, which is not declared; and 19 more.",
     "24 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 21 more), so what they import is not known.",
