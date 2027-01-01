@@ -705,8 +705,25 @@ export function exportToEngine(
     packMeta = convertPackMeta(project, warnings, fidelityEntries);
 
     // 9. Warn on missing features
-    if (!playerTemplate) {
-      warnings.push('No player template — engine will need manual player setup');
+    // Leave authored templates and explicit player entities alone. The host
+    // otherwise needs a template to create its player at a declared start.
+    if (!playerTemplate && !entities.some(entity => entity.type === 'player')) {
+      const starts = spawnPoints.filter(sp => project.zones.some(zone => zone.id === sp.zoneId));
+      const start = starts.find(sp => sp.isDefault) ?? starts[0];
+      if (start) {
+        playerTemplate = {
+          name: 'Player', spawnPointId: start.id, tags: ['player'],
+          baseStats: {}, baseResources: {}, startingInventory: [], startingEquipment: {}, custom: {},
+        };
+        const message = 'No player template authored. Exported a default player at spawn ' + start.id + '.';
+        warnings.push(message);
+        fidelityEntries.push({
+          domain: 'world', level: 'approximated', severity: 'warning', fieldPath: 'playerTemplate',
+          message, reason: 'generated-player-template',
+        });
+      } else {
+        warnings.push('No player template — engine will need manual player setup');
+      }
     }
     if (!buildCatalog) {
       warnings.push('No build catalog — character creation will use engine defaults');
