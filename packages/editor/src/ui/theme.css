@@ -285,3 +285,45 @@ textarea:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+.wf-workbench {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: auto;
+}
+.wf-workbench > header { flex: none; }
+.wf-work-area { display: flex; flex: 1; min-height: 16rem; overflow: hidden; }
+.wf-skip, .wf-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.wf-skip:focus {
+  position: fixed;
+  inset: 8px auto auto 8px;
+  z-index: 10000;
+  width: auto;
+  height: auto;
+  clip-path: none;
+  padding: 0.75rem;
+  color: var(--wf-on-accent);
+  background: var(--wf-accent);
+}
+.wf-workbench > footer > * { max-width: 100%; }
+
+/* Stack in tab order so both sidebars remain available at high zoom. */
+@media (max-width: 52rem) {
+  .wf-work-area { flex-direction: column; flex: none; overflow: visible; }
+  .wf-work-area > aside {
+    width: 100% !important;
+    max-height: 60vh;
+    flex: none;
+    box-sizing: border-box;
+  }
+  .wf-work-area > aside > button { min-height: 2rem; }
+  #wf-canvas { flex: none !important; height: max(24rem, 70vh); }
+  [data-testid="wf-toast-host"] { right: var(--wf-space-2) !important; }
+}
