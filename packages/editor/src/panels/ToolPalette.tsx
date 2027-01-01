@@ -1,3 +1,9 @@
+import { GridPosition } from './GridPosition.js';
+import { findZoneAtGrid } from '../canvas-placement.js';
+import { pushToast } from '../ui/Toast.js';
+import { makeDefaultLandmark } from '../canvas-placement.js';
+import { nextId } from '../ids.js';
+import { tileHitId } from '../hit-testing.js';
 import { useEffect } from 'react';
 import { useEditorStore, getSelectedZoneId, getSelectionCount, type EditorTool } from '../store/editor-store.js';
 import { useProjectStore } from '../store/project-store.js';
@@ -127,6 +133,54 @@ export function ToolPalette() {
     }
   };
 
+  const origin = project.zones.find(z => z.id === selectedZoneId) ?? project.zones[0];
+  function place(x: number, y: number) {
+    const ed = useEditorStore.getState();
+    const store = useProjectStore.getState();
+    const zone = findZoneAtGrid(store.project.zones, x, y);
+    if (activeTool === 'prop-place') {
+      const props = store.project.props ?? [];
+      const propId = ed.activePropId ?? props[0]?.id;
+      if (!propId || !props.some(p => p.id === propId)) {
+        pushToast('Choose or create a prop in the palette first.', 'info');
+        return;
+      }
+      const id = nextId('prop');
+      store.addPropPlacement({ id, propId, gridX: x, gridY: y, zoneId: zone?.id });
+      ed.selectKind('prop', id, false);
+    } else if (activeTool === 'tile-paint') {
+      const tileId = ed.tileEraseMode ? null : ed.activeTileId;
+      if (!ed.tileEraseMode && !store.project.tilesets?.some(s => s.tiles.some(t => t.id === tileId))) {
+        pushToast('Choose a tile in the palette first.', 'info');
+        return;
+      }
+      const layers = store.project.tileLayers ?? [];
+      let layerId = layers.find(l => l.id === ed.activeTileLayerId)?.id ?? layers[0]?.id;
+      if (!layerId) {
+        if (!tileId) return;
+        layerId = nextId('tile-layer');
+        store.addTileLayer({ id: layerId, name: 'Tiles', zIndex: 0, tiles: [] });
+      }
+      ed.setActiveTileLayer(layerId);
+      store.applyTileEdits(layerId, [{ gridX: x, gridY: y, tileId }]);
+      const tile = useProjectStore.getState().project.tileLayers?.find(l => l.id === layerId)
+        ?.tiles.find(t => t.gridX === x && t.gridY === y);
+      if (tile) ed.selectKind('tile', tileHitId(layerId, tile), false);
+      else ed.clearSelection();
+    } else {
+      if (!zone) {
+        pushToast('Enter a grid position inside a zone.', 'info');
+        return;
+      }
+      const landmark = makeDefaultLandmark(zone.id, x, y);
+      store.addLandmark(landmark);
+      ed.selectLandmark(landmark.id, false);
+    }
+    ed.setRightCollapsed(false);
+    ed.setRightTab('map');
+  }
+
+  const erase = useEditorStore(s => s.tileEraseMode);
   const btnStyle = {
     ...buttonBase, padding: '2px 6px', fontSize: 11, borderRadius: 3,
   };
@@ -197,9 +251,22 @@ export function ToolPalette() {
         >
           + New Spawn
         </button>
+        <GridPosition key={activeTool} x={origin?.gridX ?? 0} y={origin?.gridY ?? 0}
+          label={activeTool === 'prop-place' ? 'Place prop' : activeTool === 'tile-paint'
+            ? (erase ? 'Erase tile' : 'Paint tile') : 'Place landmark'} onApply={place} />
       </div>
 
       <div style={{ marginTop: 12, fontSize: 11, color: 'var(--wf-text-muted)' }}>Viewport</div>
+      <div role="group" aria-label="Pan canvas" style={{ display: 'flex', gap: 4, marginBlock: 4 }}>
+        {([['left', '←', -1, 0], ['up', '↑', 0, -1], ['down', '↓', 0, 1], ['right', '→', 1, 0]] as const)
+          .map(([label, arrow, dx, dy]) => (
+            <button key={label} type="button" aria-label={'Pan ' + label} style={{ ...btnStyle, flex: 1, minHeight: 26 }}
+              onClick={() => {
+                const { panX, panY, zoom } = useEditorStore.getState().viewport;
+                setViewport({ panX: panX + dx * 80 / zoom, panY: panY + dy * 80 / zoom });
+              }}>{arrow}</button>
+          ))}
+      </div>
       <div style={{ display: 'flex', gap: 4, marginBottom: 4, alignItems: 'center' }}>
         <button type="button" aria-label="Zoom in" title="Zoom in" style={btnStyle} onClick={() => setViewport({ zoom: Math.min(MAX_ZOOM, useEditorStore.getState().viewport.zoom + 0.1) })}>+</button>
         <ToolPaletteZoomReadout />

@@ -1,28 +1,19 @@
 # world-forge: how it works
 
-Mapped at 2026-12-29 from commit b9d3d5e by Atlas 1.28.0.
+Mapped at 2027-01-01 from commit 3096c6f by Atlas 1.28.0.
 
 ## What this is
 
-17 parts, mostly TypeScript (652 files), JavaScript (8), Astro (6), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.
+17 parts, mostly TypeScript (653 files), JavaScript (8), Astro (6), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.
 
-## What changed since 2026-12-29 (9c06d8d)
+## What changed since 2026-12-29 (b9d3d5e)
 
-- site now imports dogfood.
-- site now imports export-ai-rpg.
-- site now imports export-godot.
-- And 2 more new imports between parts.
-- README.md is now written by scripts/sync-version.mjs.
-- README.md is now read by dogfood/__tests__/check-pack.test.ts, packages/editor/src/__tests__/wave-2-editor-amend.test.ts, packages/editor/src/__tests__/wave18-v510-features.test.ts, packages/schema/src/__tests__/wave15-scripts-polish.test.ts, packages/schema/src/__tests__/wave18-pack-and-proofs.test.ts, packages/schema/src/__tests__/wave9-stage-b-robustness.test.ts, scripts/check-pack.mjs and scripts/sync-version.mjs.
-- dogfood/worlds/multi-target-proof.worldforge.json is now read by site/src/lib/starter-worlds.ts.
-- And 2 more new writers and readers of places.
-- the repository root was authored and is now mixed.
-- 6 files added and 24 changed content, across 10 parts.
+Nothing structural changed since 2026-12-29; 1 file added and 5 changed content.
 
 ## What comes in
 
-1. **CI.** On a pull request; on a push to main except when only **/*.md, LICENSE or docs/** change; on a schedule (`0 12 * * 1`), Monday at 12:00 UTC; or by hand. Runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/sync-version.mjs and 476 more; checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 315 more.
-2. **Release.** When a tag matching `v*` is pushed; or by hand. Runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/sync-version.mjs and 467 more; checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 315 more.
+1. **CI.** On a pull request; on a push to main except when only **/*.md, LICENSE or docs/** change; on a schedule (`0 12 * * 1`), Monday at 12:00 UTC; or by hand. Runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/sync-version.mjs and 477 more; checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 315 more.
+2. **Release.** When a tag matching `v*` is pushed; or by hand. Runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/sync-version.mjs and 468 more; checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 315 more.
 3. **Deploy site to GitHub Pages.** On a push to main touching 10 paths; or by hand. On main, it runs site/scripts/smoke-svgo.mjs, site/scripts/verify-site.mjs, packages/editor/src/ and 8 more; checks packages/export-ai-rpg/src/, packages/export-godot/src/, packages/export-unreal/src/ and 110 more.
 4. **OpenSSF Scorecard.** On a `branch_protection_rule` event; on a schedule (`41 4 * * 3`), Wednesday at 04:41 UTC; or by hand. Runs no file this map can see.
 5. **@world-forge/mcp** (the package people import). Loads packages/mcp/src/index.ts.
@@ -51,7 +42,7 @@ Mapped at 2026-12-29 from commit b9d3d5e by Atlas 1.28.0.
 
 ## The other doors
 
-**Release** runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/sync-version.mjs and 467 more, checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 315 more, reaches the repository root, writes to README.md, docs/c0-alignment/export-table.json, docs/c0-alignment/export-table.md, docs/c0-alignment/fixture-manifest.json and docs/c0-alignment/fixture-pack.json, publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm, and creates a GitHub release.
+**Release** runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/sync-version.mjs and 468 more, checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 315 more, reaches the repository root, writes to README.md, docs/c0-alignment/export-table.json, docs/c0-alignment/export-table.md, docs/c0-alignment/fixture-manifest.json and docs/c0-alignment/fixture-pack.json, publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm, and creates a GitHub release.
 
 **Deploy site to GitHub Pages** runs site/scripts/smoke-svgo.mjs, site/scripts/verify-site.mjs, packages/editor/src/ and 8 more and checks packages/export-ai-rpg/src/, packages/export-godot/src/, packages/export-unreal/src/ and 110 more on main, reaches dogfood, and deploys the site on main.
 

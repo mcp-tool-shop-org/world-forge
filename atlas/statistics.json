@@ -310,7 +310,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "site",
-      "qualifyingSourceCommits": 16,
+      "qualifyingSourceCommits": 17,
       "rebaseline": null
     }
   ],
@@ -463,8 +463,8 @@
         "path": "assets/logo.png"
       },
       {
-        "commits": 46,
-        "lines": 1623,
+        "commits": 47,
+        "lines": 1684,
         "path": "atlas/README.md"
       },
       {
@@ -473,18 +473,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 46,
-        "lines": 8326,
+        "commits": 47,
+        "lines": 8573,
         "path": "atlas/page.json"
       },
       {
-        "commits": 46,
-        "lines": 31784,
+        "commits": 47,
+        "lines": 32502,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 46,
-        "lines": 109203,
+        "commits": 47,
+        "lines": 109755,
         "path": "atlas/structure.json"
       },
       {
@@ -3718,18 +3718,18 @@
         "path": "server.json"
       },
       {
-        "commits": 7,
-        "lines": 88,
+        "commits": 8,
+        "lines": 104,
         "path": "site/astro.config.mjs"
       },
       {
-        "commits": 12,
-        "lines": 10941,
+        "commits": 13,
+        "lines": 10949,
         "path": "site/package-lock.json"
       },
       {
-        "commits": 7,
-        "lines": 37,
+        "commits": 8,
+        "lines": 39,
         "path": "site/package.json"
       },
       {
@@ -3783,6 +3783,11 @@
         "path": "site/src/components/DataTable.astro"
       },
       {
+        "commits": 1,
+        "lines": 1807,
+        "path": "site/src/components/WorldInspector.astro"
+      },
+      {
         "commits": 3,
         "lines": 30,
         "path": "site/src/components/starlight/ThemeProvider.astro"
@@ -3798,8 +3803,8 @@
         "path": "site/src/content.config.ts"
       },
       {
-        "commits": 1,
-        "lines": 25,
+        "commits": 2,
+        "lines": 39,
         "path": "site/src/content/docs/404.md"
       },
       {
@@ -3843,8 +3848,8 @@
         "path": "site/src/content/docs/handbook/getting-started.md"
       },
       {
-        "commits": 14,
-        "lines": 147,
+        "commits": 15,
+        "lines": 148,
         "path": "site/src/content/docs/handbook/index.md"
       },
       {
@@ -3873,14 +3878,34 @@
         "path": "site/src/layouts/MarketingLayout.astro"
       },
       {
-        "commits": 6,
-        "lines": 144,
+        "commits": 1,
+        "lines": 413,
+        "path": "site/src/lib/starter-worlds.ts"
+      },
+      {
+        "commits": 1,
+        "lines": 323,
+        "path": "site/src/lib/world-inspector-core.ts"
+      },
+      {
+        "commits": 7,
+        "lines": 148,
         "path": "site/src/pages/index.astro"
       },
       {
         "commits": 18,
         "lines": 479,
         "path": "site/src/site-config.ts"
+      },
+      {
+        "commits": 1,
+        "lines": 7,
+        "path": "site/src/stubs/crypto.ts"
+      },
+      {
+        "commits": 1,
+        "lines": 10,
+        "path": "site/src/stubs/signing.ts"
       },
       {
         "commits": 1,
@@ -3891,6 +3916,11 @@
         "commits": 9,
         "lines": 505,
         "path": "site/src/styles/starlight-custom.css"
+      },
+      {
+        "commits": 1,
+        "lines": 8,
+        "path": "site/tsconfig.json"
       },
       {
         "commits": 5,
@@ -3913,9 +3943,9 @@
     "level": "low",
     "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2026-12-29T18:10:26.296Z",
+  "generatedAt": "2027-01-01T05:37:54.878Z",
   "generatedFrom": {
-    "commit": "b9d3d5e916e57adb1bd00694f236da9b6aa03bd0"
+    "commit": "3096c6f323e2b2e72c865c321c181a10c1fac112"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -4083,43 +4113,43 @@
     {
       "a": "atlas/README.md",
       "b": "atlas/page.json",
-      "either": 36,
-      "shared": 36,
+      "either": 37,
+      "shared": 37,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/statistics.json",
-      "either": 36,
-      "shared": 36,
+      "either": 37,
+      "shared": 37,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/structure.json",
-      "either": 36,
-      "shared": 36,
+      "either": 37,
+      "shared": 37,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/statistics.json",
-      "either": 36,
-      "shared": 36,
+      "either": 37,
+      "shared": 37,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/structure.json",
-      "either": 36,
-      "shared": 36,
+      "either": 37,
+      "shared": 37,
       "strength": 1
     },
     {
       "a": "atlas/statistics.json",
       "b": "atlas/structure.json",
-      "either": 36,
-      "shared": 36,
+      "either": 37,
+      "shared": 37,
       "strength": 1
     },
     {
@@ -4811,9 +4841,9 @@
     {
       "a": "site/package-lock.json",
       "b": "site/package.json",
-      "either": 8,
-      "shared": 5,
-      "strength": 0.625
+      "either": 9,
+      "shared": 6,
+      "strength": 0.666667
     }
   ],
   "parameters": {
@@ -4826,16 +4856,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "revision-depth",
-    "headDate": "2026-12-29T03:09:26-05:00",
-    "inScopeFiles": 803,
+    "headDate": "2026-12-29T13:14:08-05:00",
+    "inScopeFiles": 804,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 196,
+    "qualifyingCommits": 197,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-07-02T08:09:26.000Z",
+    "since": "2026-07-02T18:14:08.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

@@ -1,3 +1,6 @@
+import { GridPosition } from './GridPosition.js';
+import { findZoneAtGrid } from '../canvas-placement.js';
+import { pushToast } from '../ui/Toast.js';
 // ExtendedSelectionInspector.tsx — F-d0a057dd: Map-tab inspector for single extended
 // canvas selections (market, station, building, hub, stronghold, prop, tile).
 
@@ -441,7 +444,11 @@ export function ExtendedSelectionInspector() {
           <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 8, overflowWrap: 'anywhere' }}>
             <div>Placement ID: <code>{pl.id}</code></div>
             <div>Prop definition: <code>{pl.propId}</code></div>
-            <div>Grid position: ({pl.gridX}, {pl.gridY})</div>
+            <GridPosition key={pl.id} x={pl.gridX} y={pl.gridY} label="Move prop" onApply={(gridX, gridY) => {
+              useProjectStore.getState().updatePropPlacement(pl.id, {
+                gridX, gridY, zoneId: findZoneAtGrid(project.zones, gridX, gridY)?.id,
+              });
+            }} />
             {target.zone && <div>Zone: {target.zone.name}</div>}
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -482,7 +489,21 @@ export function ExtendedSelectionInspector() {
         </div>
         <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 8, overflowWrap: 'anywhere' }}>
           {target.layer && <div>Layer: {target.layer.name} (<code>{target.layer.id}</code>)</div>}
-          {gx != null && gy != null && <div>Grid cell: ({gx}, {gy})</div>}
+          {gx != null && gy != null && target.tile && target.layer && (
+            <GridPosition key={target.id} x={gx} y={gy} label="Move tile" onApply={(gridX, gridY) => {
+              const { tile, layer } = target;
+              if (!tile || !layer || (gx === gridX && gy === gridY)) return;
+              if (layer.tiles.some(t => t.gridX === gridX && t.gridY === gridY)) {
+                pushToast('Choose an empty cell in this layer.', 'info');
+                return;
+              }
+              const moved = { ...tile, gridX, gridY };
+              useProjectStore.getState().updateTileLayer(layer.id, {
+                tiles: layer.tiles.map(t => t === tile ? moved : t),
+              });
+              useEditorStore.getState().selectKind('tile', tileHitId(layer.id, moved), false);
+            }} />
+          )}
           {target.zone && <div>Containing zone: {target.zone.name}</div>}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>

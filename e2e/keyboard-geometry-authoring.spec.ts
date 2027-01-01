@@ -14,6 +14,39 @@
 import type { Page } from '@playwright/test';
 import { test, expect, loadChapel } from './helpers';
 
+test('place and move a landmark, prop and tile without dragging', async ({ page }) => {
+  await loadChapel(page);
+  const activate = async (name: string | RegExp) => {
+    const button = page.getByRole('button', { name, exact: typeof name === 'string' });
+    await button.focus();
+    await page.keyboard.press('Enter');
+  };
+  const move = async (kind: string) => {
+    const form = page.getByRole('form', { name: 'Move ' + kind });
+    const x = form.getByRole('spinbutton', { name: 'Grid X' });
+    const next = String(Number(await x.inputValue()) + 1);
+    await x.focus();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type(next);
+    await activate('Move ' + kind);
+    await expect(x).toHaveValue(next);
+    await expect(x).toHaveAttribute('value', next);
+  };
+  await activate('Place landmark');
+  await move('landmark');
+  await activate(/^Prop\s+O$/);
+  await activate('+ New prop');
+  await activate('Place prop');
+  await move('prop');
+  await activate(/^Tiles\s+T$/);
+  await activate('+ New tileset');
+  await activate('Paint tile');
+  await move('tile');
+  for (const direction of ['left', 'up', 'down', 'right']) {
+    await activate('Pan ' + direction);
+  }
+});
+
 async function editNumberInputByKeyboard(
   page: Page,
   testId: string,
