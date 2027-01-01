@@ -272,13 +272,16 @@ describe('15766e51 — exported worlds boot cleanly via live bootContentPack (ba
       expect(exported.manifest.modules).not.toContain(OPTIONAL_EQUIPMENT_MODULE);
       expect(exported.manifest.optionalModules).toEqual([OPTIONAL_EQUIPMENT_MODULE]);
 
-      const playerId = project.playerTemplate ? undefined : exported.contentPack.entities[0]?.id;
+      if (!project.playerTemplate && !exported.contentPack.entities.some(entity => entity.type === 'player')) {
+        const expected = project.spawnPoints.find(sp => sp.isDefault) ?? project.spawnPoints[0];
+        expect(exported.contentPack.playerTemplate?.spawnPointId, name).toBe(expected.id);
+        expect(exported.warnings.some(w => w.includes('default player')), name).toBe(true);
+      }
       const booted = bootContentPack(
         exported.contentPack as unknown as EngineContentPack,
         {
           manifest: exported.manifest,
           seed: 42,
-          ...(playerId ? { playerId } : {}),
         },
       );
       try {
@@ -320,13 +323,11 @@ describe('15766e51 — exported worlds boot cleanly via live bootContentPack (ba
       expect(exported.success, `${name}: export failed`).toBe(true);
       if (!exported.success) continue;
 
-      const playerId = project.playerTemplate ? undefined : exported.contentPack.entities[0]?.id;
       const booted = bootContentPack(
         exported.contentPack as unknown as EngineContentPack,
         {
           manifest: exported.manifest,
           seed: 42,
-          ...(playerId ? { playerId } : {}),
           moduleRegistry: equipmentRegistry,
         },
       );
