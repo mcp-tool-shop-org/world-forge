@@ -195,7 +195,7 @@ export function TilePalette() {
         <input type="checkbox" checked={tileEraseMode} onChange={toggleTileEraseMode} /> Erase mode
         <span style={{ color: 'var(--wf-text-muted)', fontSize: 10 }}>(or hold Alt)</span>
       </label>
-      <div style={{ marginTop: 6, fontSize: 10, color: 'var(--wf-text-muted)' }}>Left-drag to paint into the active layer.</div>
+      <div style={{ marginTop: 6, fontSize: 10, color: 'var(--wf-text-muted)' }}>Use Quick Create for one cell or drag to paint the active layer.</div>
     </div>
   );
 }
