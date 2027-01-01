@@ -1,6 +1,3 @@
-import { GridPosition } from './GridPosition.js';
-import { findZoneAtGrid } from '../canvas-placement.js';
-import { pushToast } from '../ui/Toast.js';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
 import { useShallow } from '../store/use-shallow.js';
@@ -44,11 +41,6 @@ export function LandmarkProperties() {
         <input style={inputStyle} value={zone?.name ?? lm.zoneId} readOnly />
         {!zone && <span style={{ color: 'var(--wf-danger-text)', fontSize: 11 }}>Zone deleted</span>}
       </label>
-      <GridPosition key={lm.id} x={lm.gridX} y={lm.gridY} label="Move landmark" onApply={(gridX, gridY) => {
-        const next = findZoneAtGrid(project.zones, gridX, gridY);
-        if (next) patch({ gridX, gridY, zoneId: next.id });
-        else pushToast('Landmarks must be inside a zone.', 'info');
-      }} />
       <label style={labelStyle}>Name
         <input style={inputStyle} value={lm.name} onChange={(e) => patch({ name: e.target.value })} />
       </label>
