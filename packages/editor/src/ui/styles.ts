@@ -219,7 +219,7 @@ export const scrollArea: CSSProperties = {
 export const badgePill: CSSProperties = {
   fontSize: 'var(--wf-font-xs)',
   background: 'var(--wf-bg-hover)',
-  color: 'var(--wf-text-muted)',
+  color: 'var(--wf-text-secondary)',
   borderRadius: 'var(--wf-radius-pill)',
   padding: '1px 7px',
 };

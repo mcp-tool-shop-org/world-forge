@@ -1,3 +1,6 @@
+import { GridPosition } from './panels/GridPosition.js';
+import { findZoneAtGrid } from './canvas-placement.js';
+import { pushToast } from './ui/Toast.js';
 import type { CSSProperties } from 'react';
 import { useProjectStore } from './store/project-store.js';
 import { useEditorStore } from './store/editor-store.js';
@@ -28,6 +31,11 @@ export function LandmarkProperties() {
   return (
     <div data-testid="wf-landmark-properties">
       <PanelHeader title="Landmark Properties" actions={<VisibilityToggle id={lm.id} />} />
+      <GridPosition key={lm.id} x={lm.gridX} y={lm.gridY} label="Move landmark" onApply={(gridX, gridY) => {
+        const next = findZoneAtGrid(project.zones, gridX, gridY);
+        if (next) updateLandmark(lm.id, { gridX, gridY, zoneId: next.id });
+        else pushToast('Landmarks must be inside a zone.', 'info');
+      }} />
       <label style={labelStyle}>Name
         <input style={inputStyle} value={lm.name}
           onChange={(e) => updateLandmark(lm.id, { name: e.target.value })} />

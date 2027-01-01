@@ -1854,7 +1854,7 @@
           "path": "e2e/import-roundtrip.spec.ts"
         },
         {
-          "hash": "08b63bc248c8241f3191948394d3ac76a1a250fb055e127bfdf90ad070833216",
+          "hash": "e1f5d6ed33d050973b95fbc3533e3b1c7d74dbe1db9f131b991ee94123a668b8",
           "importNames": [
             {
               "form": "import",
@@ -11590,11 +11590,11 @@
             "ExtendedSelectionInspector",
             "resolveExtendedSelectionTarget"
           ],
-          "hash": "4150d6465285e7a186e8a802e2292b41cf600dcf6cb4aa3991506320758a356b",
+          "hash": "2e202bad8b60463ff12eeae4fa3c1890b84a0cb24ff2fca33d4156482a26d69e",
           "importNames": [
             {
               "form": "import",
-              "line": 4,
+              "line": 7,
               "names": [
                 {
                   "name": "CSSProperties",
@@ -11607,7 +11607,7 @@
             },
             {
               "form": "import",
-              "line": 5,
+              "line": 8,
               "names": [
                 {
                   "name": "Building",
@@ -11660,6 +11660,9 @@
             }
           ],
           "importOrder": [
+            "packages/editor/src/panels/GridPosition.tsx",
+            "packages/editor/src/canvas-placement.ts",
+            "packages/editor/src/ui/Toast.tsx",
             "packages/schema/src/index.ts",
             "packages/editor/src/store/project-store.ts",
             "packages/editor/src/store/editor-store.ts",
@@ -11669,11 +11672,14 @@
             "packages/editor/src/ui/styles.ts"
           ],
           "importsFiles": [
+            "packages/editor/src/canvas-placement.ts",
             "packages/editor/src/hit-testing.ts",
+            "packages/editor/src/panels/GridPosition.tsx",
             "packages/editor/src/panels/shared.tsx",
             "packages/editor/src/store/editor-store.ts",
             "packages/editor/src/store/project-store.ts",
             "packages/editor/src/store/use-shallow.ts",
+            "packages/editor/src/ui/Toast.tsx",
             "packages/editor/src/ui/styles.ts",
             "packages/schema/src/index.ts"
           ],
@@ -11688,6 +11694,16 @@
             }
           ],
           "path": "packages/editor/src/panels/ExtendedSelectionInspector.tsx"
+        },
+        {
+          "exports": [
+            "GridPosition"
+          ],
+          "hash": "2fdd88c48fa46f8a1738dd65e93b6f55ea71f73c9567da1e17a09d7b9362410d",
+          "importsFiles": [
+            "packages/editor/src/ui/styles.ts"
+          ],
+          "path": "packages/editor/src/panels/GridPosition.tsx"
         },
         {
           "exports": [
@@ -12160,11 +12176,11 @@
           "exports": [
             "LandmarkProperties"
           ],
-          "hash": "5faa753114c175ac03cb38f94ba15224a00749606cb87cc94a74145e75664ce6",
+          "hash": "e22e7849dc3a7ccf21bbf5d57fc115f02051f5457dcf590f5c0ed1a2d23afc99",
           "importNames": [
             {
               "form": "import",
-              "line": 4,
+              "line": 7,
               "names": [
                 {
                   "name": "Landmark",
@@ -12177,6 +12193,9 @@
             }
           ],
           "importOrder": [
+            "packages/editor/src/panels/GridPosition.tsx",
+            "packages/editor/src/canvas-placement.ts",
+            "packages/editor/src/ui/Toast.tsx",
             "packages/editor/src/store/project-store.ts",
             "packages/editor/src/store/editor-store.ts",
             "packages/editor/src/store/use-shallow.ts",
@@ -12186,11 +12205,14 @@
             "packages/editor/src/panels/landmark-spawn-helpers.ts"
           ],
           "importsFiles": [
+            "packages/editor/src/canvas-placement.ts",
+            "packages/editor/src/panels/GridPosition.tsx",
             "packages/editor/src/panels/landmark-spawn-helpers.ts",
             "packages/editor/src/panels/shared.tsx",
             "packages/editor/src/store/editor-store.ts",
             "packages/editor/src/store/project-store.ts",
             "packages/editor/src/store/use-shallow.ts",
+            "packages/editor/src/ui/Toast.tsx",
             "packages/editor/src/ui/styles.ts",
             "packages/schema/src/index.ts"
           ],
@@ -13655,14 +13677,14 @@
             {
               "in": "ToolPalette",
               "kind": "catch",
-              "line": 58
+              "line": 64
             }
           ],
-          "hash": "b3e24677f626a23aaf6cc9b327de776e0b4faf0759994d9df16b92b47fb13b65",
+          "hash": "e4f4b41143e99b4e182b9a90a1fa21c898d88c218e1cf52b7aa5c6ce15c526d9",
           "importNames": [
             {
               "form": "import",
-              "line": 1,
+              "line": 7,
               "names": [
                 {
                   "name": "useEffect"
@@ -13674,6 +13696,11 @@
             }
           ],
           "importOrder": [
+            "packages/editor/src/panels/GridPosition.tsx",
+            "packages/editor/src/canvas-placement.ts",
+            "packages/editor/src/ui/Toast.tsx",
+            "packages/editor/src/ids.ts",
+            "packages/editor/src/hit-testing.ts",
             "packages/editor/src/store/editor-store.ts",
             "packages/editor/src/store/project-store.ts",
             "packages/editor/src/viewport.ts",
@@ -13685,13 +13712,18 @@
             "packages/editor/src/storage-safety.ts"
           ],
           "importsFiles": [
+            "packages/editor/src/canvas-placement.ts",
             "packages/editor/src/command-registry.ts",
+            "packages/editor/src/hit-testing.ts",
+            "packages/editor/src/ids.ts",
+            "packages/editor/src/panels/GridPosition.tsx",
             "packages/editor/src/panels/shared.tsx",
             "packages/editor/src/panels/speed-panel-stores.ts",
             "packages/editor/src/panels/zone-2d5-helpers.ts",
             "packages/editor/src/storage-safety.ts",
             "packages/editor/src/store/editor-store.ts",
             "packages/editor/src/store/project-store.ts",
+            "packages/editor/src/ui/Toast.tsx",
             "packages/editor/src/ui/styles.ts",
             "packages/editor/src/viewport.ts"
           ],
@@ -39053,7 +39085,7 @@
           "path": "site/astro.config.mjs"
         },
         {
-          "hash": "e3dfeef63db8758e446564f3e0ee353bc322c35cda543bb55c8a96c4610ef461",
+          "hash": "9f9db99ae2d81359af8d2fb3cb1add5b98a279e98cb38ae14d94fe962e1d4355",
           "path": "site/package-lock.json"
         },
         {
@@ -40010,7 +40042,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 306
+          "files": 307
         },
         {
           "boundary": "export-ai-rpg",
@@ -41424,7 +41456,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 306
+          "files": 307
         },
         {
           "boundary": "export-ai-rpg",
@@ -42049,7 +42081,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 306
+          "files": 307
         },
         {
           "boundary": "export-ai-rpg",
@@ -43969,8 +44001,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "b9d3d5e916e57adb1bd00694f236da9b6aa03bd0",
-    "tracked": 798
+    "commit": "3096c6f323e2b2e72c865c321c181a10c1fac112",
+    "tracked": 799
   },
   "landings": [
     {

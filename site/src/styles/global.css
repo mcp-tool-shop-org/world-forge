@@ -2,6 +2,12 @@
 @import "@mcptoolshop/site-theme/styles/theme.css";
 @source "../../node_modules/@mcptoolshop/site-theme";
 
+/* Retain quiet separators, with a stronger edge on interactive surfaces. */
+:is(button, input, select, textarea, summary, a)[class~="border-edge"],
+:is(button, input, select, textarea, summary, a)[class~="border-edge-interactive"] {
+  border-color: #858594;
+}
+
 @layer base {
   a:focus-visible,
   button:focus-visible,

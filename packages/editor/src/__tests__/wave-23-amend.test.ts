@@ -9,7 +9,7 @@ import { KIND_COLORS } from '../ui/Toast.js';
 import { SPEED_PANEL_ACTIONS, SPEED_PANEL_ICON_GLYPH } from '../speed-panel-actions.js';
 import { CONNECTION_KIND_STYLES, getKindStyle } from '../connection-lines.js';
 import { resolveCssColor } from '../ui/css-var.js';
-import { toolbarRow } from '../ui/styles.js';
+import { badgePill, toolbarRow } from '../ui/styles.js';
 import { getInitialTheme } from '../App.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -336,5 +336,28 @@ describe('css-var resolver', () => {
   it('passes raw colors through and falls back when document is missing', () => {
     expect(resolveCssColor('#58a6ff', '#000')).toBe('#58a6ff');
     expect(resolveCssColor('var(--wf-accent)', '#58a6ff')).toBe('#58a6ff');
+  });
+});
+
+describe('Control boundaries and small labels', () => {
+  for (const [mode, tokens] of Object.entries({ dark: darkTokens, light: lightTokens })) {
+    it(mode + ' controls retain a visible edge and readable badges', () => {
+      for (const surface of ['app', 'panel', 'input', 'control', 'hover', 'elevated']) {
+        expect(contrast(tokens['--wf-border-default'], tokens['--wf-bg-' + surface])).toBeGreaterThanOrEqual(3);
+      }
+      const token = String(badgePill.color).slice(4, -1);
+      expect(contrast(tokens[token], tokens['--wf-bg-hover'])).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+
+  it('keeps World Inspector zone text and control outlines distinct', () => {
+    const source = src('../../../../site/src/components/WorldInspector.astro');
+    const label = source.match(/fill: isSelected \? '#6ee7b7' : '(#\w+)'/)![1];
+    for (const fill of ['#18181b', '#2c0b16']) expect(contrast(label, fill)).toBeGreaterThanOrEqual(4.5);
+    for (const cls of ['wf-world-btn', 'wf-fault-btn', 'wf-zone-chip', 'wf-subtab']) {
+      const rule = source.split(':global(.' + cls + ') {')[1].split('}')[0];
+      const border = rule.match(/border: 1px solid (#\w+)/)![1];
+      expect(contrast(border, '#27272a')).toBeGreaterThanOrEqual(3);
+    }
   });
 });
