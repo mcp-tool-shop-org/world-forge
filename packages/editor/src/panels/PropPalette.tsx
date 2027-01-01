@@ -65,7 +65,7 @@ export function PropPalette() {
       {props.length === 0 && (
         <EmptyState
           title="No props yet"
-          description="Create a prop definition, then click the canvas to place it."
+          description="Create a prop, then use Quick Create or click the canvas."
           icon={'\u25A2'}
           actions={[{ label: '+ New prop', onClick: createProp }]}
         />
@@ -166,8 +166,8 @@ export function PropPalette() {
           </div>
         );
       })}
-      <button type="button" style={addBtn} onClick={createProp}>+ New prop</button>
-      <div style={{ marginTop: 6, fontSize: 10, color: 'var(--wf-text-muted)' }}>Click the canvas to place the active prop.</div>
+      {props.length > 0 && <button type="button" style={addBtn} onClick={createProp}>+ New prop</button>}
+      <div style={{ marginTop: 6, fontSize: 10, color: 'var(--wf-text-muted)' }}>Place the active prop with Quick Create or click the canvas.</div>
     </div>
   );
 }
