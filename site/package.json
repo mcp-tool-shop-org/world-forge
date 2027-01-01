@@ -15,10 +15,10 @@
     "verify:site": "node scripts/verify-site.mjs"
   },
   "dependencies": {
-    "@astrojs/starlight": "^0.41.9",
+    "@astrojs/starlight": "^0.43.4",
     "@mcptoolshop/site-theme": "^2.4.1",
-    "@tailwindcss/vite": "^4.2.0",
-    "astro": "^7.4.7",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.5.4",
     "tailwindcss": "^4.2.0"
   },
   "overrides": {
