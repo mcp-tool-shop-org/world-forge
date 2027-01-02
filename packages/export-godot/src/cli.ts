@@ -306,55 +306,125 @@ async function assertNotSymlink(targetPath: string, label: string): Promise<void
     }
 }
 
-async function ensureContainedDir(realOut: string, targetDir: string, label: string): Promise<string> {
-    const resolvedTarget = resolve(targetDir);
-    if (!isPathContained(realOut, resolvedTarget)) {
-        throw new Error(`target directory "${label}" escapes output root ("${realOut}")`);
-    }
-    const rel = relative(realOut, resolvedTarget);
-    const parts = rel ? rel.split(/[\\/]+/).filter(Boolean) : [];
-    let current = realOut;
-    for (const part of parts) {
-        current = join(current, part);
-        try {
-            const st = await lstat(current);
-            if (st.isSymbolicLink()) {
-                throw new Error(`refusing to traverse symlink at "${current}" (inside ${label})`);
-            }
-            if (!st.isDirectory()) {
-                throw new Error(`path "${current}" exists and is not a directory`);
-            }
-        } catch (err) {
-            if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
-                await mkdir(current);
-            } else {
-                throw err;
+const IO_CONCURRENCY = 16;
+
+async function runBounded<T>(
+    items: readonly T[],
+    concurrency: number,
+    worker: (item: T, index: number) => Promise<void>,
+): Promise<void> {
+    if (items.length === 0) return;
+    const limit = Math.max(1, Math.min(concurrency, items.length));
+    let nextIndex = 0;
+    let firstError: unknown;
+    let hasError = false;
+    const workers = Array.from({ length: limit }, async () => {
+        while (!hasError) {
+            const idx = nextIndex++;
+            if (idx >= items.length) return;
+            try {
+                await worker(items[idx], idx);
+            } catch (err) {
+                if (!hasError) {
+                    hasError = true;
+                    firstError = err;
+                }
+                return;
             }
         }
-    }
-    const realTarget = await realpath(current);
-    if (!isPathContained(realOut, realTarget)) {
-        throw new Error(`resolved directory "${current}" escapes output root ("${realOut}")`);
-    }
-    return realTarget;
+    });
+    await Promise.all(workers);
+    if (hasError) throw firstError;
+}
+
+async function ensureContainedDir(
+    realOut: string,
+    targetDir: string,
+    label: string,
+    dirCache?: Map<string, Promise<string>>,
+): Promise<string> {
+    const resolvedTarget = resolve(targetDir);
+    const cached = dirCache?.get(resolvedTarget);
+    if (cached) return cached;
+
+    const promise = (async () => {
+        if (!isPathContained(realOut, resolvedTarget)) {
+            throw new Error(`target directory "${label}" escapes output root ("${realOut}")`);
+        }
+        const rel = relative(realOut, resolvedTarget);
+        const parts = rel ? rel.split(/[\\/]+/).filter(Boolean) : [];
+        let current = realOut;
+        for (const part of parts) {
+            current = join(current, part);
+            const stepCached = current !== resolvedTarget ? dirCache?.get(current) : undefined;
+            if (stepCached) {
+                current = await stepCached;
+                continue;
+            }
+            const stepTarget = current;
+            const stepPromise = (async () => {
+                try {
+                    const st = await lstat(stepTarget);
+                    if (st.isSymbolicLink()) {
+                        throw new Error(`refusing to traverse symlink at "${stepTarget}" (inside ${label})`);
+                    }
+                    if (!st.isDirectory()) {
+                        throw new Error(`path "${stepTarget}" exists and is not a directory`);
+                    }
+                } catch (err) {
+                    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+                        try {
+                            await mkdir(stepTarget);
+                        } catch (mkErr) {
+                            if ((mkErr as NodeJS.ErrnoException).code !== 'EEXIST') throw mkErr;
+                            const st2 = await lstat(stepTarget);
+                            if (st2.isSymbolicLink()) {
+                                throw new Error(`refusing to traverse symlink at "${stepTarget}" (inside ${label})`);
+                            }
+                            if (!st2.isDirectory()) {
+                                throw new Error(`path "${stepTarget}" exists and is not a directory`);
+                            }
+                        }
+                    } else {
+                        throw err;
+                    }
+                }
+                const realStep = await realpath(stepTarget);
+                if (!isPathContained(realOut, realStep)) {
+                    throw new Error(`resolved directory "${stepTarget}" escapes output root ("${realOut}")`);
+                }
+                return realStep;
+            })();
+            dirCache?.set(stepTarget, stepPromise);
+            current = await stepPromise;
+        }
+        if (parts.length === 0) {
+            const realTarget = await realpath(current);
+            if (!isPathContained(realOut, realTarget)) {
+                throw new Error(`resolved directory "${current}" escapes output root ("${realOut}")`);
+            }
+            return realTarget;
+        }
+        return current;
+    })();
+    dirCache?.set(resolvedTarget, promise);
+    return promise;
 }
 
 async function ensureContainedDestination(
     realOut: string,
     destPath: string,
     label: string,
+    dirCache?: Map<string, Promise<string>>,
 ): Promise<string> {
     const resolvedDest = resolve(destPath);
     if (!isPathContained(realOut, resolvedDest)) {
         throw new Error(`destination "${label}" escapes output root ("${realOut}")`);
     }
-    await ensureContainedDir(realOut, dirname(resolvedDest), label);
-    await assertNotSymlink(resolvedDest, label);
-    const realParent = await realpath(dirname(resolvedDest));
-    if (!isPathContained(realOut, realParent)) {
-        throw new Error(`destination parent for "${label}" escapes output root ("${realOut}")`);
-    }
-    return join(realParent, basename(resolvedDest));
+    const realParent = await ensureContainedDir(realOut, dirname(resolvedDest), label, dirCache);
+    const candidateDest = join(realParent, basename(resolvedDest));
+    await assertNotSymlink(candidateDest, label);
+    return candidateDest;
 }
 
 async function pruneUnreferencedFiles(
@@ -392,7 +462,7 @@ async function pruneUnreferencedFiles(
         throw err;
     }
     let remaining = 0;
-    for (const entry of entries) {
+    await runBounded(entries, IO_CONCURRENCY, async (entry) => {
         const full = join(realDir, entry.name);
         const st = await lstat(full);
         if (st.isSymbolicLink()) {
@@ -413,7 +483,7 @@ async function pruneUnreferencedFiles(
             }
             await unlink(full);
         }
-    }
+    });
     return remaining === 0;
 }
 
@@ -472,6 +542,7 @@ export async function writeGodotPackToDisk(
         await mkdir(resolvedOut, { recursive: true });
         await assertNotSymlink(resolvedOut, '--out');
         const realOut = await realpath(resolvedOut);
+        const dirCache = new Map<string, Promise<string>>([[realOut, Promise.resolve(realOut)]]);
 
         if (emitProgress) {
             io.stderrWrite(
@@ -480,7 +551,7 @@ export async function writeGodotPackToDisk(
         }
 
         const writtenManagedFiles = new Set<string>();
-        const payloadStrings: Array<[string, string, string]> = [];
+        const plannedTextWrites: Array<{ rel: string; body: string; label: string; managed: boolean }> = [];
 
         for (const [resourcePath, body] of Object.entries(result.contentPack.files)) {
             const rel = resourcePathToRel(resourcePath);
@@ -490,29 +561,16 @@ export async function writeGodotPackToDisk(
                     message: `cannot write file for resourcePath "${resourcePath}": empty relative path`,
                 };
             }
-            const dest = await ensureContainedDestination(realOut, join(realOut, rel), resourcePath);
-            payloadStrings.push([dest, body, resourcePath]);
-            writtenManagedFiles.add(resolve(dest));
+            plannedTextWrites.push({ rel, body, label: resourcePath, managed: true });
         }
-
-        const fidelityDest = await ensureContainedDestination(realOut, join(realOut, 'fidelity.json'), 'fidelity.json');
-        payloadStrings.push([fidelityDest, JSON.stringify(result.fidelity, null, 2), 'fidelity.json']);
-
-        const packJsonBody = JSON.stringify(packForJson, null, 2);
-        const projectGodotBody = buildProjectGodot({
-            name: result.contentPack.meta.name,
-            mainScene: includeWorldTscn && result.contentPack.worldSceneTscn ? 'res://world.tscn' : undefined,
+        plannedTextWrites.push({
+            rel: 'fidelity.json',
+            body: JSON.stringify(result.fidelity, null, 2),
+            label: 'fidelity.json',
+            managed: false,
         });
 
-        // Stage all payload .tres / .gd / fidelity / asset copies to temp files first.
-        for (const [dest, body] of payloadStrings) {
-            const tmpPath = stagePathFor(dest, nonce);
-            stagedPayload.push({ tmpPath, finalPath: dest });
-            await writeFile(tmpPath, body);
-        }
-        const realBaseDir = assetBaseDir !== undefined && result.assetCopies.length > 0
-            ? await realpath(assetBaseDir)
-            : undefined;
+        const plannedAssetCopies: Array<{ copy: (typeof result.assetCopies)[number]; rel: string }> = [];
         for (const copy of result.assetCopies) {
             const rel = resourcePathToRel(copy.destRel);
             if (!rel) {
@@ -521,51 +579,76 @@ export async function writeGodotPackToDisk(
                     message: `cannot copy asset "${copy.destRel}": empty relative path`,
                 };
             }
-            const dest = await ensureContainedDestination(realOut, join(realOut, rel), copy.destRel);
+            plannedAssetCopies.push({ copy, rel });
+        }
+
+        const packJsonBody = JSON.stringify(packForJson, null, 2);
+        const projectGodotBody = buildProjectGodot({
+            name: result.contentPack.meta.name,
+            mainScene: includeWorldTscn && result.contentPack.worldSceneTscn ? 'res://world.tscn' : undefined,
+        });
+
+        // Stage all payload .tres / .gd / fidelity / asset copies to temp files with bounded concurrency.
+        await runBounded(plannedTextWrites, IO_CONCURRENCY, async ({ rel, body, label, managed }) => {
+            const dest = await ensureContainedDestination(realOut, join(realOut, rel), label, dirCache);
+            if (managed) {
+                writtenManagedFiles.add(resolve(dest));
+            }
+            const tmpPath = stagePathFor(dest, nonce);
+            stagedPayload.push({ tmpPath, finalPath: dest });
+            await writeFile(tmpPath, body);
+        });
+
+        const realBaseDir = assetBaseDir !== undefined && plannedAssetCopies.length > 0
+            ? await realpath(assetBaseDir)
+            : undefined;
+        await runBounded(plannedAssetCopies, IO_CONCURRENCY, async ({ copy, rel }) => {
+            const dest = await ensureContainedDestination(realOut, join(realOut, rel), copy.destRel, dirCache);
             const tmpPath = stagePathFor(dest, nonce);
             stagedPayload.push({ tmpPath, finalPath: dest });
             await copyContainedAsset(copy.sourceAbs, tmpPath, realBaseDir, copy.destRel);
             writtenManagedFiles.add(resolve(dest));
-        }
+        });
 
         // Stage top-level entry files (world.tscn, project.godot, pack.json) last.
+        const topLevelWrites: Array<{ rel: string; body: string }> = [];
         if (includeWorldTscn && result.contentPack.worldSceneTscn) {
-            const worldDest = await ensureContainedDestination(realOut, join(realOut, 'world.tscn'), 'world.tscn');
-            const worldTmp = stagePathFor(worldDest, nonce);
-            stagedCommitLast.push({ tmpPath: worldTmp, finalPath: worldDest });
-            await writeFile(worldTmp, result.contentPack.worldSceneTscn);
+            topLevelWrites.push({ rel: 'world.tscn', body: result.contentPack.worldSceneTscn });
         }
+        topLevelWrites.push({ rel: 'project.godot', body: projectGodotBody });
+        topLevelWrites.push({ rel: 'pack.json', body: packJsonBody });
 
-        const projDest = await ensureContainedDestination(realOut, join(realOut, 'project.godot'), 'project.godot');
-        const projTmp = stagePathFor(projDest, nonce);
-        stagedCommitLast.push({ tmpPath: projTmp, finalPath: projDest });
-        await writeFile(projTmp, projectGodotBody);
-
-        const packDest = await ensureContainedDestination(realOut, join(realOut, 'pack.json'), 'pack.json');
-        const packTmp = stagePathFor(packDest, nonce);
-        stagedCommitLast.push({ tmpPath: packTmp, finalPath: packDest });
-        await writeFile(packTmp, packJsonBody);
+        await runBounded(topLevelWrites, IO_CONCURRENCY, async ({ rel, body }) => {
+            const dest = await ensureContainedDestination(realOut, join(realOut, rel), rel, dirCache);
+            const tmpPath = stagePathFor(dest, nonce);
+            stagedCommitLast.push({ tmpPath, finalPath: dest });
+            await writeFile(tmpPath, body);
+        });
 
         // Verify managed dirs before committing/pruning so a symlinked world_data/ or assets/ aborts cleanly.
-        for (const managed of ['world_data', 'assets']) {
-            await assertNotSymlink(join(realOut, managed), `${managed}/`);
-        }
+        await Promise.all(
+            ['world_data', 'assets'].map((managed) =>
+                assertNotSymlink(join(realOut, managed), `${managed}/`),
+            ),
+        );
 
         // Commit payload files, prune stale managed dirs, then commit world.tscn / project.godot / pack.json.
-        for (const s of stagedPayload) {
+        await runBounded(stagedPayload, IO_CONCURRENCY, async (s) => {
             await rename(s.tmpPath, s.finalPath);
-        }
-        await pruneUnreferencedFiles(join(realOut, 'world_data'), writtenManagedFiles, realOut);
-        await pruneUnreferencedFiles(join(realOut, 'assets'), writtenManagedFiles, realOut);
+        });
+        await Promise.all([
+            pruneUnreferencedFiles(join(realOut, 'world_data'), writtenManagedFiles, realOut),
+            pruneUnreferencedFiles(join(realOut, 'assets'), writtenManagedFiles, realOut),
+        ]);
 
         if (!(includeWorldTscn && result.contentPack.worldSceneTscn)) {
             const worldPath = join(realOut, 'world.tscn');
             await assertNotSymlink(worldPath, 'world.tscn');
             await rm(worldPath, { force: true });
         }
-        for (const s of stagedCommitLast) {
+        await runBounded(stagedCommitLast, IO_CONCURRENCY, async (s) => {
             await rename(s.tmpPath, s.finalPath);
-        }
+        });
 
         return { ok: true };
     } catch (err) {

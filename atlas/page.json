@@ -101,50 +101,26 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 2,
+      "added": 0,
       "assigned": 0,
-      "changed": 0,
+      "changed": 20,
       "moved": 0,
-      "parts": 1,
+      "parts": 5,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "door",
-        "sentence": "CI now also runs packages/export-ai-rpg/src/__tests__/wave-ao-engine-intake.test.ts.",
-        "subjects": [
-          ".github/workflows/ci.yml",
-          "packages/export-ai-rpg/src/__tests__/wave-ao-engine-intake.test.ts"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "Release now also runs packages/export-ai-rpg/src/__tests__/wave-ao-engine-intake.test.ts.",
-        "subjects": [
-          ".github/workflows/release.yml",
-          "packages/export-ai-rpg/src/__tests__/wave-ao-engine-intake.test.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "dogfood/worlds/multi-target-proof.ts is now also read by packages/export-ai-rpg/src/__tests__/wave-ao-engine-intake.test.ts.",
-        "subjects": [
-          "dogfood/worlds/multi-target-proof.ts",
-          "packages/export-ai-rpg/src/__tests__/wave-ao-engine-intake.test.ts"
-        ]
-      },
-      {
         "kind": "counts",
-        "sentence": "2 files added, across 1 part.",
+        "sentence": "Nothing structural changed since 2027-01-02; 20 files changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "90c11d709d8a9461a58f02738066952a98deb0b7",
-      "generatedAt": "2027-01-02T13:03:45.395Z"
+      "commit": "dc946ebff3f3e175c6be267dc2d9efcd8ffcf8ed",
+      "generatedAt": "2027-01-02T13:15:31.282Z"
     },
-    "unchanged": false
+    "unchanged": true
   },
   "changesTogether": [
     {
@@ -229,7 +205,7 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 16 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 8,
-  "commit": "dc946ebff3f3e175c6be267dc2d9efcd8ffcf8ed",
+  "commit": "1e8532c2bcc3ecfe837123474c36466db4d325b3",
   "defaultBranch": "main",
   "derived": "17 parts, mostly TypeScript (660 files), JavaScript (9), Astro (6), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; CI and Release each reach 12 parts, and CI is followed because a pull request goes through it. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
@@ -1389,16 +1365,16 @@
       ]
     }
   ],
-  "generatedAt": "2027-01-02T13:15:31.282Z",
+  "generatedAt": "2027-01-02T13:57:01.475Z",
   "limits": [
     "22 imports could not be resolved: `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/core`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/modules`, which is not declared; and 19 more.",
     "24 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 21 more), so what they import is not known.",
-    "14 writes and 28 reads use paths built at run time and are not named here.",
+    "6 writes and 28 reads use paths built at run time and are not named here.",
     "48 writes go to places this repository does not track, so they are not listed as generated.",
-    "27 writes and 109 reads go to a path their caller passes, not to this repository.",
+    "33 writes and 113 reads go to a path their caller passes, not to this repository.",
     "3 writes and 2 reads go to a temporary directory, not to this repository.",
     "4 writes go to the directory the command is run in (GodotPack/ and export/) or a path their caller passes, not to this repository.",
-    "3 reads go to the directory the command is run in, not to this repository.",
+    "2 reads go to the directory the command is run in, not to this repository.",
     "29 commands are built at run time and not followed, 18 of them in tests.",
     "Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window."
   ],
@@ -1463,7 +1439,7 @@
     "scripts": 7
   },
   "testedCodeParts": 10,
-  "unnamedWrites": 14,
+  "unnamedWrites": 6,
   "unread": [
     {
       "place": "docs/c0-alignment/export-table.json",

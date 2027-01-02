@@ -20719,7 +20719,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "771d909f7fc256b4038e97bf8530f4f3ca16506b2040009e3ef4eb815b949aac",
+          "hash": "1ba9bd1c27ee236fe936791cfc0ed99a8c2514534e4332c1b34489d2ec271ff1",
           "importNames": [
             {
               "form": "import",
@@ -25077,7 +25077,7 @@
             "importFromWorldForgePack",
             "isWorldForgePackShape"
           ],
-          "hash": "71a2afe78fb459e58847a52c72ea98003ede3524ca06394a344b14e17ab0f029",
+          "hash": "7f1d3bc8742ad478472fc5428007d0cb49decf86b8ee46fc125cb9dfbf2f7d29",
           "importNames": [
             {
               "form": "import",
@@ -26249,7 +26249,7 @@
           ]
         },
         {
-          "hash": "22fd31b33154fe97fb948a44156327caf7afd9c0964b770fc23949a073c8df0e",
+          "hash": "b8e0abc66a4b8332d279e54ec470573658575b0778c46d4f5685d94819999b51",
           "importOrder": [
             "packages/export-ai-rpg/src/convert-zones.ts",
             "packages/export-ai-rpg/src/convert-districts.ts",
@@ -26267,6 +26267,7 @@
             "packages/export-ai-rpg/src/convert-pack.ts",
             "packages/export-ai-rpg/src/export.ts",
             "packages/export-ai-rpg/src/import.ts",
+            "packages/export-ai-rpg/src/import-world-forge-pack.ts",
             "packages/export-ai-rpg/src/fidelity.ts",
             "packages/export-ai-rpg/src/encounter-types.ts",
             "packages/export-ai-rpg/src/semantic-policy.ts"
@@ -26289,6 +26290,7 @@
             "packages/export-ai-rpg/src/encounter-types.ts",
             "packages/export-ai-rpg/src/export.ts",
             "packages/export-ai-rpg/src/fidelity.ts",
+            "packages/export-ai-rpg/src/import-world-forge-pack.ts",
             "packages/export-ai-rpg/src/import.ts",
             "packages/export-ai-rpg/src/semantic-policy.ts"
           ],
@@ -26674,7 +26676,7 @@
       "dynamicReads": 1,
       "dynamicSpawns": 1,
       "dynamicSpawnsInTests": 1,
-      "dynamicWrites": 7,
+      "dynamicWrites": 0,
       "entryPoints": [
         "packages/export-godot/src/cli.ts",
         "packages/export-godot/src/index.ts"
@@ -26732,7 +26734,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "d8150df6ea39fddf2a7308cc3852cc0623e760f475b2b169cae08905097f981c",
+          "hash": "64a43a557e45572c22939fdb537e3ba537c5c75107606278abf133cdc1ce0c61",
           "importNames": [
             {
               "form": "import",
@@ -28577,171 +28579,201 @@
               "line": 305
             },
             {
-              "in": "ensureContainedDir",
-              "kind": "throw",
-              "line": 312
-            },
-            {
-              "in": "ensureContainedDir",
-              "kind": "throw",
-              "line": 322
-            },
-            {
-              "in": "ensureContainedDir",
-              "kind": "throw",
-              "line": 325
-            },
-            {
-              "in": "ensureContainedDir",
+              "in": "runBounded",
               "kind": "catch",
               "line": 327
             },
             {
-              "in": "ensureContainedDir",
-              "kind": "throw",
-              "line": 331
-            },
-            {
-              "in": "ensureContainedDir",
+              "in": "runBounded",
               "kind": "throw",
               "line": 337
             },
             {
-              "in": "ensureContainedDestination",
+              "in": "ensureContainedDir",
               "kind": "throw",
-              "line": 349
+              "line": 352
             },
             {
-              "in": "ensureContainedDestination",
-              "kind": "throw",
-              "line": 355
-            },
-            {
-              "in": "pruneUnreferencedFiles",
+              "in": "ensureContainedDir",
               "kind": "throw",
               "line": 369
             },
             {
-              "in": "pruneUnreferencedFiles",
+              "in": "ensureContainedDir",
               "kind": "throw",
+              "line": 372
+            },
+            {
+              "in": "ensureContainedDir",
+              "kind": "catch",
               "line": 374
             },
             {
-              "in": "pruneUnreferencedFiles",
-              "kind": "throw",
-              "line": 377
+              "in": "ensureContainedDir",
+              "kind": "catch",
+              "line": 378
             },
             {
-              "in": "pruneUnreferencedFiles",
-              "kind": "catch",
+              "in": "ensureContainedDir",
+              "kind": "throw",
               "line": 379
             },
             {
-              "in": "pruneUnreferencedFiles",
+              "in": "ensureContainedDir",
               "kind": "throw",
-              "line": 381
+              "line": 382
             },
             {
-              "in": "pruneUnreferencedFiles",
+              "in": "ensureContainedDir",
               "kind": "throw",
               "line": 385
             },
             {
+              "in": "ensureContainedDir",
+              "kind": "throw",
+              "line": 389
+            },
+            {
+              "in": "ensureContainedDir",
+              "kind": "throw",
+              "line": 394
+            },
+            {
+              "in": "ensureContainedDir",
+              "kind": "throw",
+              "line": 404
+            },
+            {
+              "in": "ensureContainedDestination",
+              "kind": "throw",
+              "line": 422
+            },
+            {
               "in": "pruneUnreferencedFiles",
-              "kind": "catch",
-              "line": 390
+              "kind": "throw",
+              "line": 439
             },
             {
               "in": "pruneUnreferencedFiles",
-              "kind": "throw",
-              "line": 392
-            },
-            {
-              "in": "pruneUnreferencedFiles",
-              "kind": "throw",
-              "line": 399
-            },
-            {
-              "in": "pruneUnreferencedFiles",
-              "kind": "throw",
-              "line": 412
-            },
-            {
-              "in": "copyContainedAsset",
-              "kind": "throw",
-              "line": 428
-            },
-            {
-              "in": "copyContainedAsset",
-              "kind": "throw",
-              "line": 431
-            },
-            {
-              "in": "copyContainedAsset",
-              "kind": "throw",
-              "line": 435
-            },
-            {
-              "in": "copyContainedAsset",
               "kind": "throw",
               "line": 444
             },
             {
+              "in": "pruneUnreferencedFiles",
+              "kind": "throw",
+              "line": 447
+            },
+            {
+              "in": "pruneUnreferencedFiles",
+              "kind": "catch",
+              "line": 449
+            },
+            {
+              "in": "pruneUnreferencedFiles",
+              "kind": "throw",
+              "line": 451
+            },
+            {
+              "in": "pruneUnreferencedFiles",
+              "kind": "throw",
+              "line": 455
+            },
+            {
+              "in": "pruneUnreferencedFiles",
+              "kind": "catch",
+              "line": 460
+            },
+            {
+              "in": "pruneUnreferencedFiles",
+              "kind": "throw",
+              "line": 462
+            },
+            {
+              "in": "pruneUnreferencedFiles",
+              "kind": "throw",
+              "line": 469
+            },
+            {
+              "in": "pruneUnreferencedFiles",
+              "kind": "throw",
+              "line": 482
+            },
+            {
+              "in": "copyContainedAsset",
+              "kind": "throw",
+              "line": 498
+            },
+            {
+              "in": "copyContainedAsset",
+              "kind": "throw",
+              "line": 501
+            },
+            {
+              "in": "copyContainedAsset",
+              "kind": "throw",
+              "line": 505
+            },
+            {
+              "in": "copyContainedAsset",
+              "kind": "throw",
+              "line": 514
+            },
+            {
               "in": "writeGodotPackToDisk",
               "kind": "catch",
-              "line": 571
+              "line": 654
             },
             {
               "in": "runGodotCli",
               "kind": "catch",
-              "line": 742
+              "line": 825
             },
             {
               "in": "runGodotCli",
               "kind": "catch",
-              "line": 776
+              "line": 859
             },
             {
               "in": "runGodotCli",
               "kind": "catch",
-              "line": 789
+              "line": 872
             },
             {
               "in": "runGodotCli",
               "kind": "catch",
-              "line": 813
+              "line": 896
             },
             {
               "in": "runGodotCli",
               "kind": "catch",
-              "line": 819
+              "line": 902
             },
             {
               "in": "buildOnce",
               "kind": "catch",
-              "line": 836
+              "line": 919
             },
             {
               "in": "buildOnce",
               "kind": "catch",
-              "line": 864
+              "line": 947
             },
             {
               "in": "runGodotCli",
               "kind": "catch",
-              "line": 944
+              "line": 1027
             },
             {
               "in": "runGodotCli",
               "kind": "catch",
-              "line": 953
+              "line": 1036
             },
             {
               "kind": "throw",
-              "line": 1025
+              "line": 1108
             }
           ],
-          "hash": "af1fc724dc6b93b364970437add52aa36959388bfa87068f30bf2039dd18d1d1",
+          "hash": "a11e12b44c39b01d201a48c93e41f5c30590aedeea0a149a0488890ea3d081d2",
           "importNames": [
             {
               "form": "import",
@@ -28807,29 +28839,22 @@
             {
               "calls": [
                 {
-                  "line": 477,
+                  "line": 548,
                   "name": "stderrWrite",
                   "target": null
                 },
                 {
-                  "line": 486,
+                  "line": 557,
                   "name": "resourcePathToRel",
                   "target": {
                     "file": "packages/export-godot/src/copy-assets-node.ts"
                   }
                 },
                 {
-                  "line": 502,
+                  "line": 586,
                   "name": "buildProjectGodot",
                   "target": {
                     "file": "packages/export-godot/src/godot-project.ts"
-                  }
-                },
-                {
-                  "line": 517,
-                  "name": "resourcePathToRel",
-                  "target": {
-                    "file": "packages/export-godot/src/copy-assets-node.ts"
                   }
                 }
               ],
@@ -28888,7 +28913,7 @@
                       "target": null
                     }
                   ],
-                  "line": 929,
+                  "line": 1012,
                   "name": "runWatchLoop",
                   "target": {
                     "file": "packages/export-godot/src/watch.ts"
@@ -28982,20 +29007,20 @@
                     }
                   ],
                   "innerTruncated": true,
-                  "line": 971,
+                  "line": 1054,
                   "name": "exportToGodot",
                   "target": {
                     "file": "packages/export-godot/src/export.ts"
                   }
                 },
                 {
-                  "line": 477,
+                  "line": 548,
                   "name": "stderrWrite",
                   "target": null,
                   "via": "writeGodotPackToDisk"
                 },
                 {
-                  "line": 486,
+                  "line": 557,
                   "name": "resourcePathToRel",
                   "target": {
                     "file": "packages/export-godot/src/copy-assets-node.ts"
@@ -29003,18 +29028,10 @@
                   "via": "writeGodotPackToDisk"
                 },
                 {
-                  "line": 502,
+                  "line": 586,
                   "name": "buildProjectGodot",
                   "target": {
                     "file": "packages/export-godot/src/godot-project.ts"
-                  },
-                  "via": "writeGodotPackToDisk"
-                },
-                {
-                  "line": 517,
-                  "name": "resourcePathToRel",
-                  "target": {
-                    "file": "packages/export-godot/src/copy-assets-node.ts"
                   },
                   "via": "writeGodotPackToDisk"
                 }
@@ -30587,11 +30604,11 @@
       "origin": "authored",
       "outsidePlaces": [
         {
-          "reads": 7,
+          "reads": 9,
           "where": [
             "caller"
           ],
-          "writes": 1
+          "writes": 6
         },
         {
           "reads": 0,
@@ -30608,17 +30625,10 @@
             "cwd:GodotPack/"
           ],
           "writes": 1
-        },
-        {
-          "reads": 1,
-          "where": [
-            "cwd:assets"
-          ],
-          "writes": 0
         }
       ],
-      "outsideReads": 8,
-      "outsideWrites": 3,
+      "outsideReads": 9,
+      "outsideWrites": 8,
       "role": "code",
       "testRunners": [
         "vitest"
@@ -30630,7 +30640,7 @@
       "dynamicReads": 10,
       "dynamicSpawns": 1,
       "dynamicSpawnsInTests": 1,
-      "dynamicWrites": 3,
+      "dynamicWrites": 2,
       "entryPoints": [
         "packages/export-unreal/src/cli.ts",
         "packages/export-unreal/src/index.ts"
@@ -30654,7 +30664,7 @@
           "path": "packages/export-unreal/package.json"
         },
         {
-          "hash": "9635e9feb841166ec52a3628e8c563a9760d0104df0e99251b0505b730dc1a6e",
+          "hash": "2c33a05c67899e21c35694ae60e873717522fa8fa600103decb4873ee15631a2",
           "importNames": [
             {
               "form": "import",
@@ -31258,7 +31268,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "d839815d1780860c9115f47cdda3a7fcb4c5f4ad67812bdb46fffc47009b6d54",
+          "hash": "992e3df00c90cf75a0601964fb98cd8730a705c26618b84a17d6fd387f77418e",
           "importNames": [
             {
               "form": "import",
@@ -31559,188 +31569,223 @@
             {
               "in": "getPackageVersion",
               "kind": "catch",
-              "line": 106
+              "line": 107
             },
             {
               "in": "fileExists",
               "kind": "catch",
-              "line": 119
+              "line": 120
             },
             {
               "in": "assertNotSymlink",
               "kind": "throw",
-              "line": 283
+              "line": 284
             },
             {
               "in": "assertNotSymlink",
               "kind": "catch",
-              "line": 285
+              "line": 286
             },
             {
               "in": "assertNotSymlink",
               "kind": "throw",
-              "line": 287
+              "line": 288
+            },
+            {
+              "in": "runBounded",
+              "kind": "catch",
+              "line": 310
+            },
+            {
+              "in": "runBounded",
+              "kind": "throw",
+              "line": 320
             },
             {
               "in": "ensureContainedDir",
               "kind": "throw",
-              "line": 294
+              "line": 335
             },
             {
               "in": "ensureContainedDir",
               "kind": "throw",
-              "line": 304
+              "line": 352
             },
             {
               "in": "ensureContainedDir",
               "kind": "throw",
-              "line": 307
+              "line": 355
             },
             {
               "in": "ensureContainedDir",
               "kind": "catch",
-              "line": 309
+              "line": 357
+            },
+            {
+              "in": "ensureContainedDir",
+              "kind": "catch",
+              "line": 361
             },
             {
               "in": "ensureContainedDir",
               "kind": "throw",
-              "line": 313
+              "line": 362
             },
             {
               "in": "ensureContainedDir",
               "kind": "throw",
-              "line": 319
+              "line": 365
+            },
+            {
+              "in": "ensureContainedDir",
+              "kind": "throw",
+              "line": 368
+            },
+            {
+              "in": "ensureContainedDir",
+              "kind": "throw",
+              "line": 372
+            },
+            {
+              "in": "ensureContainedDir",
+              "kind": "throw",
+              "line": 377
+            },
+            {
+              "in": "ensureContainedDir",
+              "kind": "throw",
+              "line": 387
             },
             {
               "in": "ensureContainedDestination",
               "kind": "throw",
-              "line": 331
-            },
-            {
-              "in": "ensureContainedDestination",
-              "kind": "throw",
-              "line": 337
+              "line": 405
             },
             {
               "in": "writeUnrealPackToDisk",
               "kind": "catch",
-              "line": 481
+              "line": 508
+            },
+            {
+              "in": "writeUnrealPackToDisk",
+              "kind": "catch",
+              "line": 558
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 829
+              "line": 906
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 869
+              "line": 946
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 884
+              "line": 961
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 914
+              "line": 991
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 920
+              "line": 997
             },
             {
               "in": "buildOnce",
               "kind": "catch",
-              "line": 939
+              "line": 1016
             },
             {
               "in": "buildOnce",
               "kind": "catch",
-              "line": 967
+              "line": 1044
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 1042
+              "line": 1119
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 1051
+              "line": 1128
             },
             {
               "in": "runUnrealCli",
               "kind": "catch",
-              "line": 1101
+              "line": 1178
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
-              "line": 1152
+              "line": 1229
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
-              "line": 1157
+              "line": 1234
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
-              "line": 1160
+              "line": 1237
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "catch",
-              "line": 1162
+              "line": 1239
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
-              "line": 1164
+              "line": 1241
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
-              "line": 1168
+              "line": 1245
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "catch",
-              "line": 1173
+              "line": 1250
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
-              "line": 1175
+              "line": 1252
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
-              "line": 1185
+              "line": 1262
             },
             {
               "in": "pruneUnreferencedJsonFiles",
               "kind": "throw",
-              "line": 1193
+              "line": 1270
             },
             {
               "in": "invokedAsCli",
               "kind": "catch",
-              "line": 1313
+              "line": 1390
             },
             {
               "kind": "throw",
-              "line": 1321
+              "line": 1398
             }
           ],
-          "hash": "aa52bdfc0c273b8f915eb5d2437e2db04a33d39483f04830dea38fd450fafc56",
+          "hash": "2edae38ca066f46c2f592d239f36273c2462712aa7aef9a0ef8a60acdfcf83ba",
           "importNames": [
             {
               "form": "import",
-              "line": 18,
+              "line": 19,
               "names": [
                 {
                   "name": "unwrapWorldProjectEnvelope"
@@ -31774,7 +31819,7 @@
             {
               "calls": [
                 {
-                  "line": 112,
+                  "line": 113,
                   "name": "charCodeAt",
                   "target": null
                 }
@@ -31787,7 +31832,7 @@
             {
               "calls": [
                 {
-                  "line": 168,
+                  "line": 169,
                   "name": "unwrapWorldProjectEnvelope",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -31802,12 +31847,12 @@
             {
               "calls": [
                 {
-                  "line": 375,
+                  "line": 447,
                   "name": "stderrWrite",
                   "target": null
                 },
                 {
-                  "line": 467,
+                  "line": 543,
                   "name": "applyPackSigning",
                   "target": {
                     "file": "packages/export-unreal/src/export.ts"
@@ -31854,7 +31899,7 @@
                       }
                     }
                   ],
-                  "line": 708,
+                  "line": 785,
                   "name": "summarizePack",
                   "target": {
                     "file": "packages/export-unreal/src/summary.ts"
@@ -31862,7 +31907,7 @@
                 },
                 {
                   "branch": "summaryDir !== undefined",
-                  "line": 714,
+                  "line": 791,
                   "name": "formatSummary",
                   "target": {
                     "file": "packages/export-unreal/src/summary.ts"
@@ -31901,7 +31946,7 @@
                       }
                     }
                   ],
-                  "line": 734,
+                  "line": 811,
                   "name": "summarizePack",
                   "target": {
                     "file": "packages/export-unreal/src/summary.ts"
@@ -32000,7 +32045,7 @@
                       "via": "stripUtf8Bom"
                     }
                   ],
-                  "line": 774,
+                  "line": 851,
                   "name": "diffPacks",
                   "target": {
                     "file": "packages/export-unreal/src/diff.ts"
@@ -32008,7 +32053,7 @@
                 },
                 {
                   "branch": "diffDirs !== undefined",
-                  "line": 780,
+                  "line": 857,
                   "name": "formatDiff",
                   "target": {
                     "file": "packages/export-unreal/src/diff.ts"
@@ -32016,14 +32061,14 @@
                 },
                 {
                   "branch": "watch",
-                  "line": 112,
+                  "line": 113,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "stripUtf8Bom"
                 },
                 {
                   "branch": "watch",
-                  "line": 168,
+                  "line": 169,
                   "name": "unwrapWorldProjectEnvelope",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -32062,7 +32107,7 @@
                       "target": null
                     }
                   ],
-                  "line": 1027,
+                  "line": 1104,
                   "name": "runWatchLoop",
                   "target": {
                     "file": "packages/export-unreal/src/watch.ts"
@@ -32160,14 +32205,14 @@
                     }
                   ],
                   "innerTruncated": true,
-                  "line": 1071,
+                  "line": 1148,
                   "name": "exportToUnreal",
                   "target": {
                     "file": "packages/export-unreal/src/export.ts"
                   }
                 },
                 {
-                  "line": 375,
+                  "line": 447,
                   "name": "stderrWrite",
                   "target": null,
                   "via": "writeUnrealPackToDisk"
@@ -32176,21 +32221,21 @@
                   "inner": [
                     {
                       "branch": "signing.packDir",
-                      "line": 338,
+                      "line": 342,
                       "name": "signPackDirectory",
                       "target": {
                         "file": "packages/export-unreal/src/signing.ts"
                       }
                     },
                     {
-                      "line": 340,
+                      "line": 347,
                       "name": "composeSignedMeta",
                       "target": {
                         "file": "packages/export-unreal/src/signing.ts"
                       }
                     }
                   ],
-                  "line": 467,
+                  "line": 543,
                   "name": "applyPackSigning",
                   "target": {
                     "file": "packages/export-unreal/src/export.ts"
@@ -33170,7 +33215,7 @@
               "line": 199
             }
           ],
-          "hash": "9b958e09aa00209a0ea115fb68c0d19062687a0a5497349e039c3801baf3da97",
+          "hash": "4689d03d71362e046f6a45a851059620a9bebe814c0ad3e2f9f3707a7700eaf5",
           "importNames": [
             {
               "form": "import",
@@ -33420,14 +33465,14 @@
               "calls": [
                 {
                   "branch": "signing.packDir",
-                  "line": 338,
+                  "line": 342,
                   "name": "signPackDirectory",
                   "target": {
                     "file": "packages/export-unreal/src/signing.ts"
                   }
                 },
                 {
-                  "line": 340,
+                  "line": 347,
                   "name": "composeSignedMeta",
                   "target": {
                     "file": "packages/export-unreal/src/signing.ts"
@@ -33748,137 +33793,147 @@
           ],
           "failurePaths": [
             {
-              "in": "walkSubdirAsync",
+              "in": "runBounded",
               "kind": "catch",
-              "line": 199
+              "line": 207
             },
             {
-              "in": "walkSubdirAsync",
-              "kind": "throw",
-              "line": 201
-            },
-            {
-              "in": "walkSubdirAsync",
-              "kind": "throw",
-              "line": 204
-            },
-            {
-              "in": "walkSubdirAsync",
-              "kind": "throw",
-              "line": 209
-            },
-            {
-              "in": "walkSubdirAsync",
+              "in": "runBounded",
               "kind": "throw",
               "line": 217
             },
             {
               "in": "walkSubdirAsync",
+              "kind": "catch",
+              "line": 231
+            },
+            {
+              "in": "walkSubdirAsync",
               "kind": "throw",
-              "line": 224
+              "line": 233
+            },
+            {
+              "in": "walkSubdirAsync",
+              "kind": "throw",
+              "line": 236
+            },
+            {
+              "in": "walkSubdirAsync",
+              "kind": "throw",
+              "line": 241
+            },
+            {
+              "in": "walkSubdirAsync",
+              "kind": "throw",
+              "line": 249
+            },
+            {
+              "in": "walkSubdirAsync",
+              "kind": "throw",
+              "line": 256
             },
             {
               "in": "walkSubdirSync",
               "kind": "catch",
-              "line": 241
+              "line": 277
             },
             {
               "in": "walkSubdirSync",
               "kind": "throw",
-              "line": 243
+              "line": 279
             },
             {
               "in": "walkSubdirSync",
               "kind": "throw",
-              "line": 246
+              "line": 282
             },
             {
               "in": "walkSubdirSync",
-              "kind": "throw",
-              "line": 251
-            },
-            {
-              "in": "walkSubdirSync",
-              "kind": "throw",
-              "line": 258
-            },
-            {
-              "in": "walkSubdirSync",
-              "kind": "throw",
-              "line": 265
-            },
-            {
-              "in": "collectPackPayloadDigests",
-              "kind": "throw",
-              "line": 284
-            },
-            {
-              "in": "collectPackPayloadDigests",
               "kind": "throw",
               "line": 287
             },
             {
-              "in": "collectPackPayloadDigests",
+              "in": "walkSubdirSync",
               "kind": "throw",
-              "line": 296
+              "line": 294
             },
             {
-              "in": "collectPackPayloadDigests",
+              "in": "walkSubdirSync",
               "kind": "throw",
               "line": 301
             },
             {
               "in": "collectPackPayloadDigests",
-              "kind": "catch",
-              "line": 305
-            },
-            {
-              "in": "collectPackPayloadDigests",
-              "kind": "throw",
-              "line": 306
-            },
-            {
-              "in": "collectPackPayloadDigestsSync",
               "kind": "throw",
               "line": 321
             },
             {
-              "in": "collectPackPayloadDigestsSync",
+              "in": "collectPackPayloadDigests",
               "kind": "throw",
               "line": 324
             },
             {
+              "in": "collectPackPayloadDigests",
+              "kind": "throw",
+              "line": 334
+            },
+            {
+              "in": "collectPackPayloadDigests",
+              "kind": "throw",
+              "line": 339
+            },
+            {
+              "in": "collectPackPayloadDigests",
+              "kind": "catch",
+              "line": 347
+            },
+            {
+              "in": "collectPackPayloadDigests",
+              "kind": "throw",
+              "line": 348
+            },
+            {
+              "in": "collectPackPayloadDigestsSync",
+              "kind": "throw",
+              "line": 364
+            },
+            {
+              "in": "collectPackPayloadDigestsSync",
+              "kind": "throw",
+              "line": 367
+            },
+            {
               "in": "collectPackPayloadDigestsSync",
               "kind": "catch",
-              "line": 333
+              "line": 376
             },
             {
               "in": "collectPackPayloadDigestsSync",
               "kind": "throw",
-              "line": 335
+              "line": 378
             },
             {
               "in": "collectPackPayloadDigestsSync",
               "kind": "throw",
-              "line": 338
+              "line": 381
             },
             {
               "in": "collectPackPayloadDigestsSync",
               "kind": "throw",
-              "line": 343
+              "line": 386
             },
             {
               "in": "verifyPackSignature",
               "kind": "catch",
-              "line": 535
+              "line": 581
             },
             {
               "in": "verifyPackPayloadOnDisk",
               "kind": "catch",
-              "line": 584
+              "line": 630
             }
           ],
-          "hash": "3eaa482adc27cb72a55abc8d0d85a818decdc0947dc23bf2bb982e888164cd46",
+          "hash": "38e1cc380a5ed097ec79f262cbe8c2fdf1cac5308652a4a4a6a2431fd436fa6d",
           "importsFiles": [
             "packages/export-unreal/src/export.ts"
           ],
@@ -34132,11 +34187,11 @@
       "origin": "authored",
       "outsidePlaces": [
         {
-          "reads": 8,
+          "reads": 10,
           "where": [
             "caller"
           ],
-          "writes": 5
+          "writes": 6
         },
         {
           "reads": 1,
@@ -34146,8 +34201,8 @@
           "writes": 0
         }
       ],
-      "outsideReads": 9,
-      "outsideWrites": 5,
+      "outsideReads": 11,
+      "outsideWrites": 6,
       "role": "code",
       "testRunners": [
         "vitest"
@@ -34171,7 +34226,7 @@
           "path": "packages/mcp/LICENSE"
         },
         {
-          "hash": "9f9e94029213f4ae4f25ef8d9bc5ec4f3503e2c1f3ae9ff3b37ffad4ce87f7e3",
+          "hash": "11de6c9f84ffd297eb09180b42ad0bac8e648c5c30829722b99e2189dd3d1930",
           "path": "packages/mcp/README.md"
         },
         {
@@ -34179,7 +34234,7 @@
           "path": "packages/mcp/package.json"
         },
         {
-          "hash": "a0714c8d0657da745607959da5d2f6a40ec4b4f2cffbbd9edce155b968c6905b",
+          "hash": "4c2f2fbbe7d3d05623bec4ccd1f584d173165e09c675cb51b3a1197ac0eec9db",
           "importNames": [
             {
               "form": "import",
@@ -34222,7 +34277,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "2de8983b7725c4197035422b4a165ccf7ae6df95de568d38a9edfbd761628771",
+          "hash": "0e715cc79812ed0af7c19a05836c62c20e507fb4cad14fefe77d465be1456d51",
           "importNames": [
             {
               "form": "import",
@@ -34385,20 +34440,20 @@
             {
               "in": "handleStreamError",
               "kind": "throw",
-              "line": 159
+              "line": 160
             },
             {
               "in": "shutdown",
               "kind": "catch",
-              "line": 243
+              "line": 244
             },
             {
               "in": "isExecutedDirectly",
               "kind": "catch",
-              "line": 364
+              "line": 365
             }
           ],
-          "hash": "3cb065a3e7dc7f802acbe1a10079b1cb86020baa8b78a620b0cb541f0b885ec8",
+          "hash": "48ddb9df332811261e63efd5035d134c43abd1e359facca2e8553ad4b2f7f079",
           "importNames": [
             {
               "form": "import",
@@ -34443,7 +34498,7 @@
               "calls": [
                 {
                   "branch": "argv[0] === 'compass'",
-                  "line": 115,
+                  "line": 116,
                   "name": "runCompassCliArgs",
                   "target": {
                     "file": "packages/mcp/src/compass.ts"
@@ -34458,7 +34513,7 @@
             {
               "calls": [
                 {
-                  "line": 167,
+                  "line": 168,
                   "name": "on",
                   "target": null
                 }
@@ -34471,12 +34526,12 @@
             {
               "calls": [
                 {
-                  "line": 266,
+                  "line": 267,
                   "name": "once",
                   "target": null
                 },
                 {
-                  "line": 207,
+                  "line": 208,
                   "name": "off",
                   "target": null,
                   "via": "detach"
@@ -34490,26 +34545,26 @@
             {
               "calls": [
                 {
-                  "line": 167,
+                  "line": 168,
                   "name": "on",
                   "target": null,
                   "via": "attachStdioErrorHandlers"
                 },
                 {
-                  "line": 309,
+                  "line": 310,
                   "name": "createWorldForgeMcpServer",
                   "target": {
                     "file": "packages/mcp/src/server.ts"
                   }
                 },
                 {
-                  "line": 266,
+                  "line": 267,
                   "name": "once",
                   "target": null,
                   "via": "attachStdioLifecycle"
                 },
                 {
-                  "line": 207,
+                  "line": 208,
                   "name": "off",
                   "target": null,
                   "via": "detach"
@@ -34523,14 +34578,14 @@
             {
               "calls": [
                 {
-                  "line": 167,
+                  "line": 168,
                   "name": "on",
                   "target": null,
                   "via": "attachStdioErrorHandlers"
                 },
                 {
                   "branch": "argv[0] === 'compass'",
-                  "line": 115,
+                  "line": 116,
                   "name": "runCompassCliArgs",
                   "target": {
                     "file": "packages/mcp/src/compass.ts"
@@ -34540,7 +34595,7 @@
                 {
                   "inner": [
                     {
-                      "line": 1840,
+                      "line": 1846,
                       "name": "STARTER_MODE_INPUTS",
                       "passed": true,
                       "target": {
@@ -34548,21 +34603,21 @@
                       }
                     },
                     {
-                      "line": 1849,
+                      "line": 1855,
                       "name": "join",
                       "target": {
                         "file": "packages/schema/src/index.ts"
                       }
                     },
                     {
-                      "line": 1890,
+                      "line": 1951,
                       "name": "registerWorkspaceTools",
                       "target": {
                         "file": "packages/mcp/src/workspace-tools.ts"
                       }
                     }
                   ],
-                  "line": 309,
+                  "line": 310,
                   "name": "createWorldForgeMcpServer",
                   "target": {
                     "file": "packages/mcp/src/server.ts"
@@ -34570,13 +34625,13 @@
                   "via": "startWorldForgeMcpServer"
                 },
                 {
-                  "line": 266,
+                  "line": 267,
                   "name": "once",
                   "target": null,
                   "via": "attachStdioLifecycle"
                 },
                 {
-                  "line": 207,
+                  "line": 208,
                   "name": "off",
                   "target": null,
                   "via": "detach"
@@ -34599,89 +34654,89 @@
             {
               "in": "buildBackendCatalog",
               "kind": "throw",
-              "line": 174
+              "line": 177
             },
             {
               "in": "buildWorldForgeCompassConfig",
               "kind": "throw",
-              "line": 277
+              "line": 280
             },
             {
               "in": "buildWorldForgeCompassConfig",
               "kind": "throw",
-              "line": 284
+              "line": 287
             },
             {
               "in": "buildWorldForgeCompassConfig",
               "kind": "throw",
-              "line": 291
+              "line": 294
             },
             {
               "in": "buildWorldForgeCompassConfig",
               "kind": "throw",
-              "line": 300
+              "line": 303
             },
             {
               "in": "buildWorldForgeCompassConfig",
               "kind": "throw",
-              "line": 307
+              "line": 310
             },
             {
               "in": "buildWorldForgeCompassClientConfig",
               "kind": "throw",
-              "line": 389
+              "line": 392
             },
             {
               "in": "buildWorldForgeCompassClientConfig",
               "kind": "throw",
-              "line": 396
+              "line": 399
             },
             {
               "in": "buildWorldForgeCompassClientConfig",
               "kind": "throw",
-              "line": 405
+              "line": 408
             },
             {
               "in": "buildWorldForgeCompassClientConfig",
               "kind": "throw",
-              "line": 416
+              "line": 419
             },
             {
               "in": "buildWorldForgeCompassClientConfig",
               "kind": "throw",
-              "line": 450
+              "line": 453
             },
             {
               "in": "takeValue",
               "kind": "throw",
-              "line": 533
+              "line": 536
             },
             {
               "in": "runCompassCliArgs",
               "kind": "throw",
-              "line": 572
+              "line": 575
             },
             {
               "in": "runCompassCliArgs",
               "kind": "throw",
-              "line": 590
+              "line": 593
             },
             {
               "in": "runCompassCliArgs",
               "kind": "catch",
-              "line": 624
+              "line": 627
             },
             {
               "in": "runCompassCliArgs",
               "kind": "throw",
-              "line": 632
+              "line": 635
             }
           ],
-          "hash": "5cf289d20821b0c62664f3178379b6a208fc3cdf9f83fa5d3420f2107d61cb8d",
+          "hash": "9abda9965e487de52f86e946f81e74d6d96bb504975eb2d675fe3aa72760d4df",
           "path": "packages/mcp/src/compass.ts"
         },
         {
-          "hash": "546363e0e6e0bdf0b718e93ee9ec866d45b3eb4f422e2a3228da0ed68cd62a6d",
+          "hash": "22d52c855431c89737e968c3c363a44ffb395ac37c496036bfb5faf559da8143",
           "importOrder": [
             "packages/mcp/src/server.ts",
             "packages/mcp/src/workspace-store.ts",
@@ -34704,7 +34759,7 @@
           "reexportsOnly": true
         },
         {
-          "hash": "3aa7d8ee2c17f3dd332707257d8fc04fdc729a7871875f80d2401b246a508e7a",
+          "hash": "4a833b9eed822c09d972dd3bdd7dad74d0be4ffd0928fcfd75b98235145caa80",
           "importNames": [
             {
               "form": "import",
@@ -34748,15 +34803,15 @@
             {
               "in": "runToolSafely",
               "kind": "catch",
-              "line": 884
+              "line": 890
             },
             {
               "in": "inspectWorldProject",
               "kind": "throw",
-              "line": 1007
+              "line": 1013
             }
           ],
-          "hash": "ac0b43ea0b310322b44349b3ac605839b445384c92270a4936c9badfdfcda2dc",
+          "hash": "7c1e52b0737bc3c174fa9c5aa42e0955339218e41a0a0f7cf29f7c67fd5facc9",
           "importNames": [
             {
               "form": "import",
@@ -34848,6 +34903,9 @@
                   "name": "exportToEngine"
                 },
                 {
+                  "name": "importFromWorldForgePack"
+                },
+                {
                   "name": "SEMANTIC_MAPPING_IDS"
                 },
                 {
@@ -34871,7 +34929,7 @@
             },
             {
               "form": "import",
-              "line": 31,
+              "line": 32,
               "names": [
                 {
                   "name": "buildProjectGodot"
@@ -34899,7 +34957,7 @@
             },
             {
               "form": "import",
-              "line": 39,
+              "line": 40,
               "names": [
                 {
                   "name": "exportToUnreal"
@@ -34928,7 +34986,7 @@
             },
             {
               "form": "import",
-              "line": 47,
+              "line": 48,
               "names": [
                 {
                   "name": "diffPacks"
@@ -34984,7 +35042,7 @@
             {
               "calls": [
                 {
-                  "line": 246,
+                  "line": 249,
                   "name": "charCodeAt",
                   "target": null
                 }
@@ -34997,7 +35055,7 @@
             {
               "calls": [
                 {
-                  "line": 246,
+                  "line": 249,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "redactUrlCredentials"
@@ -35011,7 +35069,7 @@
             {
               "calls": [
                 {
-                  "line": 246,
+                  "line": 249,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "redactUrlCredentials"
@@ -35025,7 +35083,7 @@
             {
               "calls": [
                 {
-                  "line": 422,
+                  "line": 425,
                   "name": "buildProjectGodot",
                   "target": {
                     "file": "packages/export-godot/src/index.ts"
@@ -35040,7 +35098,7 @@
             {
               "calls": [
                 {
-                  "line": 564,
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null
                 }
@@ -35054,7 +35112,7 @@
               "calls": [
                 {
                   "branch": "typeof value === 'string'",
-                  "line": 564,
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "estimateJsonStringBytes"
@@ -35068,7 +35126,7 @@
             {
               "calls": [
                 {
-                  "line": 564,
+                  "line": 567,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "estimateJsonStringBytes"
@@ -35082,14 +35140,14 @@
             {
               "calls": [
                 {
-                  "line": 821,
+                  "line": 824,
                   "name": "classifyWorldForgeEnvelope",
                   "target": {
                     "file": "packages/schema/src/index.ts"
                   }
                 },
                 {
-                  "line": 841,
+                  "line": 844,
                   "name": "unwrapWorldProjectEnvelope",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -35104,7 +35162,7 @@
             {
               "calls": [
                 {
-                  "line": 246,
+                  "line": 249,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "redactUrlCredentials"
@@ -35118,7 +35176,7 @@
             {
               "calls": [
                 {
-                  "line": 246,
+                  "line": 249,
                   "name": "charCodeAt",
                   "target": null,
                   "via": "redactUrlCredentials"
@@ -35132,28 +35190,28 @@
             {
               "calls": [
                 {
-                  "line": 1010,
+                  "line": 1016,
                   "name": "buildReviewSnapshot",
                   "target": {
                     "file": "packages/schema/src/index.ts"
                   }
                 },
                 {
-                  "line": 1011,
+                  "line": 1017,
                   "name": "checkAiRpgExportReadiness",
                   "target": {
                     "file": "packages/export-ai-rpg/src/index.ts"
                   }
                 },
                 {
-                  "line": 1012,
+                  "line": 1018,
                   "name": "exportToGodot",
                   "target": {
                     "file": "packages/export-godot/src/index.ts"
                   }
                 },
                 {
-                  "line": 1013,
+                  "line": 1019,
                   "name": "exportToUnreal",
                   "target": {
                     "file": "packages/export-unreal/src/index.ts"
@@ -35168,7 +35226,7 @@
             {
               "calls": [
                 {
-                  "line": 1152,
+                  "line": 1158,
                   "name": "encodeUtf8Bytes",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -35184,7 +35242,7 @@
               "calls": [
                 {
                   "branch": "target === 'ai-rpg'",
-                  "line": 1211,
+                  "line": 1217,
                   "name": "exportToEngine",
                   "target": {
                     "file": "packages/export-ai-rpg/src/index.ts"
@@ -35192,7 +35250,7 @@
                 },
                 {
                   "branch": "target === 'ai-rpg'",
-                  "line": 1152,
+                  "line": 1158,
                   "name": "encodeUtf8Bytes",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -35201,7 +35259,7 @@
                 },
                 {
                   "branch": "target === 'ai-rpg'",
-                  "line": 1236,
+                  "line": 1242,
                   "name": "canonicalizeJsonValue",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -35209,7 +35267,7 @@
                 },
                 {
                   "branch": "target === 'ai-rpg'",
-                  "line": 1236,
+                  "line": 1242,
                   "name": "sha256Hex",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -35217,7 +35275,7 @@
                 },
                 {
                   "branch": "target === 'godot'",
-                  "line": 1272,
+                  "line": 1278,
                   "name": "exportToGodot",
                   "target": {
                     "file": "packages/export-godot/src/index.ts"
@@ -35225,7 +35283,7 @@
                 },
                 {
                   "branch": "target === 'godot'",
-                  "line": 422,
+                  "line": 425,
                   "name": "buildProjectGodot",
                   "target": {
                     "file": "packages/export-godot/src/index.ts"
@@ -35234,7 +35292,7 @@
                 },
                 {
                   "branch": "target === 'godot'",
-                  "line": 1292,
+                  "line": 1298,
                   "name": "canonicalizeJsonValue",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -35242,28 +35300,28 @@
                 },
                 {
                   "branch": "target === 'godot'",
-                  "line": 1292,
+                  "line": 1298,
                   "name": "sha256Hex",
                   "target": {
                     "file": "packages/schema/src/index.ts"
                   }
                 },
                 {
-                  "line": 1326,
+                  "line": 1332,
                   "name": "exportToUnreal",
                   "target": {
                     "file": "packages/export-unreal/src/index.ts"
                   }
                 },
                 {
-                  "line": 1344,
+                  "line": 1350,
                   "name": "canonicalizeJsonValue",
                   "target": {
                     "file": "packages/schema/src/index.ts"
                   }
                 },
                 {
-                  "line": 1344,
+                  "line": 1350,
                   "name": "sha256Hex",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -35278,7 +35336,7 @@
             {
               "calls": [
                 {
-                  "line": 1840,
+                  "line": 1846,
                   "name": "STARTER_MODE_INPUTS",
                   "passed": true,
                   "target": {
@@ -35286,14 +35344,14 @@
                   }
                 },
                 {
-                  "line": 1849,
+                  "line": 1855,
                   "name": "join",
                   "target": {
                     "file": "packages/schema/src/index.ts"
                   }
                 },
                 {
-                  "line": 1890,
+                  "line": 1951,
                   "name": "registerWorkspaceTools",
                   "target": {
                     "file": "packages/mcp/src/workspace-tools.ts"
@@ -35415,7 +35473,7 @@
             "isWorldOperation",
             "registerWorkspaceTools"
           ],
-          "hash": "aa4d2eee97b77e486c3ea3ba762557dfc01d55120e41e60c9750ee6583b65bfe",
+          "hash": "01166b2216ea51199b6ad9a1fadeb42614ac965ded654d0f29a8e2ec6512c6ce",
           "importNames": [
             {
               "form": "import",
@@ -36839,7 +36897,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "9ede0e66ba4418db12573045a6ccd3a005f5c0a667fafc055850e35cbf304b39",
+          "hash": "d8992b314cff1cb4f6bcf2792e781ce2927c3e1fec0317423f91fdfe37cde39f",
           "path": "README.md"
         },
         {
@@ -44721,7 +44779,7 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "dc946ebff3f3e175c6be267dc2d9efcd8ffcf8ed",
+    "commit": "1e8532c2bcc3ecfe837123474c36466db4d325b3",
     "tracked": 809
   },
   "landings": [

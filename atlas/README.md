@@ -1,17 +1,14 @@
 # world-forge: how it works
 
-Mapped at 2027-01-02 from commit dc946eb by Atlas 1.28.0.
+Mapped at 2027-01-02 from commit 1e8532c by Atlas 1.28.0.
 
 ## What this is
 
 17 parts, mostly TypeScript (660 files), JavaScript (9), Astro (6), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; CI and Release each reach 12 parts, and CI is followed because a pull request goes through it. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.
 
-## What changed since 2027-01-02 (90c11d7)
+## What changed since 2027-01-02 (dc946eb)
 
-- CI now also runs packages/export-ai-rpg/src/__tests__/wave-ao-engine-intake.test.ts.
-- Release now also runs packages/export-ai-rpg/src/__tests__/wave-ao-engine-intake.test.ts.
-- dogfood/worlds/multi-target-proof.ts is now also read by packages/export-ai-rpg/src/__tests__/wave-ao-engine-intake.test.ts.
-- 2 files added, across 1 part.
+Nothing structural changed since 2027-01-02; 20 files changed content.
 
 ## What comes in
 
@@ -134,7 +131,7 @@ And 22 more candidates.
 
 ## Hand-authored
 
-People write .claude/, .github/, .well-known/, assets/ and site/; 14 writes with paths built at run time may land here.
+People write .claude/, .github/, .well-known/, assets/ and site/; 6 writes with paths built at run time may land here.
 
 ## Where to start
 
@@ -146,12 +143,12 @@ Read those in order to follow one pull request end to end.
 
 - 22 imports could not be resolved: `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/core`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/modules`, which is not declared; and 19 more.
 - 24 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 21 more), so what they import is not known.
-- 14 writes and 28 reads use paths built at run time and are not named here.
+- 6 writes and 28 reads use paths built at run time and are not named here.
 - 48 writes go to places this repository does not track, so they are not listed as generated.
-- 27 writes and 109 reads go to a path their caller passes, not to this repository.
+- 33 writes and 113 reads go to a path their caller passes, not to this repository.
 - 3 writes and 2 reads go to a temporary directory, not to this repository.
 - 4 writes go to the directory the command is run in (GodotPack/ and export/) or a path their caller passes, not to this repository.
-- 3 reads go to the directory the command is run in, not to this repository.
+- 2 reads go to the directory the command is run in, not to this repository.
 - 29 commands are built at run time and not followed, 18 of them in tests.
 - Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window.
 

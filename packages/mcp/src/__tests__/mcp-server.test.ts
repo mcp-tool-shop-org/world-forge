@@ -81,7 +81,7 @@ describe('@world-forge/mcp compiled CLI flags & registry metadata', () => {
     // instrumentation; each subprocess still has its own 15s ceiling above.
   }, 35_000);
 
-  it('--help and -h print usage and all 7 tool names', () => {
+  it('--help and -h print usage and all 8 tool names', () => {
     for (const flag of ['--help', '-h']) {
       const stdout = execFileSync(process.execPath, [CLI_PATH, flag], {
         cwd: REPO_ROOT,
@@ -178,11 +178,11 @@ describe('@world-forge/mcp live stdio JSON-RPC client-server round-trips', () =>
     await client.close();
   });
 
-  it('listTools() returns all 7 tools with explicit boolean annotations on every tool', async () => {
+  it('listTools() returns all 8 tools with explicit boolean annotations on every tool', async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
     expect(names).toEqual([...WORLD_FORGE_MCP_TOOLS].sort());
-    expect(tools).toHaveLength(7);
+    expect(tools).toHaveLength(8);
 
     for (const tool of tools) {
       expect(tool.description, `${tool.name} must have a description`).toBeTruthy();
@@ -525,7 +525,7 @@ describe('@world-forge/mcp in-process coverage & edge cases', () => {
       const cliClient = new Client({ name: 'cli-inmem', version: MCP_SERVER_VERSION }, { capabilities: {} });
       await cliClient.connect(clientT);
       const { tools } = await cliClient.listTools();
-      expect(tools).toHaveLength(7);
+      expect(tools).toHaveLength(8);
       await cliClient.close();
       await started.close?.();
     } finally {
@@ -537,7 +537,7 @@ describe('@world-forge/mcp in-process coverage & edge cases', () => {
     expect(stderrChunks.join('')).toContain('unknown argument');
   });
 
-  it('exercises all 7 tools in-process via InMemoryTransport including normalize, presentation advisories, and export options', async () => {
+  it('exercises all 8 tools in-process via InMemoryTransport including normalize, presentation advisories, and export options', async () => {
     const server = createWorldForgeMcpServer();
     const client = new Client(
       { name: 'in-memory-test-client', version: MCP_SERVER_VERSION },
@@ -548,7 +548,7 @@ describe('@world-forge/mcp in-process coverage & edge cases', () => {
 
     try {
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(7);
+      expect(tools).toHaveLength(8);
 
       // list_export_targets
       const targets = parseToolJson<{ targets: Array<{ id: string }> }>(
@@ -1506,7 +1506,7 @@ describe('@world-forge/mcp Wave 15 features (F-4a560a78, F-5951aac4, F-9e45f4c2,
 
     try {
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(7);
+      expect(tools).toHaveLength(8);
       for (const tool of tools) {
         expect(tool.outputSchema, `${tool.name} must declare outputSchema`).toBeDefined();
         expect(tool.outputSchema?.type).toBe('object');
@@ -1700,7 +1700,7 @@ describe('@world-forge/mcp Wave 15 features (F-4a560a78, F-5951aac4, F-9e45f4c2,
     }
   });
 
-  it('F-4a560a78: compiled CLI --workspace registers 13 tools with truthful static annotations and runs full open -> slice -> apply -> diff -> export -> close lifecycle over stdio', async () => {
+  it('F-4a560a78: compiled CLI --workspace registers 14 tools with truthful static annotations and runs full open -> slice -> apply -> diff -> export -> close lifecycle over stdio', async () => {
     expect(parseCliArgs(['--workspace'])).toEqual({ action: 'serve', workspace: true, exitCode: 0 });
 
     const stderrChunks: string[] = [];
@@ -1722,7 +1722,7 @@ describe('@world-forge/mcp Wave 15 features (F-4a560a78, F-5951aac4, F-9e45f4c2,
 
     try {
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(13);
+      expect(tools).toHaveLength(14);
 
       const readOnlyNames = new Set([
         ...WORLD_FORGE_MCP_TOOLS,
@@ -2424,8 +2424,8 @@ describe('@world-forge/mcp contract hardening (bc131dfa, 24152736, 4f43139e, 704
     }
   });
 
-  it('24152736: wraps all 13 tools (including list_export_targets) in runToolSafely and redacts secrets in O(n) linear time', async () => {
-    // 1. Static verification: all 13 tools across server.ts and workspace-tools.ts invoke runToolSafely
+  it('24152736: wraps all 14 tools (including list_export_targets) in runToolSafely and redacts secrets in O(n) linear time', async () => {
+    // 1. Static verification: all 14 tools across server.ts and workspace-tools.ts invoke runToolSafely
     const serverSrc = readFileSync(resolve(PKG_ROOT, 'src', 'server.ts'), 'utf8');
     const wsSrc = readFileSync(resolve(PKG_ROOT, 'src', 'workspace-tools.ts'), 'utf8');
     const combinedSrc = `${serverSrc}\n${wsSrc}`;
@@ -2560,7 +2560,7 @@ describe('@world-forge/mcp contract hardening (bc131dfa, 24152736, 4f43139e, 704
       exitCode: 0,
     });
 
-    // Real compiled dist/cli.js with WORLD_FORGE_MCP_WORKSPACE=1 registers all 13 tools
+    // Real compiled dist/cli.js with WORLD_FORGE_MCP_WORKSPACE=1 registers all 14 tools
     const envTransport = new StdioClientTransport({
       command: process.execPath,
       args: [CLI_PATH],
@@ -2575,7 +2575,7 @@ describe('@world-forge/mcp contract hardening (bc131dfa, 24152736, 4f43139e, 704
     await envClient.connect(envTransport);
     try {
       const { tools } = await envClient.listTools();
-      expect(tools).toHaveLength(13);
+      expect(tools).toHaveLength(14);
     } finally {
       await envClient.close();
     }
@@ -2743,6 +2743,204 @@ describe('@world-forge/mcp contract hardening (bc131dfa, 24152736, 4f43139e, 704
       expect(body.code).toBe('INVALID_OPERATION');
       expect(body.opIndex).toBe(0);
       expect(body.opType).toBe('invented_op');
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it('39ff9050: import_world_forge_pack converts Storyboard OS world-forge-pack into a schema-valid WorldProject usable by validate_world, inspect_world, export_world, and open_world', async () => {
+    const server = createWorldForgeMcpServer({ workspace: true });
+    const client = new Client(
+      { name: 'storyboard-import-client', version: MCP_SERVER_VERSION },
+      { capabilities: {} },
+    );
+    const [cT, sT] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(sT), client.connect(cT)]);
+
+    const storyboardPack = {
+      format: 'world-forge-pack',
+      version: 1,
+      schemaVersion: '1.1.0',
+      projectId: 'sb-chapel-quest',
+      source: { kind: 'quest', id: 'sb-chapel-quest', title: 'Chapel Threshold' },
+      quest: { id: 'sb-chapel-quest', title: 'Chapel Threshold', description: 'Descent into the flooded crypt.' },
+      zones: [
+        {
+          zoneId: 'zone-chapel',
+          label: 'Chapel Threshold',
+          mode: 'interior',
+          gridBounds: { x: 0, y: 0, width: 12, height: 10 },
+          spatial25D: { stratumZIndex: 1, elevationMeters: 4 },
+          entityPlacements: [
+            { placementId: 'spawn-1', entityKind: 'player_spawn', templateId: 'tpl-hero', localTile: { x: 2, y: 2 } },
+            { placementId: 'npc-maren', entityKind: 'npc', templateId: 'tpl-maren', localTile: { x: 4, y: 3 } },
+          ],
+        },
+        {
+          zoneId: 'zone-crypt',
+          label: 'Flooded Crypt',
+          mode: 'dungeon',
+          gridBounds: { x: 14, y: 0, width: 12, height: 10 },
+          spatial25D: { stratumZIndex: 0, elevationMeters: 0 },
+        },
+      ],
+      encounters: [
+        {
+          encounterId: 'enc-warden',
+          zoneId: 'zone-crypt',
+          encounterType: 'combat',
+          participantTemplateIds: ['tpl-warden'],
+        },
+      ],
+      gates: [
+        {
+          gateId: 'gate-crypt',
+          fromZoneId: 'zone-chapel',
+          toZoneId: 'zone-crypt',
+          gateKind: 'stratum_link',
+          requiredFlags: ['chapel_entered'],
+          bidirectional: true,
+        },
+      ],
+      playerStart: { zoneId: 'zone-chapel', templateId: 'tpl-hero' },
+    };
+
+    try {
+      // Raw world-forge-pack rejection hint guides agents to import_world_forge_pack
+      const rawValidate = await client.callTool({
+        name: 'validate_world',
+        arguments: { project: storyboardPack },
+      });
+      expect(rawValidate.isError).toBe(true);
+      expect(parseToolJson<{ hint: string }>(rawValidate).hint).toContain('import_world_forge_pack');
+
+      const rawOpen = await client.callTool({
+        name: 'open_world',
+        arguments: { project: storyboardPack },
+      });
+      expect(rawOpen.isError).toBe(true);
+      expect(parseToolJson<{ hint: string }>(rawOpen).hint).toContain('import_world_forge_pack');
+
+      // Import Storyboard OS pack into a WorldProject
+      const importedRes = await client.callTool({
+        name: 'import_world_forge_pack',
+        arguments: { pack: storyboardPack },
+      });
+      expect(importedRes.isError).toBeFalsy();
+      const imported = importedRes.structuredContent as {
+        ok: boolean;
+        format: string;
+        project: Record<string, unknown>;
+        schemaVersion: string;
+        lossless: boolean;
+        warnings: string[];
+        fidelityReport: Record<string, unknown>;
+        validation: { valid: boolean; errorCount: number; errors: unknown[] };
+      };
+      expect(imported.ok).toBe(true);
+      expect(imported.format).toBe('world-forge-pack');
+      expect(imported.validation.valid).toBe(true);
+      expect(imported.validation.errorCount).toBe(0);
+      expect(imported.project.id).toBe('sb-chapel-quest');
+      expect(imported.fidelityReport).toBeDefined();
+
+      // Downstream MCP tools accept the imported WorldProject seamlessly
+      const val = parseToolJson<{ valid: boolean; summary: { projectId: string } }>(
+        await client.callTool({ name: 'validate_world', arguments: { project: imported.project } }),
+      );
+      expect(val.valid).toBe(true);
+      expect(val.summary.projectId).toBe('sb-chapel-quest');
+
+      const insp = parseToolJson<{ projectId: string; counts: { zones: number; connections: number } }>(
+        await client.callTool({ name: 'inspect_world', arguments: { project: imported.project } }),
+      );
+      expect(insp.projectId).toBe('sb-chapel-quest');
+      expect(insp.counts.zones).toBe(2);
+      expect(insp.counts.connections).toBe(1);
+
+      const expGodot = parseToolJson<{ success: boolean; files: Record<string, string> }>(
+        await client.callTool({ name: 'export_world', arguments: { project: imported.project, target: 'godot' } }),
+      );
+      expect(expGodot.success).toBe(true);
+      expect(expGodot.files['project.godot']).toContain('Chapel Threshold');
+
+      const expAiRpg = parseToolJson<{ success: boolean }>(
+        await client.callTool({ name: 'export_world', arguments: { project: imported.project, target: 'ai-rpg' } }),
+      );
+      expect(expAiRpg.success).toBe(true);
+
+      const opened = parseToolJson<{ workspaceId: string; projectId: string; validation: { valid: boolean } }>(
+        await client.callTool({
+          name: 'open_world',
+          arguments: { project: imported.project, workspaceId: 'ws-sb-chapel' },
+        }),
+      );
+      expect(opened.workspaceId).toBe('ws-sb-chapel');
+      expect(opened.projectId).toBe('sb-chapel-quest');
+      expect(opened.validation.valid).toBe(true);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it('39ff9050: import_world_forge_pack fails closed on malformed packs, unsupported major versions, and oversized payloads', async () => {
+    const server = createWorldForgeMcpServer();
+    const client = new Client(
+      { name: 'storyboard-import-error-client', version: MCP_SERVER_VERSION },
+      { capabilities: {} },
+    );
+    const [cT, sT] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(sT), client.connect(cT)]);
+
+    try {
+      // Missing required fields
+      const malformedRes = await client.callTool({
+        name: 'import_world_forge_pack',
+        arguments: { pack: { format: 'world-forge-pack', version: 1 } },
+      });
+      expect(malformedRes.isError).toBe(true);
+      const malformedBody = parseToolJson<{ ok: boolean; code: string; errors: unknown[] }>(malformedRes);
+      expect(malformedBody.ok).toBe(false);
+      expect(malformedBody.code).toBe('INVALID_PACK');
+      expect(malformedBody.errors.length).toBeGreaterThan(0);
+
+      // Unsupported major version
+      const v2Res = await client.callTool({
+        name: 'import_world_forge_pack',
+        arguments: {
+          pack: {
+            format: 'world-forge-pack',
+            version: 2,
+            schemaVersion: '2.0.0',
+            projectId: 'sb-v2',
+            source: { kind: 'quest' },
+            zones: [{ zoneId: 'z1', gridBounds: { x: 0, y: 0, width: 8, height: 8 } }],
+            encounters: [],
+            gates: [],
+            playerStart: { zoneId: 'z1' },
+          },
+        },
+      });
+      expect(v2Res.isError).toBe(true);
+      const v2Body = parseToolJson<{ ok: boolean; code: string; message: string }>(v2Res);
+      expect(v2Body.ok).toBe(false);
+      expect(v2Body.code).toBe('INVALID_PACK');
+      expect(v2Body.message).toMatch(/version/i);
+
+      // Oversized payload triggers INPUT_LIMIT_EXCEEDED before importer traversal
+      const hugeRes = await client.callTool({
+        name: 'import_world_forge_pack',
+        arguments: {
+          pack: {
+            format: 'world-forge-pack',
+            blob: 'x'.repeat(MAX_INPUT_BYTES + 16),
+          },
+        },
+      });
+      expect(hugeRes.isError).toBe(true);
+      expect(parseToolJson<{ code: string }>(hugeRes).code).toBe('INPUT_LIMIT_EXCEEDED');
     } finally {
       await client.close();
       await server.close();

@@ -7,7 +7,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { execFile } from 'node:child_process';
-import { writeFile, rm, mkdtemp, access, readFile, mkdir, symlink } from 'node:fs/promises';
+import { writeFile, rm, mkdtemp, access, readFile, readdir, mkdir, symlink } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -702,5 +702,59 @@ describe('CLI: world-forge-export-godot', () => {
         const builtMissingFile = await runBuilt([join(tmpDir, 'does-not-exist-bin.json')]);
         expect(builtMissingFile.code).toBe(1);
         expect(builtMissingFile.stderr).toContain('cannot read');
+    });
+
+    it('4c492560: bounded parallel Godot export stages, renames, copies assets, and prunes stale files cleanly across many zones', async () => {
+        const makeMultiZoneProject = (zoneCount: number) => ({
+            ...minimalProject,
+            id: `godot-parallel-${zoneCount}`,
+            map: { ...minimalProject.map, gridWidth: 100, gridHeight: 100 },
+            zones: Array.from({ length: zoneCount }, (_, i) => ({
+                ...minimalProject.zones[0],
+                id: `zone-${String(i).padStart(2, '0')}`,
+                name: `Zone ${i}`,
+                gridX: (i % 6) * 12,
+                gridY: Math.floor(i / 6) * 12,
+                neighbors: [],
+                exits: [],
+                parentDistrictId: 'district-chapel',
+            })),
+            connections: [],
+            spawnPoints: [{ ...minimalProject.spawnPoints[0], zoneId: 'zone-00', gridX: 2, gridY: 2, isDefault: true }],
+            playerTemplate: { ...minimalProject.playerTemplate!, startingInventory: [] },
+            entityPlacements: [],
+            itemPlacements: [],
+            encounterAnchors: [],
+            landmarks: [],
+            factionPresences: [],
+            pressureHotspots: [],
+            dialogues: [],
+            districts: [{ ...minimalProject.districts[0], zoneIds: Array.from({ length: zoneCount }, (_, i) => `zone-${String(i).padStart(2, '0')}`) }],
+        });
+
+        const outDir = join(tmpDir, 'godot-parallel-out');
+        const bigProjPath = join(tmpDir, 'godot-parallel-24.json');
+        await writeFile(bigProjPath, JSON.stringify(makeMultiZoneProject(24), null, 2));
+
+        const cap1 = capture();
+        expect(await runGodotCli([bigProjPath, '--out', outDir], cap1.io), cap1.stderr.join('\n')).toBe(0);
+
+        const zoneFiles24 = (await readdir(join(outDir, 'world_data', 'zones'))).filter((f) => f.endsWith('.tres'));
+        expect(zoneFiles24).toHaveLength(24);
+        const rootEntries1 = await readdir(outDir);
+        expect(rootEntries1.some((f) => f.endsWith('.tmp'))).toBe(false);
+        expect(rootEntries1).toContain('pack.json');
+        expect(rootEntries1).toContain('project.godot');
+        expect(rootEntries1).toContain('world.tscn');
+
+        // Re-export with 8 zones to exercise parallel stale pruning across world_data/zones
+        const smallProjPath = join(tmpDir, 'godot-parallel-8.json');
+        await writeFile(smallProjPath, JSON.stringify(makeMultiZoneProject(8), null, 2));
+        const cap2 = capture();
+        expect(await runGodotCli([smallProjPath, '--out', outDir], cap2.io), cap2.stderr.join('\n')).toBe(0);
+
+        const zoneFiles8 = (await readdir(join(outDir, 'world_data', 'zones'))).filter((f) => f.endsWith('.tres'));
+        expect(zoneFiles8).toHaveLength(8);
+        expect((await readdir(join(outDir, 'world_data', 'zones'))).some((f) => f.endsWith('.tmp'))).toBe(false);
     });
 });

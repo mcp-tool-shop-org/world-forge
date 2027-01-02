@@ -330,7 +330,10 @@ export function registerWorkspaceTools(
                   : unwrapped.code,
               envelope: unwrapped.envelope,
               message: unwrapped.message,
-              hint: unwrapped.hint,
+              hint:
+                unwrapped.envelope === 'world-forge-pack'
+                  ? 'Use import_world_forge_pack to convert a Storyboard OS world-forge-pack into a WorldProject (with a fidelity report) first, then pass the returned project to open_world.'
+                  : unwrapped.hint,
             });
           }
           worldProject = normalize ? stampProjectSchemaVersion(unwrapped.project) : unwrapped.project;

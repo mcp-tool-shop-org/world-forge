@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // cli.ts — world-forge-export-unreal CLI
 
+import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync } from 'node:fs';
 import { lstat, readFile, readdir, realpath, rename, rm, stat, unlink, writeFile, mkdir } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, relative, resolve, join, sep } from 'node:path';
@@ -288,55 +289,125 @@ async function assertNotSymlink(targetPath: string, label: string): Promise<void
   }
 }
 
-async function ensureContainedDir(realOut: string, targetDir: string, label: string): Promise<string> {
-  const resolvedTarget = resolve(targetDir);
-  if (!isPathContained(realOut, resolvedTarget)) {
-    throw new Error(`target directory "${label}" escapes output root ("${realOut}")`);
-  }
-  const rel = relative(realOut, resolvedTarget);
-  const parts = rel ? rel.split(/[\\/]+/).filter(Boolean) : [];
-  let current = realOut;
-  for (const part of parts) {
-    current = join(current, part);
-    try {
-      const st = await lstat(current);
-      if (st.isSymbolicLink()) {
-        throw new Error(`refusing to traverse symlink at "${current}" (inside ${label})`);
-      }
-      if (!st.isDirectory()) {
-        throw new Error(`path "${current}" exists and is not a directory`);
-      }
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
-        await mkdir(current);
-      } else {
-        throw err;
+const IO_CONCURRENCY = 16;
+
+async function runBounded<T>(
+  items: readonly T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<void>,
+): Promise<void> {
+  if (items.length === 0) return;
+  const limit = Math.max(1, Math.min(concurrency, items.length));
+  let nextIndex = 0;
+  let firstError: unknown;
+  let hasError = false;
+  const workers = Array.from({ length: limit }, async () => {
+    while (!hasError) {
+      const idx = nextIndex++;
+      if (idx >= items.length) return;
+      try {
+        await worker(items[idx], idx);
+      } catch (err) {
+        if (!hasError) {
+          hasError = true;
+          firstError = err;
+        }
+        return;
       }
     }
-  }
-  const realTarget = await realpath(current);
-  if (!isPathContained(realOut, realTarget)) {
-    throw new Error(`resolved directory "${current}" escapes output root ("${realOut}")`);
-  }
-  return realTarget;
+  });
+  await Promise.all(workers);
+  if (hasError) throw firstError;
+}
+
+async function ensureContainedDir(
+  realOut: string,
+  targetDir: string,
+  label: string,
+  dirCache?: Map<string, Promise<string>>,
+): Promise<string> {
+  const resolvedTarget = resolve(targetDir);
+  const cached = dirCache?.get(resolvedTarget);
+  if (cached) return cached;
+
+  const promise = (async () => {
+    if (!isPathContained(realOut, resolvedTarget)) {
+      throw new Error(`target directory "${label}" escapes output root ("${realOut}")`);
+    }
+    const rel = relative(realOut, resolvedTarget);
+    const parts = rel ? rel.split(/[\\/]+/).filter(Boolean) : [];
+    let current = realOut;
+    for (const part of parts) {
+      current = join(current, part);
+      const stepCached = current !== resolvedTarget ? dirCache?.get(current) : undefined;
+      if (stepCached) {
+        current = await stepCached;
+        continue;
+      }
+      const stepTarget = current;
+      const stepPromise = (async () => {
+        try {
+          const st = await lstat(stepTarget);
+          if (st.isSymbolicLink()) {
+            throw new Error(`refusing to traverse symlink at "${stepTarget}" (inside ${label})`);
+          }
+          if (!st.isDirectory()) {
+            throw new Error(`path "${stepTarget}" exists and is not a directory`);
+          }
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+            try {
+              await mkdir(stepTarget);
+            } catch (mkErr) {
+              if ((mkErr as NodeJS.ErrnoException).code !== 'EEXIST') throw mkErr;
+              const st2 = await lstat(stepTarget);
+              if (st2.isSymbolicLink()) {
+                throw new Error(`refusing to traverse symlink at "${stepTarget}" (inside ${label})`);
+              }
+              if (!st2.isDirectory()) {
+                throw new Error(`path "${stepTarget}" exists and is not a directory`);
+              }
+            }
+          } else {
+            throw err;
+          }
+        }
+        const realStep = await realpath(stepTarget);
+        if (!isPathContained(realOut, realStep)) {
+          throw new Error(`resolved directory "${stepTarget}" escapes output root ("${realOut}")`);
+        }
+        return realStep;
+      })();
+      dirCache?.set(stepTarget, stepPromise);
+      current = await stepPromise;
+    }
+    if (parts.length === 0) {
+      const realTarget = await realpath(current);
+      if (!isPathContained(realOut, realTarget)) {
+        throw new Error(`resolved directory "${current}" escapes output root ("${realOut}")`);
+      }
+      return realTarget;
+    }
+    return current;
+  })();
+  dirCache?.set(resolvedTarget, promise);
+  return promise;
 }
 
 async function ensureContainedDestination(
   realOut: string,
   destPath: string,
   label: string,
+  dirCache?: Map<string, Promise<string>>,
 ): Promise<string> {
   const resolvedDest = resolve(destPath);
   if (!isPathContained(realOut, resolvedDest)) {
     throw new Error(`destination "${label}" escapes output root ("${realOut}")`);
   }
-  await ensureContainedDir(realOut, dirname(resolvedDest), label);
-  await assertNotSymlink(resolvedDest, label);
-  const realParent = await realpath(dirname(resolvedDest));
-  if (!isPathContained(realOut, realParent)) {
-    throw new Error(`destination parent for "${label}" escapes output root ("${realOut}")`);
-  }
-  return join(realParent, basename(resolvedDest));
+  const realParent = await ensureContainedDir(realOut, dirname(resolvedDest), label, dirCache);
+  const candidateDest = join(realParent, basename(resolvedDest));
+  await assertNotSymlink(candidateDest, label);
+  return candidateDest;
 }
 
 async function writeUnrealPackToDisk(
@@ -361,13 +432,14 @@ async function writeUnrealPackToDisk(
     await mkdir(resolvedOut, { recursive: true });
     await assertNotSymlink(resolvedOut, '--out');
     const realOut = await realpath(resolvedOut);
+    const dirCache = new Map<string, Promise<string>>([[realOut, Promise.resolve(realOut)]]);
 
     writeStep = 'zones/';
-    await ensureContainedDir(realOut, join(realOut, 'zones'), 'zones/');
+    await ensureContainedDir(realOut, join(realOut, 'zones'), 'zones/', dirCache);
     writeStep = 'districts/';
-    await ensureContainedDir(realOut, join(realOut, 'districts'), 'districts/');
+    await ensureContainedDir(realOut, join(realOut, 'districts'), 'districts/', dirCache);
     writeStep = 'actors/';
-    await ensureContainedDir(realOut, join(realOut, 'actors'), 'actors/');
+    await ensureContainedDir(realOut, join(realOut, 'actors'), 'actors/', dirCache);
 
     if (emitProgress) {
       // UE-B-002: progress signal for long exports. Emit a single-line status to
@@ -412,29 +484,30 @@ async function writeUnrealPackToDisk(
       ]);
     }
 
-    // Stage all payload temp files first so serialization or disk failures never
-    // leave half-updated files in --out.
-    for (const [label, finalPath, payload] of payloadSpecs) {
+    // Stage all payload temp files with bounded concurrency so serialization or
+    // disk failures never leave half-updated files in --out.
+    const precomputedDigests: Record<string, string> | undefined = sign ? Object.create(null) : undefined;
+    await runBounded(payloadSpecs, IO_CONCURRENCY, async ([label, finalPath, payload]) => {
       writeStep = label;
-      const safeFinalPath = await ensureContainedDestination(realOut, finalPath, label);
+      const safeFinalPath = await ensureContainedDestination(realOut, finalPath, label, dirCache);
       const body = JSON.stringify(payload, null, 2);
+      const buf = Buffer.from(body, 'utf8');
+      if (precomputedDigests && label !== 'fidelity.json') {
+        precomputedDigests[label] = createHash('sha256').update(buf).digest('hex');
+      }
       const tmpPath = stagePathFor(safeFinalPath, nonce);
-      await writeFile(tmpPath, body);
-      staged.push({ label, tmpPath, finalPath: safeFinalPath, body });
-    }
+      staged.push({ label, tmpPath, finalPath: safeFinalPath, body: '' });
+      await writeFile(tmpPath, buf);
+    });
 
-    // Commit staged payload files atomically.
-    const commitResults = await Promise.allSettled(
-      staged.map(async (s) => {
-        await rename(s.tmpPath, s.finalPath);
-        return s.label;
-      }),
-    );
+    // Commit staged payload files atomically with bounded concurrency.
     const failedCommits: string[] = [];
-    commitResults.forEach((r, idx) => {
-      if (r.status === 'rejected') {
-        const msg = r.reason instanceof Error ? r.reason.message : String(r.reason);
-        failedCommits.push(`${staged[idx].label}: ${msg}`);
+    await runBounded(staged, IO_CONCURRENCY, async (s) => {
+      try {
+        await rename(s.tmpPath, s.finalPath);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        failedCommits.push(`${s.label}: ${msg}`);
       }
     });
     if (failedCommits.length > 0) {
@@ -445,33 +518,37 @@ async function writeUnrealPackToDisk(
       };
     }
 
-    // Prune stale zones/*.json and districts/*.json before signing so Signature.files
-    // only records active files.
-    writeStep = 'zones/ (stale cleanup)';
-    await pruneUnreferencedJsonFiles(
-      join(realOut, 'zones'),
-      new Set(zoneFiles.map((f) => `${f}.json`)),
-      realOut,
-    );
-    writeStep = 'districts/ (stale cleanup)';
-    await pruneUnreferencedJsonFiles(
-      join(realOut, 'districts'),
-      new Set(districtFiles.map((f) => `${f}.json`)),
-      realOut,
-    );
+    // Prune stale zones/*.json and districts/*.json in parallel before signing so
+    // Signature.files only records active files.
+    writeStep = 'zones/ & districts/ (stale cleanup)';
+    await Promise.all([
+      pruneUnreferencedJsonFiles(
+        join(realOut, 'zones'),
+        new Set(zoneFiles.map((f) => `${f}.json`)),
+        realOut,
+      ),
+      pruneUnreferencedJsonFiles(
+        join(realOut, 'districts'),
+        new Set(districtFiles.map((f) => `${f}.json`)),
+        realOut,
+      ),
+    ]);
 
     if (sign) {
       // F-36785d5f / F-c05ddc11: dynamic import keeps exportToUnreal browser-safe;
-      // signing after payload writes hashes every exported payload file on disk.
+      // pass precomputed digests for freshly written payload files so signing avoids
+      // sequentially re-reading every file from disk while still verifying symlinks
+      // and hashing any pre-existing payload files.
       writeStep = 'pack.json (signing)';
       result.contentPack.Meta = await applyPackSigning(result.contentPack.Meta, {
         algorithm: 'sha256',
         packDir: realOut,
+        precomputedDigests,
       });
     }
 
     writeStep = 'pack.json';
-    const metaFinal = await ensureContainedDestination(realOut, join(realOut, 'pack.json'), 'pack.json');
+    const metaFinal = await ensureContainedDestination(realOut, join(realOut, 'pack.json'), 'pack.json', dirCache);
     const metaTmp = stagePathFor(metaFinal, nonce);
     staged.push({ label: 'pack.json', tmpPath: metaTmp, finalPath: metaFinal, body: '' });
     await writeFile(metaTmp, JSON.stringify(result.contentPack.Meta, null, 2));
@@ -1178,7 +1255,7 @@ async function pruneUnreferencedJsonFiles(
   for (const name of keepFileNames) {
     keepLower.add(name.toLowerCase());
   }
-  for (const entry of entries) {
+  await runBounded(entries, IO_CONCURRENCY, async (entry) => {
     const full = join(realDir, entry.name);
     const st = await lstat(full);
     if (st.isSymbolicLink()) {
@@ -1194,7 +1271,7 @@ async function pruneUnreferencedJsonFiles(
       }
       await unlink(full);
     }
-  }
+  });
 }
 
 function safeFile(id: string): string {
