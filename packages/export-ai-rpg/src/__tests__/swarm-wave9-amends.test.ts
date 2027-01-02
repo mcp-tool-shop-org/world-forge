@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest';
 import { exportToEngine } from '../export.js';
 import { convertItems } from '../convert-items.js';
 import { convertPackMeta } from '../convert-pack.js';
-import { computeContentHash, SIM_AFFECTING_KEYS } from '../content-hash.js';
+import { computeContentHash, computeContentHashV2, SIM_AFFECTING_KEYS, SIM_AFFECTING_KEYS_V2 } from '../content-hash.js';
 import {
   importFromContentPack,
   importFromExportResult,
@@ -189,41 +189,51 @@ describe('F-64b9e73d: import consults schemaVersion and retired modules', () => 
 
 // --- H1 (supersedes F-8820cfd8): world-forge-only channels do not change contentHash; engine keys do ---
 
-describe('H1 (supersedes F-8820cfd8): items/factionPresences/pressureHotspots leave contentHash unchanged; engine keys change it', () => {
-  it('SIM_AFFECTING_KEYS excludes world-forge-only channels and includes engine keys', () => {
+describe('H1 (supersedes F-8820cfd8): non-sim channels leave contentHash unchanged; v2 covers items/factions and engine keys', () => {
+  it('SIM_AFFECTING_KEYS excludes world-forge-only channels and SIM_AFFECTING_KEYS_V2 adds items/factions while keeping non-sim channels excluded', () => {
     expect(SIM_AFFECTING_KEYS).not.toContain('items');
     expect(SIM_AFFECTING_KEYS).not.toContain('factionPresences');
     expect(SIM_AFFECTING_KEYS).not.toContain('pressureHotspots');
     expect(SIM_AFFECTING_KEYS).toContain('zones');
+    expect(SIM_AFFECTING_KEYS_V2).toContain('items');
+    expect(SIM_AFFECTING_KEYS_V2).toContain('factions');
+    expect(SIM_AFFECTING_KEYS_V2).not.toContain('factionPresences');
+    expect(SIM_AFFECTING_KEYS_V2).not.toContain('pressureHotspots');
   });
 
-  it('mutating world-forge-only keys leaves contentHash unchanged, while mutating zones changes it', () => {
+  it('mutating non-sim keys leaves v1 and v2 hashes unchanged, while mutating zones/items/factions changes v2 hash', () => {
     const exported = exportToEngine(minimalProject);
     if (!exported.success) throw new Error('export failed');
     const pack = exported.contentPack;
-    const base = computeContentHash(pack);
-    expect(base).toBe(exported.manifest.contentHash);
+    const baseV1 = computeContentHash(pack);
+    const baseV2 = computeContentHashV2(pack);
+    expect(baseV2).toBe(exported.manifest.contentHash);
 
-    const withItems = computeContentHash({
+    const withItemsV1 = computeContentHash({
       ...pack,
       items: [...pack.items, { id: 'item-mutated', name: 'Mutated', description: 'x', slot: 'trinket' as const, rarity: 'common' as const }],
     });
-    const withFactions = computeContentHash({
+    const withItemsV2 = computeContentHashV2({
+      ...pack,
+      items: [...pack.items, { id: 'item-mutated', name: 'Mutated', description: 'x', slot: 'trinket' as const, rarity: 'common' as const }],
+    });
+    const withFactionPresencesV2 = computeContentHashV2({
       ...pack,
       factionPresences: [...pack.factionPresences, { factionId: 'other', districtIds: [], influence: 1, alertLevel: 0 }],
     });
-    const withHotspots = computeContentHash({
+    const withHotspotsV2 = computeContentHashV2({
       ...pack,
       pressureHotspots: [...pack.pressureHotspots, { id: 'ph-mutated', zoneId: 'zone-entrance', pressureType: 'mutated', baseProbability: 0.1, tags: [] }],
     });
-    const withMutatedZone = computeContentHash({
+    const withMutatedZoneV2 = computeContentHashV2({
       ...pack,
       zones: pack.zones.map((z, i) => (i === 0 ? { ...z, name: `${z.name} (mutated)` } : z)),
     });
-    expect(withItems).toBe(base);
-    expect(withFactions).toBe(base);
-    expect(withHotspots).toBe(base);
-    expect(withMutatedZone).not.toBe(base);
+    expect(withItemsV1).toBe(baseV1);
+    expect(withItemsV2).not.toBe(baseV2);
+    expect(withFactionPresencesV2).toBe(baseV2);
+    expect(withHotspotsV2).toBe(baseV2);
+    expect(withMutatedZoneV2).not.toBe(baseV2);
   });
 });
 

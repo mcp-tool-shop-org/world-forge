@@ -52,7 +52,7 @@
       "type": "enemy"
     },
     {
-      "aiProfile": "skirmisher",
+      "aiProfile": "follower",
       "baseResources": {
         "hp": 11,
         "stamina": 7
@@ -780,6 +780,20 @@
       "zoneId": "zone-under-vault"
     }
   ],
+  "factions": {
+    "gantry-guild": {
+      "disposition": "neutral",
+      "id": "gantry-guild",
+      "name": "gantry-guild",
+      "reputation": 0
+    },
+    "tidewardens": {
+      "disposition": "neutral",
+      "id": "tidewardens",
+      "name": "tidewardens",
+      "reputation": 0
+    }
+  },
   "factionPresences": [
     {
       "alertLevel": 25,

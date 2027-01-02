@@ -79,7 +79,7 @@ import type { ContentPack, ExportResult, AssetBindingMap } from './export.js';
 import type { PackMetadata } from '@ai-rpg-engine/pack-registry';
 import type { FidelityEntry, FidelityReport } from './fidelity.js';
 import { buildFidelityReport } from './fidelity.js';
-import { computeContentHash } from './content-hash.js';
+import { computeExpectedContentHash } from './content-hash.js';
 import { safeLookup } from './safe-lookup.js';
 import { GENRE_MAP, DIFFICULTY_MAP, ENGINE_VERSION_RANGE, RETIRED_PHANTOM_MODULES } from './convert-pack.js';
 import { AI_RPG_ENCOUNTER_TYPE_MAP } from './encounter-types.js';
@@ -563,11 +563,12 @@ export function importFromExportResult(result: ExportResult, projectName?: strin
     let projectMutatedAfterValidation = false;
     const reasonsToRemove = new Set<string>();
 
-    // F-727557a0: Verify manifest.contentHash (when present) against computeContentHash(contentPack)
-    // so tampered, stale, or partially written exports warn loudly and fail under --strict.
+    // F-727557a0: Verify manifest.contentHash (when present) against the matching
+    // v1/v2 content hash so tampered, stale, or partially written exports warn loudly
+    // and fail under --strict.
     const rawContentHash = (result.manifest as { contentHash?: unknown } | undefined)?.contentHash;
     if (rawContentHash !== undefined) {
-      const actualHash = computeContentHash(result.contentPack);
+      const actualHash = computeExpectedContentHash(result.contentPack, rawContentHash);
       if (typeof rawContentHash !== 'string' || rawContentHash !== actualHash) {
         const expectedLabel = typeof rawContentHash === 'string' ? rawContentHash : String(rawContentHash);
         const msg =

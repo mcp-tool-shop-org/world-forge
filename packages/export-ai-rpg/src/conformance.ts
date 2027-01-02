@@ -19,6 +19,7 @@ import {
   SESSION_SCOPED_KEYS,
   UNROUTED_DECLARED_KEYS,
   computeContentHash as computeEngineContentHash,
+  computeContentHashV2 as computeEngineContentHashV2,
   loadContent,
   runLoadGate,
   validateGameContent,
@@ -30,7 +31,10 @@ import {
   type LoadResult,
   type RefsResult,
 } from '@ai-rpg-engine/content-schema';
-import { computeContentHash as computeWorldForgeContentHash } from './content-hash.js';
+import {
+  computeContentHash as computeWorldForgeContentHash,
+  computeContentHashV2 as computeWorldForgeContentHashV2,
+} from './content-hash.js';
 import type { ContentPack, ExportedManifest, ExportResult } from './export.js';
 import type { FidelityReport } from './fidelity.js';
 
@@ -202,9 +206,14 @@ export function checkContentPackConformance(
   const gameContent = validateGameContent(enginePack, options?.registries);
 
   // (d) Byte-exact contentHash parity across World Forge hasher, engine hasher, and manifest
-  const worldForgeHash = computeWorldForgeContentHash(input.contentPack);
-  const engineHash = computeEngineContentHash(enginePack);
   const manifestHash = typeof input.manifest?.contentHash === 'string' ? input.manifest.contentHash : undefined;
+  const isLegacyV1Manifest = manifestHash !== undefined && manifestHash.startsWith('sha256:');
+  const worldForgeHash = isLegacyV1Manifest
+    ? computeWorldForgeContentHash(input.contentPack)
+    : computeWorldForgeContentHashV2(input.contentPack);
+  const engineHash = isLegacyV1Manifest
+    ? computeEngineContentHash(enginePack)
+    : computeEngineContentHashV2(enginePack);
   const parityMatches = worldForgeHash === engineHash;
   const manifestMatches = manifestHash === undefined ? true : manifestHash === engineHash;
   const hashMessages: string[] = [];

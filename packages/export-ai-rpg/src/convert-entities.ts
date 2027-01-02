@@ -31,7 +31,26 @@ const ROLE_TAGS: Record<EntityRole, string[]> = {
   'boss': ['hostile', 'boss', 'elite'],
 };
 
-const ROLE_AI_PROFILE: Record<EntityRole, string> = {
+/**
+ * Built-in intent profile IDs registered by `@ai-rpg-engine/modules` (`cognition-core`).
+ * Declared locally so `@world-forge/export-ai-rpg` stays browser-safe with zero runtime
+ * `@ai-rpg-engine/*` imports; pinned against live `BUILTIN_INTENT_PROFILES` in
+ * `__tests__/engine-deps-3x.test.ts`.
+ */
+export const ENGINE_AI_PROFILES = [
+  'aggressive',
+  'cautious',
+  'territorial',
+  'calculating',
+  'passive',
+  'follower',
+] as const;
+
+export type EngineAiProfile = (typeof ENGINE_AI_PROFILES)[number];
+
+const ENGINE_AI_PROFILE_SET = new Set<string>(ENGINE_AI_PROFILES);
+
+const ROLE_AI_PROFILE: Record<EntityRole, EngineAiProfile> = {
   'npc': 'passive',
   'enemy': 'aggressive',
   'merchant': 'passive',
@@ -158,12 +177,41 @@ export function convertEntities(
       }
     }
 
+    const fallbackAiProfile: EngineAiProfile = roleAiProfile ?? 'passive';
+    const authoredProfileId = ep.ai?.profileId;
+    let aiProfile: EngineAiProfile;
+    if (typeof authoredProfileId === 'string' && authoredProfileId.length > 0) {
+      if (ENGINE_AI_PROFILE_SET.has(authoredProfileId)) {
+        aiProfile = authoredProfileId as EngineAiProfile;
+      } else {
+        aiProfile = fallbackAiProfile;
+        const entityLabel = ep.name || ep.entityId;
+        const msg =
+          `Entity "${ep.entityId}" (${entityLabel}) has an unrecognized ai.profileId "${authoredProfileId}" — ` +
+          `falling back to "${fallbackAiProfile}" so ai-rpg-engine boot succeeds. ` +
+          `Valid built-in profiles: ${ENGINE_AI_PROFILES.join(', ')}.`;
+        if (emitConsoleWarn) console.warn(`[convert-entities] ${msg}`);
+        warnings?.push(msg);
+        fidelity?.push({
+          domain: 'entities',
+          level: 'approximated',
+          severity: 'warning',
+          entityId: ep.entityId,
+          fieldPath: 'ai.profileId',
+          message: msg,
+          reason: 'unrecognized-ai-profile-fallback',
+        });
+      }
+    } else {
+      aiProfile = fallbackAiProfile;
+    }
+
     const blueprint: EntityBlueprint = {
       id: ep.entityId,
       type: roleType ?? 'npc',
       name: ep.name || ep.entityId,
       tags,
-      aiProfile: ep.ai?.profileId || (roleAiProfile ?? 'passive'),
+      aiProfile,
     };
 
     // Pass through stats if authored (F-9bcffb2c: sort keys + clone)

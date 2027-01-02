@@ -23,13 +23,16 @@ import {
   ALLOWED_PACK_KEYS,
   applyContentPack,
   computeContentHash as computeEngineContentHash,
+  computeContentHashV2 as computeEngineContentHashV2,
   ENCOUNTER_ANCHOR_TYPES,
   ENGINE_CAPABILITIES as LIVE_ENGINE_CAPABILITIES,
   EVALUATED_NOT_MAPPED_KEYS,
   runLoadGate,
   SIM_AFFECTING_KEYS as ENGINE_SIM_AFFECTING_KEYS,
+  SIM_AFFECTING_KEYS_V2 as ENGINE_SIM_AFFECTING_KEYS_V2,
   type ContentPack as EngineContentPack,
 } from '@ai-rpg-engine/content-schema';
+import { BUILTIN_INTENT_PROFILES } from '@ai-rpg-engine/modules';
 import {
   AI_RPG_ENCOUNTER_ANCHOR_TYPES as SCHEMA_AI_RPG_ENCOUNTER_ANCHOR_TYPES,
   createEmptyProject,
@@ -37,7 +40,13 @@ import {
   type WorldProject,
 } from '@world-forge/schema';
 import { ENGINE_VERSION_RANGE } from '../convert-pack.js';
-import { computeContentHash, SIM_AFFECTING_KEYS } from '../content-hash.js';
+import {
+  computeContentHash,
+  computeContentHashV2,
+  SIM_AFFECTING_KEYS,
+  SIM_AFFECTING_KEYS_V2,
+} from '../content-hash.js';
+import { ENGINE_AI_PROFILES } from '../convert-entities.js';
 import { AI_RPG_ENCOUNTER_ANCHOR_TYPES, listAiRpgEncounterBlockers } from '../encounter-types.js';
 import { exportToEngine } from '../export.js';
 import { ENGINE_CAPABILITIES } from '../semantic-policy.js';
@@ -352,42 +361,53 @@ async function loadDogfoodProject(relFromRepoRoot: string, exportName: string): 
   return mod[exportName] as WorldProject;
 }
 
-describe('H1 — world-forge browser-safe contentHash equals engine computeContentHash (Node equivalence)', () => {
-  it('SIM_AFFECTING_KEYS matches the engine gate list (12 keys)', () => {
+describe('H1 — world-forge browser-safe contentHash equals engine computeContentHash / computeContentHashV2 (Node equivalence)', () => {
+  it('SIM_AFFECTING_KEYS (12 keys) and SIM_AFFECTING_KEYS_V2 (18 keys) match the engine gate lists', () => {
     expect([...SIM_AFFECTING_KEYS]).toEqual([...ENGINE_SIM_AFFECTING_KEYS]);
+    expect([...SIM_AFFECTING_KEYS_V2]).toEqual([...ENGINE_SIM_AFFECTING_KEYS_V2]);
   });
 
-  it('empty project (smallest valid WorldProject) produces an identical digest to the engine hasher', () => {
+  it('ENGINE_AI_PROFILES matches @ai-rpg-engine/modules BUILTIN_INTENT_PROFILES', () => {
+    expect([...ENGINE_AI_PROFILES]).toEqual(BUILTIN_INTENT_PROFILES.map((p) => p.id));
+  });
+
+  it('empty project (smallest valid WorldProject) produces identical v1 and v2 digests to the engine hasher', () => {
     const empty = createSmallestValidWorldProject();
     expect(validateProject(empty).valid).toBe(true);
     const exported = exportToEngine(empty);
     expect(exported.success).toBe(true);
     if (!exported.success) throw new Error('export failed');
     const engineHash = computeEngineContentHash(exported.contentPack as unknown as EngineContentPack);
+    const engineHashV2 = computeEngineContentHashV2(exported.contentPack as unknown as EngineContentPack);
     expect(computeContentHash(exported.contentPack)).toBe(engineHash);
-    expect(exported.manifest.contentHash).toBe(engineHash);
+    expect(computeContentHashV2(exported.contentPack)).toBe(engineHashV2);
+    expect(exported.manifest.contentHash).toBe(engineHashV2);
   });
 
-  it('vocabulary-coverage fixture produces an identical digest to the engine hasher', () => {
+  it('vocabulary-coverage fixture produces identical v1 and v2 digests to the engine hasher', () => {
     const exported = exportToEngine(vocabularyCoverageProject);
     expect(exported.success).toBe(true);
     if (!exported.success) throw new Error('export failed');
     const engineHash = computeEngineContentHash(exported.contentPack as unknown as EngineContentPack);
+    const engineHashV2 = computeEngineContentHashV2(exported.contentPack as unknown as EngineContentPack);
     expect(computeContentHash(exported.contentPack)).toBe(engineHash);
-    expect(exported.manifest.contentHash).toBe(engineHash);
+    expect(computeContentHashV2(exported.contentPack)).toBe(engineHashV2);
+    expect(exported.manifest.contentHash).toBe(engineHashV2);
   });
 
-  it('dogfood multi-target-proof world produces an identical digest to the engine hasher', async () => {
+  it('dogfood multi-target-proof world produces identical v1 and v2 digests to the engine hasher', async () => {
     const proofProject = await loadDogfoodProject('dogfood/worlds/multi-target-proof.ts', 'proofProject');
     const exported = exportToEngine(proofProject);
     expect(exported.success).toBe(true);
     if (!exported.success) throw new Error('export failed');
     const engineHash = computeEngineContentHash(exported.contentPack as unknown as EngineContentPack);
+    const engineHashV2 = computeEngineContentHashV2(exported.contentPack as unknown as EngineContentPack);
     expect(computeContentHash(exported.contentPack)).toBe(engineHash);
-    expect(exported.manifest.contentHash).toBe(engineHash);
+    expect(computeContentHashV2(exported.contentPack)).toBe(engineHashV2);
+    expect(exported.manifest.contentHash).toBe(engineHashV2);
   });
 
-  it('dogfood salt-road world produces an identical digest to the engine hasher', async () => {
+  it('dogfood salt-road world produces identical v1 and v2 digests to the engine hasher', async () => {
     const saltRoadProject = await loadDogfoodProject('dogfood/worlds/salt-road.ts', 'saltRoadProject');
     const scaleMod = await vi.importActual<{ scaleForSandbox: (p: WorldProject) => WorldProject }>(
       path.resolve(import.meta.dirname, '../../../../dogfood/worlds/sandbox-scale.ts'),
@@ -397,8 +417,10 @@ describe('H1 — world-forge browser-safe contentHash equals engine computeConte
     expect(exported.success).toBe(true);
     if (!exported.success) throw new Error('export failed');
     const engineHash = computeEngineContentHash(exported.contentPack as unknown as EngineContentPack);
+    const engineHashV2 = computeEngineContentHashV2(exported.contentPack as unknown as EngineContentPack);
     expect(computeContentHash(exported.contentPack)).toBe(engineHash);
-    expect(exported.manifest.contentHash).toBe(engineHash);
+    expect(computeContentHashV2(exported.contentPack)).toBe(engineHashV2);
+    expect(exported.manifest.contentHash).toBe(engineHashV2);
   });
 });
 

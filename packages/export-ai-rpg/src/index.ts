@@ -3,7 +3,10 @@
 export { convertZones } from './convert-zones.js';
 export { convertDistricts } from './convert-districts.js';
 export type { ExportedDistrict, ExportedDistrictEconomy } from './convert-districts.js';
-export { convertEntities, UNRESOLVED_FACTION_TAG_PREFIX } from './convert-entities.js';
+export { convertFactions } from './convert-factions.js';
+export type { ExportedFactionRecord } from './convert-factions.js';
+export { convertEntities, ENGINE_AI_PROFILES, UNRESOLVED_FACTION_TAG_PREFIX } from './convert-entities.js';
+export type { EngineAiProfile } from './convert-entities.js';
 export { convertPlacements } from './convert-placements.js';
 export type { ExportedPlacement } from './convert-placements.js';
 export { convertItems } from './convert-items.js';

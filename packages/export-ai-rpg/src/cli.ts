@@ -12,7 +12,7 @@ import {
 } from './import.js';
 import type { WorldProject } from '@world-forge/schema';
 import { buildFidelityReport, type FidelityEntry } from './fidelity.js';
-import { computeContentHash } from './content-hash.js';
+import { computeExpectedContentHash } from './content-hash.js';
 import { checkContentPackConformance, formatConformanceReport } from './conformance.js';
 import {
   SEMANTIC_MAPPING_IDS,
@@ -328,7 +328,7 @@ async function loadPackDirectory(dir: string): Promise<ExportResult> {
   // F-727557a0: Cross-check manifest.json and pack-meta.json against content-pack.json
   // so tampered, stale, or mismatched pack directories warn loudly (and fail under --strict).
   if (manifestObj.contentHash !== undefined) {
-    const actualHash = computeContentHash(contentPackObj);
+    const actualHash = computeExpectedContentHash(contentPackObj, manifestObj.contentHash);
     if (typeof manifestObj.contentHash !== 'string' || manifestObj.contentHash !== actualHash) {
       const expectedLabel =
         typeof manifestObj.contentHash === 'string' ? manifestObj.contentHash : String(manifestObj.contentHash);
