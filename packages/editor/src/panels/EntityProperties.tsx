@@ -4,6 +4,8 @@ import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
 import { useShallow } from '../store/use-shallow.js';
 import type { EntityPlacement, EntityRole } from '@world-forge/schema';
 import { DraftCommaListInput, DraftRecordInput, MissingAssetNotice, PanelHeader, VisibilityToggle } from './shared.js';
+import { GridPosition } from './GridPosition.js';
+import { findZoneAtGrid } from '../canvas-placement.js';
 import { labelText, inputCompact, buttonDangerFull as deleteBtnStyle, buttonFullWidth } from '../ui/styles.js';
 import { pushToast } from '../ui/Toast.js';
 import {
@@ -58,6 +60,17 @@ function EntityInspector({ entity, onDelete }: { entity: EntityPlacement; onDele
   return (
     <div data-testid="wf-entity-inspector">
       <PanelHeader title="Entity Properties" actions={<VisibilityToggle id={entity.entityId} />} />
+      <GridPosition
+        key={entity.entityId}
+        x={entity.gridX ?? (zone ? zone.gridX + 2 : 0)}
+        y={entity.gridY ?? (zone ? zone.gridY + 2 : 0)}
+        label="Move entity"
+        onApply={(gridX, gridY) => {
+          const next = findZoneAtGrid(project.zones, gridX, gridY);
+          if (next) patch({ gridX, gridY, zoneId: next.id });
+          else pushToast('Entities must be inside a zone.', 'info');
+        }}
+      />
       <label style={labelStyle}>ID
         <input style={inputStyle} value={entity.entityId} readOnly />
       </label>

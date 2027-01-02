@@ -261,6 +261,8 @@ export function OptionsModal({ onClose, initialKeyError = null }: Props) {
   const showRecents = useSpeedPanelPins((s) => s.showRecents);
   const setShowRecents = useSpeedPanelPins((s) => s.setShowRecents);
   const checklistDismissed = useEditorStore((s) => s.checklistDismissed);
+  const singleKeyShortcutsEnabled = useEditorStore((s) => s.singleKeyShortcutsEnabled);
+  const setSingleKeyShortcutsEnabled = useEditorStore((s) => s.setSingleKeyShortcutsEnabled);
 
   const [keyError, setKeyError] = useState<string | null>(initialKeyError);
   const [resetToken, setResetToken] = useState(0);
@@ -399,6 +401,21 @@ export function OptionsModal({ onClose, initialKeyError = null }: Props) {
         </div>
 
         <div style={{ borderTop: '1px solid var(--wf-border-subtle)', paddingTop: 8 }}>
+          <label style={ROW_STYLE}>
+            <div>
+              <div style={LABEL_STYLE}>Enable single-key canvas shortcuts</div>
+              <div style={HINT_STYLE}>Turn off character-only shortcuts (V, Z, C, E, P, …) for speech input; Ctrl/Cmd and navigation keys stay active</div>
+            </div>
+            <input
+              type="checkbox"
+              data-testid="wf-opt-single-key-shortcuts"
+              checked={singleKeyShortcutsEnabled}
+              onChange={(e) => setSingleKeyShortcutsEnabled(e.target.checked)}
+            />
+          </label>
+        </div>
+
+        <div style={{ borderTop: '1px solid var(--wf-border-subtle)', paddingTop: 8 }}>
           <div style={ROW_STYLE}>
             <div>
               <div style={LABEL_STYLE}>Guide &amp; Keyboard Shortcuts</div>
@@ -446,7 +463,10 @@ export function OptionsModal({ onClose, initialKeyError = null }: Props) {
           <button
             type="button"
             data-testid="wf-opt-reset"
-            onClick={onReset}
+            onClick={() => {
+              onReset();
+              setSingleKeyShortcutsEnabled(true);
+            }}
             style={buttonBase}
           >
             Reset defaults

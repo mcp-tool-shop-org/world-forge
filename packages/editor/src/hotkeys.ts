@@ -17,13 +17,27 @@ export function getHotkeyList(): { key: string; label: string; description: stri
   return HOTKEY_BINDINGS.map((b) => ({ key: b.key, label: b.label, description: b.description }));
 }
 
+const CHARACTER_KEY_CODE_RE = /^(?:Key[A-Z]|Digit[0-9]|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Backquote|Comma|Period|Slash)$/;
+
+/**
+ * WCAG 2.2 SC 2.1.4: returns true when a binding uses only a printable
+ * letter, digit, or punctuation key (with or without Shift, and no Ctrl/Meta).
+ */
+export function isSingleCharacterShortcut(binding: HotkeyBinding): boolean {
+  return !binding.ctrl && CHARACTER_KEY_CODE_RE.test(binding.key);
+}
+
 /**
  * Match an incoming keyboard event against hotkey bindings.
  * Returns the matching action string or null.
  */
-export function matchHotkey(e: KeyboardEvent): string | null {
+export function matchHotkey(
+  e: KeyboardEvent,
+  options?: { singleKeyShortcutsEnabled?: boolean },
+): string | null {
   const ctrl = e.ctrlKey || e.metaKey;
   const shift = e.shiftKey;
+  const allowCharacterShortcuts = options?.singleKeyShortcutsEnabled !== false;
 
   for (const binding of HOTKEY_BINDINGS) {
     if (binding.key !== e.code) continue;
@@ -31,6 +45,7 @@ export function matchHotkey(e: KeyboardEvent): string | null {
     if (!binding.ctrl && ctrl) continue;
     if (binding.shift && !shift) continue;
     if (!binding.shift && shift && binding.key !== 'Delete' && binding.key !== 'Backspace' && !binding.key.startsWith('Arrow')) continue;
+    if (!allowCharacterShortcuts && isSingleCharacterShortcut(binding)) continue;
     return binding.action;
   }
   return null;
@@ -78,7 +93,7 @@ export function dispatchHotkey(e: KeyboardEvent, ctx: HotkeyContext): HotkeyResu
     return { handled: false };
   }
 
-  const action = matchHotkey(e);
+  const action = matchHotkey(e, { singleKeyShortcutsEnabled: ctx.singleKeyShortcutsEnabled });
   if (!action) return { handled: false };
 
   const cmd = getCommandById(action);

@@ -22,7 +22,7 @@ export function PanelHeader({ title, badge, actions }: {
       <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--wf-text-primary)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
       {badge != null && (
         <span style={{
-          fontSize: 10, background: 'var(--wf-bg-hover)', color: 'var(--wf-text-muted)',
+          fontSize: 10, background: 'var(--wf-bg-hover)', color: 'var(--wf-text-secondary)',
           borderRadius: 10, padding: '1px 7px', flexShrink: 0,
         }}>{badge}</span>
       )}
@@ -213,6 +213,7 @@ export function VisibilityToggle({ id }: { id: string }) {
       tabIndex={0}
       style={{
         background: 'none', border: 'none', cursor: 'pointer', padding: '0 4px',
+        minWidth: 24, minHeight: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         fontSize: 12, color: hidden ? 'var(--wf-text-muted)' : 'var(--wf-text-primary)', lineHeight: 1,
       }}
     >

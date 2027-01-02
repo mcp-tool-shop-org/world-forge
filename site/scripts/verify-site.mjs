@@ -255,6 +255,28 @@ function main() {
     scannedByAbs.set(abs, scanHtmlDocument(html));
   }
 
+  // c6666dc4: verify the landing page built the interactive World Inspector DOM hooks.
+  const indexAbs = resolve(DIST_DIR, 'index.html');
+  const indexScan = scannedByAbs.get(indexAbs);
+  if (indexScan) {
+    const requiredInspectorIds = [
+      'inspector',
+      'wf-inspector-heading',
+      'wf-zone-svg',
+      'wf-main-tablist',
+      'wf-tab-zone',
+      'wf-tab-dialogue',
+      'wf-tab-validation',
+      'wf-tab-export',
+      'wf-quick-fix-btn',
+    ];
+    for (const id of requiredInspectorIds) {
+      if (!indexScan.ids.has(id)) {
+        errors.push(`index.html: missing required World Inspector DOM id="#${id}"`);
+      }
+    }
+  }
+
   let checkedLinks = 0;
   let skippedAppLinks = 0;
 

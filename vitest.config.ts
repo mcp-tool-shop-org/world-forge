@@ -1,12 +1,20 @@
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
 export default defineConfig({
+  esbuild: {
+    tsconfigRaw: '{}',
+  },
   test: {
-    // F-005 / F-d517b17e / d8c38fcf: split Node unit/dogfood tests and
-    // happy-dom React Testing Library UI tests into explicit Vitest projects.
-    // The Node project stays first so dogfood/__tests__/vitest-include-floor.test.ts
-    // continues to guard `packages/*/src/**/*.test.ts` and `dogfood/**/*.test.ts`.
+    // F-005 / F-d517b17e / d8c38fcf: split Node unit/dogfood tests, happy-dom
+    // React Testing Library UI tests, and site World Inspector unit tests into
+    // explicit Vitest projects. The Node project stays first so
+    // dogfood/__tests__/vitest-include-floor.test.ts continues to guard
+    // `packages/*/src/**/*.test.ts` and `dogfood/**/*.test.ts`.
     projects: [
       {
         test: {
@@ -22,6 +30,28 @@ export default defineConfig({
           name: 'editor-ui',
           environment: 'happy-dom',
           include: ['packages/editor/src/**/*.test.tsx'],
+          setupFiles: ['./vitest.setup.ts'],
+        },
+      },
+      {
+        esbuild: {
+          tsconfigRaw: {
+            compilerOptions: {
+              target: 'ES2022',
+              module: 'ESNext',
+              moduleResolution: 'bundler',
+            },
+          },
+        },
+        resolve: {
+          alias: {
+            [resolve(__dirname, 'packages/export-unreal/dist/signing.js')]: resolve(__dirname, 'site/src/stubs/signing.ts'),
+          },
+        },
+        test: {
+          name: 'site',
+          environment: 'node',
+          include: ['site/src/**/*.test.ts'],
           setupFiles: ['./vitest.setup.ts'],
         },
       },

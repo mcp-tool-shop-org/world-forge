@@ -137,6 +137,8 @@ export interface HotkeyContext {
   hiddenIds?: ReadonlySet<string>;
   activeModal: ModalId;
   showSearch: boolean;
+  /** WCAG 2.2 SC 2.1.4: when false, character-only shortcuts are suppressed while Ctrl/Cmd and non-character keys remain active. */
+  singleKeyShortcutsEnabled?: boolean;
   clearSelection: () => void;
   selectAll: (sel: SelectionSet, append: boolean) => void;
   moveSelected: (sel: SelectionSet, dx: number, dy: number) => void;

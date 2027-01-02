@@ -1702,7 +1702,12 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       // handler reflects current selection/project without re-binding.
       const ctx = hotkeyCtxRef.current;
       if (!ctx) return;
-      const result = dispatchHotkey(e, ctx.showSpeedPanel === panelOpen ? ctx : { ...ctx, showSpeedPanel: panelOpen });
+      const singleKeyShortcutsEnabled = useEditorStore.getState().singleKeyShortcutsEnabled;
+      const result = dispatchHotkey(e, {
+        ...ctx,
+        showSpeedPanel: panelOpen,
+        singleKeyShortcutsEnabled,
+      });
       if (result.handled && result.action === 'escape') {
         // Also clear canvas-local drag state
         dragMove.current = null;
@@ -2922,6 +2927,10 @@ export function CanvasSpatialPickOverlay({
           <input
             type="text"
             data-testid="wf-sp-pick-search"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={zoneQuery.trim() !== ''}
+            aria-controls="wf-sp-pick-results-listbox"
             aria-label="Filter destination zone by name"
             value={zoneQuery}
             onChange={(e) => setZoneQuery(e.target.value)}
@@ -2951,6 +2960,7 @@ export function CanvasSpatialPickOverlay({
           />
           {zoneQuery.trim() !== '' && (
             <div
+              id="wf-sp-pick-results-listbox"
               data-testid="wf-sp-pick-results"
               role="listbox"
               aria-label="Off-screen zone matches"
@@ -2961,6 +2971,7 @@ export function CanvasSpatialPickOverlay({
                   key={c.id}
                   type="button"
                   role="option"
+                  aria-selected={false}
                   aria-disabled={c.disabledReason !== null ? 'true' : undefined}
                   disabled={c.disabledReason !== null}
                   data-testid={`wf-sp-pick-zone-${c.id}`}
