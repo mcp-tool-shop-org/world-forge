@@ -298,7 +298,9 @@ interface ProjectState {
   removeDiscipline: (id: string) => void;
   addCrossTitle: (ct: CrossDisciplineTitle) => void;
   updateCrossTitle: (archetypeId: string, disciplineId: string, updates: Partial<CrossDisciplineTitle>) => void;
+  updateCrossTitleAt: (index: number, updates: Partial<CrossDisciplineTitle>) => void;
   removeCrossTitle: (archetypeId: string, disciplineId: string) => void;
+  removeCrossTitleAt: (index: number) => void;
   addEntanglement: (e: ClassEntanglement) => void;
   updateEntanglement: (id: string, updates: Partial<ClassEntanglement>) => void;
   removeEntanglement: (id: string) => void;
@@ -1801,18 +1803,37 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   }, 'Add cross-title'),
   updateCrossTitle: (archetypeId, disciplineId, updates) => get().updateProject((p) => {
     const cat = ensureBuildCatalog(p);
+    const idx = cat.crossTitles.findIndex((ct) => ct.archetypeId === archetypeId && ct.disciplineId === disciplineId);
+    if (idx < 0) return p;
     return {
       ...p,
       buildCatalog: {
         ...cat,
-        crossTitles: cat.crossTitles.map((ct) =>
-          ct.archetypeId === archetypeId && ct.disciplineId === disciplineId ? { ...ct, ...updates } : ct),
+        crossTitles: cat.crossTitles.map((ct, i) => i === idx ? { ...ct, ...updates } : ct),
+      },
+    };
+  }, 'Update cross-title'),
+  updateCrossTitleAt: (index, updates) => get().updateProject((p) => {
+    const cat = ensureBuildCatalog(p);
+    if (index < 0 || index >= cat.crossTitles.length) return p;
+    return {
+      ...p,
+      buildCatalog: {
+        ...cat,
+        crossTitles: cat.crossTitles.map((ct, i) => i === index ? { ...ct, ...updates } : ct),
       },
     };
   }, 'Update cross-title'),
   removeCrossTitle: (archetypeId, disciplineId) => get().updateProject((p) => {
     const cat = ensureBuildCatalog(p);
-    return { ...p, buildCatalog: { ...cat, crossTitles: cat.crossTitles.filter((ct) => !(ct.archetypeId === archetypeId && ct.disciplineId === disciplineId)) } };
+    const idx = cat.crossTitles.findIndex((ct) => ct.archetypeId === archetypeId && ct.disciplineId === disciplineId);
+    if (idx < 0) return p;
+    return { ...p, buildCatalog: { ...cat, crossTitles: cat.crossTitles.filter((_, i) => i !== idx) } };
+  }, 'Delete cross-title'),
+  removeCrossTitleAt: (index) => get().updateProject((p) => {
+    const cat = ensureBuildCatalog(p);
+    if (index < 0 || index >= cat.crossTitles.length) return p;
+    return { ...p, buildCatalog: { ...cat, crossTitles: cat.crossTitles.filter((_, i) => i !== index) } };
   }, 'Delete cross-title'),
   addEntanglement: (e) => get().updateProject((p) => {
     const cat = ensureBuildCatalog(p);

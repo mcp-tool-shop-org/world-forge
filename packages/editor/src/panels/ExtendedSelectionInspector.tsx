@@ -489,7 +489,7 @@ export function ExtendedSelectionInspector() {
         <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 8, overflowWrap: 'anywhere' }}>
           {target.layer && <div>Layer: {target.layer.name} (<code>{target.layer.id}</code>)</div>}
           {gx != null && gy != null && target.tile && target.layer && (
-            <GridPosition key={target.id} x={gx} y={gy} label="Move tile" onApply={(gridX, gridY) => {
+            <GridPosition key={target.tile.id ?? target.layer.id} x={gx} y={gy} label="Move tile" onApply={(gridX, gridY) => {
               const { tile, layer } = target;
               if (!tile || !layer || (gx === gridX && gy === gridY)) return;
               if (layer.tiles.some(t => t.gridX === gridX && t.gridY === gridY)) {
