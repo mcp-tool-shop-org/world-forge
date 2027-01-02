@@ -14,10 +14,10 @@ Pure in-memory [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) 
 ## Quick Start
 
 ```bash
-# Run directly over stdio (Node 22+, default 7 stateless read-only tools)
+# Run directly over stdio (Node 22+, default 8 stateless read-only tools)
 npx @world-forge/mcp
 
-# Opt in to bounded in-memory workspace session tools (13 tools total, still zero disk I/O)
+# Opt in to bounded in-memory workspace session tools (14 tools total, still zero disk I/O)
 npx @world-forge/mcp --workspace
 
 # Check version or usage
@@ -61,7 +61,7 @@ npx @world-forge/mcp compass --client antigravity --config-path ./compass_config
 
 Every tool declares a Zod v4 `outputSchema`, returns typed `structuredContent` alongside JSON text content, and carries truthful static MCP `annotations`.
 
-### Default Stateless Tools (7 Read-Only In-Memory Tools)
+### Default Stateless Tools (8 Read-Only In-Memory Tools)
 
 Annotations: `{ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }`.
 
@@ -74,6 +74,7 @@ Annotations: `{ readOnlyHint: true, destructiveHint: false, idempotentHint: true
 | `migrate_unreal_pack` | Migrates an `UnrealContentPack` JSON forward in-memory (default `1.4.0`) via `migrateUnrealPack`. |
 | `diff_unreal_packs` | Computes a structural in-memory diff between two `UnrealContentPack` JSON objects via `diffPacks`. |
 | `create_starter_world` | Scaffolds a schema-valid, three-exporter-ready starter `WorldProject` JSON (with SHA-256 `revision`) for `dungeon`, `overworld`/`world`, `space`, `wilderness`, `ocean`, `district`, or `interior`. |
+| `import_world_forge_pack` | Converts a Storyboard OS `world-forge-pack` (v1.x) JSON payload purely in-memory into a schema-valid `WorldProject` with a structured `FidelityReport` and warnings. |
 
 ### Opt-In `--workspace` Session Tools (+6 Bounded In-Memory Tools)
 

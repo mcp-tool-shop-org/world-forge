@@ -84,6 +84,7 @@ export {
   exportWorldOutputSchema,
   exportWorkspaceOutputSchema,
   getWorldSliceOutputSchema,
+  importWorldForgePackOutputSchema,
   inspectWorldOutputSchema,
   listExportTargetsOutputSchema,
   migrateUnrealPackOutputSchema,

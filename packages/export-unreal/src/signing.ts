@@ -186,12 +186,44 @@ function isPathContained(baseDir: string, targetPath: string): boolean {
   return true;
 }
 
+const IO_CONCURRENCY = 16;
+
+async function runBounded<T>(
+  items: readonly T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<void>,
+): Promise<void> {
+  if (items.length === 0) return;
+  const limit = Math.max(1, Math.min(concurrency, items.length));
+  let nextIndex = 0;
+  let firstError: unknown;
+  let hasError = false;
+  const workers = Array.from({ length: limit }, async () => {
+    while (!hasError) {
+      const idx = nextIndex++;
+      if (idx >= items.length) return;
+      try {
+        await worker(items[idx], idx);
+      } catch (err) {
+        if (!hasError) {
+          hasError = true;
+          firstError = err;
+        }
+        return;
+      }
+    }
+  });
+  await Promise.all(workers);
+  if (hasError) throw firstError;
+}
+
 async function walkSubdirAsync(
   absDir: string,
   relPrefix: string,
   realPackDir: string,
   algorithm: SigningAlgorithm,
   out: Record<string, string>,
+  precomputedDigests?: Readonly<Record<string, string>>,
 ): Promise<void> {
   let dirSt;
   try {
@@ -209,7 +241,7 @@ async function walkSubdirAsync(
     throw new Error(`Payload directory "${relPrefix}" escapes pack directory.`);
   }
   const entries = await readdir(realDir, { withFileTypes: true });
-  for (const entry of entries) {
+  await runBounded(entries, IO_CONCURRENCY, async (entry) => {
     const full = join(realDir, entry.name);
     const rel = posix.join(relPrefix, entry.name);
     const st = await lstat(full);
@@ -217,15 +249,19 @@ async function walkSubdirAsync(
       throw new Error(`Refusing to follow symlink "${rel}" inside pack directory.`);
     }
     if (st.isDirectory()) {
-      await walkSubdirAsync(full, rel, realPackDir, algorithm, out);
+      await walkSubdirAsync(full, rel, realPackDir, algorithm, out, precomputedDigests);
     } else if (st.isFile()) {
       const realFile = await realpath(full);
       if (!isPathContained(realPackDir, realFile)) {
         throw new Error(`Payload file "${rel}" escapes pack directory.`);
       }
-      out[rel] = hashBuffer(await readFile(realFile), algorithm);
+      if (precomputedDigests && Object.prototype.hasOwnProperty.call(precomputedDigests, rel)) {
+        out[rel] = precomputedDigests[rel];
+      } else {
+        out[rel] = hashBuffer(await readFile(realFile), algorithm);
+      }
     }
-  }
+  });
 }
 
 function walkSubdirSync(
@@ -278,6 +314,7 @@ function walkSubdirSync(
 export async function collectPackPayloadDigests(
   packDir: string,
   algorithm: SigningAlgorithm = 'sha256',
+  precomputedDigests?: Readonly<Record<string, string>>,
 ): Promise<Record<string, string>> {
   const rootSt = await lstat(packDir);
   if (rootSt.isSymbolicLink()) {
@@ -288,27 +325,33 @@ export async function collectPackPayloadDigests(
   }
   const realPackDir = await realpath(packDir);
   const raw: Record<string, string> = {};
-  for (const name of TOP_LEVEL_PAYLOAD_FILES) {
-    const full = join(realPackDir, name);
-    try {
-      const st = await lstat(full);
-      if (st.isSymbolicLink()) {
-        throw new Error(`Refusing to follow symlink payload file "${name}" inside pack directory.`);
-      }
-      if (st.isFile()) {
-        const realFile = await realpath(full);
-        if (!isPathContained(realPackDir, realFile)) {
-          throw new Error(`Payload file "${name}" escapes pack directory.`);
+  await Promise.all([
+    ...TOP_LEVEL_PAYLOAD_FILES.map(async (name) => {
+      const full = join(realPackDir, name);
+      try {
+        const st = await lstat(full);
+        if (st.isSymbolicLink()) {
+          throw new Error(`Refusing to follow symlink payload file "${name}" inside pack directory.`);
         }
-        raw[name] = hashBuffer(await readFile(realFile), algorithm);
+        if (st.isFile()) {
+          const realFile = await realpath(full);
+          if (!isPathContained(realPackDir, realFile)) {
+            throw new Error(`Payload file "${name}" escapes pack directory.`);
+          }
+          if (precomputedDigests && Object.prototype.hasOwnProperty.call(precomputedDigests, name)) {
+            raw[name] = precomputedDigests[name];
+          } else {
+            raw[name] = hashBuffer(await readFile(realFile), algorithm);
+          }
+        }
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
       }
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
-    }
-  }
-  for (const sub of PAYLOAD_SUBDIRS) {
-    await walkSubdirAsync(join(realPackDir, sub), sub, realPackDir, algorithm, raw);
-  }
+    }),
+    ...PAYLOAD_SUBDIRS.map((sub) =>
+      walkSubdirAsync(join(realPackDir, sub), sub, realPackDir, algorithm, raw, precomputedDigests),
+    ),
+  ]);
   return sortFileDigests(raw);
 }
 
@@ -357,10 +400,13 @@ export function collectPackPayloadDigestsSync(
 export async function signPackDirectory(
   meta: UnrealPackMeta,
   packDir: string,
-  opts: { algorithm?: SigningAlgorithm } = { algorithm: 'sha256' },
+  opts: {
+    algorithm?: SigningAlgorithm;
+    precomputedDigests?: Readonly<Record<string, string>>;
+  } = { algorithm: 'sha256' },
 ): Promise<UnrealPackMeta> {
   const algorithm = opts.algorithm ?? 'sha256';
-  const files = await collectPackPayloadDigests(packDir, algorithm);
+  const files = await collectPackPayloadDigests(packDir, algorithm, opts.precomputedDigests);
   return composeSignedMeta(meta, { algorithm, files });
 }
 

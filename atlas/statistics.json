@@ -155,10 +155,10 @@
       },
       "cohesion": 1,
       "cohesionDropped": false,
-      "confidence": "low",
+      "confidence": "full",
       "highWater": null,
       "name": "export-ai-rpg",
-      "qualifyingSourceCommits": 29,
+      "qualifyingSourceCommits": 30,
       "rebaseline": null
     },
     {
@@ -423,8 +423,8 @@
         "path": "README.ja.md"
       },
       {
-        "commits": 62,
-        "lines": 486,
+        "commits": 64,
+        "lines": 490,
         "path": "README.md"
       },
       {
@@ -464,7 +464,7 @@
       },
       {
         "commits": 52,
-        "lines": 1814,
+        "lines": 1825,
         "path": "atlas/README.md"
       },
       {
@@ -474,17 +474,17 @@
       },
       {
         "commits": 52,
-        "lines": 9165,
+        "lines": 9187,
         "path": "atlas/page.json"
       },
       {
         "commits": 52,
-        "lines": 44020,
+        "lines": 44013,
         "path": "atlas/statistics.json"
       },
       {
         "commits": 52,
-        "lines": 110956,
+        "lines": 111139,
         "path": "atlas/structure.json"
       },
       {
@@ -2293,8 +2293,8 @@
         "path": "packages/export-ai-rpg/src/__tests__/humanization.test.ts"
       },
       {
-        "commits": 2,
-        "lines": 576,
+        "commits": 3,
+        "lines": 677,
         "path": "packages/export-ai-rpg/src/__tests__/import-world-forge-pack.test.ts"
       },
       {
@@ -2553,8 +2553,8 @@
         "path": "packages/export-ai-rpg/src/import-spawn-points.ts"
       },
       {
-        "commits": 2,
-        "lines": 1074,
+        "commits": 3,
+        "lines": 1150,
         "path": "packages/export-ai-rpg/src/import-world-forge-pack.ts"
       },
       {
@@ -3998,9 +3998,9 @@
     "level": "low",
     "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2027-01-02T13:15:31.282Z",
+  "generatedAt": "2027-01-02T13:57:01.475Z",
   "generatedFrom": {
-    "commit": "dc946ebff3f3e175c6be267dc2d9efcd8ffcf8ed"
+    "commit": "1e8532c2bcc3ecfe837123474c36466db4d325b3"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -4995,16 +4995,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "revision-depth",
-    "headDate": "2027-01-02T08:08:22-05:00",
+    "headDate": "2027-01-02T08:46:11-05:00",
     "inScopeFiles": 814,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 206,
+    "qualifyingCommits": 207,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-07-06T13:08:22.000Z",
+    "since": "2026-07-06T13:46:11.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

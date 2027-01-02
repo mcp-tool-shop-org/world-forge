@@ -248,6 +248,29 @@ describe('on-disk signing safety (F-385f9fbd, F-97058e91)', () => {
       expect(res.reason).toMatch(/malformed/i);
     }
   });
+
+  it('4c492560: collectPackPayloadDigests hashes in parallel and honors precomputedDigests while hashing remaining files', async () => {
+    const packDir = join(tmpDir, 'parallel-digests-pack');
+    await mkdir(join(packDir, 'zones'), { recursive: true });
+    await writeFile(join(packDir, 'connections.json'), '[]');
+    const precomputed: Record<string, string> = {};
+    for (let i = 0; i < 24; i++) {
+      const rel = `zones/zone-${String(i).padStart(2, '0')}.json`;
+      const body = JSON.stringify({ Id: `zone-${i}`, Index: i });
+      await writeFile(join(packDir, 'zones', `zone-${String(i).padStart(2, '0')}.json`), body);
+      if (i < 12) {
+        precomputed[rel] = createHash('sha256').update(body, 'utf8').digest('hex');
+      }
+    }
+
+    const syncDigests = collectPackPayloadDigestsSync(packDir);
+    const asyncDigests = await collectPackPayloadDigests(packDir);
+    const mixedDigests = await collectPackPayloadDigests(packDir, 'sha256', precomputed);
+
+    expect(Object.keys(asyncDigests)).toHaveLength(25);
+    expect(asyncDigests).toEqual(syncDigests);
+    expect(mixedDigests).toEqual(syncDigests);
+  });
 });
 
 describe('F-2b499885: verifyPackSignature downgrade and malformed-digest hardening', () => {

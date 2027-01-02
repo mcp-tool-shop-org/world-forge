@@ -37,6 +37,13 @@ export type {
 } from './export.js';
 export { importProject, importFromContentPack, importFromExportResult, detectImportFormat } from './import.js';
 export type { ImportResult, ImportError, ImportFormat } from './import.js';
+export {
+  importFromWorldForgePack,
+  isWorldForgePackShape,
+  WORLD_FORGE_PACK_FORMAT,
+  SUPPORTED_WORLD_FORGE_PACK_VERSION,
+} from './import-world-forge-pack.js';
+export type { WorldForgePackV1_1 } from './import-world-forge-pack.js';
 export { summarizeFidelity, buildFidelityReport } from './fidelity.js';
 export type { FidelityLevel, FidelitySeverity, FidelityDomain, FidelityEntry, DomainSummary, FidelitySummary, FidelityReport } from './fidelity.js';
 export {

@@ -1020,4 +1020,86 @@ describe('CLI: world-forge-export-unreal', () => {
     expect(missingSummary.code).toBe(1);
     expect(missingSummary.stderr).toContain('pack.json');
   });
+
+  it('4c492560: bounded parallel Unreal --sign export stages, commits, prunes stale files, and verifies cleanly across many zones', async () => {
+    const capture = () => {
+      const stdout: string[] = [];
+      const stderr: string[] = [];
+      return {
+        stdout,
+        stderr,
+        io: {
+          log: (line: string) => stdout.push(line),
+          error: (line: string) => stderr.push(line),
+          stderrWrite: (line: string) => stderr.push(line),
+        },
+      };
+    };
+
+    const makeMultiZoneProject = (zoneCount: number, districtCount: number) => {
+      const zones = Array.from({ length: zoneCount }, (_, i) => ({
+        ...minimalProject.zones[0],
+        id: `zone-${String(i).padStart(2, '0')}`,
+        name: `Zone ${i}`,
+        gridX: (i % 6) * 12,
+        gridY: Math.floor(i / 6) * 12,
+        neighbors: [],
+        exits: [],
+        parentDistrictId: `district-${String(i % districtCount).padStart(2, '0')}`,
+      }));
+      const districts = Array.from({ length: districtCount }, (_, d) => ({
+        ...minimalProject.districts[0],
+        id: `district-${String(d).padStart(2, '0')}`,
+        name: `District ${d}`,
+        zoneIds: zones.filter((_, idx) => idx % districtCount === d).map((z) => z.id),
+      }));
+      return {
+        ...minimalProject,
+        id: `ue-parallel-${zoneCount}`,
+        map: { ...minimalProject.map, gridWidth: 100, gridHeight: 100 },
+        zones,
+        districts,
+        connections: [],
+        spawnPoints: [{ ...minimalProject.spawnPoints[0], zoneId: 'zone-00', gridX: 2, gridY: 2, isDefault: true }],
+        playerTemplate: { ...minimalProject.playerTemplate!, startingInventory: [] },
+        entityPlacements: [],
+        itemPlacements: [],
+        encounterAnchors: [],
+        landmarks: [],
+        factionPresences: [],
+        pressureHotspots: [],
+        dialogues: [],
+      };
+    };
+
+    const outDir = join(tmpDir, 'ue-parallel-signed-out');
+    const proj24Path = join(tmpDir, 'ue-parallel-24.json');
+    await writeFile(proj24Path, JSON.stringify(makeMultiZoneProject(24, 6), null, 2));
+
+    const capExport1 = capture();
+    expect(await runUnrealCli([proj24Path, '--out', outDir, '--sign'], capExport1.io), capExport1.stderr.join('\n')).toBe(0);
+
+    const zones24 = (await readdir(join(outDir, 'zones'))).filter((f) => f.endsWith('.json'));
+    const districts6 = (await readdir(join(outDir, 'districts'))).filter((f) => f.endsWith('.json'));
+    expect(zones24).toHaveLength(24);
+    expect(districts6).toHaveLength(6);
+    expect((await readdir(join(outDir, 'zones'))).some((f) => f.endsWith('.tmp'))).toBe(false);
+
+    const capVerify1 = capture();
+    expect(await runUnrealCli(['--verify', outDir], capVerify1.io), capVerify1.stderr.join('\n')).toBe(0);
+    expect(capVerify1.stdout.join('\n')).toContain('Signature valid');
+
+    // Re-export with 8 zones and 2 districts to exercise parallel stale pruning + re-signing
+    const proj8Path = join(tmpDir, 'ue-parallel-8.json');
+    await writeFile(proj8Path, JSON.stringify(makeMultiZoneProject(8, 2), null, 2));
+    const capExport2 = capture();
+    expect(await runUnrealCli([proj8Path, '--out', outDir, '--sign'], capExport2.io), capExport2.stderr.join('\n')).toBe(0);
+
+    expect((await readdir(join(outDir, 'zones'))).filter((f) => f.endsWith('.json'))).toHaveLength(8);
+    expect((await readdir(join(outDir, 'districts'))).filter((f) => f.endsWith('.json'))).toHaveLength(2);
+
+    const capVerify2 = capture();
+    expect(await runUnrealCli(['--verify', outDir], capVerify2.io), capVerify2.stderr.join('\n')).toBe(0);
+    expect(capVerify2.stdout.join('\n')).toContain('Signature valid');
+  });
 });

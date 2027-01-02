@@ -116,6 +116,26 @@ export const createStarterWorldOutputSchema = {
   validation: unknownRecord,
 };
 
+export const importWorldForgePackOutputSchema = {
+  ok: z.literal(true),
+  format: z.literal('world-forge-pack'),
+  project: unknownRecord,
+  schemaVersion: z.string(),
+  lossless: z.boolean(),
+  warnings: z.array(z.string()),
+  fidelityReport: unknownRecord,
+  validation: z.object({
+    valid: z.boolean(),
+    errorCount: z.number().int().nonnegative(),
+    errors: z.array(
+      z.looseObject({
+        path: z.string(),
+        message: z.string(),
+      }),
+    ),
+  }),
+};
+
 export const openWorldOutputSchema = {
   workspaceId: z.string(),
   revision: z.string(),
@@ -206,6 +226,7 @@ export const TOOL_OUTPUT_SCHEMAS = Object.freeze({
   migrate_unreal_pack: migrateUnrealPackOutputSchema,
   diff_unreal_packs: diffUnrealPacksOutputSchema,
   create_starter_world: createStarterWorldOutputSchema,
+  import_world_forge_pack: importWorldForgePackOutputSchema,
   open_world: openWorldOutputSchema,
   get_world_slice: getWorldSliceOutputSchema,
   apply_world_operations: applyWorldOperationsOutputSchema,

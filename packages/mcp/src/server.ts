@@ -22,6 +22,7 @@ import {
 import {
   checkAiRpgExportReadiness,
   exportToEngine,
+  importFromWorldForgePack,
   SEMANTIC_MAPPING_IDS,
   SEMANTIC_POLICY_PRESETS,
   SEMANTIC_POLICY_TIERS,
@@ -54,6 +55,7 @@ import {
   createStarterWorldOutputSchema,
   diffUnrealPacksOutputSchema,
   exportWorldOutputSchema,
+  importWorldForgePackOutputSchema,
   inspectWorldOutputSchema,
   listExportTargetsOutputSchema,
   migrateUnrealPackOutputSchema,
@@ -115,6 +117,7 @@ export const WORLD_FORGE_MCP_TOOLS = [
   'migrate_unreal_pack',
   'diff_unreal_packs',
   'create_starter_world',
+  'import_world_forge_pack',
 ] as const;
 
 export type WorldForgeMcpToolName = (typeof WORLD_FORGE_MCP_TOOLS)[number];
@@ -847,7 +850,10 @@ export function unwrapProjectInput(raw: Record<string, unknown>): UnwrapProjectR
       ok: false,
       code: 'UNSUPPORTED_ENVELOPE',
       message: unwrapped.message,
-      hint: unwrapped.hint,
+      hint:
+        unwrapped.envelope === 'world-forge-pack'
+          ? 'Use import_world_forge_pack to convert a Storyboard OS world-forge-pack into a WorldProject (with a fidelity report) first.'
+          : unwrapped.hint,
     };
   }
 
@@ -1877,6 +1883,61 @@ export function createWorldForgeMcpServer(options?: WorldForgeMcpServerOptions):
           requestedMode: mode,
           schemaVersion: SCHEMA_VERSION,
           validation,
+        });
+      }),
+  );
+
+  // 8. import_world_forge_pack
+  server.registerTool(
+    'import_world_forge_pack',
+    {
+      title: 'Import Storyboard World Forge Pack',
+      description:
+        'Convert a Storyboard OS world-forge-pack (v1.x) JSON object purely in-memory into a schema-valid WorldProject with a structured FidelityReport and warnings for downstream validate_world, inspect_world, export_world, or open_world calls.',
+      inputSchema: {
+        pack: z
+          .record(z.string(), z.unknown())
+          .describe('Storyboard OS world-forge-pack v1.x JSON object to import into a WorldProject.'),
+      },
+      outputSchema: importWorldForgePackOutputSchema,
+      annotations: PURE_READ_ONLY_ANNOTATIONS,
+    },
+    async ({ pack }) =>
+      runToolSafely('import_world_forge_pack', () => {
+        const bounds = checkJsonPayloadBounds(pack, 'pack');
+        if (!bounds.ok) {
+          return err({
+            ok: false,
+            tool: 'import_world_forge_pack',
+            code: bounds.code,
+            message: bounds.message,
+            hint: bounds.hint,
+          });
+        }
+        const imported = importFromWorldForgePack(pack);
+        if (!imported.success) {
+          return err({
+            ok: false,
+            tool: 'import_world_forge_pack',
+            code: 'INVALID_PACK',
+            message: imported.message,
+            hint: 'Pass a valid Storyboard OS world-forge-pack v1.x JSON object (format: "world-forge-pack", version: 1, schemaVersion: "1.x.y", projectId, source, zones, encounters, gates, playerStart).',
+            errors: imported.errors,
+          });
+        }
+        return ok({
+          ok: true as const,
+          format: 'world-forge-pack' as const,
+          project: imported.project,
+          schemaVersion: imported.project.schemaVersion ?? SCHEMA_VERSION,
+          lossless: imported.lossless,
+          warnings: imported.warnings,
+          fidelityReport: imported.fidelityReport,
+          validation: {
+            valid: imported.isValid,
+            errorCount: imported.validationErrors.length,
+            errors: imported.validationErrors,
+          },
         });
       }),
   );

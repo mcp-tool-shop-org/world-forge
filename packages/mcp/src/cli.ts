@@ -78,21 +78,22 @@ Pure in-memory MCP stdio server for World Forge (zero filesystem writes,
 zero shell execution, zero network access).
 
 Usage:
-  world-forge-mcp                    Start the MCP server over stdio (default, 7 stateless tools)
-  world-forge-mcp --workspace        Enable opt-in bounded in-memory workspace session tools (13 tools;
+  world-forge-mcp                    Start the MCP server over stdio (default, 8 stateless tools)
+  world-forge-mcp --workspace        Enable opt-in bounded in-memory workspace session tools (14 tools;
                                      or set WORLD_FORGE_MCP_WORKSPACE=1)
   world-forge-mcp compass [options]  Emit Tool Compass (v2.6+) gateway or client JSON to stdout
   world-forge-mcp --version          Print server version and exit 0 (-v, -V)
   world-forge-mcp --help             Print this help text and exit 0 (-h)
 
 Registered read-only MCP tools (${WORLD_FORGE_MCP_TOOLS.length}):
-  - validate_world        Validate a WorldProject JSON via @world-forge/schema
-  - inspect_world         Summarize schemaVersion, mode, counts, IDs, and readiness
-  - list_export_targets   List ai-rpg, godot, and unreal targets and capabilities
-  - export_world          Compile a WorldProject in-memory to ai-rpg, godot, or unreal
-  - migrate_unreal_pack   Migrate an UnrealContentPack JSON forward to 1.4.0
-  - diff_unreal_packs     Diff two UnrealContentPack JSON objects in-memory
-  - create_starter_world  Scaffold a schema-valid starter WorldProject for any mode
+  - validate_world           Validate a WorldProject JSON via @world-forge/schema
+  - inspect_world            Summarize schemaVersion, mode, counts, IDs, and readiness
+  - list_export_targets      List ai-rpg, godot, and unreal targets and capabilities
+  - export_world             Compile a WorldProject in-memory to ai-rpg, godot, or unreal
+  - migrate_unreal_pack      Migrate an UnrealContentPack JSON forward to 1.4.0
+  - diff_unreal_packs        Diff two UnrealContentPack JSON objects in-memory
+  - create_starter_world     Scaffold a schema-valid starter WorldProject for any mode
+  - import_world_forge_pack  Import a Storyboard OS world-forge-pack into a WorldProject
 
 Opt-in --workspace session tools (+${WORLD_FORGE_WORKSPACE_TOOLS.length}, purely in-memory):
   - open_world              Load a WorldProject, ProjectBundle, or starter world into a session

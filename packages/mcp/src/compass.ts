@@ -76,6 +76,9 @@ export const WORLD_FORGE_COMPASS_KEYWORDS: readonly string[] = Object.freeze([
   'diff',
   'validate',
   'export',
+  'import',
+  'storyboard',
+  'world-forge-pack',
 ]);
 
 export interface CompassStdioBackend {
@@ -156,7 +159,7 @@ export const WORLD_FORGE_COMPASS_BACKEND: CompassStdioBackend = Object.freeze({
   default_timeout: 30.0,
   category: 'creative',
   description:
-    'World Forge (7 pure in-memory tools across dungeon, district, world/overworld, ocean, space, interior, and wilderness modes): scaffold starter worlds, run 89-rule schema & presentation validation, inspect export readiness, migrate/diff Unreal 2.5D packs, and compile worlds in-memory to AI RPG Engine 4.x, Godot 4 (.tscn + project.godot), and Unreal Engine 5.',
+    'World Forge (8 pure in-memory tools across dungeon, district, world/overworld, ocean, space, interior, and wilderness modes): scaffold starter worlds, import Storyboard OS world-forge-pack payloads, run 89-rule schema & presentation validation, inspect export readiness, migrate/diff Unreal 2.5D packs, and compile worlds in-memory to AI RPG Engine 4.x, Godot 4 (.tscn + project.godot), and Unreal Engine 5.',
   keywords: WORLD_FORGE_COMPASS_KEYWORDS,
 });
 
@@ -193,7 +196,7 @@ function buildBackendCatalog(opts: {
       args: wfArgs,
       env: {},
       description: opts.workspace
-        ? 'World Forge (13 pure in-memory tools — 7 stateless + 6 bounded workspace session tools across dungeon, district, world/overworld, ocean, space, interior, and wilderness modes): scaffold starter worlds, run 89-rule schema & presentation validation, inspect export readiness, open/slice/patch/diff/export/close in-memory workspaces, migrate/diff Unreal 2.5D packs, and compile worlds in-memory to AI RPG Engine 4.x, Godot 4 (.tscn + project.godot), and Unreal Engine 5.'
+        ? 'World Forge (14 pure in-memory tools — 8 stateless + 6 bounded workspace session tools across dungeon, district, world/overworld, ocean, space, interior, and wilderness modes): scaffold starter worlds, import Storyboard OS world-forge-pack payloads, run 89-rule schema & presentation validation, inspect export readiness, open/slice/patch/diff/export/close in-memory workspaces, migrate/diff Unreal 2.5D packs, and compile worlds in-memory to AI RPG Engine 4.x, Godot 4 (.tscn + project.godot), and Unreal Engine 5.'
         : WORLD_FORGE_COMPASS_BACKEND.description,
       keywords: [...WORLD_FORGE_COMPASS_KEYWORDS],
     },

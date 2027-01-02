@@ -24,7 +24,7 @@
 <p align="center">2D / 2.5D world authoring studio with peer export lanes for <a href="https://github.com/mcp-tool-shop-org/ai-rpg-engine">AI RPG Engine</a>, <a href="https://www.unrealengine.com/">Unreal Engine 5</a>, and <a href="https://godotengine.org/">Godot 4</a>.<br>One editor, many modes — paint zones, place entities, define districts, export a complete content pack for your engine of choice.</p>
 
 <!-- version:start -->
-<p align="center"><strong>v5.5.1</strong> — 4497 tests, 7 shipping packages, 7 authoring modes, a pure in-memory MCP stdio server (<code>@world-forge/mcp</code>), tiles + interiors + town authoring + world modeling (vertical strata, typed hazards, party-gated zones), three export targets (AI RPG Engine, Unreal Engine 5, Godot 4), a measured Forge→Engine content contract, and an authored drawing contract for 2.5D clients</p>
+<p align="center"><strong>v5.5.1</strong> — 4502 tests, 7 shipping packages, 7 authoring modes, a pure in-memory MCP stdio server (<code>@world-forge/mcp</code>), tiles + interiors + town authoring + world modeling (vertical strata, typed hazards, party-gated zones), three export targets (AI RPG Engine, Unreal Engine 5, Godot 4), a measured Forge→Engine content contract, and an authored drawing contract for 2.5D clients</p>
 <!-- version:end -->
 
 ## Architecture
@@ -35,7 +35,7 @@ packages/
   export-ai-rpg/   @world-forge/export-ai-rpg  — AI RPG Engine export pipeline + CLI
   export-unreal/   @world-forge/export-unreal  — Unreal Engine 5 export pipeline + CLI (2.5D aware)
   export-godot/    @world-forge/export-godot   — Godot 4 export pipeline + .tscn scene generation
-  mcp/             @world-forge/mcp            — pure in-memory MCP stdio server (7 stateless + 6 opt-in --workspace tools)
+  mcp/             @world-forge/mcp            — pure in-memory MCP stdio server (8 stateless + 6 opt-in --workspace tools)
   renderer-2d/     @world-forge/renderer-2d    — PixiJS 2D canvas renderer
   editor/          @world-forge/editor         — React web authoring app
 ```
@@ -167,9 +167,10 @@ Converts a `WorldProject` into ai-rpg-engine's `ContentPack` format.
 
 ### @world-forge/mcp
 
-Pure in-memory MCP stdio server (`world-forge-mcp` / `npx @world-forge/mcp`) declaring Zod v4 `outputSchema` + typed `structuredContent` across every tool. Ships 7 stateless read-only tools by default (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`):
+Pure in-memory MCP stdio server (`world-forge-mcp` / `npx @world-forge/mcp`) declaring Zod v4 `outputSchema` + typed `structuredContent` across every tool. Ships 8 stateless read-only tools by default (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`):
 
 - **`create_starter_world`** — scaffolds a schema-valid, three-exporter-ready `WorldProject` JSON (with SHA-256 `revision`) for any authoring mode (`dungeon`, `overworld`/`world`, `space`, `wilderness`, `ocean`, `district`, `interior`)
+- **`import_world_forge_pack`** — converts a Storyboard OS `world-forge-pack` (v1.x) JSON payload purely in-memory into a schema-valid `WorldProject` with a structured `FidelityReport` and warnings
 - **`validate_world`** — validates a `WorldProject` (or `ProjectBundle`) JSON via `@world-forge/schema` (`validateProject`) with structured errors, advisory/presentation warnings, and health summary
 - **`inspect_world`** — summarizes `schemaVersion`, `revision`, authoring `mode`, counts and IDs across zones/districts/connections/entities/encounters/dialogues/regions, and per-target export readiness
 - **`list_export_targets`** — reports supported targets (`ai-rpg`, `godot`, `unreal`), package/format versions, capabilities, and artifact shapes
