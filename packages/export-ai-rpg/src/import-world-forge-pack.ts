@@ -707,6 +707,22 @@ export function importFromWorldForgePack(raw: unknown): ImportResult | ImportErr
     const gateId = rawGate.gateId.trim();
     const fromZoneId = rawGate.fromZoneId.trim();
     const toZoneId = rawGate.toZoneId.trim();
+
+    // Self-loop (intra-zone) beat gates model narrative beat transitions within a single zone,
+    // not zone-entry locks — skip attaching entryGate conditions or creating connections.
+    if (fromZoneId === toZoneId) {
+      fidelity.push({
+        level: 'dropped',
+        domain: 'zones',
+        severity: 'info',
+        entityId: gateId,
+        fieldPath: `gates.${gateId}`,
+        message: `Intra-zone self-loop gate '${gateId}' on zone '${toZoneId}' does not represent a zone-entry lock and was skipped.`,
+        reason: 'world-forge-pack-self-loop-gate-skipped',
+      });
+      continue;
+    }
+
     const fromZone = zoneById.get(fromZoneId)!;
     const toZone = zoneById.get(toZoneId)!;
     const bidirectional = rawGate.bidirectional === true;
@@ -790,43 +806,41 @@ export function importFromWorldForgePack(raw: unknown): ImportResult | ImportErr
       }
     }
 
-    if (fromZoneId !== toZoneId) {
-      const kind = mapGateKindToConnectionKind(rawGate.gateKind);
-      const firstCondition = gateConditions[0];
+    const kind = mapGateKindToConnectionKind(rawGate.gateKind);
+    const firstCondition = gateConditions[0];
 
-      connections.push({
-        fromZoneId,
-        toZoneId,
+    connections.push({
+      fromZoneId,
+      toZoneId,
+      label,
+      kind,
+      bidirectional,
+      ...(firstCondition ? { condition: firstCondition } : {}),
+    });
+
+    if (!fromZone.exits.some((e) => e.targetZoneId === toZoneId && e.label === label)) {
+      fromZone.exits.push({
+        targetZoneId: toZoneId,
         label,
-        kind,
-        bidirectional,
         ...(firstCondition ? { condition: firstCondition } : {}),
       });
+    }
 
-      if (!fromZone.exits.some((e) => e.targetZoneId === toZoneId && e.label === label)) {
-        fromZone.exits.push({
-          targetZoneId: toZoneId,
-          label,
-          ...(firstCondition ? { condition: firstCondition } : {}),
-        });
-      }
+    if (bidirectional) {
+      neighborPairs.get(fromZoneId)!.add(toZoneId);
+      neighborPairs.get(toZoneId)!.add(fromZoneId);
+    }
 
-      if (bidirectional) {
-        neighborPairs.get(fromZoneId)!.add(toZoneId);
-        neighborPairs.get(toZoneId)!.add(fromZoneId);
-      }
-
-      if (fromZone.stratumId && toZone.stratumId && fromZone.stratumId !== toZone.stratumId) {
-        stratumLinks.push({
-          id: uniqueId(seenStratumLinkIds, `slink-${gateId}`, `slink-${gi + 1}`),
-          fromStratumId: fromZone.stratumId,
-          toStratumId: toZone.stratumId,
-          fromZoneId,
-          toZoneId,
-          bidirectional,
-          linkType: 'stairs',
-        });
-      }
+    if (fromZone.stratumId && toZone.stratumId && fromZone.stratumId !== toZone.stratumId) {
+      stratumLinks.push({
+        id: uniqueId(seenStratumLinkIds, `slink-${gateId}`, `slink-${gi + 1}`),
+        fromStratumId: fromZone.stratumId,
+        toStratumId: toZone.stratumId,
+        fromZoneId,
+        toZoneId,
+        bidirectional,
+        linkType: 'stairs',
+      });
     }
   }
 
