@@ -1655,10 +1655,13 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       const tag = targetEl?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || targetEl?.isContentEditable) return;
 
-      // Panel focus can lag behind opening. Block even Space-pan in that gap,
-      // but keep the registry's Escape fallback for keys outside the dialog.
+      // A connect pick can overlap the panel. Let it cycle on Tab without
+      // letting Tab reach canvas shortcuts or Enter commit a hidden merge.
       const panelOpen = useEditorStore.getState().showSpeedPanel;
-      if (panelOpen && e.code !== 'Escape') return;
+      if (panelOpen && e.code !== 'Escape') {
+        if (e.key === 'Tab') spatialPickKeyRef.current(e);
+        return;
+      }
 
       if (spatialPickKeyRef.current(e)) {
         return;
