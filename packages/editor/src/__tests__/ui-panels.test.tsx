@@ -254,6 +254,7 @@ describe('EconomyPanel & TransitionProperties UI', () => {
     expect(useProjectStore.getState().project.marketNodes).toHaveLength(1);
 
     fireEvent.change(screen.getByLabelText(/Supply categories/), { target: { value: 'spices, silk' } });
+    fireEvent.blur(screen.getByLabelText(/Supply categories/));
     fireEvent.change(screen.getByLabelText(/Price modifier/), { target: { value: '1.5' } });
     fireEvent.click(screen.getByLabelText(/Contraband available/));
     fireEvent.change(screen.getByLabelText(/Merchant entity/), { target: { value: 'npc-merchant' } });
@@ -273,6 +274,7 @@ describe('EconomyPanel & TransitionProperties UI', () => {
 
     fireEvent.change(screen.getByLabelText(/Station type/), { target: { value: 'forge' } });
     fireEvent.change(screen.getByLabelText(/Recipes/), { target: { value: 'iron-sword, shield' } });
+    fireEvent.blur(screen.getByLabelText(/Recipes/));
     const station = useProjectStore.getState().project.craftingStations[0];
     expect(station.stationType).toBe('forge');
     expect(station.availableRecipes).toEqual(['iron-sword', 'shield']);
@@ -291,6 +293,7 @@ describe('EconomyPanel & TransitionProperties UI', () => {
     fireEvent.change(screen.getByLabelText(/^Animation/), { target: { value: 'shimmer' } });
     fireEvent.change(screen.getByLabelText(/Duration/), { target: { value: '1.2' } });
     fireEvent.change(screen.getByLabelText(/Tags/), { target: { value: 'magic, fast' } });
+    fireEvent.blur(screen.getByLabelText(/Tags/));
 
     const tr = useProjectStore.getState().project.transitions![0];
     expect(tr.type).toBe('warp');
@@ -336,6 +339,7 @@ describe('TownStructuresPanel UI', () => {
     expect(useProjectStore.getState().project.hubs).toHaveLength(1);
     fireEvent.change(screen.getByLabelText(/Hub type/), { target: { value: 'crossroads' } });
     fireEvent.change(screen.getByLabelText(/Service types/), { target: { value: 'inn, bank' } });
+    fireEvent.blur(screen.getByLabelText(/Service types/));
     expect(useProjectStore.getState().project.hubs![0].serviceTypes).toEqual(['inn', 'bank']);
     fireEvent.click(screen.getByRole('button', { name: /Remove hub/ }));
     expect(useProjectStore.getState().project.hubs).toHaveLength(0);
@@ -346,6 +350,7 @@ describe('TownStructuresPanel UI', () => {
     fireEvent.change(screen.getByLabelText(/Faction id/), { target: { value: 'iron-watch' } });
     fireEvent.change(screen.getByLabelText(/Defense level/), { target: { value: '4' } });
     fireEvent.change(screen.getByLabelText(/Garrison entity ids/), { target: { value: 'npc-merchant' } });
+    fireEvent.blur(screen.getByLabelText(/Garrison entity ids/));
     expect(useProjectStore.getState().project.strongholds![0].defenseLevel).toBe(4);
     expect(useProjectStore.getState().project.strongholds![0].garrisonEntityIds).toEqual(['npc-merchant']);
     fireEvent.click(screen.getByRole('button', { name: /Remove stronghold/ }));

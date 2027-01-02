@@ -65,6 +65,36 @@ describe('F-5f35706c: classifyWorldForgeEnvelope & unwrapWorldProjectEnvelope', 
     expect(classifyWorldForgeEnvelope({ packMeta: {}, manifest: {} }).kind).toBe('ai-rpg-pack');
     expect(classifyWorldForgeEnvelope({ contentPack: { zones: [] } }).kind).toBe('ai-rpg-pack');
     expect(classifyWorldForgeEnvelope({ zones: [], entities: [] }).kind).toBe('ai-rpg-pack');
+
+    // Storyboard OS world-forge-pack (ce7a0bf6)
+    const storyboardPack = {
+      format: 'world-forge-pack',
+      version: 1,
+      schemaVersion: '1.1.0',
+      projectId: 'sb-quest-1',
+      source: { kind: 'storyboard', id: 'sb-1' },
+      zones: [{ zoneId: 'z-start', gridBounds: { x: 0, y: 0, width: 8, height: 8 } }],
+      encounters: [],
+      gates: [],
+      playerStart: { zoneId: 'z-start' },
+    };
+    expect(classifyWorldForgeEnvelope(storyboardPack)).toMatchObject({
+      kind: 'world-forge-pack',
+      matchedBy: 'format-tag',
+      declaredFormat: 'world-forge-pack',
+      warnings: [],
+    });
+    // Partial/truncated world-forge-pack with zones must NOT fall back to world-project
+    expect(classifyWorldForgeEnvelope({ format: 'world-forge-pack', zones: [{ zoneId: 'z1' }] })).toMatchObject({
+      kind: 'world-forge-pack',
+      matchedBy: 'format-tag',
+    });
+    // Forged format tag claiming a Storyboard OS pack is a world-project is overridden by structure
+    const forgedStoryboard = { ...storyboardPack, format: WORLD_FORGE_WIRE_FORMATS.worldProject };
+    const forgedSbCls = classifyWorldForgeEnvelope(forgedStoryboard);
+    expect(forgedSbCls.kind).toBe('world-forge-pack');
+    expect(forgedSbCls.matchedBy).toBe('structure');
+    expect(forgedSbCls.warnings.length).toBeGreaterThan(0);
   });
 
   it('honors valid explicit format tags and refuses forged format tags that disagree with structure', () => {
@@ -126,11 +156,28 @@ describe('F-5f35706c: classifyWorldForgeEnvelope & unwrapWorldProjectEnvelope', 
       expect(futureRes.code).toBe('UNSUPPORTED_BUNDLE_VERSION');
     }
 
-    // Reject {}, package.json, unrecognized bundleVersion, and kits
+    // Reject {}, package.json, unrecognized bundleVersion, kits, and Storyboard OS packs
     expect(unwrapWorldProjectEnvelope({}).ok).toBe(false);
     expect(unwrapWorldProjectEnvelope({ id: 'pkg', name: 'pkg', dependencies: {} }).ok).toBe(false);
     expect(unwrapWorldProjectEnvelope({ bundleVersion: 1, id: 'x', name: 'y' }).ok).toBe(false);
     expect(unwrapWorldProjectEnvelope({ bundleVersion: 1, modes: ['dungeon'], project: minimalProject }).ok).toBe(false);
+    const sbUnwrap = unwrapWorldProjectEnvelope({
+      format: 'world-forge-pack',
+      version: 1,
+      schemaVersion: '1.1.0',
+      projectId: 'sb-1',
+      source: { kind: 'storyboard' },
+      zones: [{ zoneId: 'z1', gridBounds: { x: 0, y: 0, width: 6, height: 6 } }],
+      encounters: [],
+      gates: [],
+      playerStart: { zoneId: 'z1' },
+    });
+    expect(sbUnwrap.ok).toBe(false);
+    if (!sbUnwrap.ok) {
+      expect(sbUnwrap.code).toBe('UNSUPPORTED_ENVELOPE');
+      expect(sbUnwrap.envelope).toBe('world-forge-pack');
+      expect(sbUnwrap.message).toContain('world-forge-pack');
+    }
   });
 
   it('provides actionable guidance messages for non-loadable envelopes and null for loadable ones', () => {
@@ -140,6 +187,8 @@ describe('F-5f35706c: classifyWorldForgeEnvelope & unwrapWorldProjectEnvelope', 
     expect(getEnvelopeLoadGuidanceError('unreal-export-pack')).toContain('Unreal Engine 5');
     expect(getEnvelopeLoadGuidanceError('godot-export-pack')).toContain('Godot 4');
     expect(getEnvelopeLoadGuidanceError('ai-rpg-pack')).toContain('AI RPG Engine');
+    expect(getEnvelopeLoadGuidanceError('world-forge-pack')).toContain('Storyboard OS pack');
+    expect(getEnvelopeLoadGuidanceError('world-forge-pack')).toContain('Click Import');
     expect(getEnvelopeLoadGuidanceError('unknown')).toContain('World Forge');
     expect(getEnvelopeLoadGuidanceError('not-an-object')).toContain('JSON object');
   });

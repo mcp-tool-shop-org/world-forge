@@ -10,7 +10,7 @@ import { PROJECT_BUNDLE_VERSION, type ProjectBundle } from './project-bundle.js'
 import type { KitBundleEnvelope } from './kit-bundle.js';
 import { isPlainObject } from './shared-utils.js';
 
-/** Canonical optional wire `format` tags across all 6 World Forge JSON formats. */
+/** Canonical optional wire `format` tags across all 7 World Forge JSON formats. */
 export const WORLD_FORGE_WIRE_FORMATS = {
   worldProject: 'world-forge/world-project',
   projectBundle: 'world-forge/project-bundle',
@@ -18,6 +18,7 @@ export const WORLD_FORGE_WIRE_FORMATS = {
   aiRpgPack: 'world-forge/ai-rpg-pack',
   godotExportPack: 'world-forge/godot-export-pack',
   unrealExportPack: 'world-forge/unreal-export-pack',
+  worldForgePack: 'world-forge-pack',
 } as const;
 
 /** Alias for `WORLD_FORGE_WIRE_FORMATS`. */
@@ -35,7 +36,8 @@ export type WorldForgeEnvelopeKind =
   | 'starter-kit'
   | 'ai-rpg-pack'
   | 'godot-export-pack'
-  | 'unreal-export-pack';
+  | 'unreal-export-pack'
+  | 'world-forge-pack';
 
 /** Detailed classification result emitted by `classifyWorldForgeEnvelope`. */
 export interface EnvelopeClassification {
@@ -106,6 +108,7 @@ const FORMAT_TAG_TO_KIND: Readonly<Record<string, WorldForgeEnvelopeKind>> = {
   [WORLD_FORGE_WIRE_FORMATS.aiRpgPack]: 'ai-rpg-pack',
   [WORLD_FORGE_WIRE_FORMATS.godotExportPack]: 'godot-export-pack',
   [WORLD_FORGE_WIRE_FORMATS.unrealExportPack]: 'unreal-export-pack',
+  [WORLD_FORGE_WIRE_FORMATS.worldForgePack]: 'world-forge-pack',
 };
 
 const isPlainObj = isPlainObject;
@@ -175,6 +178,24 @@ function classifyByStructure(
     (Array.isArray(data.entities) && Array.isArray(data.zones) && !hasOwn('entityPlacements'))
   ) {
     return { kind: 'ai-rpg-pack', matchedBy: 'structure' };
+  }
+
+  // 5b. Storyboard OS pack (world-forge-pack): carries zones + playerStart + pack bindings without WorldProject map/entityPlacements
+  if (
+    Array.isArray(data.zones) &&
+    isPlainObj(data.playerStart) &&
+    !hasOwn('map') &&
+    !hasOwn('entityPlacements') &&
+    (Array.isArray(data.gates) ||
+      Array.isArray(data.encounters) ||
+      (typeof data.projectId === 'string' && isPlainObj(data.source)))
+  ) {
+    return { kind: 'world-forge-pack', matchedBy: 'structure' };
+  }
+
+  // Never let an explicit format="world-forge-pack" payload fall through to weak WorldProject zones matching
+  if (typeof data.format === 'string' && data.format.trim() === WORLD_FORGE_WIRE_FORMATS.worldForgePack) {
+    return { kind: 'unknown', matchedBy: 'none' };
   }
 
   // 6. Unrecognized bundleVersion envelope without project/kit markers must NOT be misclassified as WorldProject
@@ -294,6 +315,8 @@ export function getEnvelopeLoadGuidanceError(kind: WorldForgeEnvelopeKind): stri
       return 'Godot 4 export packs (*-godot-pack.json) are one-way engine outputs and cannot be reopened in World Forge. Open your original .json or .wfproject.json project file instead.';
     case 'ai-rpg-pack':
       return 'This file is an exported AI RPG Engine pack, not a raw World Forge project. Click Import in the top bar to reconstruct it with a fidelity report.';
+    case 'world-forge-pack':
+      return 'This file is a Storyboard OS pack (world-forge-pack), not a raw World Forge project. Click Import in the top bar to convert it with a fidelity report.';
     case 'unknown':
       return 'This JSON file does not look like a World Forge project (missing zones, map, or project identity). Open a .json or .wfproject.json World Forge project file instead.';
     default:
@@ -375,6 +398,16 @@ export function unwrapWorldProjectEnvelope(
       envelope: 'ai-rpg-pack',
       message: 'Received an AI RPG Engine export pack instead of a WorldProject.',
       hint: 'Pass your original WorldProject or .wfproject.json file, or reconstruct it through the AI RPG importer.',
+    };
+  }
+
+  if (classification.kind === 'world-forge-pack') {
+    return {
+      ok: false,
+      code: 'UNSUPPORTED_ENVELOPE',
+      envelope: 'world-forge-pack',
+      message: 'Received a Storyboard OS pack (world-forge-pack) instead of a WorldProject.',
+      hint: 'Pass your original WorldProject or .wfproject.json file, or convert the Storyboard OS pack through the World Forge importer.',
     };
   }
 

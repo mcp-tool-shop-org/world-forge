@@ -867,11 +867,22 @@ describe('@world-forge/mcp F-ed227e20 ProjectBundle & KitBundle envelope handlin
       { bundleVersion: 1, name: 'ArrProj', project: [] },
       // Unrecognized bundleVersion envelope
       { bundleVersion: 1, somethingElse: true },
-      // One-way export packs
+      // One-way export packs & Storyboard OS packs (ce7a0bf6)
       { Meta: { FormatVersion: '1.4.0' }, Zones: [] },
       { worldSceneTscn: '[gd_scene]' },
       { contentPack: { zones: [] } },
       { packMeta: {}, manifest: {} },
+      {
+        format: 'world-forge-pack',
+        version: 1,
+        schemaVersion: '1.1.0',
+        projectId: 'sb-quest-1',
+        source: { kind: 'storyboard' },
+        zones: [{ zoneId: 'z-start', gridBounds: { x: 0, y: 0, width: 8, height: 8 } }],
+        encounters: [],
+        gates: [],
+        playerStart: { zoneId: 'z-start' },
+      },
     ];
 
     for (const env of rejectedEnvelopes) {
@@ -938,14 +949,25 @@ describe('@world-forge/mcp F-ed227e20 ProjectBundle & KitBundle envelope handlin
         project: rawProject,
       };
       const altKitBundle = { bundleVersion: 1, kit: { name: 'Alt Kit' } };
+      const storyboardPack = {
+        format: 'world-forge-pack',
+        version: 1,
+        schemaVersion: '1.1.0',
+        projectId: 'sb-quest-1',
+        source: { kind: 'storyboard' },
+        zones: [{ zoneId: 'z-start', gridBounds: { x: 0, y: 0, width: 8, height: 8 } }],
+        encounters: [],
+        gates: [],
+        playerStart: { zoneId: 'z-start' },
+      };
 
       for (const toolName of ['validate_world', 'inspect_world', 'export_world'] as const) {
-        for (const bad of [kitBundle, altKitBundle]) {
+        for (const bad of [kitBundle, altKitBundle, storyboardPack]) {
           const res = await client.callTool({
             name: toolName,
             arguments: toolName === 'export_world' ? { project: bad, target: 'ai-rpg' } : { project: bad },
           });
-          expect(res.isError, `${toolName} must reject kit bundle`).toBe(true);
+          expect(res.isError, `${toolName} must reject unsupported envelope`).toBe(true);
           const body = parseToolJson<{ ok: boolean; code: string; message: string; hint: string }>(res);
           expect(body.ok).toBe(false);
           expect(body.code).toBe('UNSUPPORTED_ENVELOPE');
@@ -1766,6 +1788,26 @@ describe('@world-forge/mcp Wave 15 features (F-4a560a78, F-5951aac4, F-9e45f4c2,
       });
       expect(badKitOpen.isError).toBe(true);
       expect(parseToolJson<{ code: string }>(badKitOpen).code).toBe('UNSUPPORTED_ENVELOPE');
+
+      // open_world rejects Storyboard OS world-forge-pack (ce7a0bf6)
+      const badStoryboardOpen = await client.callTool({
+        name: 'open_world',
+        arguments: {
+          project: {
+            format: 'world-forge-pack',
+            version: 1,
+            schemaVersion: '1.1.0',
+            projectId: 'sb-1',
+            source: { kind: 'storyboard' },
+            zones: [{ zoneId: 'z-start', gridBounds: { x: 0, y: 0, width: 8, height: 8 } }],
+            encounters: [],
+            gates: [],
+            playerStart: { zoneId: 'z-start' },
+          },
+        },
+      });
+      expect(badStoryboardOpen.isError).toBe(true);
+      expect(parseToolJson<{ code: string }>(badStoryboardOpen).code).toBe('UNSUPPORTED_ENVELOPE');
 
       // 2. get_world_slice with spatial filter, 1-hop neighbors, summary, validation, readiness
       const sliceRes = await client.callTool({

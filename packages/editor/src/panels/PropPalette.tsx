@@ -7,7 +7,7 @@ import { pushToast } from '../ui/Toast.js';
 import { checkInlineAssetPath } from '../file-load.js';
 import { toSafeCssImageUrl } from '../ui/safe-css-url.js';
 import type { PropDefinition } from '@world-forge/schema';
-import { EmptyState } from './shared.js';
+import { DraftCommaListInput, EmptyState } from './shared.js';
 
 /** Swatch background for a prop — its image when set, else a color by behavior. */
 export function propSwatch(def: PropDefinition, size: number): CSSProperties {
@@ -150,8 +150,8 @@ export function PropPalette() {
                     onChange={(e) => updateProp(p.id, { height: Number(e.target.value) || 1 })} />
                 </label>
                 <label style={labelStyle}>Tags
-                  <input style={inputStyle} data-testid="wf-prop-tags" value={p.tags.join(', ')}
-                    onChange={(e) => updateProp(p.id, { tags: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
+                  <DraftCommaListInput style={inputStyle} testId="wf-prop-tags" value={p.tags} ownerKey={p.id}
+                    onChange={(tags) => updateProp(p.id, { tags })} />
                 </label>
                 <label style={{ ...labelStyle, display: 'flex', gap: 8, alignItems: 'center' }}>
                   <input type="checkbox" data-testid="wf-prop-walkable" checked={p.walkable}

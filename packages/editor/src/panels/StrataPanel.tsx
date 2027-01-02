@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useShallow } from '../store/use-shallow.js';
-import { PanelHeader, EmptyState, useFocusHighlight } from './shared.js';
+import { DraftCommaListInput, PanelHeader, EmptyState, useFocusHighlight } from './shared.js';
 import { buttonBase } from '../ui/styles.js';
 
 const card: CSSProperties = { border: '1px solid var(--wf-border-default)', borderRadius: 4, padding: 6, marginBottom: 6, background: 'var(--wf-bg-panel)' };
@@ -85,12 +85,12 @@ export function StrataPanel() {
             </div>
           )}
           <label style={lbl}>Tags (comma-separated)
-            <input style={inp} value={(s.tags ?? []).join(', ')}
-              onChange={(e) => updateStratum(s.id, { tags: e.target.value.split(',').map((t) => t.trim()).filter(Boolean) })} />
+            <DraftCommaListInput style={inp} value={s.tags} ownerKey={s.id}
+              onChange={(tags) => updateStratum(s.id, { tags })} />
           </label>
           <label style={lbl}>Visible strata (comma ids)
-            <input style={inp} value={(s.visibleStrata ?? []).join(', ')}
-              onChange={(e) => updateStratum(s.id, { visibleStrata: e.target.value.split(',').map((t) => t.trim()).filter(Boolean) })} />
+            <DraftCommaListInput style={inp} value={s.visibleStrata} ownerKey={s.id}
+              onChange={(visibleStrata) => updateStratum(s.id, { visibleStrata })} />
           </label>
         </div>
       ))}

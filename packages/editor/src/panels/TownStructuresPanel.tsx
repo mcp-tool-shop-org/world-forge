@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
 import { useShallow } from '../store/use-shallow.js';
-import { PanelHeader, EmptyState, useFocusHighlight } from './shared.js';
+import { DraftCommaListInput, PanelHeader, EmptyState, useFocusHighlight } from './shared.js';
 import { buttonBase } from '../ui/styles.js';
 
 const card: CSSProperties = { border: '1px solid var(--wf-border-default)', borderRadius: 4, padding: 6, marginBottom: 6, background: 'var(--wf-bg-panel)' };
@@ -13,7 +13,6 @@ const addBtn: CSSProperties = { ...buttonBase, padding: '3px 8px', fontSize: 11,
 const delBtn: CSSProperties = { ...buttonBase, padding: '0 6px', fontSize: 12 };
 const section: CSSProperties = { fontSize: 11, color: 'var(--wf-text-muted)', margin: '10px 0 4px' };
 const grid2: CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 6 };
-const csv = (s: string): string[] => s.split(',').map((x) => x.trim()).filter(Boolean);
 const numInp = (v: number, on: (n: number) => void) => (
   <input style={inp} type="number" value={v} onChange={(e) => on(Number(e.target.value) || 0)} />
 );
@@ -90,8 +89,8 @@ export function TownStructuresPanel() {
               onChange={(e) => updateBuilding(b.id, { interiorZoneId: e.target.value || undefined })} />
           </label>
           <label style={lbl}>Tags (comma-separated)
-            <input style={inp} value={(b.tags ?? []).join(', ')}
-              onChange={(e) => updateBuilding(b.id, { tags: csv(e.target.value) })} />
+            <DraftCommaListInput style={inp} value={b.tags} ownerKey={b.id}
+              onChange={(tags) => updateBuilding(b.id, { tags })} />
           </label>
         </div>
       ))}
@@ -111,16 +110,16 @@ export function TownStructuresPanel() {
             <input style={inp} value={h.hubType} onChange={(e) => updateHub(h.id, { hubType: e.target.value })} />
           </label>
           <label style={lbl}>Service types (comma-separated)
-            <input style={inp} value={h.serviceTypes.join(', ')}
-              onChange={(e) => updateHub(h.id, { serviceTypes: csv(e.target.value) })} />
+            <DraftCommaListInput style={inp} value={h.serviceTypes} ownerKey={h.id}
+              onChange={(serviceTypes) => updateHub(h.id, { serviceTypes })} />
           </label>
           <label style={lbl}>Connected zone ids (comma-separated)
-            <input style={inp} value={h.connectedZoneIds.join(', ')}
-              onChange={(e) => updateHub(h.id, { connectedZoneIds: csv(e.target.value) })} />
+            <DraftCommaListInput style={inp} value={h.connectedZoneIds} ownerKey={h.id}
+              onChange={(connectedZoneIds) => updateHub(h.id, { connectedZoneIds })} />
           </label>
           <label style={lbl}>Tags (comma-separated)
-            <input style={inp} value={(h.tags ?? []).join(', ')}
-              onChange={(e) => updateHub(h.id, { tags: csv(e.target.value) })} />
+            <DraftCommaListInput style={inp} value={h.tags} ownerKey={h.id}
+              onChange={(tags) => updateHub(h.id, { tags })} />
           </label>
         </div>
       ))}
@@ -145,12 +144,12 @@ export function TownStructuresPanel() {
               onChange={(e) => updateStronghold(s.id, { defenseLevel: Number(e.target.value) || 0 })} />
           </label>
           <label style={lbl}>Garrison entity ids (comma-separated)
-            <input style={inp} value={s.garrisonEntityIds.join(', ')}
-              onChange={(e) => updateStronghold(s.id, { garrisonEntityIds: csv(e.target.value) })} />
+            <DraftCommaListInput style={inp} value={s.garrisonEntityIds} ownerKey={s.id}
+              onChange={(garrisonEntityIds) => updateStronghold(s.id, { garrisonEntityIds })} />
           </label>
           <label style={lbl}>Tags (comma-separated)
-            <input style={inp} value={(s.tags ?? []).join(', ')}
-              onChange={(e) => updateStronghold(s.id, { tags: csv(e.target.value) })} />
+            <DraftCommaListInput style={inp} value={s.tags} ownerKey={s.id}
+              onChange={(tags) => updateStronghold(s.id, { tags })} />
           </label>
         </div>
       ))}

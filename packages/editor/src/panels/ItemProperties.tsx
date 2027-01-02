@@ -4,12 +4,12 @@ import { useEditorStore, getSelectedZoneId, getSelectionCount } from '../store/e
 import { useShallow } from '../store/use-shallow.js';
 import { nextId } from '../ids.js';
 import type { ItemRarity, ItemSlot } from '@world-forge/schema';
-import { DraftRecordInput, MissingAssetNotice, PanelHeader, EmptyState, useFocusHighlight } from './shared.js';
+import { DraftCommaListInput, DraftRecordInput, MissingAssetNotice, PanelHeader, EmptyState, useFocusHighlight } from './shared.js';
 import { buttonBase } from '../ui/styles.js';
 import {
   ITEM_SLOTS, ITEM_RARITIES, defaultItemPlacement,
   withAddedItem, withUpdatedItem, withRemovedItem,
-  formatNamedNumbers, parseCsv, emptyToUndef,
+  formatNamedNumbers, emptyToUndef,
 } from './item-loot-transition-helpers.js';
 import { parseNamedNumbers } from './entity-properties-helpers.js';
 
@@ -170,12 +170,12 @@ export function ItemProperties() {
             />
           </label>
           <label style={lbl}>Granted tags (comma-separated)
-            <input style={inp} value={(it.grantedTags ?? []).join(', ')}
-              onChange={(e) => patch(it.itemId, { grantedTags: parseCsv(e.target.value) })} />
+            <DraftCommaListInput style={inp} value={it.grantedTags} ownerKey={it.itemId}
+              onChange={(grantedTags) => patch(it.itemId, { grantedTags })} />
           </label>
           <label style={lbl}>Granted verbs (comma-separated)
-            <input style={inp} value={(it.grantedVerbs ?? []).join(', ')}
-              onChange={(e) => patch(it.itemId, { grantedVerbs: parseCsv(e.target.value) })} />
+            <DraftCommaListInput style={inp} value={it.grantedVerbs} ownerKey={it.itemId}
+              onChange={(grantedVerbs) => patch(it.itemId, { grantedVerbs })} />
           </label>
           <label style={lbl}>Icon
             <select style={inp} value={it.iconId ?? ''}

@@ -4,12 +4,12 @@ import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
 import { useShallow } from '../store/use-shallow.js';
 import { nextId } from '../ids.js';
 import type { TransitionEntityType } from '@world-forge/schema';
-import { PanelHeader, EmptyState, useFocusHighlight } from './shared.js';
+import { DraftCommaListInput, PanelHeader, EmptyState, useFocusHighlight } from './shared.js';
 import { buttonBase } from '../ui/styles.js';
 import {
   TRANSITION_TYPES, defaultTransition, pickDefaultTargetZoneId,
   withAddedTransition, withUpdatedTransition, withRemovedTransition,
-  parseCsv, emptyToUndef,
+  emptyToUndef,
 } from './item-loot-transition-helpers.js';
 
 const card: CSSProperties = { border: '1px solid var(--wf-border-default)', borderRadius: 4, padding: 6, marginBottom: 6, background: 'var(--wf-bg-panel)' };
@@ -103,8 +103,8 @@ export function TransitionProperties() {
               }} />
           </label>
           <label style={lbl}>Tags (comma-separated)
-            <input style={inp} value={(t.tags ?? []).join(', ')}
-              onChange={(e) => patch(t.id, { tags: parseCsv(e.target.value) })} />
+            <DraftCommaListInput style={inp} value={t.tags} ownerKey={t.id}
+              onChange={(tags) => patch(t.id, { tags })} />
           </label>
         </div>
       ))}

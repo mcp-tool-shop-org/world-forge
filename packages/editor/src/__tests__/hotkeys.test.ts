@@ -1,14 +1,16 @@
 import { describe, it, expect, vi } from 'vitest';
-import { matchHotkey, dispatchHotkey, shouldArmSpacePan, isActivatingControl, type HotkeyContext } from '../hotkeys.js';
+import { matchHotkey, dispatchHotkey, shouldArmSpacePan, isActivatingControl, isNavigationWidgetTarget, type HotkeyContext } from '../hotkeys.js';
 import type { SelectionSet } from '../store/editor-store.js';
 
 function makeEvent(overrides: Partial<KeyboardEvent> & { code: string }): KeyboardEvent {
   return {
     code: overrides.code,
+    key: overrides.key ?? '',
     ctrlKey: overrides.ctrlKey ?? false,
     metaKey: overrides.metaKey ?? false,
     shiftKey: overrides.shiftKey ?? false,
     repeat: overrides.repeat ?? false,
+    defaultPrevented: overrides.defaultPrevented ?? false,
     target: overrides.target ?? { tagName: 'DIV' },
     preventDefault: vi.fn(),
   } as unknown as KeyboardEvent;
@@ -405,5 +407,62 @@ describe('F-6c1fa8ce: shouldArmSpacePan', () => {
   it('does not arm when some other chrome control is focused', () => {
     const tab = { tagName: 'BUTTON', getAttribute: () => 'tab' };
     expect(shouldArmSpacePan({ tagName: 'DIV' }, tab, canvas)).toBe(false);
+  });
+});
+
+describe('7c9a7a87: tree and tablist keys do not leak to canvas hotkeys', () => {
+  const canvas = { tagName: 'CANVAS' };
+
+  it('treats role="treeitem" and descendants as activating controls for Enter and Space', () => {
+    const treeitem = { tagName: 'DIV', getAttribute: (n: string) => (n === 'role' ? 'treeitem' : null) };
+    const nestedSpan = {
+      tagName: 'SPAN',
+      getAttribute: () => null,
+      closest: (sel: string) => (sel.includes('[role="treeitem"]') ? { tagName: 'DIV' } : null),
+    };
+    expect(isActivatingControl(treeitem)).toBe(true);
+    expect(isActivatingControl(nestedSpan)).toBe(true);
+    expect(shouldArmSpacePan(treeitem, treeitem, canvas)).toBe(false);
+  });
+
+  it('identifies tree, treeitem, tablist, and tab elements via isNavigationWidgetTarget', () => {
+    for (const role of ['tree', 'treeitem', 'tablist', 'tab']) {
+      expect(isNavigationWidgetTarget({ tagName: 'DIV', getAttribute: (n: string) => (n === 'role' ? role : null) })).toBe(true);
+    }
+    const childInTree = {
+      tagName: 'SPAN',
+      getAttribute: () => null,
+      closest: (sel: string) => (sel.includes('[role="tree"]') ? { tagName: 'DIV' } : null),
+    };
+    expect(isNavigationWidgetTarget(childInTree)).toBe(true);
+    expect(isNavigationWidgetTarget(canvas)).toBe(false);
+    expect(isNavigationWidgetTarget(null)).toBe(false);
+  });
+
+  it('ignores defaultPrevented keyboard events in dispatchHotkey', () => {
+    const ctx = makeCtx({ selection: { zones: ['z1'], entities: [], landmarks: [], spawns: [], encounters: [] } });
+    const e = makeEvent({ code: 'ArrowRight', key: 'ArrowRight', defaultPrevented: true });
+    expect(dispatchHotkey(e, ctx)).toEqual({ handled: false });
+    expect(ctx.moveSelected).not.toHaveBeenCalled();
+  });
+
+  it('ignores Enter on a focused treeitem so Objects tab does not switch away', () => {
+    const ctx = makeCtx({ selection: { zones: ['z1'], entities: [], landmarks: [], spawns: [], encounters: [] } });
+    const treeitem = { tagName: 'DIV', getAttribute: (n: string) => (n === 'role' ? 'treeitem' : null) } as unknown as EventTarget;
+    const e = makeEvent({ code: 'Enter', key: 'Enter', target: treeitem });
+    expect(dispatchHotkey(e, ctx)).toEqual({ handled: false });
+    expect(ctx.setRightTab).not.toHaveBeenCalled();
+  });
+
+  it('ignores Arrow navigation keys originating inside tree or tablist widgets', () => {
+    const ctx = makeCtx({ selection: { zones: ['z1'], entities: [], landmarks: [], spawns: [], encounters: [] } });
+    const treeitem = { tagName: 'DIV', getAttribute: (n: string) => (n === 'role' ? 'treeitem' : null) } as unknown as EventTarget;
+    const tab = { tagName: 'BUTTON', getAttribute: (n: string) => (n === 'role' ? 'tab' : null) } as unknown as EventTarget;
+
+    for (const code of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) {
+      expect(dispatchHotkey(makeEvent({ code, key: code, target: treeitem }), ctx)).toEqual({ handled: false });
+      expect(dispatchHotkey(makeEvent({ code, key: code, target: tab }), ctx)).toEqual({ handled: false });
+    }
+    expect(ctx.moveSelected).not.toHaveBeenCalled();
   });
 });

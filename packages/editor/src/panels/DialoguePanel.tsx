@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useShallow } from '../store/use-shallow.js';
-import { EmptyState, useFocusHighlight } from './shared.js';
+import { DraftCommaListInput, EmptyState, useFocusHighlight } from './shared.js';
 import { sectionHeader as sectionTitle, labelText as labelStyle, inputBase as inputStyle, buttonFullWidth as addBtnStyle, buttonCompact as smallBtnStyle, buttonRemove as xBtnStyle, cardItem as itemStyle, hintText as hintStyle } from '../ui/styles.js';
 import type { DialogueDefinition, DialogueNode, DialogueChoice, DialogueEffect } from '@world-forge/schema';
 import { DIALOGUE_TEMPLATES } from '../templates/dialogue-templates.js';
@@ -13,21 +13,24 @@ export function parseSpeakersInput(value: string): string[] {
   return value.split(',').map((s) => s.trim()).filter(Boolean);
 }
 
-/** Comma-separated Speakers input for a dialogue entry so panel rendering and tests share the same onChange handler. */
+/** Comma-separated Speakers input for a dialogue entry so panel rendering and tests share the same commit handler. */
 export function DialogueSpeakersInput({
   speakers,
+  ownerKey,
   onSpeakersChange,
 }: {
   speakers: string[];
+  ownerKey?: string;
   onSpeakersChange: (speakers: string[]) => void;
 }) {
   return (
-    <input
-      data-testid="wf-dialogue-speakers-input"
+    <DraftCommaListInput
+      testId="wf-dialogue-speakers-input"
       style={inputStyle}
-      value={speakers.join(', ')}
+      value={speakers}
+      ownerKey={ownerKey}
       placeholder="e.g. suspicious-pilgrim, npc-merchant"
-      onChange={(e) => onSpeakersChange(parseSpeakersInput(e.target.value))}
+      onChange={onSpeakersChange}
     />
   );
 }
@@ -241,6 +244,7 @@ export function DialoguePanel() {
           <label style={labelStyle}>Speakers
             <DialogueSpeakersInput
               speakers={selected.speakers}
+              ownerKey={selected.id}
               onSpeakersChange={(speakers) => updateDialogue(selected.id, { speakers })}
             />
             <div style={hintStyle}>Comma-separated entity IDs.</div>

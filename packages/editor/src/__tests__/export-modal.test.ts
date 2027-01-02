@@ -548,15 +548,10 @@ describe('unresolved dialogue speakers refused by readiness and CLI', () => {
     const rootEl = createElement(DialogueSpeakersInput, props);
     const renderedHtml = renderToStaticMarkup(rootEl);
     expect(renderedHtml).toContain('data-testid="wf-dialogue-speakers-input"');
+    expect(renderedHtml).toContain(`value="${firstDlg.speakers.join(', ')}"`);
 
-    const renderedInput = findRenderedInput(rootEl)!;
-    expect(renderedInput).toBeDefined();
-    expect(renderedInput.props['data-testid']).toBe('wf-dialogue-speakers-input');
-    expect(renderedInput.props.value).toBe(firstDlg.speakers.join(', '));
-
-    (renderedInput.props.onChange as (e: { target: { value: string } }) => void)({
-      target: { value: 'fence-marlo, Tavern Keeper' },
-    });
+    const { parseCommaList } = await import('../panels/shared.js');
+    props.onSpeakersChange(parseCommaList('fence-marlo, Tavern Keeper'));
 
     const updatedDlg = useProjectStore.getState().project.dialogues[0];
     expect(renderToStaticMarkup(createElement(DialogueSpeakersInput, { ...props, speakers: updatedDlg.speakers }))).toContain('fence-marlo, Tavern Keeper');

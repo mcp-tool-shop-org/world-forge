@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, type BuildsSubTab } from '../store/editor-store.js';
 import { useShallow } from '../store/use-shallow.js';
-import { DraftRecordInput, EmptyState, onEnter, useFocusHighlight } from './shared.js';
+import { DraftCommaListInput, DraftRecordInput, EmptyState, onEnter, useFocusHighlight } from './shared.js';
 import { isDangerousObjectKey } from '../storage-safety.js';
 import { sectionHeader as sectionTitle, labelText as labelStyle, inputBase as inputStyle, buttonFullWidth as addBtnStyle, buttonCompact as smallBtnStyle, buttonRemove as xBtnStyle, cardItem as itemStyle, hintText as hintStyle, activeTabBg as ACTIVE_TAB_BG } from '../ui/styles.js';
 import type { BuildCatalogDefinition, ArchetypeDefinition, BackgroundDefinition, TraitDefinition, DisciplineDefinition, TraitEffect } from '@world-forge/schema';
@@ -116,6 +116,7 @@ export function BuildCatalogPanel() {
                 else if (e.key === 'End') nextIdx = subTabs.length - 1;
                 if (nextIdx !== null) {
                   e.preventDefault();
+                  e.stopPropagation?.();
                   const nextTab = subTabs[nextIdx].id;
                   setBuildsSubTab(nextTab);
                   tabRefs.current[nextTab]?.focus();
@@ -216,12 +217,12 @@ function ArchetypeSection({ cat, trees, onAdd, onUpdate, onRemove }: {
                 </select>
               </label>
               <label style={labelStyle}>Starting Tags
-                <input style={inputStyle} value={a.startingTags.join(', ')} placeholder="e.g. martial, arcane"
-                  onChange={(e) => onUpdate(a.id, { startingTags: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
+                <DraftCommaListInput style={inputStyle} value={a.startingTags} ownerKey={a.id} placeholder="e.g. martial, arcane"
+                  onChange={(startingTags) => onUpdate(a.id, { startingTags })} />
               </label>
               <label style={labelStyle}>Granted Verbs
-                <input style={inputStyle} value={(a.grantedVerbs ?? []).join(', ')} placeholder="e.g. strike, block"
-                  onChange={(e) => onUpdate(a.id, { grantedVerbs: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
+                <DraftCommaListInput style={inputStyle} value={a.grantedVerbs} ownerKey={a.id} placeholder="e.g. strike, block"
+                  onChange={(grantedVerbs) => onUpdate(a.id, { grantedVerbs })} />
               </label>
               <RecordNumberField label="Stat Priorities" testId="wf-arch-stat-priorities" ownerKey={a.id}
                 value={a.statPriorities} placeholder="e.g. vigor:2, instinct:1"
@@ -229,7 +230,7 @@ function ArchetypeSection({ cat, trees, onAdd, onUpdate, onRemove }: {
               <RecordNumberField label="Resource Overrides" testId="wf-arch-resource-overrides" ownerKey={a.id}
                 value={a.resourceOverrides ?? {}} placeholder="e.g. hp:100, mana:50"
                 onChange={(resourceOverrides) => onUpdate(a.id, { resourceOverrides })} />
-              <CsvField label="Starting Inventory" testId="wf-arch-starting-inventory"
+              <CsvField label="Starting Inventory" testId="wf-arch-starting-inventory" ownerKey={a.id}
                 value={a.startingInventory ?? []} placeholder="item ids"
                 onChange={(startingInventory) => onUpdate(a.id, { startingInventory })} />
               <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
@@ -279,8 +280,8 @@ function BackgroundSection({ cat, onAdd, onUpdate, onRemove }: {
                   onChange={(e) => onUpdate(b.id, { description: e.target.value })} />
               </label>
               <label style={labelStyle}>Starting Tags
-                <input style={inputStyle} value={b.startingTags.join(', ')} placeholder="e.g. traveler, noble"
-                  onChange={(e) => onUpdate(b.id, { startingTags: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
+                <DraftCommaListInput style={inputStyle} value={b.startingTags} ownerKey={b.id} placeholder="e.g. traveler, noble"
+                  onChange={(startingTags) => onUpdate(b.id, { startingTags })} />
               </label>
               <RecordNumberField label="Stat Modifiers" testId="wf-bg-stat-modifiers" ownerKey={b.id}
                 value={b.statModifiers} placeholder="e.g. instinct:1"
@@ -288,7 +289,7 @@ function BackgroundSection({ cat, onAdd, onUpdate, onRemove }: {
               <RecordNumberField label="Faction Modifiers" testId="wf-bg-faction-modifiers" ownerKey={b.id}
                 value={b.factionModifiers ?? {}} placeholder="e.g. harbour:5"
                 onChange={(factionModifiers) => onUpdate(b.id, { factionModifiers })} />
-              <CsvField label="Starting Inventory" testId="wf-bg-starting-inventory"
+              <CsvField label="Starting Inventory" testId="wf-bg-starting-inventory" ownerKey={b.id}
                 value={b.startingInventory ?? []} placeholder="item ids"
                 onChange={(startingInventory) => onUpdate(b.id, { startingInventory })} />
               <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
@@ -344,8 +345,8 @@ function TraitSection({ cat, onAdd, onUpdate, onRemove }: {
                 </select>
               </label>
               <label style={labelStyle}>Incompatible With
-                <input style={inputStyle} value={(t.incompatibleWith ?? []).join(', ')} placeholder="e.g. reckless, cautious"
-                  onChange={(e) => onUpdate(t.id, { incompatibleWith: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
+                <DraftCommaListInput style={inputStyle} value={t.incompatibleWith} ownerKey={t.id} placeholder="e.g. reckless, cautious"
+                  onChange={(incompatibleWith) => onUpdate(t.id, { incompatibleWith })} />
                 <div style={hintStyle}>Comma-separated trait IDs that conflict.</div>
               </label>
               <EffectListEditor effects={t.effects}
@@ -405,8 +406,8 @@ function DisciplineSection({ cat, onAdd, onUpdate, onRemove }: {
                   onChange={(e) => onUpdate(d.id, { grantedVerb: e.target.value })} />
               </label>
               <label style={labelStyle}>Required Tags
-                <input style={inputStyle} value={(d.requiredTags ?? []).join(', ')} placeholder="e.g. learned, arcane"
-                  onChange={(e) => onUpdate(d.id, { requiredTags: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
+                <DraftCommaListInput style={inputStyle} value={d.requiredTags} ownerKey={d.id} placeholder="e.g. learned, arcane"
+                  onChange={(requiredTags) => onUpdate(d.id, { requiredTags })} />
               </label>
               <div data-testid="wf-disc-passive">
                 <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', marginBottom: 4 }}>Passive</div>
@@ -666,13 +667,13 @@ export function RecordNumberField({ label, value, placeholder, testId, ownerKey,
   );
 }
 
-function CsvField({ label, value, placeholder, testId, onChange }: {
-  label: string; value: string[]; placeholder: string; testId: string; onChange: (next: string[]) => void;
+function CsvField({ label, value, ownerKey, placeholder, testId, onChange }: {
+  label: string; value: string[]; ownerKey?: string; placeholder: string; testId: string; onChange: (next: string[]) => void;
 }) {
   return (
     <label style={labelStyle}>{label}
-      <input style={inputStyle} data-testid={testId} value={value.join(', ')} placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value.split(',').map((s) => s.trim()).filter(Boolean))} />
+      <DraftCommaListInput style={inputStyle} testId={testId} value={value} ownerKey={ownerKey} placeholder={placeholder}
+        onChange={onChange} />
     </label>
   );
 }

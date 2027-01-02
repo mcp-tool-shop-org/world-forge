@@ -4,7 +4,7 @@ import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
 import { useShallow } from '../store/use-shallow.js';
 import { getModeProfile } from '../mode-profiles.js';
-import { PanelHeader, VisibilityToggle } from './shared.js';
+import { DraftCommaListInput, PanelHeader, VisibilityToggle } from './shared.js';
 import { labelText, inputCompact, labelText as sharedLabelStyle, inputBase as sharedInputStyle, buttonDangerFull as deleteBtnStyle } from '../ui/styles.js';
 
 export function EncounterTypeInput({
@@ -68,8 +68,8 @@ export function EncounterProperties() {
         onChange={(value) => updateEncounter(enc.id, { encounterType: value })}
       />
       <label style={labelStyle}>Enemy IDs (comma-separated)
-        <input style={inputStyle} value={enc.enemyIds.join(', ')}
-          onChange={(e) => updateEncounter(enc.id, { enemyIds: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
+        <DraftCommaListInput style={inputStyle} value={enc.enemyIds} ownerKey={enc.id}
+          onChange={(enemyIds) => updateEncounter(enc.id, { enemyIds })} />
       </label>
       <label style={labelStyle}>Probability (0–1)
         <input style={inputStyle} type="number" min={0} max={1} step={0.05} value={enc.probability}
@@ -80,8 +80,8 @@ export function EncounterProperties() {
           onChange={(e) => updateEncounter(enc.id, { cooldownTurns: parseInt(e.target.value) || 0 })} />
       </label>
       <label style={labelStyle}>Tags (comma-separated)
-        <input style={inputStyle} value={enc.tags.join(', ')}
-          onChange={(e) => updateEncounter(enc.id, { tags: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
+        <DraftCommaListInput style={inputStyle} value={enc.tags} ownerKey={enc.id}
+          onChange={(tags) => updateEncounter(enc.id, { tags })} />
       </label>
       <button style={deleteBtnStyle} onClick={() => { removeEncounter(enc.id); clearSelection(); }}>
         Delete Encounter

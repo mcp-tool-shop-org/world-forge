@@ -2,9 +2,9 @@ import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
 import { useShallow } from '../store/use-shallow.js';
 import type { Landmark } from '@world-forge/schema';
-import { PanelHeader, VisibilityToggle } from './shared.js';
+import { DraftCommaListInput, PanelHeader, VisibilityToggle } from './shared.js';
 import { labelText, inputCompact, buttonDangerFull as deleteBtnStyle } from '../ui/styles.js';
-import { LANDMARK_INTERACTIONS, parseLandmarkTags } from './landmark-spawn-helpers.js';
+import { LANDMARK_INTERACTIONS } from './landmark-spawn-helpers.js';
 
 const labelStyle: React.CSSProperties = labelText;
 const inputStyle: React.CSSProperties = inputCompact;
@@ -64,8 +64,8 @@ export function LandmarkProperties() {
         </select>
       </label>
       <label style={labelStyle}>Tags (comma-separated)
-        <input style={inputStyle} value={lm.tags.join(', ')}
-          onChange={(e) => patch({ tags: parseLandmarkTags(e.target.value) })} />
+        <DraftCommaListInput style={inputStyle} value={lm.tags} ownerKey={lm.id}
+          onChange={(tags) => patch({ tags })} />
       </label>
       <button style={deleteBtnStyle} onClick={() => { removeLandmark(lm.id); clearSelection(); }}>
         Delete Landmark

@@ -8,7 +8,7 @@ import { WF_ASSET_MIME } from '../canvas-asset-drop.js';
 import { sectionHeader as sectionTitle, inputBase as inputStyle, buttonFullWidth as addBtnStyle, buttonCompact as smallBtnStyle, labelText } from '../ui/styles.js';
 import { pushToast } from '../ui/Toast.js';
 import { checkInlineAssetPath } from '../file-load.js';
-import { EmptyState, KIND_BADGE_STYLE } from './shared.js';
+import { DraftCommaListInput, EmptyState, KIND_BADGE_STYLE } from './shared.js';
 
 const KINDS: AssetKind[] = ['portrait', 'sprite', 'background', 'icon', 'tileset'];
 
@@ -213,8 +213,8 @@ export function AssetPanel() {
             </label>
             <label style={labelStyle}>
               Tags (comma-separated)
-              <input style={inputStyle} value={a.tags.join(', ')}
-                onChange={(e) => updateAsset(a.id, { tags: e.target.value.split(',').map((t) => t.trim()).filter(Boolean) })} />
+              <DraftCommaListInput style={inputStyle} value={a.tags} ownerKey={a.id}
+                onChange={(tags) => updateAsset(a.id, { tags })} />
             </label>
             <label style={labelStyle}>
               Pack
@@ -326,8 +326,8 @@ export function AssetPanel() {
                     </label>
                     <label style={labelStyle}>
                       Tags (comma-separated)
-                      <input style={inputStyle} value={pack.tags.join(', ')}
-                        onChange={(e) => updateAssetPack(pack.id, { tags: e.target.value.split(',').map((t) => t.trim()).filter(Boolean) })} />
+                      <DraftCommaListInput style={inputStyle} value={pack.tags} ownerKey={pack.id}
+                        onChange={(tags) => updateAssetPack(pack.id, { tags })} />
                     </label>
                     <label style={labelStyle}>
                       Theme

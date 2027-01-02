@@ -133,6 +133,7 @@ describe('ExtendedSelectionInspector UI', () => {
     rerender(<ExtendedSelectionInspector />);
     expect(screen.getByText('Market Properties')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Supply categories/), { target: { value: 'ore, cloth' } });
+    fireEvent.blur(screen.getByLabelText(/Supply categories/));
     expect(useProjectStore.getState().project.marketNodes[0].supplyCategories).toEqual(['ore', 'cloth']);
     fireEvent.click(screen.getByRole('button', { name: /Delete Market/ }));
     expect(useProjectStore.getState().project.marketNodes).toHaveLength(0);
@@ -208,6 +209,7 @@ describe('PlayerTemplatePanel UI', () => {
 
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Wayfarer' } });
     fireEvent.change(screen.getByLabelText(/^Tags/), { target: { value: 'hero, mortal' } });
+    fireEvent.blur(screen.getByLabelText(/^Tags/));
     fireEvent.change(screen.getByLabelText(/Default Archetype/), { target: { value: 'arch-warden' } });
     fireEvent.change(screen.getByLabelText(/Default Background/), { target: { value: 'bg-scout' } });
 

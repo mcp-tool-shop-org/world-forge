@@ -41,6 +41,11 @@ export function matchHotkey(e: KeyboardEvent): string | null {
  * Space and key-up events are handled separately by Canvas (they depend on refs).
  */
 export function dispatchHotkey(e: KeyboardEvent, ctx: HotkeyContext): HotkeyResult {
+  // 7c9a7a87: respect events already handled and prevented by focused widgets (trees, tablists, etc.).
+  if (e.defaultPrevented) {
+    return { handled: false };
+  }
+
   // F-340b4aff: never mutate the canvas while a modal or the search overlay
   // is open — those surfaces sit visually on top of the canvas, so an
   // "invisible" hotkey (Delete, Ctrl+A, tool switches, ...) would silently
@@ -57,8 +62,19 @@ export function dispatchHotkey(e: KeyboardEvent, ctx: HotkeyContext): HotkeyResu
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
     return { handled: false };
   }
-  // Do not hijack Enter activation from focused buttons, links, tabs, or menuitems.
+  // Do not hijack Enter activation from focused buttons, links, tabs, menuitems, or treeitems.
   if ((e.code === 'Enter' || e.code === 'NumpadEnter' || e.key === 'Enter') && isActivatingControl(e.target)) {
+    return { handled: false };
+  }
+  // 7c9a7a87: never hijack navigation keys (Arrows, Home, End) from tree or tablist widgets.
+  const isNavKey =
+    e.code.startsWith('Arrow') ||
+    e.code === 'Home' ||
+    e.code === 'End' ||
+    e.key?.startsWith('Arrow') ||
+    e.key === 'Home' ||
+    e.key === 'End';
+  if (isNavKey && isNavigationWidgetTarget(e.target)) {
     return { handled: false };
   }
 
@@ -94,9 +110,35 @@ export function isActivatingControl(target: EventTarget | object | null): boolea
   if (tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') return true;
   if (el.isContentEditable) return true;
   const role = typeof el.getAttribute === 'function' ? el.getAttribute('role') : null;
-  if (role === 'button' || role === 'menuitem' || role === 'tab' || role === 'link') return true;
+  if (role === 'button' || role === 'menuitem' || role === 'tab' || role === 'link' || role === 'treeitem') return true;
   try {
-    if (typeof el.closest === 'function' && el.closest('button, [role="button"], a[href], [role="menuitem"], [role="tab"]')) {
+    if (
+      typeof el.closest === 'function' &&
+      el.closest('button, [role="button"], a[href], [role="menuitem"], [role="tab"], [role="treeitem"]')
+    ) {
+      return true;
+    }
+  } catch { /* closest may throw on non-Element test doubles */ }
+  return false;
+}
+
+/**
+ * 7c9a7a87: true when the event target is or sits inside an ARIA tree or tablist
+ * widget that owns Arrow/Home/End keyboard navigation.
+ */
+export function isNavigationWidgetTarget(target: EventTarget | object | null): boolean {
+  if (!target || typeof target !== 'object') return false;
+  const el = target as {
+    getAttribute?: (name: string) => string | null;
+    closest?: (selector: string) => { tagName?: string } | null;
+  };
+  const role = typeof el.getAttribute === 'function' ? el.getAttribute('role') : null;
+  if (role === 'tree' || role === 'treeitem' || role === 'tablist' || role === 'tab') return true;
+  try {
+    if (
+      typeof el.closest === 'function' &&
+      el.closest('[role="tree"], [role="treeitem"], [role="tablist"], [role="tab"]')
+    ) {
       return true;
     }
   } catch { /* closest may throw on non-Element test doubles */ }
