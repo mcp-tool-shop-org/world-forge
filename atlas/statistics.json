@@ -132,12 +132,12 @@
         "importsAndCoChanges": [],
         "importsOnly": []
       },
-      "cohesion": 0.95605,
+      "cohesion": 0.963359,
       "cohesionDropped": false,
       "confidence": "full",
       "highWater": null,
       "name": "editor",
-      "qualifyingSourceCommits": 55,
+      "qualifyingSourceCommits": 56,
       "rebaseline": null
     },
     {
@@ -232,7 +232,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "renderer-2d",
-      "qualifyingSourceCommits": 10,
+      "qualifyingSourceCommits": 11,
       "rebaseline": null
     },
     {
@@ -310,7 +310,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "site",
-      "qualifyingSourceCommits": 18,
+      "qualifyingSourceCommits": 19,
       "rebaseline": null
     }
   ],
@@ -423,8 +423,8 @@
         "path": "README.ja.md"
       },
       {
-        "commits": 66,
-        "lines": 499,
+        "commits": 67,
+        "lines": 501,
         "path": "README.md"
       },
       {
@@ -463,8 +463,8 @@
         "path": "assets/logo.png"
       },
       {
-        "commits": 54,
-        "lines": 1864,
+        "commits": 55,
+        "lines": 1884,
         "path": "atlas/README.md"
       },
       {
@@ -473,18 +473,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 54,
-        "lines": 9289,
+        "commits": 55,
+        "lines": 9331,
         "path": "atlas/page.json"
       },
       {
-        "commits": 54,
-        "lines": 44276,
+        "commits": 55,
+        "lines": 44377,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 54,
-        "lines": 111945,
+        "commits": 55,
+        "lines": 112194,
         "path": "atlas/structure.json"
       },
       {
@@ -1488,8 +1488,8 @@
         "path": "packages/editor/src/panels/DependencyPanel.tsx"
       },
       {
-        "commits": 14,
-        "lines": 605,
+        "commits": 15,
+        "lines": 632,
         "path": "packages/editor/src/panels/DialoguePanel.tsx"
       },
       {
@@ -1503,8 +1503,8 @@
         "path": "packages/editor/src/panels/DistrictPanel.tsx"
       },
       {
-        "commits": 9,
-        "lines": 126,
+        "commits": 10,
+        "lines": 128,
         "path": "packages/editor/src/panels/EconomyPanel.tsx"
       },
       {
@@ -1523,8 +1523,8 @@
         "path": "packages/editor/src/panels/EntityProperties.tsx"
       },
       {
-        "commits": 20,
-        "lines": 1583,
+        "commits": 21,
+        "lines": 1594,
         "path": "packages/editor/src/panels/ExportModal.tsx"
       },
       {
@@ -1603,8 +1603,8 @@
         "path": "packages/editor/src/panels/PresetBrowser.tsx"
       },
       {
-        "commits": 5,
-        "lines": 149,
+        "commits": 6,
+        "lines": 178,
         "path": "packages/editor/src/panels/ProgressionPanel.tsx"
       },
       {
@@ -1633,13 +1633,13 @@
         "path": "packages/editor/src/panels/ScenePreview.tsx"
       },
       {
-        "commits": 18,
-        "lines": 1327,
+        "commits": 19,
+        "lines": 1329,
         "path": "packages/editor/src/panels/SearchOverlay.tsx"
       },
       {
-        "commits": 7,
-        "lines": 114,
+        "commits": 8,
+        "lines": 133,
         "path": "packages/editor/src/panels/SelectionActionsPanel.tsx"
       },
       {
@@ -1673,8 +1673,8 @@
         "path": "packages/editor/src/panels/ToolPalette.tsx"
       },
       {
-        "commits": 9,
-        "lines": 157,
+        "commits": 10,
+        "lines": 165,
         "path": "packages/editor/src/panels/TownStructuresPanel.tsx"
       },
       {
@@ -1683,8 +1683,8 @@
         "path": "packages/editor/src/panels/TransitionProperties.tsx"
       },
       {
-        "commits": 13,
-        "lines": 302,
+        "commits": 14,
+        "lines": 313,
         "path": "packages/editor/src/panels/ValidationPanel.tsx"
       },
       {
@@ -1768,9 +1768,14 @@
         "path": "packages/editor/src/panels/__tests__/speed-panel-stores.test.ts"
       },
       {
-        "commits": 6,
-        "lines": 246,
+        "commits": 7,
+        "lines": 396,
         "path": "packages/editor/src/panels/__tests__/validation-navigation.test.ts"
+      },
+      {
+        "commits": 1,
+        "lines": 224,
+        "path": "packages/editor/src/panels/__tests__/wave-ay-navigation-and-undo.test.tsx"
       },
       {
         "commits": 3,
@@ -1828,8 +1833,8 @@
         "path": "packages/editor/src/panels/player-template-helpers.ts"
       },
       {
-        "commits": 12,
-        "lines": 859,
+        "commits": 13,
+        "lines": 866,
         "path": "packages/editor/src/panels/shared.tsx"
       },
       {
@@ -1843,8 +1848,8 @@
         "path": "packages/editor/src/panels/template-manager-tab.ts"
       },
       {
-        "commits": 6,
-        "lines": 227,
+        "commits": 7,
+        "lines": 297,
         "path": "packages/editor/src/panels/validation-helpers.ts"
       },
       {
@@ -1963,8 +1968,8 @@
         "path": "packages/editor/src/storage-safety.ts"
       },
       {
-        "commits": 21,
-        "lines": 1153,
+        "commits": 22,
+        "lines": 1241,
         "path": "packages/editor/src/store/editor-store.ts"
       },
       {
@@ -1973,8 +1978,8 @@
         "path": "packages/editor/src/store/modal-store.ts"
       },
       {
-        "commits": 28,
-        "lines": 6156,
+        "commits": 29,
+        "lines": 6158,
         "path": "packages/editor/src/store/project-store.ts"
       },
       {
@@ -3298,8 +3303,8 @@
         "path": "packages/renderer-2d/src/__tests__/stage-d-visual-polish.test.ts"
       },
       {
-        "commits": 9,
-        "lines": 301,
+        "commits": 10,
+        "lines": 427,
         "path": "packages/renderer-2d/src/__tests__/tile-renderer.test.ts"
       },
       {
@@ -3353,8 +3358,8 @@
         "path": "packages/renderer-2d/src/parallax-renderer.ts"
       },
       {
-        "commits": 12,
-        "lines": 335,
+        "commits": 13,
+        "lines": 522,
         "path": "packages/renderer-2d/src/tile-renderer.ts"
       },
       {
@@ -3828,8 +3833,8 @@
         "path": "site/src/components/DataTable.astro"
       },
       {
-        "commits": 3,
-        "lines": 1852,
+        "commits": 4,
+        "lines": 1887,
         "path": "site/src/components/WorldInspector.astro"
       },
       {
@@ -3923,8 +3928,8 @@
         "path": "site/src/layouts/MarketingLayout.astro"
       },
       {
-        "commits": 1,
-        "lines": 101,
+        "commits": 2,
+        "lines": 213,
         "path": "site/src/lib/__tests__/world-inspector-core.test.ts"
       },
       {
@@ -3941,6 +3946,11 @@
         "commits": 1,
         "lines": 323,
         "path": "site/src/lib/world-inspector-core.ts"
+      },
+      {
+        "commits": 1,
+        "lines": 133,
+        "path": "site/src/lib/world-inspector-focus.ts"
       },
       {
         "commits": 7,
@@ -4003,9 +4013,9 @@
     "level": "low",
     "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2027-01-02T14:41:41.668Z",
+  "generatedAt": "2027-01-02T14:59:41.876Z",
   "generatedFrom": {
-    "commit": "ea30774489624eb4ce58859c6877f3c54ae7b325"
+    "commit": "55d3bd00b9f017e07f6d3cf77998a337158b1153"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -4166,43 +4176,43 @@
     {
       "a": "atlas/README.md",
       "b": "atlas/page.json",
-      "either": 44,
-      "shared": 44,
+      "either": 45,
+      "shared": 45,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/statistics.json",
-      "either": 44,
-      "shared": 44,
+      "either": 45,
+      "shared": 45,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/structure.json",
-      "either": 44,
-      "shared": 44,
+      "either": 45,
+      "shared": 45,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/statistics.json",
-      "either": 44,
-      "shared": 44,
+      "either": 45,
+      "shared": 45,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/structure.json",
-      "either": 44,
-      "shared": 44,
+      "either": 45,
+      "shared": 45,
       "strength": 1
     },
     {
       "a": "atlas/statistics.json",
       "b": "atlas/structure.json",
-      "either": 44,
-      "shared": 44,
+      "either": 45,
+      "shared": 45,
       "strength": 1
     },
     {
@@ -4528,22 +4538,50 @@
       "strength": 0.5
     },
     {
-      "a": "packages/editor/src/panels/BuildCatalogPanel.tsx",
-      "b": "packages/editor/src/panels/shared.tsx",
+      "a": "packages/editor/src/panels/DialoguePanel.tsx",
+      "b": "packages/editor/src/panels/EconomyPanel.tsx",
       "either": 8,
       "shared": 4,
       "strength": 0.5
     },
     {
       "a": "packages/editor/src/panels/DialoguePanel.tsx",
+      "b": "packages/editor/src/panels/TownStructuresPanel.tsx",
+      "either": 8,
+      "shared": 4,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/editor/src/panels/EconomyPanel.tsx",
+      "b": "packages/editor/src/panels/EntityProperties.tsx",
+      "either": 8,
+      "shared": 4,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/editor/src/panels/EconomyPanel.tsx",
       "b": "packages/editor/src/panels/ObjectListPanel.tsx",
-      "either": 8,
+      "either": 7,
       "shared": 4,
-      "strength": 0.5
+      "strength": 0.571429
     },
     {
-      "a": "packages/editor/src/panels/DialoguePanel.tsx",
-      "b": "packages/editor/src/panels/PresetBrowser.tsx",
+      "a": "packages/editor/src/panels/EconomyPanel.tsx",
+      "b": "packages/editor/src/panels/PlayerTemplatePanel.tsx",
+      "either": 6,
+      "shared": 4,
+      "strength": 0.666667
+    },
+    {
+      "a": "packages/editor/src/panels/EconomyPanel.tsx",
+      "b": "packages/editor/src/panels/TownStructuresPanel.tsx",
+      "either": 6,
+      "shared": 4,
+      "strength": 0.666667
+    },
+    {
+      "a": "packages/editor/src/panels/EconomyPanel.tsx",
+      "b": "packages/editor/src/panels/shared.tsx",
       "either": 8,
       "shared": 4,
       "strength": 0.5
@@ -4579,16 +4617,16 @@
     {
       "a": "packages/editor/src/panels/EntityProperties.tsx",
       "b": "packages/editor/src/panels/shared.tsx",
-      "either": 8,
+      "either": 9,
       "shared": 5,
-      "strength": 0.625
+      "strength": 0.555556
     },
     {
       "a": "packages/editor/src/panels/ItemProperties.tsx",
       "b": "packages/editor/src/panels/shared.tsx",
-      "either": 7,
+      "either": 8,
       "shared": 4,
-      "strength": 0.571429
+      "strength": 0.5
     },
     {
       "a": "packages/editor/src/panels/ObjectListPanel.tsx",
@@ -4612,24 +4650,31 @@
       "strength": 0.571429
     },
     {
+      "a": "packages/editor/src/panels/PlayerTemplatePanel.tsx",
+      "b": "packages/editor/src/panels/TownStructuresPanel.tsx",
+      "either": 6,
+      "shared": 4,
+      "strength": 0.666667
+    },
+    {
       "a": "packages/editor/src/panels/PresetBrowser.tsx",
-      "b": "packages/editor/src/panels/ValidationPanel.tsx",
+      "b": "packages/editor/src/panels/TownStructuresPanel.tsx",
       "either": 7,
       "shared": 4,
       "strength": 0.571429
     },
     {
       "a": "packages/editor/src/panels/PresetBrowser.tsx",
-      "b": "packages/editor/src/panels/ZoneProperties.tsx",
-      "either": 10,
-      "shared": 5,
+      "b": "packages/editor/src/panels/ValidationPanel.tsx",
+      "either": 8,
+      "shared": 4,
       "strength": 0.5
     },
     {
       "a": "packages/editor/src/panels/PresetBrowser.tsx",
-      "b": "packages/editor/src/panels/shared.tsx",
-      "either": 8,
-      "shared": 4,
+      "b": "packages/editor/src/panels/ZoneProperties.tsx",
+      "either": 10,
+      "shared": 5,
       "strength": 0.5
     },
     {
@@ -4656,37 +4701,37 @@
     {
       "a": "packages/editor/src/panels/ScenePreview.tsx",
       "b": "packages/editor/src/panels/shared.tsx",
-      "either": 7,
+      "either": 8,
       "shared": 4,
-      "strength": 0.571429
-    },
-    {
-      "a": "packages/editor/src/panels/SearchOverlay.tsx",
-      "b": "packages/editor/src/panels/TemplateManager.tsx",
-      "either": 12,
-      "shared": 6,
       "strength": 0.5
     },
     {
       "a": "packages/editor/src/panels/SearchOverlay.tsx",
       "b": "packages/editor/src/panels/ValidationPanel.tsx",
-      "either": 8,
-      "shared": 5,
-      "strength": 0.625
+      "either": 9,
+      "shared": 6,
+      "strength": 0.666667
     },
     {
-      "a": "packages/editor/src/panels/TemplateManager.tsx",
+      "a": "packages/editor/src/panels/TownStructuresPanel.tsx",
       "b": "packages/editor/src/panels/ValidationPanel.tsx",
-      "either": 10,
-      "shared": 5,
+      "either": 7,
+      "shared": 4,
+      "strength": 0.571429
+    },
+    {
+      "a": "packages/editor/src/panels/TownStructuresPanel.tsx",
+      "b": "packages/editor/src/panels/shared.tsx",
+      "either": 8,
+      "shared": 4,
       "strength": 0.5
     },
     {
       "a": "packages/editor/src/panels/ValidationPanel.tsx",
       "b": "packages/editor/src/panels/shared.tsx",
-      "either": 7,
-      "shared": 4,
-      "strength": 0.571429
+      "either": 8,
+      "shared": 5,
+      "strength": 0.625
     },
     {
       "a": "packages/editor/src/speed-panel-ui.ts",
@@ -5035,16 +5080,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "revision-depth",
-    "headDate": "2027-01-02T09:29:46-05:00",
+    "headDate": "2027-01-02T09:50:42-05:00",
     "inScopeFiles": 817,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 209,
+    "qualifyingCommits": 210,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-07-06T14:29:46.000Z",
+    "since": "2026-07-06T14:50:42.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",
@@ -5060,7 +5105,7 @@
     ],
     "sourceFileReach": 20,
     "sourceFileRise": 25,
-    "sourceFilesReachingStrongFloor": 16,
+    "sourceFilesReachingStrongFloor": 17,
     "strength": 0.5,
     "windowDays": 180
   },

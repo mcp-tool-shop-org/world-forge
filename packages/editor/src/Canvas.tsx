@@ -391,12 +391,18 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
 
   // FT-005: Right-click context menu state. Hit is stored so a later menu-item
   // click can execute against the object that was under the cursor (F-ef5cce21).
-  const [contextMenu, setContextMenu] = useState<{
+  const [contextMenu, setContextMenuState] = useState<{
     x: number;
     y: number;
     actions: { id: string; label: string; icon: string; description?: string }[];
     hit: HitResult | null;
   } | null>(null);
+  const contextMenuRef = useRef(contextMenu);
+  contextMenuRef.current = contextMenu;
+  const setContextMenu = useCallback((next: typeof contextMenu) => {
+    contextMenuRef.current = next;
+    setContextMenuState(next);
+  }, []);
   const contextMenuElRef = useRef<HTMLDivElement>(null);
   const lastPointerRef = useRef({ sx: 0, sy: 0 });
 
@@ -1501,8 +1507,6 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
   // both are stable, so the effect's dep array is empty and listeners never
   // thrash during re-render storms.
   const hotkeyCtxRef = useRef<HotkeyContext | null>(null);
-  const contextMenuRef = useRef(contextMenu);
-  contextMenuRef.current = contextMenu;
 
   // ED-A-010: HotkeyContext object was previously constructed inline in the effect
   // on every dep change. Now it's rebuilt once per render into a ref — no listener
@@ -1519,7 +1523,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     showSearch: useEditorStore.getState().showSearch,
     clearSelection, selectAll, moveSelected, removeSelected, removeConnection,
     duplicateSelected, setShowSearch, setRightTab, setRightCollapsed, setTool,
-    showSpeedPanel, closeSpeedPanel,
+    showSpeedPanel, showContextMenu: contextMenu !== null, closeSpeedPanel,
     undo: () => useProjectStore.getState().undo(),
     redo: () => useProjectStore.getState().redo(),
     copySelection: useEditorStore.getState().copySelection,
@@ -1668,8 +1672,9 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       }
 
       if (e.code === 'Space' && !e.repeat) {
-        // F-6c1fa8ce: do not steal Space from focused buttons / tabs / links.
-        if (shouldArmSpacePan(e.target, document.activeElement, canvasRef.current)) {
+        // F-6c1fa8ce / 7ab9ec8f: do not steal Space from focused buttons / tabs / links
+        // or arm canvas pan while the context menu is open.
+        if (!contextMenuRef.current && shouldArmSpacePan(e.target, document.activeElement, canvasRef.current)) {
           e.preventDefault();
           spaceHeld.current = true;
         }
@@ -1680,9 +1685,16 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
         return;
       }
 
-      // FT-005: Escape closes context menu
-      if (e.key === 'Escape' && contextMenuRef.current) {
-        setContextMenu(null);
+      // FT-005 & 7ab9ec8f: While the canvas context menu is open, Escape
+      // dismisses it (restoring canvas focus) and all other global shortcuts
+      // (Delete/Backspace, arrows, tool keys, Ctrl+A/D/Z, etc.) are blocked so
+      // they cannot mutate selected objects behind the menu.
+      if (contextMenuRef.current) {
+        if (e.key === 'Escape' || e.code === 'Escape') {
+          e.preventDefault();
+          setContextMenu(null);
+          canvasRef.current?.focus();
+        }
         return;
       }
 
@@ -1706,6 +1718,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       const result = dispatchHotkey(e, {
         ...ctx,
         showSpeedPanel: panelOpen,
+        showContextMenu: contextMenuRef.current !== null,
         singleKeyShortcutsEnabled,
       });
       if (result.handled && result.action === 'escape') {

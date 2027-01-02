@@ -2327,10 +2327,10 @@
             {
               "in": "Canvas",
               "kind": "catch",
-              "line": 1029
+              "line": 1035
             }
           ],
-          "hash": "185dc7e359e7b6167f4770bd439651f58f16dbe186192fb7b036200664821c8b",
+          "hash": "2a17707044616a448d18add965b0dab7a6e52a6476896659899365d7331ce514",
           "importNames": [
             {
               "form": "import",
@@ -3172,7 +3172,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "7d6bebf2fb858a01e230faadad1cbaab8e7a8f44d3361dfee750bf24f6f748ab",
+          "hash": "0630cea12829d8e7737960164f347ff6f303632a20d6c8dfdc34e2046326e063",
           "importNames": [
             {
               "form": "import",
@@ -4588,7 +4588,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "0a2e927142bda444aad4f11d08a1b656538557c01b880a3bcbfc9352824269a9",
+          "hash": "52c13dc23f3aad5400d1e01aa3a608583b37df7f9be04a6718e080cdefc01252",
           "importNames": [
             {
               "form": "import",
@@ -9841,7 +9841,7 @@
             "getToolPaletteEntries",
             "runCommand"
           ],
-          "hash": "fbdbb4952b162836d7d3d9a15bfd10dad737dce6a8f5304fef19f36386dcc904",
+          "hash": "b028ce489ae771b9ff036dba1a569db55d842d6fda7c0e3912d2432a6df34360",
           "importNames": [
             {
               "form": "import",
@@ -10350,15 +10350,15 @@
             {
               "in": "isActivatingControl",
               "kind": "catch",
-              "line": 136
+              "line": 142
             },
             {
               "in": "isNavigationWidgetTarget",
               "kind": "catch",
-              "line": 159
+              "line": 165
             }
           ],
-          "hash": "20e117a5e49a29782c61c88e0beb6e1774b5689aadc9b17875bd32bd60bce3de",
+          "hash": "0ed6dc2a46d5b15fbaca2e3e19a85199f642369819867517dde2a1b29938c2f8",
           "importsFiles": [
             "packages/editor/src/command-registry.ts"
           ],
@@ -15357,7 +15357,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "7011251dff74f3a2fa34902049d0b0a072d6dd7a68191b03ab3eeb2b6f8dafb2",
+          "hash": "8d8c82617a78b780fd5f4eb5cecd1166e14ec9e13f9618df1fc5cf263844498f",
           "importNames": [
             {
               "form": "import",
@@ -36444,7 +36444,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "e581413b880f303b0008e14e0308f8599930fd37d22ca0283cab485290a546a6",
+          "hash": "a1dc14fc95afc8628c5657d07f8b744590efafa5f1ed0a11ab6953fcb8536f06",
           "importNames": [
             {
               "form": "import",
@@ -37195,7 +37195,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "b480e4d2f2f854ef5f891c941c342c5f2e999556428b00a663487ad9a80e2acc",
+          "hash": "ecb6138ed0fe53b8d1c55f722fb66f32b89a1e78b20e409a166ec5acfe5d1d63",
           "path": "README.md"
         },
         {
@@ -40542,7 +40542,7 @@
             "restoreFaultRepairFocus",
             "restoreZoneChipFocus"
           ],
-          "hash": "1d7627f538bac51de8418d788f63d14a59a2a87754dd462a54d0af8b819c4c22",
+          "hash": "2ccdc5e72b81a4f569467ef30a7464cc6d75f6b739953afedd122198a941e749",
           "path": "site/src/lib/world-inspector-focus.ts"
         },
         {
@@ -45090,7 +45090,7 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "ea30774489624eb4ce58859c6877f3c54ae7b325",
+    "commit": "55d3bd00b9f017e07f6d3cf77998a337158b1153",
     "tracked": 812
   },
   "landings": [

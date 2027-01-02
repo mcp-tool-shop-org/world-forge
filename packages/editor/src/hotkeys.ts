@@ -61,14 +61,20 @@ export function dispatchHotkey(e: KeyboardEvent, ctx: HotkeyContext): HotkeyResu
     return { handled: false };
   }
 
-  // F-340b4aff: never mutate the canvas while a modal or the search overlay
-  // is open — those surfaces sit visually on top of the canvas, so an
-  // "invisible" hotkey (Delete, Ctrl+A, tool switches, ...) would silently
-  // mutate content the user can't see. This is defense-in-depth: Canvas.tsx's
-  // keydown handler already checks live store state before calling
-  // dispatchHotkey at all; this second gate protects any future caller that
-  // forgets to (and keeps this behavior directly unit-testable here).
-  if (ctx.activeModal != null || ctx.showSearch || (ctx.showSpeedPanel && e.code !== 'Escape')) {
+  // F-340b4aff / 7ab9ec8f: never mutate the canvas while a modal, the search
+  // overlay, the Speed Panel, or the canvas context menu is open — those
+  // surfaces sit visually on top of the canvas, so an "invisible" hotkey
+  // (Delete, Backspace, Ctrl+A, arrow nudges, tool switches, ...) would
+  // silently mutate content behind them. This is defense-in-depth: Canvas.tsx's
+  // keydown handler already checks live state before calling dispatchHotkey at
+  // all; this second gate protects any future caller that forgets to (and keeps
+  // this behavior directly unit-testable here).
+  if (
+    ctx.activeModal != null ||
+    ctx.showSearch ||
+    (ctx.showSpeedPanel && e.code !== 'Escape') ||
+    ctx.showContextMenu
+  ) {
     return { handled: false };
   }
 

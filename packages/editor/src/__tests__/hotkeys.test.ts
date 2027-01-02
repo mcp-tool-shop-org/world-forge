@@ -223,6 +223,29 @@ describe('dispatchHotkey — actions', () => {
     expect(ctx.undo).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { code: 'Delete' },
+    { code: 'Backspace' },
+    { code: 'ArrowLeft' },
+    { code: 'ArrowRight' },
+    { code: 'KeyV' },
+    { code: 'KeyZ' },
+    { code: 'KeyA', ctrlKey: true },
+    { code: 'Escape' },
+  ])('7ab9ec8f: blocks $code while the canvas context menu is open', (key) => {
+    const sel: SelectionSet = { zones: ['z1'], entities: [], landmarks: [], spawns: [], encounters: [] };
+    const ctx = makeCtx({ selection: sel, showContextMenu: true, undo: vi.fn() });
+    const event = makeEvent(key);
+    expect(matchHotkey(event)).not.toBeNull();
+    expect(dispatchHotkey(event, ctx)).toEqual({ handled: false });
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(ctx.removeSelected).not.toHaveBeenCalled();
+    expect(ctx.moveSelected).not.toHaveBeenCalled();
+    expect(ctx.selectAll).not.toHaveBeenCalled();
+    expect(ctx.setTool).not.toHaveBeenCalled();
+    expect(ctx.clearSelection).not.toHaveBeenCalled();
+  });
+
   it('search opens search overlay', () => {
     const ctx = makeCtx();
     const e = makeEvent({ code: 'KeyK', ctrlKey: true });
