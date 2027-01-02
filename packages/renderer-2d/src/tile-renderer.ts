@@ -4,10 +4,35 @@ import { Container, Graphics } from 'pixi.js';
 import type { TileLayer, TileDefinition, Tileset } from '@world-forge/schema';
 import type { DiagnosticInfo } from './diagnostics.js';
 
+interface IndexedZone {
+  index: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  elevation: number;
+}
+
+interface ZoneElevationIndex {
+  hasNonZero: boolean;
+  bucketSize: number;
+  buckets: Map<string, IndexedZone[]>;
+  overflow: IndexedZone[];
+}
+
+interface CachedLayer {
+  container: Container;
+  graphics: Graphics;
+}
+
+const ZONE_BUCKET_SIZE = 16;
+const MAX_ZONE_BUCKETS = 256;
+
 export class TileLayerRenderer {
   container: Container;
   private tileSize: number;
   private destroyed = false;
+  private layerCache = new Map<string, CachedLayer>();
 
   constructor(tileSize: number) {
     this.tileSize = tileSize;
@@ -23,6 +48,7 @@ export class TileLayerRenderer {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.layerCache.clear();
     this.container.destroy({ children: true });
   }
 
@@ -38,6 +64,14 @@ export class TileLayerRenderer {
     };
   }
 
+  private clearAllCachedLayers(): void {
+    this.container.removeChildren();
+    for (const entry of this.layerCache.values()) {
+      (entry.container as { destroy: (opts: { children: boolean }) => void }).destroy({ children: true });
+    }
+    this.layerCache.clear();
+  }
+
   update(
     layers: TileLayer[],
     tilesets: Tileset[],
@@ -47,11 +81,10 @@ export class TileLayerRenderer {
       console.warn('TileLayerRenderer.update: renderer has been destroyed — skipping. Create a new TileLayerRenderer instance to continue rendering.');
       return;
     }
-    // INF-B-001: destroy removed children so Graphics + Container objects don't leak.
-    // removeChildren() detaches but does not destroy — we must destroy each child recursively.
-    const removed = this.container.removeChildren();
-    for (const child of removed) (child as { destroy: (opts: { children: boolean }) => void }).destroy({ children: true });
-    if (!Number.isFinite(this.tileSize) || this.tileSize <= 0) return;
+    if (!Number.isFinite(this.tileSize) || this.tileSize <= 0) {
+      this.clearAllCachedLayers();
+      return;
+    }
 
     // Build tile lookup
     const tileDefs = new Map<string, TileDefinition>();
@@ -70,6 +103,10 @@ export class TileLayerRenderer {
         tileDefs.set(t.id, t as unknown as TileDefinition);
       }
     }
+
+    // Build spatial index once per update so tile elevation lookups are O(1)
+    // instead of scanning all zones linearly per tile placement.
+    const zoneIndex = buildZoneElevationIndex(zones);
 
     // Sort valid object layers by zIndex
     const validLayers = (Array.isArray(layers) ? layers : []).filter(
@@ -90,6 +127,10 @@ export class TileLayerRenderer {
     // remaining layer. Skip the bad layer and keep walking siblings.
     const malformedLayers: Array<{ id: string; type: string }> = [];
 
+    const activeKeys = new Set<string>();
+    const orderedEntries: CachedLayer[] = [];
+    const seenLayerCounts = new Map<string, number>();
+
     for (const layer of sorted) {
       const layerId = typeof layer.id === 'string' ? layer.id : String(layer.id ?? '(unknown)');
       if (!Array.isArray(layer.tiles)) {
@@ -97,7 +138,25 @@ export class TileLayerRenderer {
         continue;
       }
 
-      const layerContainer = new Container();
+      const occurrence = seenLayerCounts.get(layerId) ?? 0;
+      seenLayerCounts.set(layerId, occurrence + 1);
+      const cacheKey = occurrence === 0 ? layerId : `${layerId}#${occurrence}`;
+      activeKeys.add(cacheKey);
+
+      let entry = this.layerCache.get(cacheKey);
+      if (!entry) {
+        const layerContainer = new Container();
+        const graphics = new Graphics();
+        layerContainer.addChild(graphics);
+        entry = { container: layerContainer, graphics };
+        this.layerCache.set(cacheKey, entry);
+      } else if (typeof (entry.graphics as { clear?: () => void }).clear === 'function') {
+        entry.graphics.clear();
+      }
+
+      // Batch all tiles in this layer into a single Graphics object grouped by
+      // (color, alpha) instead of allocating one Graphics node per tile.
+      const batches = new Map<string, { color: number; alpha: number; coords: number[] }>();
 
       for (const placement of layer.tiles) {
         if (!isObjectRecord(placement) || typeof placement.tileId !== 'string') continue;
@@ -116,10 +175,11 @@ export class TileLayerRenderer {
 
         // Without actual tileset images, render colored rectangles based on tags
         const x = placement.gridX * this.tileSize;
-        const elev = zoneElevationAt(zones, placement.gridX, placement.gridY);
+        const elev = zoneIndex.hasNonZero
+          ? lookupZoneElevation(zoneIndex, placement.gridX, placement.gridY)
+          : 0;
         const y = placement.gridY * this.tileSize - Math.min(Math.max(elev, -10), 10) * 0.8;
         if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-        const g = new Graphics();
 
         let color = 0x333333; // default floor
         // F-4cfcd60a: omitted/non-array tags must not throw; treat as [].
@@ -132,11 +192,37 @@ export class TileLayerRenderer {
         const alpha = typeof def.opacity === 'number' && Number.isFinite(def.opacity)
           ? Math.min(1, Math.max(0, def.opacity))
           : 1;
-        g.rect(x, y, this.tileSize, this.tileSize).fill({ color, alpha });
-        layerContainer.addChild(g);
+
+        const batchKey = `${color}:${alpha}`;
+        let batch = batches.get(batchKey);
+        if (!batch) {
+          batch = { color, alpha, coords: [] };
+          batches.set(batchKey, batch);
+        }
+        batch.coords.push(x, y);
       }
 
-      this.container.addChild(layerContainer);
+      for (const batch of batches.values()) {
+        for (let i = 0; i < batch.coords.length; i += 2) {
+          entry.graphics.rect(batch.coords[i], batch.coords[i + 1], this.tileSize, this.tileSize);
+        }
+        entry.graphics.fill({ color: batch.color, alpha: batch.alpha });
+      }
+
+      orderedEntries.push(entry);
+    }
+
+    // INF-B-001: detach root children, destroy any removed layers recursively,
+    // then re-attach surviving/new layers in sorted zIndex order.
+    this.container.removeChildren();
+    for (const [key, entry] of this.layerCache) {
+      if (!activeKeys.has(key)) {
+        (entry.container as { destroy: (opts: { children: boolean }) => void }).destroy({ children: true });
+        this.layerCache.delete(key);
+      }
+    }
+    for (const entry of orderedEntries) {
+      this.container.addChild(entry.container);
     }
 
     if (malformedTilesets.length > 0) {
@@ -169,25 +255,86 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function zoneElevationAt(
+function buildZoneElevationIndex(
   zones: Array<{ gridX: number; gridY: number; gridWidth: number; gridHeight: number; elevation?: number }> | undefined,
-  gx: number,
-  gy: number,
-): number {
-  if (!Array.isArray(zones)) return 0;
-  for (const z of zones) {
+): ZoneElevationIndex {
+  const buckets = new Map<string, IndexedZone[]>();
+  const overflow: IndexedZone[] = [];
+  let hasNonZero = false;
+
+  if (!Array.isArray(zones)) {
+    return { hasNonZero, bucketSize: ZONE_BUCKET_SIZE, buckets, overflow };
+  }
+
+  for (let i = 0; i < zones.length; i++) {
+    const z = zones[i];
     if (!isObjectRecord(z)) continue;
     if (
       !Number.isFinite(z.gridX) || !Number.isFinite(z.gridY)
       || !Number.isFinite(z.gridWidth) || !Number.isFinite(z.gridHeight)
+      || z.gridWidth <= 0 || z.gridHeight <= 0
     ) {
       continue;
     }
-    if (gx >= z.gridX && gx < z.gridX + z.gridWidth && gy >= z.gridY && gy < z.gridY + z.gridHeight) {
-      return typeof z.elevation === 'number' && Number.isFinite(z.elevation) ? z.elevation : 0;
+    const elevation = typeof z.elevation === 'number' && Number.isFinite(z.elevation) ? z.elevation : 0;
+    if (elevation !== 0) hasNonZero = true;
+
+    const entry: IndexedZone = {
+      index: i,
+      x1: z.gridX,
+      y1: z.gridY,
+      x2: z.gridX + z.gridWidth,
+      y2: z.gridY + z.gridHeight,
+      elevation,
+    };
+
+    const bx1 = Math.floor(entry.x1 / ZONE_BUCKET_SIZE);
+    const by1 = Math.floor(entry.y1 / ZONE_BUCKET_SIZE);
+    const bx2 = Math.floor((entry.x2 - 1e-9) / ZONE_BUCKET_SIZE);
+    const by2 = Math.floor((entry.y2 - 1e-9) / ZONE_BUCKET_SIZE);
+    const bucketCount = (bx2 - bx1 + 1) * (by2 - by1 + 1);
+
+    if (!Number.isFinite(bucketCount) || bucketCount > MAX_ZONE_BUCKETS) {
+      overflow.push(entry);
+    } else {
+      for (let bx = bx1; bx <= bx2; bx++) {
+        for (let by = by1; by <= by2; by++) {
+          const key = `${bx},${by}`;
+          let list = buckets.get(key);
+          if (!list) {
+            list = [];
+            buckets.set(key, list);
+          }
+          list.push(entry);
+        }
+      }
     }
   }
-  return 0;
+
+  return { hasNonZero, bucketSize: ZONE_BUCKET_SIZE, buckets, overflow };
+}
+
+function lookupZoneElevation(index: ZoneElevationIndex, gx: number, gy: number): number {
+  let best: IndexedZone | null = null;
+  const bx = Math.floor(gx / index.bucketSize);
+  const by = Math.floor(gy / index.bucketSize);
+  const bucket = index.buckets.get(`${bx},${by}`);
+  if (bucket) {
+    for (const z of bucket) {
+      if (gx >= z.x1 && gx < z.x2 && gy >= z.y1 && gy < z.y2) {
+        best = z;
+        break;
+      }
+    }
+  }
+  for (const z of index.overflow) {
+    if (best && z.index > best.index) break;
+    if (gx >= z.x1 && gx < z.x2 && gy >= z.y1 && gy < z.y2) {
+      best = z;
+      break;
+    }
+  }
+  return best ? best.elevation : 0;
 }
 
 /** F-4daec731: name the runtime type — the field is often present as `{}`, not omitted. */

@@ -101,6 +101,26 @@ export function createDialogueFromTemplate(
   return { ...generated, id };
 }
 
+/** Resolve a focusTarget `subPath` (bare dialogue ID or `dialogues.<dlgId>[.nodes.<nodeId>...]`) to an existing dialogue/node. */
+export function resolveDialogueFocusTarget(
+  subPath: string | undefined,
+  dialogues: readonly DialogueDefinition[],
+): { dialogueId: string; nodeId?: string } | null {
+  if (!subPath) return null;
+  const rest = subPath.startsWith('dialogues.')
+    ? subPath.slice('dialogues.'.length)
+    : subPath;
+  const direct = dialogues.find((d) => d.id === rest);
+  if (direct) return { dialogueId: direct.id };
+  const parts = rest.split('.');
+  const dialogue = dialogues.find((d) => d.id === parts[0]);
+  if (!dialogue) return null;
+  if (parts[1] === 'nodes' && parts[2] && Object.prototype.hasOwnProperty.call(dialogue.nodes, parts[2])) {
+    return { dialogueId: dialogue.id, nodeId: parts[2] };
+  }
+  return { dialogueId: dialogue.id };
+}
+
 export function DialoguePanel() {
   const { project, addDialogue, updateDialogue, removeDialogue,
     addDialogueNode, updateDialogueNode, removeDialogueNode } = useProjectStore(useShallow((s) => ({
@@ -112,10 +132,15 @@ export function DialoguePanel() {
     updateDialogueNode: s.updateDialogueNode,
     removeDialogueNode: s.removeDialogueNode,
   })));
-  const focusRef = useFocusHighlight('dialogue');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(DIALOGUE_TEMPLATES[0]?.id ?? 'greeting');
+  const focusRef = useFocusHighlight('dialogue', (target) => {
+    const resolved = resolveDialogueFocusTarget(target.subPath, project.dialogues);
+    if (!resolved) return;
+    setSelectedId(resolved.dialogueId);
+    setEditingNodeId(resolved.nodeId ?? null);
+  });
 
   const dialogues = project.dialogues;
   const selected = dialogues.find((d) => d.id === selectedId);

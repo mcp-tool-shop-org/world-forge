@@ -341,6 +341,13 @@ const initialWorld = STARTER_WORLDS[0];
     type FaultKind,
     type WorldInspectionResult,
   } from '../lib/world-inspector-core';
+  import {
+    captureDialogueFocus,
+    captureZoneChipFocus,
+    restoreDialogueFocus,
+    restoreFaultRepairFocus,
+    restoreZoneChipFocus,
+  } from '../lib/world-inspector-focus';
   import type { Zone } from '@world-forge/schema';
 
   type MainTabId = 'zone' | 'dialogue' | 'validation' | 'export';
@@ -807,6 +814,10 @@ const initialWorld = STARTER_WORLDS[0];
     }
 
     // 4. Synchronized keyboard-accessible zone buttons
+    const focusedChipZoneId = captureZoneChipFocus(
+      chipList,
+      document.activeElement as HTMLElement | null,
+    );
     chipList.innerHTML = zones
       .map((z) => {
         const active = z.id === state.selectedZoneId;
@@ -832,6 +843,8 @@ const initialWorld = STARTER_WORLDS[0];
         if (zone) announcePolite(`Selected zone ${zone.name}.`);
       });
     });
+
+    restoreZoneChipFocus(chipList, focusedChipZoneId, state.selectedZoneId);
   }
 
   function renderZonePanel() {
@@ -967,10 +980,17 @@ const initialWorld = STARTER_WORLDS[0];
   function renderDialoguePanel() {
     const host = document.getElementById('wf-dialogue-detail');
     if (!host) return;
+    const focusSnapshot = captureDialogueFocus(
+      host,
+      document.activeElement as HTMLElement | null,
+    );
     const { project } = state.inspection;
     const dlg = project.dialogues[0];
     if (!dlg) {
       host.innerHTML = `<div class="wf-card-sub"><p class="text-xs text-dim">This starter world has no authored dialogue trees.</p></div>`;
+      if (focusSnapshot.hadFocus) {
+        document.getElementById('wf-panel-dialogue')?.focus();
+      }
       return;
     }
 
@@ -1058,6 +1078,13 @@ const initialWorld = STARTER_WORLDS[0];
         announcePolite(`Dialogue reset to ${dlg.entryNodeId}.`);
       });
     });
+
+    restoreDialogueFocus(
+      host,
+      focusSnapshot,
+      activeNodeId,
+      document.getElementById('wf-panel-dialogue'),
+    );
   }
 
   function renderValidationPanel() {
@@ -1217,9 +1244,17 @@ const initialWorld = STARTER_WORLDS[0];
 
   function clearAllFaults() {
     if (state.activeFaults.size === 0) return;
+    const activeEl = document.activeElement as HTMLElement | null;
+    const triggerId = activeEl?.id;
     state.activeFaults.clear();
     recompute();
     renderAll();
+    restoreFaultRepairFocus(triggerId, {
+      copyExportBtn: document.getElementById('wf-copy-export-btn') as HTMLButtonElement | null,
+      activeEngineTab: document.querySelector<HTMLButtonElement>('#wf-engine-tablist [role="tab"][aria-selected="true"]'),
+      firstFaultBtn: document.querySelector<HTMLButtonElement>('.wf-fault-btn'),
+      activeMainTab: document.getElementById(`wf-tab-${state.activeTab}`) as HTMLButtonElement | null,
+    });
     announceAssertive('All injected faults repaired. 89 of 89 validation checks passing and all 3 engine exports ready.');
   }
 

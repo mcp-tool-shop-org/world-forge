@@ -1271,6 +1271,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       dirty: true,
       revision: s.revision + 1,
     }));
+    useEditorStore.getState().reconcileWithProject(prev.project);
     useEditorStore.getState().clearSpeedPanelPick();
   },
 
@@ -1286,6 +1287,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       dirty: true,
       revision: s.revision + 1,
     }));
+    useEditorStore.getState().reconcileWithProject(next.project);
     useEditorStore.getState().clearSpeedPanelPick();
   },
 

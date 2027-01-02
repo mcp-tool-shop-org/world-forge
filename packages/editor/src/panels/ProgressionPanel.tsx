@@ -6,7 +6,27 @@ import { useEditorStore } from '../store/editor-store.js';
 import { useShallow } from '../store/use-shallow.js';
 import { EmptyState, useFocusHighlight } from './shared.js';
 import { sectionHeader as sectionTitle, labelText as labelStyle, inputBase as inputStyle, buttonFullWidth as addBtnStyle, buttonCompact as smallBtnStyle, buttonRemove as xBtnStyle, cardItem as itemStyle, hintText as hintStyle } from '../ui/styles.js';
-import type { ProgressionNode, ProgressionEffect } from '@world-forge/schema';
+import type { ProgressionTreeDefinition, ProgressionNode, ProgressionEffect } from '@world-forge/schema';
+
+/** Resolve a focusTarget `subPath` (bare tree ID or `progressionTrees.<treeId>[.nodes.<nodeId>...]`) to an existing tree/node. */
+export function resolveProgressionFocusTarget(
+  subPath: string | undefined,
+  trees: readonly ProgressionTreeDefinition[],
+): { treeId: string; nodeId?: string } | null {
+  if (!subPath) return null;
+  const rest = subPath.startsWith('progressionTrees.')
+    ? subPath.slice('progressionTrees.'.length)
+    : subPath;
+  const direct = trees.find((t) => t.id === rest);
+  if (direct) return { treeId: direct.id };
+  const parts = rest.split('.');
+  const tree = trees.find((t) => t.id === parts[0]);
+  if (!tree) return null;
+  if (parts[1] === 'nodes' && parts[2] && tree.nodes.some((n) => n.id === parts[2])) {
+    return { treeId: tree.id, nodeId: parts[2] };
+  }
+  return { treeId: tree.id };
+}
 
 const STARTER_TREE = {
   id: 'combat-basics',
@@ -33,9 +53,14 @@ export function ProgressionPanel() {
     selectEntity: s.selectEntity,
     setRightTab: s.setRightTab,
   })));
-  const focusRef = useFocusHighlight('progression');
   const [selectedTreeId, setSelectedTreeId] = useState<string | null>(null);
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
+  const focusRef = useFocusHighlight('progression', (target) => {
+    const resolved = resolveProgressionFocusTarget(target.subPath, project.progressionTrees);
+    if (!resolved) return;
+    setSelectedTreeId(resolved.treeId);
+    setEditingNodeId(resolved.nodeId ?? null);
+  });
 
   // FT-025: Cross-reference progression nodes with entities that reference them.
   // Scans dialogue effects for grant-verb/grant-ability that match node IDs,

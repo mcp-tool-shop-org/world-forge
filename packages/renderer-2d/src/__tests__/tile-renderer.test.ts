@@ -3,6 +3,16 @@
 import { describe, it, expect, vi } from 'vitest';
 
 const destroyCalls: Array<{ kind: string; opts: unknown }> = [];
+let graphicsAllocations = 0;
+
+interface MockDrawRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  color?: number;
+  alpha?: number;
+}
 
 vi.mock('pixi.js', () => {
   class MockContainer {
@@ -19,8 +29,30 @@ vi.mock('pixi.js', () => {
     x = 0;
     y = 0;
     alpha?: number;
-    rect(x?: number, y?: number) { if (x !== undefined) this.x = x; if (y !== undefined) this.y = y; return this; }
-    fill(arg?: { alpha?: number }) { this.alpha = arg?.alpha; return this; }
+    clearCount = 0;
+    draws: MockDrawRect[] = [];
+    private pendingRects: Array<{ x: number; y: number; w: number; h: number }> = [];
+    constructor() { graphicsAllocations += 1; }
+    clear() {
+      this.clearCount += 1;
+      this.draws = [];
+      this.pendingRects = [];
+      return this;
+    }
+    rect(x?: number, y?: number, w = 0, h = 0) {
+      if (x !== undefined) this.x = x;
+      if (y !== undefined) this.y = y;
+      this.pendingRects.push({ x: x ?? 0, y: y ?? 0, w, h });
+      return this;
+    }
+    fill(arg?: { color?: number; alpha?: number }) {
+      this.alpha = arg?.alpha;
+      for (const r of this.pendingRects) {
+        this.draws.push({ ...r, color: arg?.color, alpha: arg?.alpha });
+      }
+      this.pendingRects = [];
+      return this;
+    }
     destroy(opts?: unknown) { destroyCalls.push({ kind: 'Graphics', opts }); }
   }
   return { Container: MockContainer, Graphics: MockGraphics };
@@ -216,7 +248,7 @@ describe('TileLayerRenderer', () => {
     expect(renderer.container.children.length).toBe(0);
   });
 
-  it('destroys removed children on re-update so Graphics + Container objects do not leak (INF-B-001)', () => {
+  it('destroys removed layers on re-update so Graphics + Container objects do not leak (INF-B-001)', () => {
     destroyCalls.length = 0;
     const renderer = new TileLayerRenderer(32);
     const tilesets = [makeTileset([{ id: 'floor-1', tags: [] }])];
@@ -232,13 +264,12 @@ describe('TileLayerRenderer', () => {
     expect(destroyCalls.length).toBe(0);
     expect(renderer.container.children.length).toBe(1);
 
-    renderer.update(layers, tilesets);
-    // Second update: the previous layerContainer should be destroyed recursively.
+    // Removing layer-1 destroys its Container recursively so removed layers never leak.
+    renderer.update([], tilesets);
     const containerDestroyed = destroyCalls.filter((c) => c.kind === 'Container');
     expect(containerDestroyed.length).toBe(1);
     expect(containerDestroyed[0].opts).toEqual({ children: true });
-    // And the root container still holds exactly one layerContainer after re-update.
-    expect(renderer.container.children.length).toBe(1);
+    expect(renderer.container.children.length).toBe(0);
   });
 
   it('keeps container child count bounded across many updates (INF-B-001)', () => {
@@ -317,15 +348,86 @@ describe('TileLayerRenderer', () => {
       { gridX: 0, gridY: 0, gridWidth: 8, gridHeight: 8, elevation: Number.NaN },
     ]);
 
-    const layerContainer = renderer.container.children[0] as { children: Array<{ y: number; alpha?: number }> };
-    expect(layerContainer.children).toHaveLength(2);
-    expect(layerContainer.children[0].y).toBe(64);
-    expect(layerContainer.children[0].alpha).toBe(1);
-    expect(layerContainer.children[1].alpha).toBe(1);
+    const layerContainer = renderer.container.children[0] as unknown as { children: Array<{ draws: MockDrawRect[] }> };
+    expect(layerContainer.children).toHaveLength(1);
+    expect(layerContainer.children[0].draws).toHaveLength(2);
+    expect(layerContainer.children[0].draws[0].y).toBe(64);
+    expect(layerContainer.children[0].draws[0].alpha).toBe(1);
+    expect(layerContainer.children[0].draws[1].alpha).toBe(1);
 
     expect(warnSpy).toHaveBeenCalledOnce();
     const msg = String(warnSpy.mock.calls[0][0]);
     expect(msg).toContain('layer "floor::upper" tileId "stone::missing" (1 placement)');
     warnSpy.mockRestore();
+  });
+
+  it('batches hundreds of tiles per layer into a single Graphics object', () => {
+    graphicsAllocations = 0;
+    const renderer = new TileLayerRenderer(32);
+    const tilesets = [makeTileset([
+      { id: 'floor-1', tags: [] },
+      { id: 'wall-1', tags: ['wall'] },
+      { id: 'water-1', tags: ['water'] },
+    ])];
+    const tiles: TileLayer['tiles'] = [];
+    for (let x = 0; x < 20; x++) {
+      for (let y = 0; y < 15; y++) {
+        const tileId = (x + y) % 3 === 0 ? 'wall-1' : (x + y) % 3 === 1 ? 'water-1' : 'floor-1';
+        tiles.push({ tileId, gridX: x, gridY: y });
+      }
+    }
+    const layers: TileLayer[] = [{ id: 'ground', name: 'Ground', zIndex: 0, tiles }];
+    renderer.update(layers, tilesets);
+
+    expect(graphicsAllocations).toBe(1);
+    const layerContainer = renderer.container.children[0] as unknown as { children: Array<{ draws: MockDrawRect[] }> };
+    expect(layerContainer.children).toHaveLength(1);
+    expect(layerContainer.children[0].draws).toHaveLength(300);
+  });
+
+  it('reuses cached layer Container and Graphics via clear() across repeated updates without destroying', () => {
+    destroyCalls.length = 0;
+    graphicsAllocations = 0;
+    const renderer = new TileLayerRenderer(32);
+    const tilesets = [makeTileset([{ id: 'floor-1', tags: [] }])];
+    const layers: TileLayer[] = [{
+      id: 'layer-1', name: 'Ground', zIndex: 0,
+      tiles: [{ tileId: 'floor-1', gridX: 0, gridY: 0 }],
+    }];
+
+    renderer.update(layers, tilesets);
+    const firstLayer = renderer.container.children[0] as unknown as { children: Array<{ clearCount: number }> };
+    expect(graphicsAllocations).toBe(1);
+    expect(firstLayer.children[0].clearCount).toBe(0);
+
+    renderer.update(layers, tilesets);
+    expect(graphicsAllocations).toBe(1);
+    expect(destroyCalls).toHaveLength(0);
+    expect(renderer.container.children[0]).toBe(firstLayer);
+    expect(firstLayer.children[0].clearCount).toBe(1);
+  });
+
+  it('resolves zone elevation via spatial index with first-zone precedence and huge-zone overflow', () => {
+    const renderer = new TileLayerRenderer(32);
+    const tilesets = [makeTileset([{ id: 'floor-1', tags: [] }])];
+    const layers: TileLayer[] = [{
+      id: 'layer-1', name: 'Ground', zIndex: 0,
+      tiles: [
+        { tileId: 'floor-1', gridX: 2, gridY: 2 },
+        { tileId: 'floor-1', gridX: 500, gridY: 500 },
+      ],
+    }];
+    renderer.update(layers, tilesets, [
+      { gridX: 0, gridY: 0, gridWidth: 5, gridHeight: 5, elevation: 10 },
+      { gridX: 0, gridY: 0, gridWidth: 1000, gridHeight: 1000, elevation: 5 },
+    ]);
+
+    const layerContainer = renderer.container.children[0] as unknown as { children: Array<{ draws: MockDrawRect[] }> };
+    const draws = layerContainer.children[0].draws;
+    expect(draws).toHaveLength(2);
+    // (2,2) hits zone[0] first -> elevation 10 -> offset -8
+    expect(draws[0].y).toBe(2 * 32 - 8);
+    // (500,500) hits huge overflow zone[1] -> elevation 5 -> offset -4
+    expect(draws[1].y).toBe(500 * 32 - 4);
   });
 });

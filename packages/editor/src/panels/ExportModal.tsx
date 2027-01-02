@@ -12,7 +12,7 @@ import {
 } from './export-handlers.js';
 import { validateProject, scanDependencies, type WorldProject } from '@world-forge/schema';
 import { checkAiRpgExportReadiness, exportToEngine } from '@world-forge/export-ai-rpg';
-import { classifyError, navigationForError } from './validation-helpers.js';
+import { classifyError, navigationForError, applyErrorNavigation } from './validation-helpers.js';
 import { diffProjects } from '../diff/diff-model.js';
 import { serializeProject, projectFilename } from '../projects/index.js';
 import { buttonBase, buttonAccent, activeTabBg } from '../ui/styles.js';
@@ -208,11 +208,9 @@ export function TargetReadinessSummary({
 export function ExportModal({ onClose, project: projectOverride }: { onClose: () => void; project?: WorldProject }) {
   const storeProject = useProjectStore((s) => s.project);
   const project = projectOverride ?? storeProject;
-  const { setRightTab, setBuildsSubTab, setFocusTarget, setSelectedZone, markExported, importSnapshot, importFidelity } = useEditorStore(useShallow((s) => ({
+  const { setRightTab, setFocusTarget, markExported, importSnapshot, importFidelity } = useEditorStore(useShallow((s) => ({
     setRightTab: s.setRightTab,
-    setBuildsSubTab: s.setBuildsSubTab,
     setFocusTarget: s.setFocusTarget,
-    setSelectedZone: s.setSelectedZone,
     markExported: s.markExported,
     importSnapshot: s.importSnapshot,
     importFidelity: s.importFidelity,
@@ -371,10 +369,7 @@ export function ExportModal({ onClose, project: projectOverride }: { onClose: ()
     const err = precheck.errors[0];
     const focus = { domain: classifyError(err), subPath: err.path, timestamp: Date.now() };
     const nav = navigationForError(err, project);
-    if (nav.selectZoneId) setSelectedZone(nav.selectZoneId);
-    else if (nav.clearZone) setSelectedZone(null);
-    setRightTab(nav.tab);
-    if (nav.buildsSubTab) setBuildsSubTab(nav.buildsSubTab);
+    applyErrorNavigation(nav, useEditorStore.getState());
     setFocusTarget(focus);
     onClose();
   };

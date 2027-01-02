@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
 import { validateProject, advisoryValidation, type ValidationError } from '@world-forge/schema';
-import { classifyError, navigationForError, isRefError, type Domain } from './validation-helpers.js';
+import { classifyError, navigationForError, applyErrorNavigation, isRefError, type Domain } from './validation-helpers.js';
 import { scanDependencies } from '@world-forge/schema';
 import { PanelHeader } from './shared.js';
 import { activeTabBg as ACTIVE_TAB_BG, buttonBase } from '../ui/styles.js';
@@ -58,14 +58,11 @@ export function ValidationPanel() {
   // F-001: routing decisions now live in the single shared navigationForError
   // helper (validation-helpers.ts) instead of being duplicated here.
   const handleClick = (err: ValidationError) => {
-    const { setSelectedZone, setRightTab, setBuildsSubTab, setFocusTarget } = useEditorStore.getState();
+    const editor = useEditorStore.getState();
     const focus = { domain: classifyError(err), subPath: err.path, timestamp: Date.now() };
     const nav = navigationForError(err, project);
-    if (nav.selectZoneId) setSelectedZone(nav.selectZoneId);
-    else if (nav.clearZone) setSelectedZone(null);
-    setRightTab(nav.tab);
-    if (nav.buildsSubTab) setBuildsSubTab(nav.buildsSubTab);
-    setFocusTarget(focus);
+    applyErrorNavigation(nav, editor);
+    editor.setFocusTarget(focus);
   };
 
   const toggle = (domain: string) => {

@@ -1,7 +1,7 @@
 // shared.tsx — reusable panel components and hooks
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
-import { useEditorStore } from '../store/editor-store.js';
+import { useEditorStore, type FocusTarget } from '../store/editor-store.js';
 import { useShallow } from '../store/use-shallow.js';
 import { buttonDangerFull, buttonFullWidth } from '../ui/styles.js';
 
@@ -307,8 +307,10 @@ export function MissingAssetNotice({
 }
 
 /** Scrolls into view and pulses the border when focusTarget matches the given domain. */
-export function useFocusHighlight(domain: string) {
+export function useFocusHighlight(domain: string, onMatch?: (target: FocusTarget) => void) {
   const ref = useRef<HTMLDivElement>(null);
+  const onMatchRef = useRef(onMatch);
+  onMatchRef.current = onMatch;
   const { focusTarget, setFocusTarget } = useEditorStore(useShallow((s) => ({
     focusTarget: s.focusTarget,
     setFocusTarget: s.setFocusTarget,
@@ -316,6 +318,7 @@ export function useFocusHighlight(domain: string) {
 
   useEffect(() => {
     if (!focusTarget || focusTarget.domain !== domain) return;
+    onMatchRef.current?.(focusTarget);
     // Scroll panel into view
     ref.current?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
     // Pulse highlight
