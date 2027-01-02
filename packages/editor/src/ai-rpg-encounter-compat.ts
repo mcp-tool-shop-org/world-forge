@@ -29,4 +29,6 @@ export const AI_RPG_ENCOUNTER_TYPE_MAP: Readonly<Record<string, AiRpgEncounterAn
 export const AI_RPG_DROPPED_ENCOUNTER_TYPES: ReadonlySet<string> = new Set([
   'hazard',
   'discovery',
+  'social',
+  'puzzle',
 ]);

@@ -8,6 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import { validateProject, WORLD_PROJECT_REQUIRED_ARRAY_FIELDS } from '@world-forge/schema';
 import { detectImportFormat, importProject } from '../import.js';
+import { exportToEngine, listAiRpgEncounterBlockers } from '../index.js';
 import type { WorldForgePackV1_1 } from '../import-world-forge-pack.js';
 
 /** Matches `compileHandoffToWorldForgePack` quest handoff output from Storyboard OS. */
@@ -497,6 +498,79 @@ describe('world-forge-pack v1.1.0 importer (7e9f9c84)', () => {
         expect(res.errors.length).toBeGreaterThan(0);
         expect(res.message).not.toContain('Near-miss ContentPack');
       }
+    }
+  });
+
+  it('imports all six Storyboard OS encounter types without blocking AI RPG export (8dc59cc6)', () => {
+    const allTypes = ['combat', 'boss', 'ambush', 'social', 'puzzle', 'hazard'] as const;
+    const pack: WorldForgePackV1_1 = {
+      ...makeProjectPack(),
+      encounters: allTypes.map((encounterType) => ({
+        encounterId: `enc-${encounterType}`,
+        zoneId: 'zone-dockside',
+        encounterType,
+        difficultyTier: encounterType === 'boss' ? 'boss' : 'standard',
+        participantTemplateIds: [],
+        victoryEmitsFlags: [],
+      })),
+    };
+
+    const imported = importProject(pack);
+    expect(imported.success).toBe(true);
+    if (!imported.success) return;
+
+    expect(imported.project.encounterAnchors.map((e) => [e.id, e.encounterType])).toEqual([
+      ['enc-combat', 'patrol'],
+      ['enc-boss', 'boss'],
+      ['enc-ambush', 'ambush'],
+      ['enc-social', 'social'],
+      ['enc-puzzle', 'puzzle'],
+      ['enc-hazard', 'hazard'],
+    ]);
+
+    const combatAnchor = imported.project.encounterAnchors.find((e) => e.id === 'enc-combat');
+    expect(combatAnchor?.tags).toContain('storyboard-type:combat');
+
+    const combatFidelity = imported.fidelityReport.entries.find(
+      (e) =>
+        e.level === 'approximated' &&
+        e.reason === 'world-forge-pack-encounter-type-translated' &&
+        e.entityId === 'enc-combat',
+    );
+    expect(combatFidelity).toBeDefined();
+    expect(combatFidelity?.fieldPath).toBe('encounterAnchors.enc-combat.encounterType');
+    expect(imported.warnings.some((w) => w.includes('enc-combat') && w.includes('combat') && w.includes('patrol'))).toBe(true);
+
+    const losslessSummary = imported.fidelityReport.entries.find(
+      (e) => e.level === 'lossless' && e.reason === 'world-forge-pack-encounters-imported',
+    );
+    expect(losslessSummary?.message).toContain('5 encounter anchor(s)');
+
+    expect(listAiRpgEncounterBlockers(imported.project)).toEqual([]);
+
+    const exported = exportToEngine(imported.project);
+    expect(exported.success).toBe(true);
+    if (!exported.success) return;
+
+    expect(exported.contentPack.encounterAnchors.map((e) => [e.id, e.encounterType])).toEqual([
+      ['enc-combat', 'patrol'],
+      ['enc-boss', 'duel'],
+      ['enc-ambush', 'ambush'],
+    ]);
+    expect(exported.contentPack.encounterAnchors.find((e) => e.id === 'enc-boss')?.tags).toContain(
+      'worldforge-type:boss',
+    );
+
+    for (const dropped of ['social', 'puzzle', 'hazard'] as const) {
+      expect(
+        exported.fidelity.entries.some(
+          (e) =>
+            e.level === 'dropped' &&
+            e.reason === 'encounter-type-dropped' &&
+            e.entityId === `enc-${dropped}`,
+        ),
+        dropped,
+      ).toBe(true);
     }
   });
 });

@@ -12,6 +12,7 @@ import type {
   ZoneConnection,
   ConnectionKind,
   AuthoringMode,
+  AiRpgEncounterAnchorType,
   EntityPlacement,
   ItemPlacement,
   EncounterAnchor,
@@ -37,6 +38,21 @@ export const WORLD_FORGE_PACK_FORMAT = 'world-forge-pack' as const;
 export const SUPPORTED_WORLD_FORGE_PACK_VERSION = 1 as const;
 export const SUPPORTED_WORLD_FORGE_PACK_MAJOR = 1 as const;
 export const SUPPORTED_WORLD_FORGE_PACK_MINOR = 1 as const;
+
+/**
+ * Storyboard OS default encounter types mapped to native AI RPG Engine anchor
+ * types on import so imported packs do not block AI RPG export.
+ *
+ * Non-combat Storyboard OS types (`social`, `puzzle`, `hazard`) remain verbatim
+ * on `WorldProject.encounterAnchors` and are omitted on AI RPG export via
+ * `AI_RPG_DROPPED_ENCOUNTER_TYPES`; `boss` remains verbatim and translates to
+ * `duel` via `AI_RPG_ENCOUNTER_TYPE_MAP`; `ambush` is already native.
+ */
+const STORYBOARD_ENCOUNTER_TYPE_MAP: Readonly<Record<string, AiRpgEncounterAnchorType>> = Object.freeze(
+  Object.assign(Object.create(null) as Record<string, AiRpgEncounterAnchorType>, {
+    combat: 'patrol',
+  }),
+);
 
 export interface WorldForgePackEntityPlacement {
   placementId: string;
@@ -594,6 +610,7 @@ export function importFromWorldForgePack(raw: unknown): ImportResult | ImportErr
   // 3. Convert encounters -> encounterAnchors[]
   const encounterAnchors: EncounterAnchor[] = [];
   const seenEncounterIds = new Set<string>();
+  let translatedEncounterCount = 0;
   for (let ei = 0; ei < pack.encounters.length; ei++) {
     const rawEnc: unknown = pack.encounters[ei];
     if (!isPlainObject(rawEnc)) {
@@ -613,6 +630,11 @@ export function importFromWorldForgePack(raw: unknown): ImportResult | ImportErr
     }
 
     const encId = uniqueId(seenEncounterIds, rawEnc.encounterId.trim(), `enc-${ei + 1}`);
+    const rawEncounterType = rawEnc.encounterType.trim();
+    const mappedEncounterType = Object.hasOwn(STORYBOARD_ENCOUNTER_TYPE_MAP, rawEncounterType)
+      ? STORYBOARD_ENCOUNTER_TYPE_MAP[rawEncounterType]
+      : undefined;
+    const encounterType = mappedEncounterType ?? rawEncounterType;
     const enemyIds = Array.isArray(rawEnc.participantTemplateIds)
       ? rawEnc.participantTemplateIds.filter((x): x is string => isNonEmptyString(x)).map((x) => x.trim())
       : [];
@@ -627,11 +649,27 @@ export function importFromWorldForgePack(raw: unknown): ImportResult | ImportErr
     if (isNonEmptyString(rawEnc.defeatFallbackZoneId)) {
       tags.push(`fallback:${rawEnc.defeatFallbackZoneId.trim()}`);
     }
+    if (mappedEncounterType !== undefined) {
+      const originTag = `storyboard-type:${rawEncounterType}`;
+      if (!tags.includes(originTag)) tags.push(originTag);
+      translatedEncounterCount++;
+      const msg = `Encounter '${encId}' type '${rawEncounterType}' translated to '${mappedEncounterType}' for AI RPG compatibility (tagged ${originTag}).`;
+      warnings.push(msg);
+      fidelity.push({
+        level: 'approximated',
+        domain: 'world',
+        severity: 'warning',
+        entityId: encId,
+        fieldPath: `encounterAnchors.${encId}.encounterType`,
+        message: msg,
+        reason: 'world-forge-pack-encounter-type-translated',
+      });
+    }
 
     encounterAnchors.push({
       id: encId,
       zoneId: rawEnc.zoneId.trim(),
-      encounterType: rawEnc.encounterType.trim(),
+      encounterType,
       enemyIds,
       probability: 1,
       cooldownTurns: 0,
@@ -924,13 +962,14 @@ export function importFromWorldForgePack(raw: unknown): ImportResult | ImportErr
       reason: 'world-forge-pack-items-imported',
     });
   }
-  if (encounterAnchors.length > 0) {
+  const verbatimEncounterCount = encounterAnchors.length - translatedEncounterCount;
+  if (verbatimEncounterCount > 0) {
     fidelity.push({
       level: 'lossless',
       domain: 'world',
       severity: 'info',
       fieldPath: 'encounterAnchors',
-      message: `Imported ${encounterAnchors.length} encounter anchor(s) from world-forge-pack.`,
+      message: `Imported ${verbatimEncounterCount} encounter anchor(s) from world-forge-pack.`,
       reason: 'world-forge-pack-encounters-imported',
     });
   }

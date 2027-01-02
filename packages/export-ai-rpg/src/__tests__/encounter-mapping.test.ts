@@ -161,7 +161,7 @@ describe('encounter-type translation mapping', () => {
 });
 
 describe('encounter-type drops', () => {
-  it.each(['hazard', 'discovery'] as const)(
+  it.each(['hazard', 'discovery', 'social', 'puzzle'] as const)(
     '%s is left out of the exported pack and records a dropped fidelity entry',
     (droppedType) => {
       const zoneId = minimalProject.zones[0].id;

@@ -35,6 +35,8 @@ export const AI_RPG_ENCOUNTER_TYPE_MAP: Readonly<Record<string, AiRpgEncounterAn
 export const AI_RPG_DROPPED_ENCOUNTER_TYPES: ReadonlySet<string> = new Set([
   'hazard',
   'discovery',
+  'social',
+  'puzzle',
 ]);
 
 export interface AiRpgEncounterBlocker {
@@ -170,7 +172,7 @@ export function listAiRpgEncounterBlockers(
  * Convert project encounter anchors for the AI RPG ContentPack:
  * - native 4 pass through unchanged
  * - mapped types rewrite `encounterType`, add `worldforge-type:<original>` tag, and record `approximated` fidelity
- * - `hazard` and `discovery` are omitted and record `dropped` fidelity
+ * - `hazard`, `discovery`, `social`, and `puzzle` are omitted and record `dropped` fidelity
  */
 export function convertEncounterAnchors(
   project: WorldProject,
