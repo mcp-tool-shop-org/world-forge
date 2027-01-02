@@ -1,19 +1,22 @@
 # world-forge: how it works
 
-Mapped at 2027-01-02 from commit 90c11d7 by Atlas 1.28.0.
+Mapped at 2027-01-02 from commit dc946eb by Atlas 1.28.0.
 
 ## What this is
 
-17 parts, mostly TypeScript (658 files), JavaScript (9), Astro (6), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; CI and Release each reach 12 parts, and CI is followed because a pull request goes through it. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.
+17 parts, mostly TypeScript (660 files), JavaScript (9), Astro (6), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; CI and Release each reach 12 parts, and CI is followed because a pull request goes through it. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.
 
-## What changed since 2027-01-02 (81522f0)
+## What changed since 2027-01-02 (90c11d7)
 
-Nothing structural changed since 2027-01-02; 22 files changed content.
+- CI now also runs packages/export-ai-rpg/src/__tests__/wave-ao-engine-intake.test.ts.
+- Release now also runs packages/export-ai-rpg/src/__tests__/wave-ao-engine-intake.test.ts.
+- dogfood/worlds/multi-target-proof.ts is now also read by packages/export-ai-rpg/src/__tests__/wave-ao-engine-intake.test.ts.
+- 2 files added, across 1 part.
 
 ## What comes in
 
-1. **CI.** On a pull request; on a push to main except when only **/*.md, LICENSE or docs/** change; on a schedule (`0 12 * * 1`), Monday at 12:00 UTC; or by hand. Runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/smoke-pack-install.mjs and 483 more; checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 315 more.
-2. **Release.** When a tag matching `v*` is pushed; or by hand. Runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/sync-version.mjs and 473 more; checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 315 more.
+1. **CI.** On a pull request; on a push to main except when only **/*.md, LICENSE or docs/** change; on a schedule (`0 12 * * 1`), Monday at 12:00 UTC; or by hand. Runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/smoke-pack-install.mjs and 484 more; checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 317 more.
+2. **Release.** When a tag matching `v*` is pushed; or by hand. Runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/sync-version.mjs and 474 more; checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 317 more.
 3. **Deploy site to GitHub Pages.** On a push to main touching 10 paths; or by hand. On main, it runs site/scripts/smoke-svgo.mjs, site/scripts/verify-site.mjs, packages/editor/src/ and 9 more; checks packages/export-ai-rpg/src/, packages/export-godot/src/, packages/export-unreal/src/ and 110 more.
 4. **OpenSSF Scorecard.** On a `branch_protection_rule` event; on a schedule (`41 4 * * 3`), Wednesday at 04:41 UTC; or by hand. Runs no file this map can see.
 5. **@world-forge/mcp** (the package people import). Loads packages/mcp/src/index.ts.
@@ -30,7 +33,7 @@ Nothing structural changed since 2027-01-02; 22 files changed content.
 
 ## What happens through CI
 
-1. The workflow runs 4 files in scripts, 10 files in site, 20 files in dogfood, 9 files in e2e, packages/editor/src/ and packages/editor/vite.config.ts in editor, and 135 files in 6 more parts; it checks 35 files in dogfood, e2e/ in e2e, packages/export-ai-rpg/src/ in export-ai-rpg, packages/export-godot/src/ in export-godot, packages/export-unreal/src/ in export-unreal, and 110 files in 3 more parts.
+1. The workflow runs 4 files in scripts, 10 files in site, 20 files in dogfood, 9 files in e2e, packages/editor/src/ and packages/editor/vite.config.ts in editor, and 136 files in 6 more parts; it checks 35 files in dogfood, e2e/ in e2e, packages/export-ai-rpg/src/ in export-ai-rpg, packages/export-godot/src/ in export-godot, packages/export-unreal/src/ in export-unreal, and 110 files in 3 more parts.
 2. That reaches the repository root (1 file).
 3. It writes to README.md, docs/c0-alignment/export-table.json, docs/c0-alignment/export-table.md, docs/c0-alignment/fixture-manifest.json and docs/c0-alignment/fixture-pack.json.
 4. It uploads coverage to Codecov.
@@ -42,7 +45,7 @@ Nothing structural changed since 2027-01-02; 22 files changed content.
 
 ## The other doors
 
-**Release** runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/sync-version.mjs and 473 more, checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 315 more, reaches the repository root, writes to README.md, docs/c0-alignment/export-table.json, docs/c0-alignment/export-table.md, docs/c0-alignment/fixture-manifest.json and docs/c0-alignment/fixture-pack.json, publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm, and creates a GitHub release.
+**Release** runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/sync-version.mjs and 474 more, checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 317 more, reaches the repository root, writes to README.md, docs/c0-alignment/export-table.json, docs/c0-alignment/export-table.md, docs/c0-alignment/fixture-manifest.json and docs/c0-alignment/fixture-pack.json, publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm, and creates a GitHub release.
 
 **Deploy site to GitHub Pages** runs site/scripts/smoke-svgo.mjs, site/scripts/verify-site.mjs, packages/editor/src/ and 9 more and checks packages/export-ai-rpg/src/, packages/export-godot/src/, packages/export-unreal/src/ and 110 more on main, reaches dogfood, and deploys the site on main.
 
@@ -85,7 +88,7 @@ Nothing structural changed since 2027-01-02; 22 files changed content.
 
 - **packages/mcp/src/__tests__/compass.test.ts** and **packages/mcp/src/cli.ts** changed together in 5 of 6 commits, inside the mcp part.
 - **packages/mcp/src/cli.ts** and **packages/mcp/src/compass.ts** changed together in 5 of 6 commits, inside the mcp part.
-- **packages/mcp/src/__tests__/mcp-server.test.ts** and **packages/mcp/src/server.ts** changed together in 8 of 10 commits, inside the mcp part.
+- **packages/mcp/src/__tests__/mcp-server.test.ts** and **packages/mcp/src/server.ts** changed together in 8 of 11 commits, inside the mcp part.
 - **packages/editor/src/panels/EntityProperties.tsx** and **packages/editor/src/panels/ItemProperties.tsx** changed together in 5 of 7 commits, inside the editor part.
 - **packages/editor/src/panels/EntityProperties.tsx** and **packages/editor/src/panels/ScenePreview.tsx** changed together in 5 of 7 commits, inside the editor part.
 
@@ -141,7 +144,7 @@ Read those in order to follow one pull request end to end.
 
 ## What this map cannot see
 
-- 25 imports could not be resolved: `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/core`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/modules`, which is not declared; and 22 more.
+- 22 imports could not be resolved: `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/core`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/modules`, which is not declared; and 19 more.
 - 24 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 21 more), so what they import is not known.
 - 14 writes and 28 reads use paths built at run time and are not named here.
 - 48 writes go to places this repository does not track, so they are not listed as generated.

@@ -21856,6 +21856,123 @@
           "testFramework": "vitest"
         },
         {
+          "hash": "21ca1d6cb3125b73cd870ded50e51999e421bd3548eb6fe9ac5d41700e43c016",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 12,
+              "names": [
+                {
+                  "name": "describe"
+                },
+                {
+                  "name": "it"
+                },
+                {
+                  "name": "expect"
+                },
+                {
+                  "name": "vi"
+                }
+              ],
+              "purl": "pkg:npm/vitest",
+              "specifier": "vitest",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 14,
+              "names": [
+                {
+                  "name": "runLoadGate"
+                },
+                {
+                  "name": "ContentPack",
+                  "type": true
+                }
+              ],
+              "purl": "pkg:npm/%40ai-rpg-engine/content-schema",
+              "specifier": "@ai-rpg-engine/content-schema",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 18,
+              "names": [
+                {
+                  "name": "bootContentPack"
+                }
+              ],
+              "purl": "pkg:npm/%40ai-rpg-engine/modules",
+              "specifier": "@ai-rpg-engine/modules",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 19,
+              "names": [
+                {
+                  "name": "createEmptyProject"
+                },
+                {
+                  "name": "WorldProject",
+                  "type": true
+                }
+              ],
+              "purl": "pkg:npm/%40world-forge/schema",
+              "specifier": "@world-forge/schema",
+              "typeOnly": false
+            }
+          ],
+          "importOrder": [
+            "packages/schema/src/index.ts",
+            "packages/export-ai-rpg/src/export.ts",
+            "packages/export-ai-rpg/src/content-hash.ts",
+            "packages/export-ai-rpg/src/convert-entities.ts",
+            "packages/export-ai-rpg/src/convert-factions.ts",
+            "packages/export-ai-rpg/src/conformance.ts",
+            "packages/export-ai-rpg/src/import.ts",
+            "packages/export-ai-rpg/src/fidelity.ts",
+            "packages/export-ai-rpg/src/__tests__/fixtures/vocabulary-coverage.ts",
+            "packages/export-ai-rpg/src/__tests__/fixtures/engine-fixtures.ts"
+          ],
+          "importsFiles": [
+            "packages/export-ai-rpg/src/__tests__/fixtures/engine-fixtures.ts",
+            "packages/export-ai-rpg/src/__tests__/fixtures/vocabulary-coverage.ts",
+            "packages/export-ai-rpg/src/conformance.ts",
+            "packages/export-ai-rpg/src/content-hash.ts",
+            "packages/export-ai-rpg/src/convert-entities.ts",
+            "packages/export-ai-rpg/src/convert-factions.ts",
+            "packages/export-ai-rpg/src/export.ts",
+            "packages/export-ai-rpg/src/fidelity.ts",
+            "packages/export-ai-rpg/src/import.ts",
+            "packages/schema/src/index.ts"
+          ],
+          "names": [
+            "dogfood/worlds/multi-target-proof.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "packages/export-ai-rpg/package.json",
+              "purl": "pkg:npm/%40ai-rpg-engine/content-schema"
+            },
+            {
+              "manifest": "packages/export-ai-rpg/package.json",
+              "purl": "pkg:npm/%40ai-rpg-engine/modules"
+            },
+            {
+              "manifest": "packages/export-ai-rpg/package.json",
+              "purl": "pkg:npm/%40world-forge/schema"
+            },
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/vitest"
+            }
+          ],
+          "path": "packages/export-ai-rpg/src/__tests__/wave-ao-engine-intake.test.ts",
+          "testFramework": "vitest"
+        },
+        {
           "hash": "ab549b97ff59c4c6301183b27cc5f2be0d26bcbacf9eb5136b5f761fc4d4659d",
           "importNames": [
             {
@@ -23615,6 +23732,37 @@
         },
         {
           "exports": [
+            "convertFactions"
+          ],
+          "hash": "a2863b1cde775844b5f289701737dbd14145617e50b8e09612ce18bf1069e985",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 3,
+              "names": [
+                {
+                  "name": "WorldProject",
+                  "type": true
+                }
+              ],
+              "purl": "pkg:npm/%40world-forge/schema",
+              "specifier": "@world-forge/schema",
+              "typeOnly": true
+            }
+          ],
+          "importsFiles": [
+            "packages/schema/src/index.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "packages/export-ai-rpg/package.json",
+              "purl": "pkg:npm/%40world-forge/schema"
+            }
+          ],
+          "path": "packages/export-ai-rpg/src/convert-factions.ts"
+        },
+        {
+          "exports": [
             "convertItemPlacements"
           ],
           "hash": "8e3db6c3383716b7ad0add22fd478414f8ecf9bd896fe7a140f6e55ce4b94547",
@@ -24381,6 +24529,7 @@
             "packages/schema/src/index.ts",
             "packages/export-ai-rpg/src/convert-zones.ts",
             "packages/export-ai-rpg/src/convert-districts.ts",
+            "packages/export-ai-rpg/src/convert-factions.ts",
             "packages/export-ai-rpg/src/convert-entities.ts",
             "packages/export-ai-rpg/src/convert-placements.ts",
             "packages/export-ai-rpg/src/convert-items.ts",
@@ -24407,6 +24556,7 @@
             "packages/export-ai-rpg/src/convert-dialogues.ts",
             "packages/export-ai-rpg/src/convert-districts.ts",
             "packages/export-ai-rpg/src/convert-entities.ts",
+            "packages/export-ai-rpg/src/convert-factions.ts",
             "packages/export-ai-rpg/src/convert-item-placements.ts",
             "packages/export-ai-rpg/src/convert-items.ts",
             "packages/export-ai-rpg/src/convert-landmarks.ts",
@@ -26103,6 +26253,7 @@
           "importOrder": [
             "packages/export-ai-rpg/src/convert-zones.ts",
             "packages/export-ai-rpg/src/convert-districts.ts",
+            "packages/export-ai-rpg/src/convert-factions.ts",
             "packages/export-ai-rpg/src/convert-entities.ts",
             "packages/export-ai-rpg/src/convert-placements.ts",
             "packages/export-ai-rpg/src/convert-items.ts",
@@ -26126,6 +26277,7 @@
             "packages/export-ai-rpg/src/convert-dialogues.ts",
             "packages/export-ai-rpg/src/convert-districts.ts",
             "packages/export-ai-rpg/src/convert-entities.ts",
+            "packages/export-ai-rpg/src/convert-factions.ts",
             "packages/export-ai-rpg/src/convert-item-placements.ts",
             "packages/export-ai-rpg/src/convert-items.ts",
             "packages/export-ai-rpg/src/convert-pack.ts",
@@ -26515,25 +26667,8 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 90,
-      "unresolvedNamed": [
-        {
-          "path": "packages/export-ai-rpg/src/export.ts",
-          "specifier": "./convert-factions.js",
-          "why": "missing"
-        },
-        {
-          "path": "packages/export-ai-rpg/src/index.ts",
-          "specifier": "./convert-factions.js",
-          "why": "missing"
-        },
-        {
-          "path": "packages/export-ai-rpg/src/index.ts",
-          "specifier": "./convert-factions.js",
-          "why": "missing"
-        }
-      ],
-      "unresolvedSites": 3
+      "testedBy": 91,
+      "unresolvedSites": 0
     },
     {
       "dynamicReads": 1,
@@ -39231,7 +39366,7 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 252,
+      "testedBy": 253,
       "unresolvedSites": 0
     },
     {
@@ -40572,7 +40707,7 @@
         {
           "boundary": "export-ai-rpg",
           "depth": 0,
-          "files": 78
+          "files": 80
         },
         {
           "boundary": "export-godot",
@@ -41248,6 +41383,13 @@
         {
           "job": "build-and-test",
           "matched": true,
+          "path": "packages/export-ai-rpg/src/__tests__/wave-ao-engine-intake.test.ts",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
+        },
+        {
+          "job": "build-and-test",
+          "matched": true,
           "path": "packages/export-ai-rpg/src/__tests__/wave12-stage-c-amends.test.ts",
           "runKind": "executes",
           "via": "vitest vitest.config.ts"
@@ -41764,7 +41906,7 @@
           "via": "vitest vitest.config.ts"
         }
       ],
-      "runsCount": 136,
+      "runsCount": 137,
       "secrets": [],
       "sends": {
         "deploysPages": false,
@@ -41781,7 +41923,7 @@
         {
           "config": "vitest.config.ts",
           "coverage": true,
-          "files": 315,
+          "files": 316,
           "job": "build-and-test",
           "junit": true,
           "runner": "vitest",
@@ -42006,7 +42148,7 @@
         {
           "boundary": "export-ai-rpg",
           "depth": 0,
-          "files": 78
+          "files": 80
         },
         {
           "boundary": "export-godot",
@@ -42631,7 +42773,7 @@
         {
           "boundary": "export-ai-rpg",
           "depth": 0,
-          "files": 78
+          "files": 80
         },
         {
           "boundary": "export-godot",
@@ -43261,6 +43403,13 @@
         {
           "job": "publish",
           "matched": true,
+          "path": "packages/export-ai-rpg/src/__tests__/wave-ao-engine-intake.test.ts",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
+        },
+        {
+          "job": "publish",
+          "matched": true,
           "path": "packages/export-ai-rpg/src/__tests__/wave12-stage-c-amends.test.ts",
           "runKind": "executes",
           "via": "vitest vitest.config.ts"
@@ -43662,7 +43811,7 @@
           "via": "vitest vitest.config.ts"
         }
       ],
-      "runsCount": 131,
+      "runsCount": 132,
       "secrets": [],
       "sends": {
         "deploysPages": false,
@@ -43717,7 +43866,7 @@
       "tests": [
         {
           "config": "vitest.config.ts",
-          "files": 315,
+          "files": 316,
           "job": "publish",
           "runner": "vitest",
           "step": "Test",
@@ -43880,7 +44029,7 @@
         {
           "boundary": "export-ai-rpg",
           "depth": 0,
-          "files": 36
+          "files": 37
         },
         {
           "boundary": "schema",
@@ -43935,7 +44084,7 @@
         {
           "boundary": "export-ai-rpg",
           "depth": 0,
-          "files": 37
+          "files": 38
         },
         {
           "boundary": "schema",
@@ -44218,7 +44367,7 @@
             "file": "packages/export-ai-rpg/src/index.ts",
             "from": "packages/mcp/src/server.ts"
           },
-          "files": 35
+          "files": 36
         },
         {
           "boundary": "export-godot",
@@ -44296,7 +44445,7 @@
             "file": "packages/export-ai-rpg/src/index.ts",
             "from": "packages/mcp/src/server.ts"
           },
-          "files": 35
+          "files": 36
         },
         {
           "boundary": "export-godot",
@@ -44572,8 +44721,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "90c11d709d8a9461a58f02738066952a98deb0b7",
-    "tracked": 807
+    "commit": "dc946ebff3f3e175c6be267dc2d9efcd8ffcf8ed",
+    "tracked": 809
   },
   "landings": [
     {
@@ -45665,6 +45814,12 @@
         },
         {
           "by": "packages/export-ai-rpg/src/__tests__/engine-deps-3x.test.ts",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
+          "by": "packages/export-ai-rpg/src/__tests__/wave-ao-engine-intake.test.ts",
           "call": "literal",
           "confidence": "ast",
           "fromTests": true
@@ -47824,7 +47979,7 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 326,
+  "testFiles": 327,
   "unassigned": [],
   "workspaces": [
     "packages/editor",
