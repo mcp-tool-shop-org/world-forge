@@ -5,7 +5,7 @@
 export interface FocusableEl {
   focus(): void;
   disabled?: boolean;
-  hidden?: boolean;
+  hidden?: boolean | string;
   dataset?: Record<string, string | undefined>;
   classList?: { contains(token: string): boolean };
   id?: string;
