@@ -510,11 +510,13 @@ describe('F-1b5b2963: Accessible names, ARIA tablists, non-nested SpeedPanel opt
     expect(collectAll(tp, (n) => n.type === 'button' && n.props['aria-label'] === 'Zoom out')).toHaveLength(1);
 
     useProjectStore.getState().addAsset({ id: 'a1', kind: 'sprite', label: 'Hero', path: '/hero.png', tags: [] });
+    resetHooks();
     const ap = renderRoot(AssetPanel, {});
     expect(collectAll(ap, (n) => n.type === 'select' && n.props['aria-label'] === 'Filter assets by kind')).toHaveLength(1);
     expect(collectAll(ap, (n) => n.type === 'input' && n.props['aria-label'] === 'Search assets')).toHaveLength(1);
     expect(collectAll(ap, (n) => n.type === 'button' && n.props['aria-label'] === 'Delete asset Hero')).toHaveLength(1);
 
+    resetHooks();
     const ol = renderRoot(ObjectListPanel, {});
     expect(collectAll(ol, (n) => n.type === 'input' && n.props['aria-label'] === 'Filter objects')).toHaveLength(1);
   });
