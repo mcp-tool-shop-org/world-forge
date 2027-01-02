@@ -115,6 +115,11 @@ jobs:
       - name: Pack contents (SHIP_GATE D)
         if: matrix.node-version == 24
         run: node scripts/check-pack.mjs
+      # dfa21ded: Pack all 7 publishable tarballs, install them into an isolated
+      # temp project outside the monorepo, and verify ESM imports + CLI binaries.
+      - name: Tarball install smoke test
+        if: matrix.node-version == 24
+        run: node scripts/smoke-pack-install.mjs
       # The codecov job below uploads what these two steps save; this job
       # never holds an OIDC token. Coverage is saved when install and tests
       # succeeded, and test results whenever tests actually ran (failures

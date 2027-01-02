@@ -14,6 +14,15 @@ import { collectZoneAttached } from '../zone-attached.js';
 import { getTabSessionId, safePersistLocalStorage } from '../storage-safety.js';
 
 const LEGACY_HIDDEN_IDS_KEY = 'wf-hidden-ids';
+const SINGLE_KEY_SHORTCUTS_KEY = 'wf-single-key-shortcuts';
+
+function loadSingleKeyShortcutsEnabled(): boolean {
+  try {
+    return localStorage.getItem(SINGLE_KEY_SHORTCUTS_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
 
 function hiddenIdsStorageKey(): string {
   return `${LEGACY_HIDDEN_IDS_KEY}:${getTabSessionId()}`;
@@ -279,6 +288,10 @@ interface EditorState {
   // INF-FT-003: Renderer diagnostics overlay toggle.
   showRendererDiagnostics: boolean;
   toggleRendererDiagnostics: () => void;
+
+  // WCAG 2.2 SC 2.1.4: allow turning off character-only shortcuts for speech input.
+  singleKeyShortcutsEnabled: boolean;
+  setSingleKeyShortcutsEnabled: (enabled: boolean) => void;
 
   // B-2: tile painting — active tileset/tile/layer selection + erase mode.
   activeTilesetId: string | null;
@@ -723,6 +736,17 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   // INF-FT-003: Renderer diagnostics overlay — opt-in debug HUD.
   showRendererDiagnostics: false,
   toggleRendererDiagnostics: () => set((s) => ({ showRendererDiagnostics: !s.showRendererDiagnostics })),
+
+  // WCAG 2.2 SC 2.1.4: persisted character-key shortcut toggle (default enabled).
+  singleKeyShortcutsEnabled: loadSingleKeyShortcutsEnabled(),
+  setSingleKeyShortcutsEnabled: (enabled) => {
+    set({ singleKeyShortcutsEnabled: enabled });
+    safePersistLocalStorage(SINGLE_KEY_SHORTCUTS_KEY, String(enabled), {
+      contextLabel: 'single-key shortcut preference',
+      warnOnceKey: SINGLE_KEY_SHORTCUTS_KEY,
+      onWarning: (msg) => set({ storageWarning: msg }),
+    });
+  },
 
   // B-2: tile painting selection state.
   activeTilesetId: null,

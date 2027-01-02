@@ -40,7 +40,7 @@
           "path": ".github/dependabot.yml"
         },
         {
-          "hash": "cf246a83763f346423d912858eaabb053031fa9aa37f57b08a9f29f80ce86a42",
+          "hash": "2e61f79fe1dbb95e0b2c4bf2e4d49253d45852dfdeb8ba4112308fc01f4bf087",
           "path": ".github/workflows/ci.yml"
         },
         {
@@ -870,6 +870,40 @@
             }
           ],
           "path": "dogfood/__tests__/sandbox-scale.test.ts",
+          "testFramework": "vitest"
+        },
+        {
+          "hash": "930e55ae91ee6405c5b0b365a1d84133219d2a1b53e9394a39421d75a0c2275a",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 1,
+              "names": [
+                {
+                  "name": "describe"
+                },
+                {
+                  "name": "it"
+                },
+                {
+                  "name": "expect"
+                }
+              ],
+              "purl": "pkg:npm/vitest",
+              "specifier": "vitest",
+              "typeOnly": false
+            }
+          ],
+          "importsFiles": [
+            "scripts/smoke-pack-install.mjs"
+          ],
+          "packages": [
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/vitest"
+            }
+          ],
+          "path": "dogfood/__tests__/smoke-pack-install.test.ts",
           "testFramework": "vitest"
         },
         {
@@ -2116,7 +2150,7 @@
               "line": 426
             }
           ],
-          "hash": "32ebdf1fd28aee0d9276b058a7655ade548dd92fba8e5f4cd5dc9c70217da869",
+          "hash": "e7decc684187c74d4b0d23278014dbc1402e111114dd98c1925961d5a1b36466",
           "importNames": [
             {
               "form": "import",
@@ -2296,7 +2330,7 @@
               "line": 1029
             }
           ],
-          "hash": "164f97e63695abe5f4dc6ef2076283d1ac01376faa5b162697ec52a4019d5dba",
+          "hash": "185dc7e359e7b6167f4770bd439651f58f16dbe186192fb7b036200664821c8b",
           "importNames": [
             {
               "form": "import",
@@ -8858,6 +8892,167 @@
           "path": "packages/editor/src/__tests__/wave-w7-editor-stage-c.test.ts"
         },
         {
+          "hash": "c71f6f40af7c21cc8c1bb01595ad09bec64e34846fdf43b02e83cb2ce2efe727",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 1,
+              "names": [],
+              "purl": "pkg:npm/%40testing-library/jest-dom",
+              "sideEffect": true,
+              "specifier": "@testing-library/jest-dom/vitest",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 2,
+              "names": [
+                {
+                  "name": "afterEach"
+                },
+                {
+                  "name": "beforeEach"
+                },
+                {
+                  "name": "describe"
+                },
+                {
+                  "name": "expect"
+                },
+                {
+                  "name": "it"
+                },
+                {
+                  "name": "vi"
+                }
+              ],
+              "purl": "pkg:npm/vitest",
+              "specifier": "vitest",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 3,
+              "names": [
+                {
+                  "name": "cleanup"
+                },
+                {
+                  "name": "fireEvent"
+                },
+                {
+                  "name": "render"
+                },
+                {
+                  "name": "screen"
+                }
+              ],
+              "purl": "pkg:npm/%40testing-library/react",
+              "specifier": "@testing-library/react",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 4,
+              "names": [
+                {
+                  "name": "createEmptyProject"
+                },
+                {
+                  "name": "WorldProject",
+                  "type": true
+                }
+              ],
+              "purl": "pkg:npm/%40world-forge/schema",
+              "specifier": "@world-forge/schema",
+              "typeOnly": false
+            }
+          ],
+          "importOrder": [
+            "packages/schema/src/index.ts",
+            "packages/editor/src/store/project-store.ts",
+            "packages/editor/src/store/editor-store.ts",
+            "packages/editor/src/panels/EntityProperties.tsx",
+            "packages/editor/src/panels/ItemProperties.tsx",
+            "packages/editor/src/panels/ToolPalette.tsx",
+            "packages/editor/src/panels/OptionsModal.tsx",
+            "packages/editor/src/panels/shared.tsx",
+            "packages/editor/src/ui/styles.ts"
+          ],
+          "importsFiles": [
+            "packages/editor/src/panels/EntityProperties.tsx",
+            "packages/editor/src/panels/ItemProperties.tsx",
+            "packages/editor/src/panels/OptionsModal.tsx",
+            "packages/editor/src/panels/ToolPalette.tsx",
+            "packages/editor/src/panels/shared.tsx",
+            "packages/editor/src/store/editor-store.ts",
+            "packages/editor/src/store/project-store.ts",
+            "packages/editor/src/ui/styles.ts",
+            "packages/schema/src/index.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/%40testing-library/jest-dom"
+            },
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/%40testing-library/react"
+            },
+            {
+              "manifest": "packages/editor/package.json",
+              "purl": "pkg:npm/%40world-forge/schema"
+            },
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/vitest"
+            }
+          ],
+          "path": "packages/editor/src/__tests__/wave-y-a11y-and-controls.test.tsx",
+          "testFramework": "vitest"
+        },
+        {
+          "hash": "201d084eafa8234edbb0658465983ed42fc1bb79b1e6b0ad5981a9dda60d2545",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 1,
+              "names": [
+                {
+                  "name": "describe"
+                },
+                {
+                  "name": "it"
+                },
+                {
+                  "name": "expect"
+                },
+                {
+                  "name": "vi"
+                },
+                {
+                  "name": "beforeEach"
+                }
+              ],
+              "purl": "pkg:npm/vitest",
+              "specifier": "vitest",
+              "typeOnly": false
+            }
+          ],
+          "importsFiles": [
+            "packages/editor/src/hotkeys.ts",
+            "packages/editor/src/store/editor-store.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/vitest"
+            }
+          ],
+          "path": "packages/editor/src/__tests__/wave-y-hotkeys-sc214.test.ts",
+          "testFramework": "vitest"
+        },
+        {
           "hash": "eeef81dd5466341679d02f74c39f0706a503f3d6ad827b614c11598b2a0fd9c3",
           "parseError": true,
           "path": "packages/editor/src/__tests__/wave15-stage-d-polish.test.ts"
@@ -9508,7 +9703,7 @@
             "getToolPaletteEntries",
             "runCommand"
           ],
-          "hash": "418a4a4676ff597525718af299ea611708376e59bd231227f951c73271ad3df5",
+          "hash": "fbdbb4952b162836d7d3d9a15bfd10dad737dce6a8f5304fef19f36386dcc904",
           "importNames": [
             {
               "form": "import",
@@ -10009,6 +10204,7 @@
             "getHotkeyList",
             "isActivatingControl",
             "isNavigationWidgetTarget",
+            "isSingleCharacterShortcut",
             "matchHotkey",
             "shouldArmSpacePan"
           ],
@@ -10016,15 +10212,15 @@
             {
               "in": "isActivatingControl",
               "kind": "catch",
-              "line": 121
+              "line": 136
             },
             {
               "in": "isNavigationWidgetTarget",
               "kind": "catch",
-              "line": 144
+              "line": 159
             }
           ],
-          "hash": "d1b8f50314c71c400cc88d116f86dd403f096413f79d69f10f8de762d1fff972",
+          "hash": "20e117a5e49a29782c61c88e0beb6e1774b5689aadc9b17875bd32bd60bce3de",
           "importsFiles": [
             "packages/editor/src/command-registry.ts"
           ],
@@ -11523,7 +11719,7 @@
           "exports": [
             "EntityProperties"
           ],
-          "hash": "7146e1cc68b931ad3e37ae763551c0eec7127c37bdb7c27048dc4347af846f6f",
+          "hash": "8becb52d45aec2e967221fa93f6cde6b38549485381e4ad662aec432e51c3871",
           "importNames": [
             {
               "form": "import",
@@ -11564,11 +11760,15 @@
             "packages/editor/src/store/use-shallow.ts",
             "packages/schema/src/index.ts",
             "packages/editor/src/panels/shared.tsx",
+            "packages/editor/src/panels/GridPosition.tsx",
+            "packages/editor/src/canvas-placement.ts",
             "packages/editor/src/ui/styles.ts",
             "packages/editor/src/ui/Toast.tsx",
             "packages/editor/src/panels/entity-properties-helpers.ts"
           ],
           "importsFiles": [
+            "packages/editor/src/canvas-placement.ts",
+            "packages/editor/src/panels/GridPosition.tsx",
             "packages/editor/src/panels/entity-properties-helpers.ts",
             "packages/editor/src/panels/shared.tsx",
             "packages/editor/src/store/editor-store.ts",
@@ -12248,7 +12448,7 @@
           "exports": [
             "ItemProperties"
           ],
-          "hash": "d6c558d9f4de597193ccaf039b810c00c2844390be491e269fecbdfd5f66bb50",
+          "hash": "4faf11456ab78d19cfd6e5e88d3290966d7acddeb766d190521541700249c34e",
           "importNames": [
             {
               "form": "import",
@@ -12288,18 +12488,24 @@
             "packages/editor/src/ids.ts",
             "packages/schema/src/index.ts",
             "packages/editor/src/panels/shared.tsx",
+            "packages/editor/src/panels/GridPosition.tsx",
+            "packages/editor/src/canvas-placement.ts",
+            "packages/editor/src/ui/Toast.tsx",
             "packages/editor/src/ui/styles.ts",
             "packages/editor/src/panels/item-loot-transition-helpers.ts",
             "packages/editor/src/panels/entity-properties-helpers.ts"
           ],
           "importsFiles": [
+            "packages/editor/src/canvas-placement.ts",
             "packages/editor/src/ids.ts",
+            "packages/editor/src/panels/GridPosition.tsx",
             "packages/editor/src/panels/entity-properties-helpers.ts",
             "packages/editor/src/panels/item-loot-transition-helpers.ts",
             "packages/editor/src/panels/shared.tsx",
             "packages/editor/src/store/editor-store.ts",
             "packages/editor/src/store/project-store.ts",
             "packages/editor/src/store/use-shallow.ts",
+            "packages/editor/src/ui/Toast.tsx",
             "packages/editor/src/ui/styles.ts",
             "packages/schema/src/index.ts"
           ],
@@ -12590,7 +12796,7 @@
             "parseThresholdDraft",
             "resetOptionsModalState"
           ],
-          "hash": "392447694b55cca85bb791d98d010d124465ff665bbecca9ac579a7944abfb0b",
+          "hash": "86cf9a7af40ed2858805cc741fe562e864e5dfd2699d0f8a23f5d5e8a338045c",
           "importNames": [
             {
               "form": "import",
@@ -13208,7 +13414,7 @@
               "line": 184
             }
           ],
-          "hash": "2e4a56909c50f432354f5e56ac9702bf76af4fd3814b8b37148972e56779ee21",
+          "hash": "3e8f4078ad3193f233c2182a9b557848db38cda524f800679bc9c28c01aa2908",
           "importNames": [
             {
               "form": "import",
@@ -13817,7 +14023,7 @@
               "line": 64
             }
           ],
-          "hash": "e4f4b41143e99b4e182b9a90a1fa21c898d88c218e1cf52b7aa5c6ce15c526d9",
+          "hash": "3c9f6e119629af67c185339c6c58d7bec96206fc86dd617e2284d34ea9366cd1",
           "importNames": [
             {
               "form": "import",
@@ -15519,10 +15725,10 @@
             {
               "in": "prefersReducedMotion",
               "kind": "catch",
-              "line": 231
+              "line": 232
             }
           ],
-          "hash": "16e391282d2963d2551a510a83a75c40b85b072191c57836ae2a9f3bf537e229",
+          "hash": "87f29643e81d014b5b7004eaee85a633184e104c97646c8eb59ea4e8f472b934",
           "importNames": [
             {
               "form": "import",
@@ -17156,30 +17362,35 @@
           ],
           "failurePaths": [
             {
+              "in": "loadSingleKeyShortcutsEnabled",
+              "kind": "catch",
+              "line": 22
+            },
+            {
               "in": "parseStoredHiddenIds",
               "kind": "catch",
-              "line": 34
+              "line": 43
             },
             {
               "kind": "catch",
-              "line": 429
+              "line": 442
             },
             {
               "kind": "catch",
-              "line": 619
+              "line": 632
             },
             {
               "in": "clearHiddenIds",
               "kind": "catch",
-              "line": 642
+              "line": 655
             },
             {
               "in": "resetWorkspaceForProjectSwitch",
               "kind": "catch",
-              "line": 675
+              "line": 688
             }
           ],
-          "hash": "2ae81560d2b92c9b40ca72227a52f203440acbb8e39a5417b0c37b928f25309c",
+          "hash": "fccc3f8a0faaf91e21a36c983fc1146e31b664e28eda706711c791ca03f613b4",
           "importNames": [
             {
               "form": "import",
@@ -18847,7 +19058,7 @@
           "exports": [
             "modalCard"
           ],
-          "hash": "b1a801aeb966dbe2e46acc3c68a58a18b0aa227e95ee6bd3a2ee78311c01a48f",
+          "hash": "6307a8c09a20dd618b11e10326ca4d58c2e9f5239a8f892c825865a8ef055f6e",
           "importNames": [
             {
               "form": "import",
@@ -19072,7 +19283,7 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 123,
+      "testedBy": 125,
       "unresolvedSites": 0
     },
     {
@@ -26255,7 +26466,7 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 87,
+      "testedBy": 90,
       "unresolvedSites": 0
     },
     {
@@ -30211,7 +30422,7 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 56,
+      "testedBy": 57,
       "unresolvedSites": 0
     },
     {
@@ -33740,7 +33951,7 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 46,
+      "testedBy": 47,
       "unresolvedSites": 0
     },
     {
@@ -36511,11 +36722,11 @@
           "path": "tsconfig.json"
         },
         {
-          "hash": "e11ec5739a2f3a753af163db3c01fbda70b7ae5648830f7a109ce542e8568287",
+          "hash": "cdbd715fdb76d2783fd111197b5622462cfe9c04fc3b2d676b131357d7d905e5",
           "importNames": [
             {
               "form": "import",
-              "line": 1,
+              "line": 3,
               "names": [
                 {
                   "name": "defineConfig"
@@ -36527,7 +36738,7 @@
             },
             {
               "form": "import",
-              "line": 2,
+              "line": 4,
               "names": [
                 {
                   "name": "default"
@@ -38954,12 +39165,12 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 249,
+      "testedBy": 252,
       "unresolvedSites": 0
     },
     {
-      "dynamicReads": 4,
-      "dynamicSpawns": 4,
+      "dynamicReads": 5,
+      "dynamicSpawns": 7,
       "dynamicSpawnsInTests": 0,
       "dynamicWrites": 0,
       "entryPoints": [],
@@ -39077,6 +39288,46 @@
           "sequences": []
         },
         {
+          "entry": "runCli",
+          "entryRule": 1,
+          "exports": [
+            "buildIsolatedPackageJson",
+            "collectSmokeTargets",
+            "discoverPublishablePackages",
+            "parseSinglePackFilename"
+          ],
+          "failurePaths": [
+            {
+              "in": "parsePackJson",
+              "kind": "throw",
+              "line": 25
+            },
+            {
+              "in": "parseSinglePackFilename",
+              "kind": "throw",
+              "line": 119
+            },
+            {
+              "in": "runCli",
+              "kind": "throw",
+              "line": 225
+            },
+            {
+              "in": "runCli",
+              "kind": "throw",
+              "line": 265
+            },
+            {
+              "in": "isExecutedDirectly",
+              "kind": "catch",
+              "line": 288
+            }
+          ],
+          "hash": "6217bc7d801c51b4b8a64b48d63e73c278e40c3d4afa578d4a80c525ede447c8",
+          "path": "scripts/smoke-pack-install.mjs",
+          "sequences": []
+        },
+        {
           "entry": "isExecutedDirectly",
           "entryRule": 1,
           "exports": [
@@ -39145,20 +39396,27 @@
       "origin": "authored",
       "outsidePlaces": [
         {
-          "reads": 11,
+          "reads": 15,
           "where": [
             "caller"
           ],
           "writes": 1
+        },
+        {
+          "reads": 2,
+          "where": [
+            "temp"
+          ],
+          "writes": 3
         }
       ],
-      "outsideReads": 11,
-      "outsideWrites": 1,
+      "outsideReads": 17,
+      "outsideWrites": 4,
       "role": "code",
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 6,
+      "testedBy": 7,
       "unresolvedSites": 0
     },
     {
@@ -39305,15 +39563,15 @@
             {
               "in": "main",
               "kind": "catch",
-              "line": 290
+              "line": 312
             },
             {
               "in": "main",
               "kind": "catch",
-              "line": 324
+              "line": 346
             }
           ],
-          "hash": "8dcf9ac2e6edf11a94233cec8368550f69eadaeded6c0a9e82033d7751891d50",
+          "hash": "aa731a7d96e820a010af9563e2822a48515ae63e7e84fce4071357404b993346",
           "path": "site/scripts/verify-site.mjs",
           "sequences": [
             {
@@ -39368,7 +39626,7 @@
           "path": "site/src/components/DataTable.astro"
         },
         {
-          "hash": "6b485685ec0d0e55cd30c13fe5bd9f47d788a8db3dde862639fda32cac4d4812",
+          "hash": "4b12b8350f0556558847a728501cf2c70ec0c5ba5b2d66c7be801c0998351782",
           "importsFiles": [
             "site/src/lib/world-inspector-core.ts"
           ],
@@ -39509,6 +39767,47 @@
           "path": "site/src/layouts/MarketingLayout.astro"
         },
         {
+          "hash": "644945ab8b69d8b945fe76f25c65150fa8543abf9dd3dcd466f6219d3a02b22d",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 1,
+              "names": [
+                {
+                  "name": "describe"
+                },
+                {
+                  "name": "it"
+                },
+                {
+                  "name": "expect"
+                }
+              ],
+              "purl": "pkg:npm/vitest",
+              "specifier": "vitest",
+              "typeOnly": false
+            }
+          ],
+          "importOrder": [
+            "site/src/lib/world-inspector-core.ts",
+            "site/src/stubs/signing.ts",
+            "site/src/stubs/crypto.ts"
+          ],
+          "importsFiles": [
+            "site/src/lib/world-inspector-core.ts",
+            "site/src/stubs/crypto.ts",
+            "site/src/stubs/signing.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/vitest"
+            }
+          ],
+          "path": "site/src/lib/__tests__/world-inspector-core.test.ts",
+          "testFramework": "vitest"
+        },
+        {
           "hash": "bf2d9a7f73e3dcdb54e6c39337eae8b9d3b851526409a27e9ec39b40a6c1caac",
           "importNames": [
             {
@@ -39541,6 +39840,10 @@
             }
           ],
           "path": "site/src/lib/starter-worlds.ts"
+        },
+        {
+          "hash": "4ca163c1a80e51485fa8f14d0db978c906898fda6512e2464219ada7045fb08f",
+          "path": "site/src/lib/tsconfig.json"
         },
         {
           "exports": [
@@ -39818,6 +40121,10 @@
           "path": "site/src/stubs/signing.ts"
         },
         {
+          "hash": "4ca163c1a80e51485fa8f14d0db978c906898fda6512e2464219ada7045fb08f",
+          "path": "site/src/stubs/tsconfig.json"
+        },
+        {
           "hash": "d3a3ec327f21442b8e5a8d405c3ff561a09f99a8f068428bf41023a4e4c55743",
           "path": "site/src/styles/global.css"
         },
@@ -39826,7 +40133,7 @@
           "path": "site/src/styles/starlight-custom.css"
         },
         {
-          "hash": "cab6d23538c7286f3d0f0417bd564a8d4722e8ad2e25597959d8fe7f3676a4c0",
+          "hash": "ab7af5fddd39192bdd86bbb762835ff6291adcee6d6e508d7536745d7736b1c4",
           "path": "site/tsconfig.json"
         }
       ],
@@ -39837,7 +40144,10 @@
       "name": "site",
       "origin": "authored",
       "role": "docs",
-      "testedBy": 1,
+      "testRunners": [
+        "vitest"
+      ],
+      "testedBy": 2,
       "unresolvedNamed": [
         {
           "path": "site/scripts/smoke-svgo.mjs",
@@ -39923,6 +40233,14 @@
             "node"
           ],
           "step": "Pack contents (SHIP_GATE D)"
+        },
+        {
+          "dir": "",
+          "job": "build-and-test",
+          "programs": [
+            "node"
+          ],
+          "step": "Tarball install smoke test"
         },
         {
           "dir": "",
@@ -40173,7 +40491,7 @@
         {
           "boundary": "dogfood",
           "depth": 0,
-          "files": 35
+          "files": 36
         },
         {
           "boundary": "e2e",
@@ -40183,7 +40501,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 308
+          "files": 310
         },
         {
           "boundary": "export-ai-rpg",
@@ -40218,12 +40536,12 @@
         {
           "boundary": "scripts",
           "depth": 0,
-          "files": 3
+          "files": 4
         },
         {
           "boundary": "site",
           "depth": 0,
-          "files": 16
+          "files": 17
         },
         {
           "boundary": "root",
@@ -40395,6 +40713,13 @@
           "job": "build-and-test",
           "matched": true,
           "path": "dogfood/__tests__/sandbox-scale.test.ts",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
+        },
+        {
+          "job": "build-and-test",
+          "matched": true,
+          "path": "dogfood/__tests__/smoke-pack-install.test.ts",
           "runKind": "executes",
           "via": "vitest vitest.config.ts"
         },
@@ -41326,6 +41651,11 @@
         },
         {
           "job": "build-and-test",
+          "path": "scripts/smoke-pack-install.mjs",
+          "runKind": "executes"
+        },
+        {
+          "job": "build-and-test",
           "path": "scripts/sync-version.mjs",
           "runKind": "executes"
         },
@@ -41358,9 +41688,17 @@
           "path": "site/src/",
           "runKind": "executes",
           "via": "astro build"
+        },
+        {
+          "directory": true,
+          "job": "build-and-test",
+          "matched": true,
+          "path": "site/src/lib/__tests__/",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
         }
       ],
-      "runsCount": 133,
+      "runsCount": 136,
       "secrets": [],
       "sends": {
         "deploysPages": false,
@@ -41377,7 +41715,7 @@
         {
           "config": "vitest.config.ts",
           "coverage": true,
-          "files": 311,
+          "files": 315,
           "job": "build-and-test",
           "junit": true,
           "runner": "vitest",
@@ -41597,7 +41935,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 308
+          "files": 310
         },
         {
           "boundary": "export-ai-rpg",
@@ -41632,7 +41970,7 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 16
+          "files": 17
         },
         {
           "boundary": "dogfood",
@@ -42212,7 +42550,7 @@
         {
           "boundary": "dogfood",
           "depth": 0,
-          "files": 34
+          "files": 36
         },
         {
           "boundary": "e2e",
@@ -42222,7 +42560,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 308
+          "files": 310
         },
         {
           "boundary": "export-ai-rpg",
@@ -42257,7 +42595,12 @@
         {
           "boundary": "scripts",
           "depth": 0,
-          "files": 3
+          "files": 4
+        },
+        {
+          "boundary": "site",
+          "depth": 0,
+          "files": 5
         },
         {
           "boundary": "root",
@@ -42429,6 +42772,13 @@
           "job": "publish",
           "matched": true,
           "path": "dogfood/__tests__/sandbox-scale.test.ts",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
+        },
+        {
+          "job": "publish",
+          "matched": true,
+          "path": "dogfood/__tests__/smoke-pack-install.test.ts",
           "runKind": "executes",
           "via": "vitest vitest.config.ts"
         },
@@ -43236,9 +43586,17 @@
           "job": "publish",
           "path": "scripts/sync-version.mjs",
           "runKind": "executes"
+        },
+        {
+          "directory": true,
+          "job": "publish",
+          "matched": true,
+          "path": "site/src/lib/__tests__/",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
         }
       ],
-      "runsCount": 129,
+      "runsCount": 131,
       "secrets": [],
       "sends": {
         "deploysPages": false,
@@ -43293,7 +43651,7 @@
       "tests": [
         {
           "config": "vitest.config.ts",
-          "files": 311,
+          "files": 315,
           "job": "publish",
           "runner": "vitest",
           "step": "Test",
@@ -44050,6 +44408,12 @@
       "to": "schema"
     },
     {
+      "from": "dogfood",
+      "fromTests": true,
+      "kind": "file",
+      "to": "scripts"
+    },
+    {
       "from": "e2e",
       "kind": "file",
       "to": "schema"
@@ -44142,8 +44506,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "caab9a2b71b72cf2208e8b829bfb512912244e2f",
-    "tracked": 800
+    "commit": "81522f0a80be780bb52d8a56dfbe0f8ec461f9db",
+    "tracked": 807
   },
   "landings": [
     {
@@ -44160,6 +44524,12 @@
     },
     {
       "readers": [
+        {
+          "by": "dogfood/__tests__/smoke-pack-install.test.ts",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        },
         {
           "by": "dogfood/__tests__/sync-version.test.ts",
           "call": "readFileSync",
@@ -45410,6 +45780,21 @@
           "confidence": "ast"
         },
         {
+          "by": "scripts/smoke-pack-install.mjs",
+          "call": "existsSync",
+          "confidence": "ast"
+        },
+        {
+          "by": "scripts/smoke-pack-install.mjs",
+          "call": "readFileSync",
+          "confidence": "ast"
+        },
+        {
+          "by": "scripts/smoke-pack-install.mjs",
+          "call": "readdirSync",
+          "confidence": "ast"
+        },
+        {
           "by": "scripts/sync-version.mjs",
           "call": "existsSync",
           "confidence": "ast"
@@ -46584,6 +46969,18 @@
     {
       "readers": [
         {
+          "by": "site/src/lib/__tests__/world-inspector-core.test.ts",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "site/src/components/WorldInspector.astro",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
           "by": "site/astro.config.mjs",
           "call": "content-collection",
           "confidence": "ast"
@@ -46618,6 +47015,11 @@
       "readers": [
         {
           "by": "site/astro.config.mjs",
+          "call": "literal",
+          "confidence": "ast"
+        },
+        {
+          "by": "vitest.config.ts",
           "call": "literal",
           "confidence": "ast"
         }
@@ -47356,7 +47758,7 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 322,
+  "testFiles": 326,
   "unassigned": [],
   "workspaces": [
     "packages/editor",

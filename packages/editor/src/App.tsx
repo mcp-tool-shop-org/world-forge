@@ -958,9 +958,11 @@ export function App() {
           position: 'relative', zIndex: 1, flexShrink: 0,
         }}>
           <button
+            type="button"
             onClick={() => setLeftCollapsed(!leftCollapsed)}
             title={leftCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-label={leftCollapsed ? 'Expand left sidebar' : 'Collapse left sidebar'}
+            aria-expanded={!leftCollapsed}
             style={{
               background: 'none', border: 'none', color: 'var(--wf-text-muted)', cursor: 'pointer',
               padding: '6px 8px', fontSize: 14, textAlign: leftCollapsed ? 'center' : 'right',
@@ -1048,9 +1050,11 @@ export function App() {
           position: 'relative', zIndex: 1, flexShrink: 0,
         }}>
           <button
+            type="button"
             onClick={() => setRightCollapsed(!rightCollapsed)}
             title={rightCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-label={rightCollapsed ? 'Expand right sidebar' : 'Collapse right sidebar'}
+            aria-expanded={!rightCollapsed}
             style={{
               background: 'none', border: 'none', color: 'var(--wf-text-muted)', cursor: 'pointer',
               padding: '6px 8px', fontSize: 14, textAlign: rightCollapsed ? 'center' : 'left',

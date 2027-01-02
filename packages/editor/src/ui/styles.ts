@@ -54,6 +54,8 @@ export const buttonBase: CSSProperties = {
   border: '1px solid var(--wf-border-default)',
   borderRadius: 'var(--wf-radius-md)',
   padding: '4px 10px',
+  minHeight: 24,
+  minWidth: 24,
   cursor: 'pointer',
   fontSize: 'var(--wf-font-md)',
 };
@@ -83,6 +85,11 @@ export const buttonGhost: CSSProperties = {
   color: 'var(--wf-text-muted)',
   cursor: 'pointer',
   padding: '0 var(--wf-space-1)',
+  minHeight: 24,
+  minWidth: 24,
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
   fontSize: 'var(--wf-font-xl)',
   lineHeight: 1,
 };
@@ -108,6 +115,11 @@ export const buttonRemove: CSSProperties = {
   cursor: 'pointer',
   fontSize: 'var(--wf-font-xl)',
   padding: '0 4px',
+  minHeight: 24,
+  minWidth: 24,
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
   lineHeight: 1,
 };
 

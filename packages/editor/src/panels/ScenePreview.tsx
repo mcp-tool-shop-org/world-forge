@@ -20,7 +20,7 @@ function KindBadge({ kind }: { kind: string }) {
   return (
     <span style={{
       fontSize: 9, padding: '1px 4px', borderRadius: 2,
-      background: 'var(--wf-bg-hover)', color: 'var(--wf-text-muted)', marginLeft: 4,
+      background: 'var(--wf-bg-hover)', color: 'var(--wf-text-secondary)', marginLeft: 4,
     }}>
       [{kind}]
     </span>

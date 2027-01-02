@@ -5,6 +5,9 @@ import { useShallow } from '../store/use-shallow.js';
 import { nextId } from '../ids.js';
 import type { ItemRarity, ItemSlot } from '@world-forge/schema';
 import { DraftCommaListInput, DraftRecordInput, MissingAssetNotice, PanelHeader, EmptyState, useFocusHighlight } from './shared.js';
+import { GridPosition } from './GridPosition.js';
+import { findZoneAtGrid } from '../canvas-placement.js';
+import { pushToast } from '../ui/Toast.js';
 import { buttonBase } from '../ui/styles.js';
 import {
   ITEM_SLOTS, ITEM_RARITIES, defaultItemPlacement,
@@ -97,12 +100,25 @@ export function ItemProperties() {
           icon={'\u25CE'}
         />
       )}
-      {items.map((it) => (
+      {items.map((it) => {
+        const itemZone = project.zones.find((z) => z.id === it.zoneId);
+        return (
         <div key={it.itemId} style={card} data-testid={`wf-item-card-${it.itemId}`}>
           <div style={rowHead}>
             <span style={{ fontSize: 10, color: 'var(--wf-text-muted)', overflowWrap: 'anywhere' }}>{it.itemId}</span>
             <button type="button" title="Remove item" aria-label={`Remove item ${it.name ?? it.itemId}`} style={delBtn} onClick={() => remove(it.itemId)}>×</button>
           </div>
+          <GridPosition
+            key={it.itemId}
+            x={it.gridX ?? (itemZone ? itemZone.gridX + 2 : 0)}
+            y={it.gridY ?? (itemZone ? itemZone.gridY + 2 : 0)}
+            label="Move item"
+            onApply={(gridX, gridY) => {
+              const next = findZoneAtGrid(project.zones, gridX, gridY);
+              if (next) patch(it.itemId, { gridX, gridY, zoneId: next.id });
+              else pushToast('Items must be inside a zone.', 'info');
+            }}
+          />
           <label style={lbl}>Name
             <input style={inp} value={it.name ?? ''} onChange={(e) => patch(it.itemId, { name: emptyToUndef(e.target.value) })} />
           </label>
@@ -193,7 +209,8 @@ export function ItemProperties() {
             )}
           </label>
         </div>
-      ))}
+        );
+      })}
       {zoneId && <button style={addBtn} data-testid="wf-add-item" onClick={add}>+ Add item</button>}
     </div>
   );

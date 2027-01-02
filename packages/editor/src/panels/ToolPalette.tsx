@@ -192,6 +192,7 @@ export function ToolPalette() {
         <button
           key={t.id}
           type="button"
+          aria-pressed={activeTool === t.id}
           onClick={() => runCommand(t.commandId, { setTool })}
           style={{
             display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left',
