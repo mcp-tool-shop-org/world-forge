@@ -1,21 +1,14 @@
 # world-forge: how it works
 
-Mapped at 2027-01-02 from commit 81522f0 by Atlas 1.28.0.
+Mapped at 2027-01-02 from commit 90c11d7 by Atlas 1.28.0.
 
 ## What this is
 
 17 parts, mostly TypeScript (658 files), JavaScript (9), Astro (6), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; CI and Release each reach 12 parts, and CI is followed because a pull request goes through it. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.
 
-## What changed since 2027-01-02 (caab9a2)
+## What changed since 2027-01-02 (81522f0)
 
-- dogfood now imports scripts.
-- CI now also runs dogfood/__tests__/smoke-pack-install.test.ts, scripts/smoke-pack-install.mjs and site/src/lib/__tests__/.
-- Release now also runs dogfood/__tests__/smoke-pack-install.test.ts and site/src/lib/__tests__/.
-- .github/workflows/ci.yml is now also read by dogfood/__tests__/smoke-pack-install.test.ts.
-- packages/ is now also read by scripts/smoke-pack-install.mjs.
-- site/src/components/WorldInspector.astro is now read by site/src/lib/__tests__/world-inspector-core.test.ts.
-- And 1 more new writer or reader of a place.
-- 7 files added and 17 changed content, across 6 parts.
+Nothing structural changed since 2027-01-02; 22 files changed content.
 
 ## What comes in
 
@@ -90,9 +83,17 @@ Mapped at 2027-01-02 from commit 81522f0 by Atlas 1.28.0.
 
 ## What tends to change together
 
-No two source files changed together often enough to name.
+- **packages/mcp/src/__tests__/compass.test.ts** and **packages/mcp/src/cli.ts** changed together in 5 of 6 commits, inside the mcp part.
+- **packages/mcp/src/cli.ts** and **packages/mcp/src/compass.ts** changed together in 5 of 6 commits, inside the mcp part.
+- **packages/mcp/src/__tests__/mcp-server.test.ts** and **packages/mcp/src/server.ts** changed together in 8 of 10 commits, inside the mcp part.
+- **packages/editor/src/panels/EntityProperties.tsx** and **packages/editor/src/panels/ItemProperties.tsx** changed together in 5 of 7 commits, inside the editor part.
+- **packages/editor/src/panels/EntityProperties.tsx** and **packages/editor/src/panels/ScenePreview.tsx** changed together in 5 of 7 commits, inside the editor part.
 
-Window: 180 days; a pair counts from 3 shared commits, since the window holds fewer than 30 qualifying commits.
+8 files changed together with their own tests, as expected.
+
+Confidence is low: fewer than 25 source files reach 10 revisions in the window.
+
+Window: 180 days; a pair counts from 3 shared commits, since 16 source files reach 10 revisions; the floor rises to 10 when 25 do.
 
 ## What no test touches
 
@@ -140,7 +141,7 @@ Read those in order to follow one pull request end to end.
 
 ## What this map cannot see
 
-- 22 imports could not be resolved: `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/core`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/modules`, which is not declared; and 19 more.
+- 25 imports could not be resolved: `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/core`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/modules`, which is not declared; and 22 more.
 - 24 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 21 more), so what they import is not known.
 - 14 writes and 28 reads use paths built at run time and are not named here.
 - 48 writes go to places this repository does not track, so they are not listed as generated.
@@ -149,6 +150,6 @@ Read those in order to follow one pull request end to end.
 - 4 writes go to the directory the command is run in (GodotPack/ and export/) or a path their caller passes, not to this repository.
 - 3 reads go to the directory the command is run in, not to this repository.
 - 29 commands are built at run time and not followed, 18 of them in tests.
-- Statistics confidence is low: fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions.
+- Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window.
 
 Regenerate with `npx --yes @dogfood-lab/atlas map`.

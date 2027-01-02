@@ -19,7 +19,7 @@ vi.mock('node:crypto', async (importOriginal) => {
 });
 
 import { exportToEngine } from '../export.js';
-import { computeContentHash } from '../content-hash.js';
+import { computeContentHash, computeContentHashV2 } from '../content-hash.js';
 import { engineMinimalProject } from './fixtures/engine-fixtures.js';
 
 const srcDir = dirname(fileURLToPath(import.meta.url));
@@ -63,10 +63,11 @@ describe('F-1d037344: exportToEngine is browser-safe (no node:crypto on the publ
     expect(Array.isArray(result.warnings)).toBe(true);
     expect(result.fidelity).toBeDefined();
     // Hash is still stamped — computed without Node builtins, not omitted.
-    expect(result.manifest.contentHash).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(result.manifest.contentHash).toMatch(/^sha256-v2:[0-9a-f]{64}$/);
   });
 
-  it('computeContentHash still stamps a sha256 digest without Node builtins', () => {
+  it('computeContentHash (v1) and computeContentHashV2 (v2) both stamp digests without Node builtins', () => {
     expect(computeContentHash({ entities: [] })).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(computeContentHashV2({ entities: [] })).toMatch(/^sha256-v2:[0-9a-f]{64}$/);
   });
 });

@@ -7,7 +7,7 @@
     {
       "breakage": {
         "coChangesOnly": [],
-        "collapsed": true,
+        "collapsed": false,
         "confidence": "low",
         "importsAndCoChanges": [],
         "importsOnly": []
@@ -23,7 +23,7 @@
     {
       "breakage": {
         "coChangesOnly": [],
-        "collapsed": true,
+        "collapsed": false,
         "confidence": "low",
         "importsAndCoChanges": [],
         "importsOnly": []
@@ -39,7 +39,7 @@
     {
       "breakage": {
         "coChangesOnly": [],
-        "collapsed": true,
+        "collapsed": false,
         "confidence": "low",
         "importsAndCoChanges": [],
         "importsOnly": []
@@ -55,7 +55,7 @@
     {
       "breakage": {
         "coChangesOnly": [],
-        "collapsed": true,
+        "collapsed": false,
         "confidence": "low",
         "importsAndCoChanges": [],
         "importsOnly": []
@@ -71,7 +71,7 @@
     {
       "breakage": {
         "coChangesOnly": [],
-        "collapsed": true,
+        "collapsed": false,
         "confidence": "low",
         "importsAndCoChanges": [],
         "importsOnly": []
@@ -86,58 +86,64 @@
     },
     {
       "breakage": {
-        "coChangesOnly": [],
-        "collapsed": true,
+        "coChangesOnly": [
+          "scripts"
+        ],
+        "collapsed": false,
         "confidence": "low",
         "importsAndCoChanges": [],
         "importsOnly": [
           "site"
         ]
       },
-      "cohesion": null,
+      "cohesion": 0,
       "cohesionDropped": false,
       "confidence": "low",
       "highWater": null,
       "name": "dogfood",
-      "qualifyingSourceCommits": 0,
+      "qualifyingSourceCommits": 29,
       "rebaseline": null
     },
     {
       "breakage": {
-        "coChangesOnly": [],
-        "collapsed": true,
+        "coChangesOnly": [
+          "editor"
+        ],
+        "collapsed": false,
         "confidence": "low",
         "importsAndCoChanges": [],
         "importsOnly": []
       },
-      "cohesion": null,
+      "cohesion": 0,
       "cohesionDropped": false,
       "confidence": "low",
       "highWater": null,
       "name": "e2e",
-      "qualifyingSourceCommits": 0,
+      "qualifyingSourceCommits": 22,
       "rebaseline": null
     },
     {
       "breakage": {
-        "coChangesOnly": [],
-        "collapsed": true,
+        "coChangesOnly": [
+          "e2e"
+        ],
+        "collapsed": false,
         "confidence": "low",
         "importsAndCoChanges": [],
         "importsOnly": []
       },
-      "cohesion": null,
+      "cohesion": 0.958949,
       "cohesionDropped": false,
-      "confidence": "low",
+      "confidence": "full",
       "highWater": null,
       "name": "editor",
-      "qualifyingSourceCommits": 0,
+      "qualifyingSourceCommits": 54,
       "rebaseline": null
     },
     {
       "breakage": {
         "coChangesOnly": [],
-        "collapsed": true,
+        "collapsed": false,
         "confidence": "low",
         "importsAndCoChanges": [],
         "importsOnly": [
@@ -147,18 +153,18 @@
           "site"
         ]
       },
-      "cohesion": null,
+      "cohesion": 1,
       "cohesionDropped": false,
       "confidence": "low",
       "highWater": null,
       "name": "export-ai-rpg",
-      "qualifyingSourceCommits": 0,
+      "qualifyingSourceCommits": 28,
       "rebaseline": null
     },
     {
       "breakage": {
         "coChangesOnly": [],
-        "collapsed": true,
+        "collapsed": false,
         "confidence": "low",
         "importsAndCoChanges": [],
         "importsOnly": [
@@ -168,18 +174,18 @@
           "site"
         ]
       },
-      "cohesion": null,
+      "cohesion": 1,
       "cohesionDropped": false,
       "confidence": "low",
       "highWater": null,
       "name": "export-godot",
-      "qualifyingSourceCommits": 0,
+      "qualifyingSourceCommits": 19,
       "rebaseline": null
     },
     {
       "breakage": {
         "coChangesOnly": [],
-        "collapsed": true,
+        "collapsed": false,
         "confidence": "low",
         "importsAndCoChanges": [],
         "importsOnly": [
@@ -189,34 +195,34 @@
           "site"
         ]
       },
-      "cohesion": null,
+      "cohesion": 1,
       "cohesionDropped": false,
       "confidence": "low",
       "highWater": null,
       "name": "export-unreal",
-      "qualifyingSourceCommits": 0,
+      "qualifyingSourceCommits": 15,
       "rebaseline": null
     },
     {
       "breakage": {
         "coChangesOnly": [],
-        "collapsed": true,
+        "collapsed": false,
         "confidence": "low",
         "importsAndCoChanges": [],
         "importsOnly": []
       },
-      "cohesion": null,
+      "cohesion": 1,
       "cohesionDropped": false,
       "confidence": "low",
       "highWater": null,
       "name": "mcp",
-      "qualifyingSourceCommits": 0,
+      "qualifyingSourceCommits": 11,
       "rebaseline": null
     },
     {
       "breakage": {
         "coChangesOnly": [],
-        "collapsed": true,
+        "collapsed": false,
         "confidence": "low",
         "importsAndCoChanges": [],
         "importsOnly": []
@@ -226,13 +232,13 @@
       "confidence": "low",
       "highWater": null,
       "name": "renderer-2d",
-      "qualifyingSourceCommits": 0,
+      "qualifyingSourceCommits": 10,
       "rebaseline": null
     },
     {
       "breakage": {
         "coChangesOnly": [],
-        "collapsed": true,
+        "collapsed": false,
         "confidence": "low",
         "importsAndCoChanges": [],
         "importsOnly": [
@@ -244,13 +250,13 @@
       "confidence": "low",
       "highWater": null,
       "name": "root",
-      "qualifyingSourceCommits": 0,
+      "qualifyingSourceCommits": 6,
       "rebaseline": null
     },
     {
       "breakage": {
         "coChangesOnly": [],
-        "collapsed": true,
+        "collapsed": false,
         "confidence": "low",
         "importsAndCoChanges": [],
         "importsOnly": [
@@ -265,36 +271,36 @@
           "site"
         ]
       },
-      "cohesion": null,
+      "cohesion": 1,
       "cohesionDropped": false,
-      "confidence": "low",
+      "confidence": "full",
       "highWater": null,
       "name": "schema",
-      "qualifyingSourceCommits": 0,
+      "qualifyingSourceCommits": 35,
       "rebaseline": null
     },
     {
       "breakage": {
         "coChangesOnly": [],
-        "collapsed": true,
+        "collapsed": false,
         "confidence": "low",
-        "importsAndCoChanges": [],
-        "importsOnly": [
+        "importsAndCoChanges": [
           "dogfood"
-        ]
+        ],
+        "importsOnly": []
       },
-      "cohesion": null,
+      "cohesion": 0,
       "cohesionDropped": false,
       "confidence": "low",
       "highWater": null,
       "name": "scripts",
-      "qualifyingSourceCommits": 0,
+      "qualifyingSourceCommits": 8,
       "rebaseline": null
     },
     {
       "breakage": {
         "coChangesOnly": [],
-        "collapsed": true,
+        "collapsed": false,
         "confidence": "low",
         "importsAndCoChanges": [],
         "importsOnly": []
@@ -304,7 +310,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "site",
-      "qualifyingSourceCommits": 0,
+      "qualifyingSourceCommits": 18,
       "rebaseline": null
     }
   ],
@@ -312,43 +318,53 @@
     "definition": "commits is how many commits in the window touch the file, including merges and commits dropped from coupling. lines is added plus deleted in those commits.",
     "files": [
       {
-        "commits": 1,
-        "lines": 11,
-        "path": ".claude/launch.json"
+        "commits": 2,
+        "lines": 440,
+        "path": "--profile/content-pack.json"
       },
       {
-        "commits": 1,
-        "lines": 9,
-        "path": ".editorconfig"
+        "commits": 2,
+        "lines": 48,
+        "path": "--profile/manifest.json"
       },
       {
-        "commits": 1,
-        "lines": 5,
+        "commits": 2,
+        "lines": 34,
+        "path": "--profile/pack-meta.json"
+      },
+      {
+        "commits": 3,
+        "lines": 15,
         "path": ".gitattributes"
       },
       {
-        "commits": 1,
-        "lines": 167,
+        "commits": 2,
+        "lines": 2,
+        "path": ".github/CODEOWNERS"
+      },
+      {
+        "commits": 10,
+        "lines": 397,
         "path": ".github/actions/publish-if-missing/action.yml"
       },
       {
-        "commits": 1,
-        "lines": 52,
+        "commits": 5,
+        "lines": 70,
         "path": ".github/dependabot.yml"
       },
       {
-        "commits": 1,
-        "lines": 313,
+        "commits": 33,
+        "lines": 938,
         "path": ".github/workflows/ci.yml"
       },
       {
-        "commits": 1,
-        "lines": 186,
+        "commits": 16,
+        "lines": 330,
         "path": ".github/workflows/pages.yml"
       },
       {
-        "commits": 1,
-        "lines": 302,
+        "commits": 18,
+        "lines": 729,
         "path": ".github/workflows/release.yml"
       },
       {
@@ -357,8 +373,8 @@
         "path": ".github/workflows/scorecard.yml"
       },
       {
-        "commits": 1,
-        "lines": 23,
+        "commits": 2,
+        "lines": 4,
         "path": ".gitignore"
       },
       {
@@ -372,83 +388,73 @@
         "path": ".well-known/m8ven-publisher.txt"
       },
       {
-        "commits": 1,
-        "lines": 292,
-        "path": "AUDIT_PASS_2026-04-30.md"
-      },
-      {
-        "commits": 1,
-        "lines": 1500,
+        "commits": 45,
+        "lines": 644,
         "path": "CHANGELOG.md"
       },
       {
-        "commits": 1,
-        "lines": 21,
-        "path": "LICENSE"
-      },
-      {
-        "commits": 1,
-        "lines": 124,
+        "commits": 5,
+        "lines": 60,
         "path": "PLAN.md"
       },
       {
-        "commits": 1,
-        "lines": 392,
+        "commits": 14,
+        "lines": 1547,
         "path": "README.es.md"
       },
       {
-        "commits": 1,
-        "lines": 400,
+        "commits": 14,
+        "lines": 1531,
         "path": "README.fr.md"
       },
       {
-        "commits": 1,
-        "lines": 392,
+        "commits": 14,
+        "lines": 1875,
         "path": "README.hi.md"
       },
       {
-        "commits": 1,
-        "lines": 394,
+        "commits": 14,
+        "lines": 1545,
         "path": "README.it.md"
       },
       {
-        "commits": 1,
-        "lines": 393,
+        "commits": 14,
+        "lines": 1811,
         "path": "README.ja.md"
       },
       {
-        "commits": 1,
-        "lines": 415,
+        "commits": 62,
+        "lines": 486,
         "path": "README.md"
       },
       {
-        "commits": 1,
-        "lines": 441,
+        "commits": 14,
+        "lines": 1463,
         "path": "README.pt-BR.md"
       },
       {
-        "commits": 1,
-        "lines": 392,
+        "commits": 14,
+        "lines": 1723,
         "path": "README.zh.md"
       },
       {
-        "commits": 1,
-        "lines": 741,
+        "commits": 7,
+        "lines": 23,
         "path": "SCORECARD.md"
       },
       {
-        "commits": 1,
-        "lines": 35,
+        "commits": 2,
+        "lines": 7,
         "path": "SECURITY.md"
       },
       {
-        "commits": 1,
-        "lines": 72,
+        "commits": 7,
+        "lines": 92,
         "path": "SHIP_GATE.md"
       },
       {
-        "commits": 1,
-        "lines": 35,
+        "commits": 2,
+        "lines": 95,
         "path": "a11y-audit.md"
       },
       {
@@ -457,38 +463,38 @@
         "path": "assets/logo.png"
       },
       {
-        "commits": 1,
-        "lines": 154,
+        "commits": 51,
+        "lines": 1785,
         "path": "atlas/README.md"
       },
       {
-        "commits": 1,
-        "lines": 70,
+        "commits": 4,
+        "lines": 132,
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 1,
-        "lines": 1469,
+        "commits": 51,
+        "lines": 9001,
         "path": "atlas/page.json"
       },
       {
-        "commits": 1,
-        "lines": 4997,
+        "commits": 51,
+        "lines": 38619,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 1,
-        "lines": 47370,
+        "commits": 51,
+        "lines": 110640,
         "path": "atlas/structure.json"
       },
       {
-        "commits": 1,
-        "lines": 18,
+        "commits": 3,
+        "lines": 54,
         "path": "codecov.yml"
       },
       {
-        "commits": 1,
-        "lines": 37,
+        "commits": 3,
+        "lines": 43,
         "path": "docs/README.md"
       },
       {
@@ -497,18 +503,18 @@
         "path": "docs/a11y-audit.md"
       },
       {
-        "commits": 1,
-        "lines": 43,
+        "commits": 2,
+        "lines": 86,
         "path": "docs/adr/0001-browser-persistence-and-recovery-contract.md"
       },
       {
-        "commits": 1,
-        "lines": 236,
+        "commits": 3,
+        "lines": 238,
         "path": "docs/audit/2026-11-21-truth-reconciliation.md"
       },
       {
-        "commits": 1,
-        "lines": 517,
+        "commits": 2,
+        "lines": 1034,
         "path": "docs/audit/2026-12-25-fleet-product-audit.md"
       },
       {
@@ -517,123 +523,88 @@
         "path": "docs/c0-alignment/README.md"
       },
       {
-        "commits": 1,
-        "lines": 4780,
+        "commits": 28,
+        "lines": 7806,
         "path": "docs/c0-alignment/export-table.json"
       },
       {
-        "commits": 1,
-        "lines": 397,
+        "commits": 26,
+        "lines": 2435,
         "path": "docs/c0-alignment/export-table.md"
       },
       {
-        "commits": 1,
-        "lines": 27,
+        "commits": 11,
+        "lines": 51,
         "path": "docs/c0-alignment/fixture-manifest.json"
       },
       {
-        "commits": 1,
-        "lines": 1167,
+        "commits": 24,
+        "lines": 2568,
         "path": "docs/c0-alignment/fixture-pack.json"
       },
       {
-        "commits": 1,
+        "commits": 2,
         "lines": 135,
         "path": "docs/engine-deps-3x/HANDBACK.md"
       },
       {
         "commits": 1,
-        "lines": 188,
-        "path": "docs/world-modeling-design.md"
-      },
-      {
-        "commits": 1,
-        "lines": 80,
-        "path": "docs/world-modeling-polish.md"
-      },
-      {
-        "commits": 1,
-        "lines": 73,
-        "path": "dogfood/DOGFOOD_EDITOR_AUTHORING_LOOP_2025-04-30.md"
-      },
-      {
-        "commits": 1,
-        "lines": 77,
-        "path": "dogfood/DOGFOOD_EDITOR_BROWSER_BOOT_2026-04-30.md"
-      },
-      {
-        "commits": 1,
-        "lines": 126,
-        "path": "dogfood/DOGFOOD_EDITOR_LOOP_AUDIT_2026-04-30.md"
-      },
-      {
-        "commits": 1,
-        "lines": 73,
-        "path": "dogfood/DOGFOOD_IMPORT_ROUNDTRIP_UI_2026-05-01.md"
-      },
-      {
-        "commits": 1,
-        "lines": 100,
-        "path": "dogfood/DOGFOOD_RELEASE_READINESS_2026-04-30.md"
-      },
-      {
-        "commits": 1,
-        "lines": 121,
+        "lines": 23,
         "path": "dogfood/WALKTHROUGH.md"
       },
       {
-        "commits": 1,
-        "lines": 514,
+        "commits": 4,
+        "lines": 1634,
         "path": "dogfood/__tests__/ai-rpg-semantic-conformance.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 102,
+        "commits": 7,
+        "lines": 289,
         "path": "dogfood/__tests__/chapel-threshold-gap-gate.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 64,
+        "commits": 6,
+        "lines": 358,
         "path": "dogfood/__tests__/chapel-threshold-unreal-25d-gate.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 247,
+        "commits": 5,
+        "lines": 745,
         "path": "dogfood/__tests__/check-pack.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 262,
+        "commits": 13,
+        "lines": 1062,
         "path": "dogfood/__tests__/dogfood-runner-exit-codes.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 106,
+        "commits": 8,
+        "lines": 244,
         "path": "dogfood/__tests__/export-stage-fixture-presentation.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 218,
+        "commits": 6,
+        "lines": 406,
         "path": "dogfood/__tests__/godot-smoke-verdict.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 130,
+        "commits": 6,
+        "lines": 478,
         "path": "dogfood/__tests__/multi-mode-proof.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 148,
+        "commits": 10,
+        "lines": 836,
         "path": "dogfood/__tests__/multi-target-export-proof-exit-code.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 30,
+        "commits": 4,
+        "lines": 92,
         "path": "dogfood/__tests__/playwright-reporter.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 84,
+        "commits": 5,
+        "lines": 252,
         "path": "dogfood/__tests__/run-proofs.test.ts"
       },
       {
@@ -647,13 +618,18 @@
         "path": "dogfood/__tests__/salt-road-proof.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 85,
+        "commits": 4,
+        "lines": 193,
         "path": "dogfood/__tests__/sandbox-scale.test.ts"
       },
       {
         "commits": 1,
-        "lines": 529,
+        "lines": 100,
+        "path": "dogfood/__tests__/smoke-pack-install.test.ts"
+      },
+      {
+        "commits": 13,
+        "lines": 1083,
         "path": "dogfood/__tests__/sync-version.test.ts"
       },
       {
@@ -662,128 +638,163 @@
         "path": "dogfood/__tests__/tsx-runner.ts"
       },
       {
-        "commits": 1,
-        "lines": 76,
+        "commits": 9,
+        "lines": 398,
         "path": "dogfood/__tests__/unreal-smoke-transitions.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 180,
+        "commits": 4,
+        "lines": 354,
         "path": "dogfood/__tests__/vitest-include-floor.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 406,
+        "commits": 4,
+        "lines": 1226,
         "path": "dogfood/__tests__/wire-envelope-conformance.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 165,
+        "commits": 6,
+        "lines": 512,
         "path": "dogfood/__tests__/workflow-guards.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 189,
+        "commits": 7,
+        "lines": 232,
         "path": "dogfood/chapel-threshold-unreal.ts"
       },
       {
-        "commits": 1,
-        "lines": 182,
+        "commits": 9,
+        "lines": 215,
         "path": "dogfood/chapel-threshold.ts"
       },
       {
-        "commits": 1,
-        "lines": 613,
+        "commits": 14,
+        "lines": 1725,
         "path": "dogfood/export-stage-fixture.ts"
       },
       {
-        "commits": 1,
-        "lines": 158,
+        "commits": 6,
+        "lines": 314,
         "path": "dogfood/godot-smoke-verdict.ts"
       },
       {
         "commits": 1,
-        "lines": 5,
+        "lines": 2,
         "path": "dogfood/godot-smoke/.gitignore"
       },
       {
         "commits": 1,
-        "lines": 5,
-        "path": "dogfood/godot-smoke/entities/enemy/enemy_generic.tscn"
-      },
-      {
-        "commits": 1,
-        "lines": 5,
-        "path": "dogfood/godot-smoke/entities/merchant/merchant.tscn"
-      },
-      {
-        "commits": 1,
-        "lines": 5,
-        "path": "dogfood/godot-smoke/entities/npc/npc_generic.tscn"
-      },
-      {
-        "commits": 1,
-        "lines": 15,
-        "path": "dogfood/godot-smoke/project.godot"
-      },
-      {
-        "commits": 1,
-        "lines": 431,
+        "lines": 58,
         "path": "dogfood/godot-smoke/smoke_load_world.gd"
       },
       {
-        "commits": 1,
-        "lines": 5,
-        "path": "dogfood/godot-smoke/transitions/stairwell.tscn"
-      },
-      {
-        "commits": 1,
-        "lines": 613,
+        "commits": 6,
+        "lines": 963,
         "path": "dogfood/multi-mode-export-proof.ts"
       },
       {
-        "commits": 1,
-        "lines": 738,
+        "commits": 11,
+        "lines": 558,
         "path": "dogfood/multi-target-export-proof.ts"
       },
       {
-        "commits": 1,
-        "lines": 729,
+        "commits": 3,
+        "lines": 501,
+        "path": "dogfood/output/build-catalog.json"
+      },
+      {
+        "commits": 3,
+        "lines": 2343,
+        "path": "dogfood/output/chapel-export-result.json"
+      },
+      {
+        "commits": 4,
+        "lines": 2749,
+        "path": "dogfood/output/chapel-project.json"
+      },
+      {
+        "commits": 3,
+        "lines": 276,
+        "path": "dogfood/output/dialogues.json"
+      },
+      {
+        "commits": 3,
+        "lines": 123,
+        "path": "dogfood/output/districts.json"
+      },
+      {
+        "commits": 3,
+        "lines": 264,
+        "path": "dogfood/output/entities.json"
+      },
+      {
+        "commits": 3,
+        "lines": 147,
+        "path": "dogfood/output/items.json"
+      },
+      {
+        "commits": 4,
+        "lines": 92,
+        "path": "dogfood/output/manifest.json"
+      },
+      {
+        "commits": 4,
+        "lines": 56,
+        "path": "dogfood/output/pack-meta.json"
+      },
+      {
+        "commits": 3,
+        "lines": 84,
+        "path": "dogfood/output/player-template.json"
+      },
+      {
+        "commits": 3,
+        "lines": 300,
+        "path": "dogfood/output/progression-trees.json"
+      },
+      {
+        "commits": 4,
+        "lines": 559,
+        "path": "dogfood/output/zones.json"
+      },
+      {
+        "commits": 10,
+        "lines": 1905,
         "path": "dogfood/run-ai-rpg-smoke.ts"
       },
       {
-        "commits": 1,
-        "lines": 469,
+        "commits": 9,
+        "lines": 898,
         "path": "dogfood/run-godot-smoke.ts"
       },
       {
-        "commits": 1,
-        "lines": 393,
+        "commits": 11,
+        "lines": 1451,
         "path": "dogfood/run-unreal-smoke.ts"
       },
       {
-        "commits": 1,
-        "lines": 486,
+        "commits": 2,
+        "lines": 6,
         "path": "dogfood/worlds/multi-target-proof.ts"
       },
       {
-        "commits": 1,
-        "lines": 988,
+        "commits": 2,
+        "lines": 286,
         "path": "dogfood/worlds/multi-target-proof.worldforge.json"
       },
       {
-        "commits": 1,
-        "lines": 887,
+        "commits": 3,
+        "lines": 895,
         "path": "dogfood/worlds/salt-road.ts"
       },
       {
-        "commits": 1,
-        "lines": 1074,
+        "commits": 2,
+        "lines": 1078,
         "path": "dogfood/worlds/salt-road.worldforge.json"
       },
       {
-        "commits": 1,
-        "lines": 109,
+        "commits": 6,
+        "lines": 321,
         "path": "dogfood/worlds/sandbox-scale.ts"
       },
       {
@@ -797,93 +808,128 @@
         "path": "dogfood/worlds/wilderness-trail.ts"
       },
       {
-        "commits": 1,
-        "lines": 148,
+        "commits": 4,
+        "lines": 452,
         "path": "e2e/asset-drag-drop.spec.ts"
       },
       {
-        "commits": 1,
-        "lines": 256,
+        "commits": 20,
+        "lines": 629,
         "path": "e2e/editor-smoke.spec.ts"
       },
       {
-        "commits": 1,
-        "lines": 217,
+        "commits": 6,
+        "lines": 88,
+        "path": "e2e/global-setup.ts"
+      },
+      {
+        "commits": 7,
+        "lines": 417,
         "path": "e2e/helpers.ts"
       },
       {
-        "commits": 1,
-        "lines": 63,
+        "commits": 9,
+        "lines": 327,
         "path": "e2e/import-roundtrip.spec.ts"
       },
       {
-        "commits": 1,
-        "lines": 158,
+        "commits": 4,
+        "lines": 408,
         "path": "e2e/keyboard-geometry-authoring.spec.ts"
       },
       {
-        "commits": 1,
-        "lines": 171,
+        "commits": 4,
+        "lines": 243,
         "path": "e2e/navigation-and-subpath.spec.ts"
       },
       {
-        "commits": 1,
-        "lines": 301,
+        "commits": 6,
+        "lines": 933,
         "path": "e2e/persistence-recovery.spec.ts"
       },
       {
-        "commits": 1,
-        "lines": 301,
+        "commits": 3,
+        "lines": 467,
         "path": "e2e/speed-panel-layout-search.spec.ts"
       },
       {
-        "commits": 1,
-        "lines": 470,
+        "commits": 6,
+        "lines": 610,
         "path": "e2e/speed-panel-multi-step.spec.ts"
       },
       {
-        "commits": 1,
-        "lines": 575,
+        "commits": 2,
+        "lines": 721,
         "path": "e2e/speed-panel-triggers.spec.ts"
       },
       {
-        "commits": 1,
-        "lines": 21,
+        "commits": 3,
+        "lines": 35,
         "path": "e2e/write-chapel-fixture.ts"
       },
       {
-        "commits": 1,
-        "lines": 594,
+        "commits": 2,
+        "lines": 14,
         "path": "multitask.md"
       },
       {
-        "commits": 1,
-        "lines": 4892,
+        "commits": 30,
+        "lines": 4750,
         "path": "package-lock.json"
       },
       {
-        "commits": 1,
-        "lines": 51,
+        "commits": 22,
+        "lines": 65,
         "path": "package.json"
       },
       {
         "commits": 1,
-        "lines": 21,
-        "path": "packages/editor/LICENSE"
+        "lines": 42,
+        "path": "packages/editor/README.es.md"
       },
       {
         "commits": 1,
-        "lines": 69,
+        "lines": 42,
+        "path": "packages/editor/README.fr.md"
+      },
+      {
+        "commits": 1,
+        "lines": 42,
+        "path": "packages/editor/README.hi.md"
+      },
+      {
+        "commits": 1,
+        "lines": 42,
+        "path": "packages/editor/README.it.md"
+      },
+      {
+        "commits": 1,
+        "lines": 42,
+        "path": "packages/editor/README.ja.md"
+      },
+      {
+        "commits": 3,
+        "lines": 64,
         "path": "packages/editor/README.md"
       },
       {
         "commits": 1,
-        "lines": 41,
-        "path": "packages/editor/bin/editor-server.d.mts"
+        "lines": 42,
+        "path": "packages/editor/README.pt-BR.md"
       },
       {
         "commits": 1,
-        "lines": 384,
+        "lines": 42,
+        "path": "packages/editor/README.zh.md"
+      },
+      {
+        "commits": 4,
+        "lines": 45,
+        "path": "packages/editor/bin/editor-server.d.mts"
+      },
+      {
+        "commits": 4,
+        "lines": 472,
         "path": "packages/editor/bin/editor-server.mjs"
       },
       {
@@ -897,8 +943,8 @@
         "path": "packages/editor/bin/world-forge-editor.mjs"
       },
       {
-        "commits": 1,
-        "lines": 33,
+        "commits": 4,
+        "lines": 51,
         "path": "packages/editor/index.html"
       },
       {
@@ -907,58 +953,58 @@
         "path": "packages/editor/logo.png"
       },
       {
-        "commits": 1,
-        "lines": 66,
+        "commits": 19,
+        "lines": 60,
         "path": "packages/editor/package.json"
       },
       {
-        "commits": 1,
-        "lines": 12,
+        "commits": 3,
+        "lines": 36,
         "path": "packages/editor/public/favicon.svg"
       },
       {
-        "commits": 1,
-        "lines": 13,
+        "commits": 4,
+        "lines": 0,
+        "path": "packages/editor/public/logo.png"
+      },
+      {
+        "commits": 3,
+        "lines": 39,
         "path": "packages/editor/public/mark.svg"
       },
       {
-        "commits": 1,
-        "lines": 1268,
+        "commits": 31,
+        "lines": 2470,
         "path": "packages/editor/src/App.tsx"
       },
       {
-        "commits": 1,
-        "lines": 3022,
+        "commits": 39,
+        "lines": 4438,
         "path": "packages/editor/src/Canvas.tsx"
       },
       {
-        "commits": 1,
-        "lines": 454,
+        "commits": 6,
+        "lines": 602,
         "path": "packages/editor/src/ErrorBoundary.tsx"
       },
       {
-        "commits": 1,
-        "lines": 84,
+        "commits": 9,
+        "lines": 236,
         "path": "packages/editor/src/LandmarkProperties.tsx"
       },
       {
-        "commits": 1,
-        "lines": 2,
+        "commits": 6,
+        "lines": 288,
         "path": "packages/editor/src/SpawnProperties.tsx"
       },
       {
-        "commits": 1,
-        "lines": 9,
-        "path": "packages/editor/src/__tests__/TODO-ui-coverage.md"
-      },
-      {
-        "commits": 1,
-        "lines": 283,
+        "commits": 8,
+        "lines": 372,
         "path": "packages/editor/src/__tests__/autosave.test.ts"
       },
       {
         "commits": 1,
-        "lines": 107,
+        "lines": 15,
         "path": "packages/editor/src/__tests__/canvas-defaults.test.ts"
       },
       {
@@ -967,194 +1013,64 @@
         "path": "packages/editor/src/__tests__/canvas-render.perf.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 211,
+        "commits": 7,
+        "lines": 291,
         "path": "packages/editor/src/__tests__/command-registry.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 256,
+        "commits": 3,
+        "lines": 12,
         "path": "packages/editor/src/__tests__/connection-lines.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 49,
-        "path": "packages/editor/src/__tests__/connection-properties.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 113,
+        "commits": 7,
+        "lines": 359,
         "path": "packages/editor/src/__tests__/context-menu-wiring.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 293,
-        "path": "packages/editor/src/__tests__/dependency-panel.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 70,
-        "path": "packages/editor/src/__tests__/double-click.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 313,
+        "commits": 2,
+        "lines": 315,
         "path": "packages/editor/src/__tests__/draft-comma-list-and-tree-keys.test.tsx"
       },
       {
-        "commits": 1,
-        "lines": 232,
-        "path": "packages/editor/src/__tests__/duplicate.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 168,
-        "path": "packages/editor/src/__tests__/ed-b-humanization.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 279,
+        "commits": 6,
+        "lines": 69,
         "path": "packages/editor/src/__tests__/ed-b-stage-c.test.ts"
       },
       {
         "commits": 1,
-        "lines": 65,
+        "lines": 44,
         "path": "packages/editor/src/__tests__/encounter-suggestions.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 82,
-        "path": "packages/editor/src/__tests__/eu-fixes.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 120,
-        "path": "packages/editor/src/__tests__/eub-humanization.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 335,
+        "commits": 2,
+        "lines": 8,
         "path": "packages/editor/src/__tests__/export-depth-regression.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 946,
+        "commits": 8,
+        "lines": 760,
         "path": "packages/editor/src/__tests__/export-modal.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 194,
-        "path": "packages/editor/src/__tests__/export-summary.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 198,
-        "path": "packages/editor/src/__tests__/feature-tickets.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 158,
-        "path": "packages/editor/src/__tests__/ft-features.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 543,
-        "path": "packages/editor/src/__tests__/ft003-ft004-ft005-ft013.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 459,
-        "path": "packages/editor/src/__tests__/ft008-ft009-ft015-ft020-ft023.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 146,
-        "path": "packages/editor/src/__tests__/ft009-ft010-ft018-ft019-ft025.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 254,
+        "commits": 3,
+        "lines": 108,
         "path": "packages/editor/src/__tests__/ft021-ft027-ft030-ft031-ft033.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 372,
+        "commits": 3,
+        "lines": 37,
         "path": "packages/editor/src/__tests__/hit-testing.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 49,
+        "commits": 4,
+        "lines": 26,
         "path": "packages/editor/src/__tests__/hotkey-list.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 490,
+        "commits": 11,
+        "lines": 539,
         "path": "packages/editor/src/__tests__/hotkeys.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 219,
-        "path": "packages/editor/src/__tests__/humanization-editor-core.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 176,
-        "path": "packages/editor/src/__tests__/keyboard-listener-stability.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 178,
-        "path": "packages/editor/src/__tests__/kit-authoring.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 126,
-        "path": "packages/editor/src/__tests__/kit-browser.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 221,
-        "path": "packages/editor/src/__tests__/kit-bundle.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 133,
-        "path": "packages/editor/src/__tests__/kit-import.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 128,
-        "path": "packages/editor/src/__tests__/kit-provenance.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 126,
-        "path": "packages/editor/src/__tests__/kit-roundtrip.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 101,
-        "path": "packages/editor/src/__tests__/kit-search.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 157,
-        "path": "packages/editor/src/__tests__/kit-store.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 144,
-        "path": "packages/editor/src/__tests__/kit-types.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 97,
-        "path": "packages/editor/src/__tests__/kit-validation.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 373,
-        "path": "packages/editor/src/__tests__/layout.test.ts"
       },
       {
         "commits": 1,
@@ -1162,8 +1078,8 @@
         "path": "packages/editor/src/__tests__/leftover-480.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 118,
+        "commits": 2,
+        "lines": 120,
         "path": "packages/editor/src/__tests__/leftover-editor-deep.test.ts"
       },
       {
@@ -1172,24 +1088,14 @@
         "path": "packages/editor/src/__tests__/leftover-pending-conn.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 116,
-        "path": "packages/editor/src/__tests__/lifecycle-guards.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 325,
+        "commits": 7,
+        "lines": 591,
         "path": "packages/editor/src/__tests__/load-project-safety.test.ts"
       },
       {
         "commits": 1,
-        "lines": 286,
+        "lines": 106,
         "path": "packages/editor/src/__tests__/mode-profiles.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 179,
-        "path": "packages/editor/src/__tests__/mode-starters.test.ts"
       },
       {
         "commits": 1,
@@ -1197,59 +1103,14 @@
         "path": "packages/editor/src/__tests__/mouseup-gesture-recovery.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 16,
-        "path": "packages/editor/src/__tests__/object-list-empty.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 152,
-        "path": "packages/editor/src/__tests__/overlap-cycle.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 359,
+        "commits": 6,
+        "lines": 623,
         "path": "packages/editor/src/__tests__/paste-wiring.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 172,
-        "path": "packages/editor/src/__tests__/preset-apply.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 224,
-        "path": "packages/editor/src/__tests__/preset-store.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 300,
+        "commits": 4,
+        "lines": 99,
         "path": "packages/editor/src/__tests__/project-bundle.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 122,
-        "path": "packages/editor/src/__tests__/project-deps-integration.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 81,
-        "path": "packages/editor/src/__tests__/project-import.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 115,
-        "path": "packages/editor/src/__tests__/project-roundtrip.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 122,
-        "path": "packages/editor/src/__tests__/prop-store.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 36,
-        "path": "packages/editor/src/__tests__/prop-tool.test.ts"
       },
       {
         "commits": 1,
@@ -1257,67 +1118,32 @@
         "path": "packages/editor/src/__tests__/remove-selected-orphans.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 289,
-        "path": "packages/editor/src/__tests__/repairs.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 184,
-        "path": "packages/editor/src/__tests__/resize-handles.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 317,
-        "path": "packages/editor/src/__tests__/review-panel.test.ts"
-      },
-      {
-        "commits": 1,
+        "commits": 2,
         "lines": 123,
         "path": "packages/editor/src/__tests__/sample-gate.test.ts"
       },
       {
         "commits": 1,
-        "lines": 186,
+        "lines": 2,
         "path": "packages/editor/src/__tests__/scene-preview.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 198,
-        "path": "packages/editor/src/__tests__/search.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 61,
-        "path": "packages/editor/src/__tests__/selection.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 68,
-        "path": "packages/editor/src/__tests__/shared-components.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 30,
+        "commits": 3,
+        "lines": 12,
         "path": "packages/editor/src/__tests__/snap-guides.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 298,
-        "path": "packages/editor/src/__tests__/snap.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 116,
+        "commits": 3,
+        "lines": 3,
         "path": "packages/editor/src/__tests__/speed-panel-actions.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 421,
+        "commits": 4,
+        "lines": 425,
         "path": "packages/editor/src/__tests__/speed-panel-c1-compat.test.ts"
       },
       {
-        "commits": 1,
+        "commits": 3,
         "lines": 139,
         "path": "packages/editor/src/__tests__/speed-panel-c2-compat.test.ts"
       },
@@ -1327,13 +1153,13 @@
         "path": "packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 240,
+        "commits": 6,
+        "lines": 244,
         "path": "packages/editor/src/__tests__/speed-panel-c3-compat.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 755,
+        "commits": 7,
+        "lines": 765,
         "path": "packages/editor/src/__tests__/speed-panel-c3-layout-search.test.ts"
       },
       {
@@ -1342,28 +1168,28 @@
         "path": "packages/editor/src/__tests__/speed-panel-c3-ui.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 223,
+        "commits": 6,
+        "lines": 229,
         "path": "packages/editor/src/__tests__/speed-panel-c4-compat.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 1133,
+        "commits": 2,
+        "lines": 1149,
         "path": "packages/editor/src/__tests__/speed-panel-c4-handlers.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 1161,
+        "commits": 2,
+        "lines": 1219,
         "path": "packages/editor/src/__tests__/speed-panel-c4-multistep.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 155,
+        "commits": 2,
+        "lines": 171,
         "path": "packages/editor/src/__tests__/speed-panel-d2-compat.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 1690,
+        "commits": 2,
+        "lines": 1740,
         "path": "packages/editor/src/__tests__/speed-panel-d2-macros-kits.test.ts"
       },
       {
@@ -1377,18 +1203,13 @@
         "path": "packages/editor/src/__tests__/speed-panel-d3-handlers.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 1010,
+        "commits": 4,
+        "lines": 1012,
         "path": "packages/editor/src/__tests__/speed-panel-d3-quick-fix.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 74,
-        "path": "packages/editor/src/__tests__/speed-panel-detection.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 343,
+        "commits": 8,
+        "lines": 356,
         "path": "packages/editor/src/__tests__/speed-panel-execute.test.ts"
       },
       {
@@ -1397,18 +1218,13 @@
         "path": "packages/editor/src/__tests__/speed-panel-scope-chips.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 530,
+        "commits": 2,
+        "lines": 540,
         "path": "packages/editor/src/__tests__/speed-panel-scope-compat.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 177,
-        "path": "packages/editor/src/__tests__/speed-panel-store.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 300,
+        "commits": 8,
+        "lines": 144,
         "path": "packages/editor/src/__tests__/speed-panel.test.ts"
       },
       {
@@ -1418,63 +1234,18 @@
       },
       {
         "commits": 1,
-        "lines": 367,
-        "path": "packages/editor/src/__tests__/templates.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 106,
-        "path": "packages/editor/src/__tests__/tile-brush.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 36,
-        "path": "packages/editor/src/__tests__/tile-render.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 212,
+        "lines": 4,
         "path": "packages/editor/src/__tests__/tile-store.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 55,
-        "path": "packages/editor/src/__tests__/town-economy-store.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 92,
-        "path": "packages/editor/src/__tests__/town-structures-store.test.ts"
-      },
-      {
-        "commits": 1,
+        "commits": 2,
         "lines": 403,
         "path": "packages/editor/src/__tests__/ui-panels-secondary.test.tsx"
       },
       {
-        "commits": 1,
+        "commits": 2,
         "lines": 464,
         "path": "packages/editor/src/__tests__/ui-panels.test.tsx"
-      },
-      {
-        "commits": 1,
-        "lines": 224,
-        "path": "packages/editor/src/__tests__/undo-labels.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 107,
-        "path": "packages/editor/src/__tests__/validation-nav.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 55,
-        "path": "packages/editor/src/__tests__/viewport-frame.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 249,
-        "path": "packages/editor/src/__tests__/viewport.test.ts"
       },
       {
         "commits": 1,
@@ -1482,8 +1253,8 @@
         "path": "packages/editor/src/__tests__/wave-12-editor-amend.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 150,
+        "commits": 4,
+        "lines": 452,
         "path": "packages/editor/src/__tests__/wave-18-amend.test.ts"
       },
       {
@@ -1492,13 +1263,13 @@
         "path": "packages/editor/src/__tests__/wave-2-editor-amend.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 363,
+        "commits": 8,
+        "lines": 1049,
         "path": "packages/editor/src/__tests__/wave-23-amend.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 268,
+        "commits": 3,
+        "lines": 804,
         "path": "packages/editor/src/__tests__/wave-32-amend.test.ts"
       },
       {
@@ -1512,78 +1283,63 @@
         "path": "packages/editor/src/__tests__/wave-6-editor-amend.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 358,
+        "commits": 9,
+        "lines": 1096,
         "path": "packages/editor/src/__tests__/wave-9-amend.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 623,
+        "commits": 4,
+        "lines": 629,
         "path": "packages/editor/src/__tests__/wave-9-editor-amend.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 750,
+        "commits": 3,
+        "lines": 2250,
         "path": "packages/editor/src/__tests__/wave-w11-editor-stage-d.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 668,
+        "commits": 3,
+        "lines": 2004,
         "path": "packages/editor/src/__tests__/wave-w15-editor-features.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 726,
+        "commits": 4,
+        "lines": 2178,
         "path": "packages/editor/src/__tests__/wave-w2-editor-amend.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 411,
+        "commits": 3,
+        "lines": 1233,
         "path": "packages/editor/src/__tests__/wave-w4-editor-amend.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 661,
+        "commits": 3,
+        "lines": 1983,
         "path": "packages/editor/src/__tests__/wave-w7-editor-stage-c.test.ts"
       },
       {
         "commits": 1,
-        "lines": 668,
+        "lines": 183,
+        "path": "packages/editor/src/__tests__/wave-y-a11y-and-controls.test.tsx"
+      },
+      {
+        "commits": 1,
+        "lines": 105,
+        "path": "packages/editor/src/__tests__/wave-y-hotkeys-sc214.test.ts"
+      },
+      {
+        "commits": 4,
+        "lines": 672,
         "path": "packages/editor/src/__tests__/wave15-stage-d-polish.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 520,
+        "commits": 4,
+        "lines": 574,
         "path": "packages/editor/src/__tests__/wave18-v510-features.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 33,
-        "path": "packages/editor/src/__tests__/world-modeling-entry-gate-store.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 70,
-        "path": "packages/editor/src/__tests__/world-modeling-hazards-store.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 92,
-        "path": "packages/editor/src/__tests__/world-modeling-strata-store.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 370,
-        "path": "packages/editor/src/__tests__/zone-2d5-editor.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 47,
-        "path": "packages/editor/src/__tests__/zone-auto-naming.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 32,
+        "commits": 4,
+        "lines": 98,
         "path": "packages/editor/src/ai-rpg-encounter-compat.ts"
       },
       {
@@ -1592,119 +1348,89 @@
         "path": "packages/editor/src/boot-sample.ts"
       },
       {
-        "commits": 1,
-        "lines": 340,
+        "commits": 3,
+        "lines": 1020,
         "path": "packages/editor/src/canvas-asset-drop.ts"
       },
       {
-        "commits": 1,
-        "lines": 65,
+        "commits": 3,
+        "lines": 195,
         "path": "packages/editor/src/canvas-placement.ts"
       },
       {
-        "commits": 1,
-        "lines": 1490,
+        "commits": 12,
+        "lines": 1904,
         "path": "packages/editor/src/command-registry.ts"
       },
       {
-        "commits": 1,
-        "lines": 233,
+        "commits": 3,
+        "lines": 81,
         "path": "packages/editor/src/connection-lines.ts"
       },
       {
-        "commits": 1,
-        "lines": 255,
-        "path": "packages/editor/src/diff/diff-model.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 155,
+        "commits": 3,
+        "lines": 72,
         "path": "packages/editor/src/duplicate.ts"
       },
       {
-        "commits": 1,
-        "lines": 111,
+        "commits": 9,
+        "lines": 749,
         "path": "packages/editor/src/file-load.ts"
       },
       {
-        "commits": 1,
-        "lines": 62,
-        "path": "packages/editor/src/frame-helpers.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 143,
+        "commits": 3,
+        "lines": 429,
         "path": "packages/editor/src/geometry-authoring.ts"
       },
       {
-        "commits": 1,
-        "lines": 623,
+        "commits": 7,
+        "lines": 527,
         "path": "packages/editor/src/hit-testing.ts"
       },
       {
-        "commits": 1,
-        "lines": 169,
+        "commits": 16,
+        "lines": 679,
         "path": "packages/editor/src/hotkeys.ts"
       },
       {
-        "commits": 1,
-        "lines": 17,
+        "commits": 3,
+        "lines": 51,
         "path": "packages/editor/src/ids.ts"
       },
       {
-        "commits": 1,
-        "lines": 2,
-        "path": "packages/editor/src/index.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 160,
-        "path": "packages/editor/src/kits/built-ins.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 39,
+        "commits": 3,
+        "lines": 117,
         "path": "packages/editor/src/kits/bundle-migrate.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 213,
+        "commits": 10,
+        "lines": 953,
         "path": "packages/editor/src/kits/bundle.ts"
       },
       {
-        "commits": 1,
-        "lines": 25,
+        "commits": 4,
+        "lines": 18,
         "path": "packages/editor/src/kits/index.ts"
       },
       {
-        "commits": 1,
-        "lines": 84,
+        "commits": 5,
+        "lines": 260,
         "path": "packages/editor/src/kits/kit-store-persist.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 353,
+        "commits": 11,
+        "lines": 629,
         "path": "packages/editor/src/kits/kit-store.ts"
       },
       {
         "commits": 1,
-        "lines": 30,
+        "lines": 7,
         "path": "packages/editor/src/kits/types.ts"
       },
       {
         "commits": 1,
-        "lines": 74,
+        "lines": 6,
         "path": "packages/editor/src/kits/validate-kit.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 218,
-        "path": "packages/editor/src/layout.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 13,
-        "path": "packages/editor/src/main.tsx"
       },
       {
         "commits": 1,
@@ -1712,98 +1438,93 @@
         "path": "packages/editor/src/minimap.ts"
       },
       {
-        "commits": 1,
-        "lines": 38,
-        "path": "packages/editor/src/modal-guards.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 20,
+        "commits": 3,
+        "lines": 27,
         "path": "packages/editor/src/modal-guards.ts"
       },
       {
-        "commits": 1,
-        "lines": 224,
+        "commits": 2,
+        "lines": 57,
         "path": "packages/editor/src/mode-profiles.ts"
       },
       {
-        "commits": 1,
-        "lines": 148,
+        "commits": 4,
+        "lines": 356,
         "path": "packages/editor/src/orphans.ts"
       },
       {
-        "commits": 1,
-        "lines": 455,
+        "commits": 10,
+        "lines": 435,
         "path": "packages/editor/src/panels/AssetPanel.tsx"
       },
       {
-        "commits": 1,
-        "lines": 3,
+        "commits": 3,
+        "lines": 387,
         "path": "packages/editor/src/panels/BatchZoneActions.tsx"
       },
       {
-        "commits": 1,
-        "lines": 679,
+        "commits": 11,
+        "lines": 568,
         "path": "packages/editor/src/panels/BuildCatalogPanel.tsx"
       },
       {
-        "commits": 1,
-        "lines": 304,
+        "commits": 11,
+        "lines": 167,
         "path": "packages/editor/src/panels/ChecklistPanel.tsx"
       },
       {
-        "commits": 1,
-        "lines": 136,
+        "commits": 7,
+        "lines": 59,
         "path": "packages/editor/src/panels/ConnectionProperties.tsx"
       },
       {
-        "commits": 1,
-        "lines": 525,
+        "commits": 11,
+        "lines": 1017,
         "path": "packages/editor/src/panels/DependencyPanel.tsx"
       },
       {
-        "commits": 1,
-        "lines": 428,
+        "commits": 14,
+        "lines": 605,
         "path": "packages/editor/src/panels/DialoguePanel.tsx"
       },
       {
-        "commits": 1,
+        "commits": 5,
         "lines": 126,
         "path": "packages/editor/src/panels/DiffPanel.tsx"
       },
       {
-        "commits": 1,
-        "lines": 302,
+        "commits": 9,
+        "lines": 467,
         "path": "packages/editor/src/panels/DistrictPanel.tsx"
       },
       {
-        "commits": 1,
-        "lines": 111,
+        "commits": 9,
+        "lines": 126,
         "path": "packages/editor/src/panels/EconomyPanel.tsx"
       },
       {
-        "commits": 1,
-        "lines": 223,
+        "commits": 11,
+        "lines": 538,
         "path": "packages/editor/src/panels/EditKitModal.tsx"
       },
       {
-        "commits": 1,
-        "lines": 94,
+        "commits": 7,
+        "lines": 69,
         "path": "packages/editor/src/panels/EncounterProperties.tsx"
       },
       {
-        "commits": 1,
-        "lines": 366,
+        "commits": 14,
+        "lines": 1018,
         "path": "packages/editor/src/panels/EntityProperties.tsx"
       },
       {
-        "commits": 1,
-        "lines": 830,
+        "commits": 20,
+        "lines": 1583,
         "path": "packages/editor/src/panels/ExportModal.tsx"
       },
       {
-        "commits": 1,
-        "lines": 532,
+        "commits": 4,
+        "lines": 576,
         "path": "packages/editor/src/panels/ExtendedSelectionInspector.tsx"
       },
       {
@@ -1812,163 +1533,163 @@
         "path": "packages/editor/src/panels/GridPosition.tsx"
       },
       {
-        "commits": 1,
-        "lines": 194,
+        "commits": 10,
+        "lines": 164,
         "path": "packages/editor/src/panels/HazardLibraryPanel.tsx"
       },
       {
-        "commits": 1,
-        "lines": 226,
+        "commits": 10,
+        "lines": 295,
         "path": "packages/editor/src/panels/ImportKitModal.tsx"
       },
       {
-        "commits": 1,
+        "commits": 2,
         "lines": 61,
         "path": "packages/editor/src/panels/ImportModal.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 425,
+        "commits": 11,
+        "lines": 809,
         "path": "packages/editor/src/panels/ImportModal.tsx"
       },
       {
-        "commits": 1,
-        "lines": 196,
+        "commits": 5,
+        "lines": 234,
         "path": "packages/editor/src/panels/ImportSummaryPanel.tsx"
       },
       {
-        "commits": 1,
-        "lines": 200,
+        "commits": 10,
+        "lines": 553,
         "path": "packages/editor/src/panels/ItemProperties.tsx"
       },
       {
-        "commits": 1,
-        "lines": 75,
+        "commits": 5,
+        "lines": 221,
         "path": "packages/editor/src/panels/LandmarkProperties.tsx"
       },
       {
-        "commits": 1,
-        "lines": 123,
+        "commits": 5,
+        "lines": 375,
         "path": "packages/editor/src/panels/LootTablePanel.tsx"
       },
       {
-        "commits": 1,
-        "lines": 30,
+        "commits": 4,
+        "lines": 68,
         "path": "packages/editor/src/panels/ModalLayer.tsx"
       },
       {
-        "commits": 1,
-        "lines": 949,
+        "commits": 13,
+        "lines": 3257,
         "path": "packages/editor/src/panels/ObjectListPanel.tsx"
       },
       {
-        "commits": 1,
-        "lines": 458,
+        "commits": 5,
+        "lines": 524,
         "path": "packages/editor/src/panels/OptionsModal.tsx"
       },
       {
-        "commits": 1,
-        "lines": 236,
+        "commits": 10,
+        "lines": 382,
         "path": "packages/editor/src/panels/PlayerTemplatePanel.tsx"
       },
       {
-        "commits": 1,
-        "lines": 537,
+        "commits": 15,
+        "lines": 1119,
         "path": "packages/editor/src/panels/PresetBrowser.tsx"
       },
       {
-        "commits": 1,
-        "lines": 272,
+        "commits": 5,
+        "lines": 149,
         "path": "packages/editor/src/panels/ProgressionPanel.tsx"
       },
       {
-        "commits": 1,
-        "lines": 173,
+        "commits": 13,
+        "lines": 249,
         "path": "packages/editor/src/panels/PropPalette.tsx"
       },
       {
-        "commits": 1,
-        "lines": 803,
+        "commits": 9,
+        "lines": 737,
         "path": "packages/editor/src/panels/ReviewPanel.tsx"
       },
       {
-        "commits": 1,
-        "lines": 191,
+        "commits": 9,
+        "lines": 339,
         "path": "packages/editor/src/panels/SaveKitModal.tsx"
       },
       {
-        "commits": 1,
-        "lines": 116,
+        "commits": 6,
+        "lines": 81,
         "path": "packages/editor/src/panels/SaveTemplateModal.tsx"
       },
       {
-        "commits": 1,
-        "lines": 460,
+        "commits": 11,
+        "lines": 1025,
         "path": "packages/editor/src/panels/ScenePreview.tsx"
       },
       {
-        "commits": 1,
-        "lines": 623,
+        "commits": 18,
+        "lines": 1327,
         "path": "packages/editor/src/panels/SearchOverlay.tsx"
       },
       {
-        "commits": 1,
-        "lines": 229,
+        "commits": 7,
+        "lines": 114,
         "path": "packages/editor/src/panels/SelectionActionsPanel.tsx"
       },
       {
-        "commits": 1,
-        "lines": 126,
+        "commits": 8,
+        "lines": 486,
         "path": "packages/editor/src/panels/SpawnProperties.tsx"
       },
       {
-        "commits": 1,
-        "lines": 1914,
+        "commits": 16,
+        "lines": 2960,
         "path": "packages/editor/src/panels/SpeedPanel.tsx"
       },
       {
-        "commits": 1,
-        "lines": 150,
+        "commits": 8,
+        "lines": 130,
         "path": "packages/editor/src/panels/StrataPanel.tsx"
       },
       {
-        "commits": 1,
-        "lines": 728,
+        "commits": 19,
+        "lines": 983,
         "path": "packages/editor/src/panels/TemplateManager.tsx"
       },
       {
-        "commits": 1,
-        "lines": 201,
+        "commits": 12,
+        "lines": 204,
         "path": "packages/editor/src/panels/TilePalette.tsx"
       },
       {
-        "commits": 1,
-        "lines": 300,
+        "commits": 19,
+        "lines": 733,
         "path": "packages/editor/src/panels/ToolPalette.tsx"
       },
       {
-        "commits": 1,
-        "lines": 159,
+        "commits": 9,
+        "lines": 157,
         "path": "packages/editor/src/panels/TownStructuresPanel.tsx"
       },
       {
-        "commits": 1,
-        "lines": 114,
+        "commits": 6,
+        "lines": 354,
         "path": "packages/editor/src/panels/TransitionProperties.tsx"
       },
       {
-        "commits": 1,
-        "lines": 206,
+        "commits": 13,
+        "lines": 302,
         "path": "packages/editor/src/panels/ValidationPanel.tsx"
       },
       {
-        "commits": 1,
-        "lines": 791,
+        "commits": 20,
+        "lines": 984,
         "path": "packages/editor/src/panels/ZoneProperties.tsx"
       },
       {
-        "commits": 1,
-        "lines": 102,
+        "commits": 3,
+        "lines": 306,
         "path": "packages/editor/src/panels/__tests__/batch-zone-delete.test.ts"
       },
       {
@@ -1982,23 +1703,23 @@
         "path": "packages/editor/src/panels/__tests__/dependency-panel-helpers.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 40,
+        "commits": 3,
+        "lines": 120,
         "path": "packages/editor/src/panels/__tests__/elevation-range.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 57,
+        "commits": 3,
+        "lines": 171,
         "path": "packages/editor/src/panels/__tests__/entity-properties-helpers.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 81,
+        "commits": 4,
+        "lines": 223,
         "path": "packages/editor/src/panels/__tests__/export-download-fallback.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 111,
+        "commits": 3,
+        "lines": 333,
         "path": "packages/editor/src/panels/__tests__/export-handlers-options.test.ts"
       },
       {
@@ -2007,53 +1728,53 @@
         "path": "packages/editor/src/panels/__tests__/import-kit-modal-helpers.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 110,
+        "commits": 7,
+        "lines": 338,
         "path": "packages/editor/src/panels/__tests__/import-modal-helpers.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 157,
+        "commits": 3,
+        "lines": 471,
         "path": "packages/editor/src/panels/__tests__/item-loot-transition-helpers.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 58,
+        "commits": 3,
+        "lines": 174,
         "path": "packages/editor/src/panels/__tests__/landmark-spawn-helpers.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 52,
+        "commits": 5,
+        "lines": 156,
         "path": "packages/editor/src/panels/__tests__/player-template-helpers.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 24,
+        "commits": 3,
+        "lines": 72,
         "path": "packages/editor/src/panels/__tests__/review-snapshot.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 47,
+        "commits": 5,
+        "lines": 141,
         "path": "packages/editor/src/panels/__tests__/search-overlay-recent.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 80,
+        "commits": 5,
+        "lines": 244,
         "path": "packages/editor/src/panels/__tests__/speed-panel-stores.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 132,
+        "commits": 6,
+        "lines": 246,
         "path": "packages/editor/src/panels/__tests__/validation-navigation.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 5,
+        "commits": 3,
+        "lines": 15,
         "path": "packages/editor/src/panels/ai-rpg-loader.ts"
       },
       {
-        "commits": 1,
-        "lines": 38,
+        "commits": 4,
+        "lines": 104,
         "path": "packages/editor/src/panels/batch-zone-delete.ts"
       },
       {
@@ -2067,13 +1788,13 @@
         "path": "packages/editor/src/panels/dependency-panel-helpers.ts"
       },
       {
-        "commits": 1,
-        "lines": 53,
+        "commits": 8,
+        "lines": 175,
         "path": "packages/editor/src/panels/entity-properties-helpers.ts"
       },
       {
-        "commits": 1,
-        "lines": 641,
+        "commits": 11,
+        "lines": 1579,
         "path": "packages/editor/src/panels/export-handlers.ts"
       },
       {
@@ -2082,158 +1803,128 @@
         "path": "packages/editor/src/panels/import-kit-modal-helpers.ts"
       },
       {
-        "commits": 1,
-        "lines": 104,
+        "commits": 8,
+        "lines": 254,
         "path": "packages/editor/src/panels/import-modal-helpers.ts"
       },
       {
-        "commits": 1,
-        "lines": 109,
+        "commits": 3,
+        "lines": 327,
         "path": "packages/editor/src/panels/item-loot-transition-helpers.ts"
       },
       {
-        "commits": 1,
-        "lines": 17,
+        "commits": 3,
+        "lines": 51,
         "path": "packages/editor/src/panels/landmark-spawn-helpers.ts"
       },
       {
-        "commits": 1,
-        "lines": 58,
+        "commits": 5,
+        "lines": 174,
         "path": "packages/editor/src/panels/player-template-helpers.ts"
       },
       {
-        "commits": 1,
-        "lines": 103,
-        "path": "packages/editor/src/panels/scene-preview-utils.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 543,
+        "commits": 12,
+        "lines": 859,
         "path": "packages/editor/src/panels/shared.tsx"
       },
       {
-        "commits": 1,
-        "lines": 197,
+        "commits": 18,
+        "lines": 351,
         "path": "packages/editor/src/panels/speed-panel-stores.ts"
       },
       {
-        "commits": 1,
-        "lines": 19,
+        "commits": 3,
+        "lines": 57,
         "path": "packages/editor/src/panels/template-manager-tab.ts"
       },
       {
-        "commits": 1,
-        "lines": 161,
+        "commits": 6,
+        "lines": 227,
         "path": "packages/editor/src/panels/validation-helpers.ts"
       },
       {
-        "commits": 1,
-        "lines": 132,
+        "commits": 3,
+        "lines": 75,
         "path": "packages/editor/src/panels/zone-2d5-helpers.ts"
       },
       {
-        "commits": 1,
-        "lines": 166,
+        "commits": 7,
+        "lines": 183,
         "path": "packages/editor/src/paste.ts"
       },
       {
-        "commits": 1,
-        "lines": 176,
+        "commits": 4,
+        "lines": 232,
         "path": "packages/editor/src/preset-actions.ts"
       },
       {
-        "commits": 1,
-        "lines": 333,
-        "path": "packages/editor/src/presets/built-ins.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 5,
+        "commits": 3,
+        "lines": 6,
         "path": "packages/editor/src/presets/index.ts"
       },
       {
-        "commits": 1,
-        "lines": 58,
+        "commits": 5,
+        "lines": 178,
         "path": "packages/editor/src/presets/preset-store-persist.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 362,
+        "commits": 9,
+        "lines": 734,
         "path": "packages/editor/src/presets/preset-store.ts"
       },
       {
-        "commits": 1,
-        "lines": 49,
-        "path": "packages/editor/src/presets/types.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 291,
+        "commits": 5,
+        "lines": 429,
         "path": "packages/editor/src/project-ops.ts"
       },
       {
-        "commits": 1,
-        "lines": 30,
+        "commits": 10,
+        "lines": 1187,
         "path": "packages/editor/src/projects/bundle.ts"
       },
       {
-        "commits": 1,
-        "lines": 22,
+        "commits": 6,
+        "lines": 12,
         "path": "packages/editor/src/projects/index.ts"
       },
       {
         "commits": 1,
-        "lines": 267,
-        "path": "packages/editor/src/repairs.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 134,
-        "path": "packages/editor/src/resize-handles.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 233,
+        "lines": 2,
         "path": "packages/editor/src/review/export-summary.ts"
       },
       {
-        "commits": 1,
-        "lines": 191,
+        "commits": 10,
+        "lines": 551,
         "path": "packages/editor/src/save-project.ts"
       },
       {
-        "commits": 1,
-        "lines": 275,
+        "commits": 3,
+        "lines": 12,
         "path": "packages/editor/src/snap.ts"
       },
       {
-        "commits": 1,
-        "lines": 128,
-        "path": "packages/editor/src/speed-panel-actions.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 272,
+        "commits": 11,
+        "lines": 388,
         "path": "packages/editor/src/speed-panel-actions.ts"
       },
       {
-        "commits": 1,
-        "lines": 231,
+        "commits": 16,
+        "lines": 1114,
         "path": "packages/editor/src/speed-panel-execute.ts"
       },
       {
-        "commits": 1,
-        "lines": 813,
+        "commits": 3,
+        "lines": 825,
         "path": "packages/editor/src/speed-panel-gesture.ts"
       },
       {
-        "commits": 1,
-        "lines": 347,
+        "commits": 4,
+        "lines": 355,
         "path": "packages/editor/src/speed-panel-layout.ts"
       },
       {
-        "commits": 1,
-        "lines": 788,
+        "commits": 3,
+        "lines": 826,
         "path": "packages/editor/src/speed-panel-macros.ts"
       },
       {
@@ -2252,48 +1943,48 @@
         "path": "packages/editor/src/speed-panel-search.ts"
       },
       {
-        "commits": 1,
-        "lines": 1616,
+        "commits": 6,
+        "lines": 1730,
         "path": "packages/editor/src/speed-panel-steps.ts"
       },
       {
-        "commits": 1,
-        "lines": 1567,
+        "commits": 6,
+        "lines": 1611,
         "path": "packages/editor/src/speed-panel-ui.ts"
       },
       {
-        "commits": 1,
-        "lines": 151,
+        "commits": 3,
+        "lines": 453,
         "path": "packages/editor/src/storage-safety.ts"
       },
       {
-        "commits": 1,
-        "lines": 776,
+        "commits": 21,
+        "lines": 1153,
         "path": "packages/editor/src/store/editor-store.ts"
       },
       {
         "commits": 1,
-        "lines": 22,
+        "lines": 2,
         "path": "packages/editor/src/store/modal-store.ts"
       },
       {
-        "commits": 1,
-        "lines": 2008,
+        "commits": 27,
+        "lines": 6129,
         "path": "packages/editor/src/store/project-store.ts"
       },
       {
-        "commits": 1,
-        "lines": 345,
+        "commits": 4,
+        "lines": 403,
         "path": "packages/editor/src/store/speed-panel-options-store.ts"
       },
       {
-        "commits": 1,
-        "lines": 770,
+        "commits": 12,
+        "lines": 1253,
         "path": "packages/editor/src/store/speed-panel-store.ts"
       },
       {
-        "commits": 1,
-        "lines": 199,
+        "commits": 7,
+        "lines": 287,
         "path": "packages/editor/src/store/template-store.ts"
       },
       {
@@ -2302,153 +1993,128 @@
         "path": "packages/editor/src/store/use-shallow.ts"
       },
       {
-        "commits": 1,
-        "lines": 7,
-        "path": "packages/editor/src/stubs/crypto.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 10,
+        "commits": 3,
+        "lines": 12,
         "path": "packages/editor/src/stubs/fs-promises.ts"
       },
       {
-        "commits": 1,
-        "lines": 11,
+        "commits": 3,
+        "lines": 13,
         "path": "packages/editor/src/stubs/fs.ts"
       },
       {
-        "commits": 1,
-        "lines": 15,
+        "commits": 3,
+        "lines": 26,
         "path": "packages/editor/src/stubs/path.ts"
       },
       {
         "commits": 1,
-        "lines": 139,
-        "path": "packages/editor/src/templates/dialogue-templates.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 116,
+        "lines": 2,
         "path": "packages/editor/src/templates/genre-cyberpunk.ts"
       },
       {
         "commits": 1,
-        "lines": 116,
-        "path": "packages/editor/src/templates/genre-detective.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 116,
+        "lines": 2,
         "path": "packages/editor/src/templates/genre-fantasy.ts"
       },
       {
         "commits": 1,
-        "lines": 116,
+        "lines": 2,
         "path": "packages/editor/src/templates/genre-pirate.ts"
       },
       {
         "commits": 1,
-        "lines": 116,
+        "lines": 2,
         "path": "packages/editor/src/templates/genre-zombie.ts"
       },
       {
         "commits": 1,
-        "lines": 186,
-        "path": "packages/editor/src/templates/layout-templates.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 127,
+        "lines": 2,
         "path": "packages/editor/src/templates/mode-district.ts"
       },
       {
         "commits": 1,
-        "lines": 127,
+        "lines": 2,
         "path": "packages/editor/src/templates/mode-dungeon.ts"
       },
       {
         "commits": 1,
-        "lines": 127,
+        "lines": 2,
         "path": "packages/editor/src/templates/mode-interior.ts"
       },
       {
         "commits": 1,
-        "lines": 127,
+        "lines": 2,
         "path": "packages/editor/src/templates/mode-ocean.ts"
       },
       {
         "commits": 1,
-        "lines": 127,
+        "lines": 2,
         "path": "packages/editor/src/templates/mode-space.ts"
       },
       {
         "commits": 1,
-        "lines": 127,
+        "lines": 2,
         "path": "packages/editor/src/templates/mode-wilderness.ts"
       },
       {
         "commits": 1,
-        "lines": 127,
+        "lines": 2,
         "path": "packages/editor/src/templates/mode-world.ts"
       },
       {
-        "commits": 1,
-        "lines": 123,
-        "path": "packages/editor/src/templates/registry.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 1051,
+        "commits": 3,
+        "lines": 21,
         "path": "packages/editor/src/templates/samples.ts"
       },
       {
-        "commits": 1,
-        "lines": 419,
+        "commits": 3,
+        "lines": 405,
         "path": "packages/editor/src/tile-render.ts"
       },
       {
-        "commits": 1,
-        "lines": 147,
+        "commits": 4,
+        "lines": 425,
         "path": "packages/editor/src/town-markers.ts"
       },
       {
-        "commits": 1,
-        "lines": 129,
+        "commits": 3,
+        "lines": 114,
         "path": "packages/editor/src/ui/DESIGN-SYSTEM.md"
       },
       {
-        "commits": 1,
-        "lines": 114,
+        "commits": 5,
+        "lines": 163,
         "path": "packages/editor/src/ui/ModalFrame.tsx"
       },
       {
-        "commits": 1,
-        "lines": 167,
+        "commits": 9,
+        "lines": 301,
         "path": "packages/editor/src/ui/Toast.tsx"
       },
       {
-        "commits": 1,
-        "lines": 192,
+        "commits": 8,
+        "lines": 324,
         "path": "packages/editor/src/ui/css-var.ts"
       },
       {
-        "commits": 1,
-        "lines": 95,
+        "commits": 5,
+        "lines": 297,
         "path": "packages/editor/src/ui/safe-css-url.ts"
       },
       {
-        "commits": 1,
-        "lines": 240,
+        "commits": 6,
+        "lines": 32,
         "path": "packages/editor/src/ui/styles.ts"
       },
       {
-        "commits": 1,
-        "lines": 329,
+        "commits": 9,
+        "lines": 550,
         "path": "packages/editor/src/ui/theme.css"
       },
       {
         "commits": 1,
-        "lines": 378,
+        "lines": 148,
         "path": "packages/editor/src/viewport.ts"
       },
       {
@@ -2457,29 +2123,59 @@
         "path": "packages/editor/src/vite-env.d.ts"
       },
       {
-        "commits": 1,
-        "lines": 262,
+        "commits": 5,
+        "lines": 698,
         "path": "packages/editor/src/zone-attached.ts"
       },
       {
         "commits": 1,
-        "lines": 18,
+        "lines": 1,
         "path": "packages/editor/tsconfig.json"
       },
       {
-        "commits": 1,
-        "lines": 69,
+        "commits": 4,
+        "lines": 128,
         "path": "packages/editor/vite.config.ts"
       },
       {
         "commits": 1,
-        "lines": 21,
-        "path": "packages/export-ai-rpg/LICENSE"
+        "lines": 65,
+        "path": "packages/export-ai-rpg/README.es.md"
       },
       {
         "commits": 1,
-        "lines": 191,
+        "lines": 64,
+        "path": "packages/export-ai-rpg/README.fr.md"
+      },
+      {
+        "commits": 1,
+        "lines": 64,
+        "path": "packages/export-ai-rpg/README.hi.md"
+      },
+      {
+        "commits": 1,
+        "lines": 65,
+        "path": "packages/export-ai-rpg/README.it.md"
+      },
+      {
+        "commits": 1,
+        "lines": 63,
+        "path": "packages/export-ai-rpg/README.ja.md"
+      },
+      {
+        "commits": 8,
+        "lines": 266,
         "path": "packages/export-ai-rpg/README.md"
+      },
+      {
+        "commits": 1,
+        "lines": 63,
+        "path": "packages/export-ai-rpg/README.pt-BR.md"
+      },
+      {
+        "commits": 1,
+        "lines": 63,
+        "path": "packages/export-ai-rpg/README.zh.md"
       },
       {
         "commits": 1,
@@ -2487,43 +2183,43 @@
         "path": "packages/export-ai-rpg/logo.png"
       },
       {
-        "commits": 1,
-        "lines": 72,
+        "commits": 21,
+        "lines": 115,
         "path": "packages/export-ai-rpg/package.json"
       },
       {
-        "commits": 1,
-        "lines": 221,
+        "commits": 8,
+        "lines": 570,
         "path": "packages/export-ai-rpg/src/ENGINE_CONTRACT.md"
       },
       {
-        "commits": 1,
-        "lines": 423,
+        "commits": 13,
+        "lines": 665,
         "path": "packages/export-ai-rpg/src/__tests__/c0-export-table.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 224,
+        "commits": 3,
+        "lines": 252,
         "path": "packages/export-ai-rpg/src/__tests__/c0-fixture-coverage.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 299,
+        "commits": 4,
+        "lines": 335,
         "path": "packages/export-ai-rpg/src/__tests__/c0/export-differ.ts"
       },
       {
-        "commits": 1,
-        "lines": 842,
+        "commits": 19,
+        "lines": 1570,
         "path": "packages/export-ai-rpg/src/__tests__/c0/export-table-data.ts"
       },
       {
-        "commits": 1,
+        "commits": 2,
         "lines": 175,
         "path": "packages/export-ai-rpg/src/__tests__/c0/leaf-paths.ts"
       },
       {
-        "commits": 1,
-        "lines": 378,
+        "commits": 5,
+        "lines": 448,
         "path": "packages/export-ai-rpg/src/__tests__/c1-manifest-truth.test.ts"
       },
       {
@@ -2532,13 +2228,13 @@
         "path": "packages/export-ai-rpg/src/__tests__/c3-condition-roundtrip.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 1166,
+        "commits": 22,
+        "lines": 2064,
         "path": "packages/export-ai-rpg/src/__tests__/cli.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 154,
+        "commits": 4,
+        "lines": 482,
         "path": "packages/export-ai-rpg/src/__tests__/conformance.test.ts"
       },
       {
@@ -2547,68 +2243,68 @@
         "path": "packages/export-ai-rpg/src/__tests__/directed-edge-gates-430.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 673,
+        "commits": 7,
+        "lines": 721,
         "path": "packages/export-ai-rpg/src/__tests__/encounter-mapping.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 216,
+        "commits": 4,
+        "lines": 276,
         "path": "packages/export-ai-rpg/src/__tests__/engine-contract.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 473,
+        "commits": 6,
+        "lines": 727,
         "path": "packages/export-ai-rpg/src/__tests__/engine-deps-3x.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 346,
+        "commits": 5,
+        "lines": 78,
         "path": "packages/export-ai-rpg/src/__tests__/export.test.ts"
       },
       {
         "commits": 1,
-        "lines": 137,
+        "lines": 7,
         "path": "packages/export-ai-rpg/src/__tests__/extension-points.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 72,
+        "commits": 7,
+        "lines": 220,
         "path": "packages/export-ai-rpg/src/__tests__/f-1d037344-browser-safe-hash.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 413,
+        "commits": 9,
+        "lines": 201,
         "path": "packages/export-ai-rpg/src/__tests__/fidelity.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 19,
+        "commits": 2,
+        "lines": 37,
         "path": "packages/export-ai-rpg/src/__tests__/fixtures/engine-fixtures.ts"
       },
       {
-        "commits": 1,
-        "lines": 1008,
+        "commits": 4,
+        "lines": 1020,
         "path": "packages/export-ai-rpg/src/__tests__/fixtures/vocabulary-coverage.ts"
       },
       {
-        "commits": 1,
-        "lines": 343,
+        "commits": 4,
+        "lines": 67,
         "path": "packages/export-ai-rpg/src/__tests__/humanization.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 502,
+        "commits": 2,
+        "lines": 576,
         "path": "packages/export-ai-rpg/src/__tests__/import-world-forge-pack.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 874,
+        "commits": 8,
+        "lines": 274,
         "path": "packages/export-ai-rpg/src/__tests__/import.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 235,
+        "commits": 3,
+        "lines": 271,
         "path": "packages/export-ai-rpg/src/__tests__/item-placements-contract.test.ts"
       },
       {
@@ -2617,68 +2313,68 @@
         "path": "packages/export-ai-rpg/src/__tests__/leftover-pack.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 119,
+        "commits": 4,
+        "lines": 81,
         "path": "packages/export-ai-rpg/src/__tests__/map-drift.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 160,
+        "commits": 4,
+        "lines": 104,
         "path": "packages/export-ai-rpg/src/__tests__/profiles.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 440,
+        "commits": 4,
+        "lines": 1204,
         "path": "packages/export-ai-rpg/src/__tests__/semantic-policy.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 440,
+        "commits": 6,
+        "lines": 95,
         "path": "packages/export-ai-rpg/src/__tests__/stage-c-amends.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 299,
+        "commits": 4,
+        "lines": 56,
         "path": "packages/export-ai-rpg/src/__tests__/swarm-fixes.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 114,
+        "commits": 5,
+        "lines": 350,
         "path": "packages/export-ai-rpg/src/__tests__/swarm-wave18-amends.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 555,
+        "commits": 12,
+        "lines": 882,
         "path": "packages/export-ai-rpg/src/__tests__/swarm-wave2-amends.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 414,
+        "commits": 6,
+        "lines": 1160,
         "path": "packages/export-ai-rpg/src/__tests__/swarm-wave32-amends.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 212,
+        "commits": 7,
+        "lines": 252,
         "path": "packages/export-ai-rpg/src/__tests__/swarm-wave4-amends.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 352,
+        "commits": 9,
+        "lines": 1110,
         "path": "packages/export-ai-rpg/src/__tests__/swarm-wave9-amends.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 526,
+        "commits": 9,
+        "lines": 850,
         "path": "packages/export-ai-rpg/src/__tests__/watch.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 477,
+        "commits": 4,
+        "lines": 487,
         "path": "packages/export-ai-rpg/src/__tests__/wave12-stage-c-amends.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 463,
+        "commits": 3,
+        "lines": 1389,
         "path": "packages/export-ai-rpg/src/__tests__/wave2-stage-a-amends.test.ts"
       },
       {
@@ -2687,8 +2383,8 @@
         "path": "packages/export-ai-rpg/src/__tests__/wave4-stage-a-amends.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 341,
+        "commits": 3,
+        "lines": 1023,
         "path": "packages/export-ai-rpg/src/__tests__/wave7-stage-c-amends.test.ts"
       },
       {
@@ -2697,53 +2393,53 @@
         "path": "packages/export-ai-rpg/src/__tests__/wave9-stage-b-amends.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 1214,
+        "commits": 24,
+        "lines": 3839,
         "path": "packages/export-ai-rpg/src/cli.ts"
       },
       {
-        "commits": 1,
-        "lines": 338,
+        "commits": 3,
+        "lines": 1014,
         "path": "packages/export-ai-rpg/src/conformance.ts"
       },
       {
-        "commits": 1,
-        "lines": 152,
+        "commits": 17,
+        "lines": 564,
         "path": "packages/export-ai-rpg/src/content-hash.ts"
       },
       {
         "commits": 1,
-        "lines": 103,
+        "lines": 41,
         "path": "packages/export-ai-rpg/src/convert-build-catalog.ts"
       },
       {
-        "commits": 1,
-        "lines": 98,
+        "commits": 3,
+        "lines": 294,
         "path": "packages/export-ai-rpg/src/convert-connections.ts"
       },
       {
-        "commits": 1,
-        "lines": 236,
+        "commits": 3,
+        "lines": 243,
         "path": "packages/export-ai-rpg/src/convert-dialogues.ts"
       },
       {
-        "commits": 1,
-        "lines": 182,
+        "commits": 8,
+        "lines": 703,
         "path": "packages/export-ai-rpg/src/convert-districts.ts"
       },
       {
-        "commits": 1,
-        "lines": 210,
+        "commits": 10,
+        "lines": 312,
         "path": "packages/export-ai-rpg/src/convert-entities.ts"
       },
       {
-        "commits": 1,
-        "lines": 178,
+        "commits": 10,
+        "lines": 514,
         "path": "packages/export-ai-rpg/src/convert-item-placements.ts"
       },
       {
-        "commits": 1,
-        "lines": 326,
+        "commits": 8,
+        "lines": 582,
         "path": "packages/export-ai-rpg/src/convert-items.ts"
       },
       {
@@ -2757,118 +2453,118 @@
         "path": "packages/export-ai-rpg/src/convert-loot-tables.ts"
       },
       {
-        "commits": 1,
-        "lines": 295,
+        "commits": 12,
+        "lines": 454,
         "path": "packages/export-ai-rpg/src/convert-pack.ts"
       },
       {
-        "commits": 1,
-        "lines": 153,
+        "commits": 8,
+        "lines": 295,
         "path": "packages/export-ai-rpg/src/convert-placements.ts"
       },
       {
         "commits": 1,
-        "lines": 66,
+        "lines": 9,
         "path": "packages/export-ai-rpg/src/convert-player-template.ts"
       },
       {
         "commits": 1,
-        "lines": 32,
+        "lines": 5,
         "path": "packages/export-ai-rpg/src/convert-progression-trees.ts"
       },
       {
-        "commits": 1,
-        "lines": 58,
+        "commits": 3,
+        "lines": 174,
         "path": "packages/export-ai-rpg/src/convert-spawn-points.ts"
       },
       {
-        "commits": 1,
-        "lines": 424,
+        "commits": 15,
+        "lines": 917,
         "path": "packages/export-ai-rpg/src/convert-zones.ts"
       },
       {
-        "commits": 1,
-        "lines": 224,
+        "commits": 4,
+        "lines": 254,
         "path": "packages/export-ai-rpg/src/encounter-types.ts"
       },
       {
-        "commits": 1,
-        "lines": 1005,
+        "commits": 28,
+        "lines": 3480,
         "path": "packages/export-ai-rpg/src/export.ts"
       },
       {
-        "commits": 1,
-        "lines": 155,
+        "commits": 4,
+        "lines": 115,
         "path": "packages/export-ai-rpg/src/fidelity.ts"
       },
       {
-        "commits": 1,
-        "lines": 295,
+        "commits": 7,
+        "lines": 944,
         "path": "packages/export-ai-rpg/src/import-build-catalog.ts"
       },
       {
-        "commits": 1,
-        "lines": 93,
+        "commits": 4,
+        "lines": 253,
         "path": "packages/export-ai-rpg/src/import-connections.ts"
       },
       {
-        "commits": 1,
-        "lines": 143,
+        "commits": 2,
+        "lines": 136,
         "path": "packages/export-ai-rpg/src/import-dialogues.ts"
       },
       {
-        "commits": 1,
-        "lines": 114,
+        "commits": 6,
+        "lines": 264,
         "path": "packages/export-ai-rpg/src/import-districts.ts"
       },
       {
-        "commits": 1,
-        "lines": 331,
+        "commits": 10,
+        "lines": 575,
         "path": "packages/export-ai-rpg/src/import-entities.ts"
       },
       {
-        "commits": 1,
-        "lines": 299,
+        "commits": 11,
+        "lines": 688,
         "path": "packages/export-ai-rpg/src/import-items.ts"
       },
       {
-        "commits": 1,
-        "lines": 54,
+        "commits": 4,
+        "lines": 57,
         "path": "packages/export-ai-rpg/src/import-player-template.ts"
       },
       {
         "commits": 1,
-        "lines": 114,
+        "lines": 120,
         "path": "packages/export-ai-rpg/src/import-progression-trees.ts"
       },
       {
-        "commits": 1,
-        "lines": 53,
+        "commits": 4,
+        "lines": 147,
         "path": "packages/export-ai-rpg/src/import-spawn-points.ts"
       },
       {
-        "commits": 1,
-        "lines": 1029,
+        "commits": 2,
+        "lines": 1074,
         "path": "packages/export-ai-rpg/src/import-world-forge-pack.ts"
       },
       {
-        "commits": 1,
-        "lines": 292,
+        "commits": 3,
+        "lines": 357,
         "path": "packages/export-ai-rpg/src/import-zones.ts"
       },
       {
-        "commits": 1,
-        "lines": 1465,
+        "commits": 17,
+        "lines": 2926,
         "path": "packages/export-ai-rpg/src/import.ts"
       },
       {
-        "commits": 1,
-        "lines": 84,
+        "commits": 14,
+        "lines": 141,
         "path": "packages/export-ai-rpg/src/index.ts"
       },
       {
-        "commits": 1,
-        "lines": 81,
+        "commits": 4,
+        "lines": 247,
         "path": "packages/export-ai-rpg/src/json-clone.ts"
       },
       {
@@ -2877,38 +2573,28 @@
         "path": "packages/export-ai-rpg/src/safe-lookup.ts"
       },
       {
-        "commits": 1,
-        "lines": 750,
+        "commits": 4,
+        "lines": 2088,
         "path": "packages/export-ai-rpg/src/semantic-policy.ts"
       },
       {
-        "commits": 1,
-        "lines": 703,
+        "commits": 10,
+        "lines": 903,
         "path": "packages/export-ai-rpg/src/watch.ts"
       },
       {
-        "commits": 1,
-        "lines": 11,
-        "path": "packages/export-ai-rpg/tsconfig.json"
-      },
-      {
-        "commits": 1,
-        "lines": 21,
-        "path": "packages/export-godot/LICENSE"
-      },
-      {
-        "commits": 1,
-        "lines": 213,
+        "commits": 16,
+        "lines": 595,
         "path": "packages/export-godot/README.md"
       },
       {
-        "commits": 1,
+        "commits": 4,
         "lines": 0,
         "path": "packages/export-godot/logo.png"
       },
       {
-        "commits": 1,
-        "lines": 63,
+        "commits": 20,
+        "lines": 64,
         "path": "packages/export-godot/package.json"
       },
       {
@@ -2917,33 +2603,33 @@
         "path": "packages/export-godot/src/__tests__/browser-safe-graph.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 706,
+        "commits": 15,
+        "lines": 1622,
         "path": "packages/export-godot/src/__tests__/cli.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 93,
+        "commits": 7,
+        "lines": 253,
         "path": "packages/export-godot/src/__tests__/convert-assets.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 72,
+        "commits": 3,
+        "lines": 216,
         "path": "packages/export-godot/src/__tests__/convert-connections.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 45,
+        "commits": 5,
+        "lines": 147,
         "path": "packages/export-godot/src/__tests__/convert-dialogues.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 30,
+        "commits": 3,
+        "lines": 90,
         "path": "packages/export-godot/src/__tests__/convert-districts.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 69,
+        "commits": 3,
+        "lines": 15,
         "path": "packages/export-godot/src/__tests__/convert-economy.test.ts"
       },
       {
@@ -2952,263 +2638,258 @@
         "path": "packages/export-godot/src/__tests__/convert-entities.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 42,
-        "path": "packages/export-godot/src/__tests__/convert-gates.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 82,
+        "commits": 5,
+        "lines": 45,
         "path": "packages/export-godot/src/__tests__/convert-hazards.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 114,
+        "commits": 5,
+        "lines": 136,
         "path": "packages/export-godot/src/__tests__/convert-items.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 74,
+        "commits": 3,
+        "lines": 222,
         "path": "packages/export-godot/src/__tests__/convert-loot-tables.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 67,
+        "commits": 5,
+        "lines": 30,
         "path": "packages/export-godot/src/__tests__/convert-props.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 49,
+        "commits": 3,
+        "lines": 147,
         "path": "packages/export-godot/src/__tests__/convert-spawn-points.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 104,
+        "commits": 3,
+        "lines": 54,
         "path": "packages/export-godot/src/__tests__/convert-strata.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 116,
+        "commits": 3,
+        "lines": 30,
         "path": "packages/export-godot/src/__tests__/convert-structures.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 294,
+        "commits": 9,
+        "lines": 352,
         "path": "packages/export-godot/src/__tests__/convert-tile-layers.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 52,
+        "commits": 5,
+        "lines": 156,
         "path": "packages/export-godot/src/__tests__/convert-transitions.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 182,
+        "commits": 6,
+        "lines": 216,
         "path": "packages/export-godot/src/__tests__/convert-zones.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 52,
+        "commits": 5,
+        "lines": 160,
         "path": "packages/export-godot/src/__tests__/coordinate-transform.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 293,
+        "commits": 7,
+        "lines": 641,
         "path": "packages/export-godot/src/__tests__/copy-assets.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 228,
+        "commits": 11,
+        "lines": 640,
         "path": "packages/export-godot/src/__tests__/export.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 181,
+        "commits": 5,
+        "lines": 121,
         "path": "packages/export-godot/src/__tests__/fidelity-report.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 97,
+        "commits": 3,
+        "lines": 291,
         "path": "packages/export-godot/src/__tests__/migrations.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 116,
+        "commits": 4,
+        "lines": 140,
         "path": "packages/export-godot/src/__tests__/node-naming.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 1176,
+        "commits": 16,
+        "lines": 1747,
         "path": "packages/export-godot/src/__tests__/scene-builder.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 449,
+        "commits": 13,
+        "lines": 649,
         "path": "packages/export-godot/src/__tests__/scene-parseable.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 451,
+        "commits": 2,
+        "lines": 459,
         "path": "packages/export-godot/src/__tests__/stage-b-robustness.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 336,
+        "commits": 3,
+        "lines": 1008,
         "path": "packages/export-godot/src/__tests__/stage-c-health.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 32,
+        "commits": 4,
+        "lines": 70,
         "path": "packages/export-godot/src/__tests__/stage-d-escape-cfg.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 206,
+        "commits": 8,
+        "lines": 356,
         "path": "packages/export-godot/src/__tests__/tres-serializer.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 311,
+        "commits": 2,
+        "lines": 363,
         "path": "packages/export-godot/src/__tests__/watch.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 1034,
+        "commits": 14,
+        "lines": 2530,
         "path": "packages/export-godot/src/cli.ts"
       },
       {
-        "commits": 1,
-        "lines": 173,
+        "commits": 9,
+        "lines": 348,
         "path": "packages/export-godot/src/convert-assets.ts"
       },
       {
-        "commits": 1,
-        "lines": 137,
+        "commits": 6,
+        "lines": 24,
         "path": "packages/export-godot/src/convert-connections.ts"
       },
       {
-        "commits": 1,
-        "lines": 146,
+        "commits": 7,
+        "lines": 153,
         "path": "packages/export-godot/src/convert-dialogues.ts"
       },
       {
         "commits": 1,
-        "lines": 67,
+        "lines": 12,
         "path": "packages/export-godot/src/convert-districts.ts"
       },
       {
-        "commits": 1,
-        "lines": 123,
+        "commits": 5,
+        "lines": 47,
         "path": "packages/export-godot/src/convert-economy.ts"
       },
       {
-        "commits": 1,
-        "lines": 194,
+        "commits": 8,
+        "lines": 77,
         "path": "packages/export-godot/src/convert-entities.ts"
       },
       {
-        "commits": 1,
-        "lines": 56,
+        "commits": 4,
+        "lines": 12,
         "path": "packages/export-godot/src/convert-gates.ts"
       },
       {
-        "commits": 1,
-        "lines": 126,
+        "commits": 8,
+        "lines": 122,
         "path": "packages/export-godot/src/convert-hazards.ts"
       },
       {
-        "commits": 1,
-        "lines": 120,
+        "commits": 5,
+        "lines": 48,
         "path": "packages/export-godot/src/convert-items.ts"
       },
       {
-        "commits": 1,
-        "lines": 74,
+        "commits": 4,
+        "lines": 46,
         "path": "packages/export-godot/src/convert-loot-tables.ts"
       },
       {
-        "commits": 1,
-        "lines": 129,
+        "commits": 10,
+        "lines": 148,
         "path": "packages/export-godot/src/convert-props.ts"
       },
       {
-        "commits": 1,
-        "lines": 86,
+        "commits": 7,
+        "lines": 72,
         "path": "packages/export-godot/src/convert-spawn-points.ts"
       },
       {
-        "commits": 1,
-        "lines": 189,
+        "commits": 8,
+        "lines": 242,
         "path": "packages/export-godot/src/convert-strata.ts"
       },
       {
-        "commits": 1,
-        "lines": 174,
+        "commits": 5,
+        "lines": 47,
         "path": "packages/export-godot/src/convert-structures.ts"
       },
       {
-        "commits": 1,
-        "lines": 329,
+        "commits": 16,
+        "lines": 471,
         "path": "packages/export-godot/src/convert-tile-layers.ts"
       },
       {
-        "commits": 1,
-        "lines": 153,
+        "commits": 10,
+        "lines": 231,
         "path": "packages/export-godot/src/convert-transitions.ts"
       },
       {
-        "commits": 1,
-        "lines": 186,
+        "commits": 11,
+        "lines": 201,
         "path": "packages/export-godot/src/convert-zones.ts"
       },
       {
-        "commits": 1,
-        "lines": 95,
+        "commits": 4,
+        "lines": 66,
         "path": "packages/export-godot/src/coordinate-transform.ts"
       },
       {
-        "commits": 1,
-        "lines": 71,
+        "commits": 4,
+        "lines": 85,
         "path": "packages/export-godot/src/copy-assets-node.ts"
       },
       {
-        "commits": 1,
-        "lines": 240,
+        "commits": 9,
+        "lines": 768,
         "path": "packages/export-godot/src/copy-assets.ts"
       },
       {
-        "commits": 1,
-        "lines": 443,
+        "commits": 18,
+        "lines": 716,
         "path": "packages/export-godot/src/export.ts"
       },
       {
-        "commits": 1,
-        "lines": 115,
+        "commits": 6,
+        "lines": 57,
         "path": "packages/export-godot/src/fidelity.ts"
       },
       {
-        "commits": 1,
-        "lines": 141,
+        "commits": 8,
+        "lines": 424,
         "path": "packages/export-godot/src/field-coverage.ts"
       },
       {
-        "commits": 1,
-        "lines": 237,
+        "commits": 11,
+        "lines": 567,
         "path": "packages/export-godot/src/godot-project.ts"
       },
       {
-        "commits": 1,
-        "lines": 107,
+        "commits": 11,
+        "lines": 119,
         "path": "packages/export-godot/src/index.ts"
       },
       {
-        "commits": 1,
-        "lines": 221,
+        "commits": 4,
+        "lines": 631,
         "path": "packages/export-godot/src/migrations.ts"
       },
       {
-        "commits": 1,
-        "lines": 108,
+        "commits": 8,
+        "lines": 148,
         "path": "packages/export-godot/src/node-naming.ts"
       },
       {
@@ -3217,48 +2898,38 @@
         "path": "packages/export-godot/src/resource-scripts.ts"
       },
       {
-        "commits": 1,
-        "lines": 1563,
+        "commits": 24,
+        "lines": 3103,
         "path": "packages/export-godot/src/scene-builder.ts"
       },
       {
-        "commits": 1,
-        "lines": 136,
+        "commits": 8,
+        "lines": 178,
         "path": "packages/export-godot/src/tres-serializer.ts"
       },
       {
-        "commits": 1,
-        "lines": 246,
+        "commits": 2,
+        "lines": 248,
         "path": "packages/export-godot/src/watch.ts"
       },
       {
-        "commits": 1,
-        "lines": 11,
-        "path": "packages/export-godot/tsconfig.json"
-      },
-      {
-        "commits": 1,
-        "lines": 21,
-        "path": "packages/export-unreal/LICENSE"
-      },
-      {
-        "commits": 1,
-        "lines": 158,
+        "commits": 10,
+        "lines": 213,
         "path": "packages/export-unreal/README.md"
       },
       {
-        "commits": 1,
+        "commits": 4,
         "lines": 0,
         "path": "packages/export-unreal/logo.png"
       },
       {
-        "commits": 1,
-        "lines": 73,
+        "commits": 20,
+        "lines": 90,
         "path": "packages/export-unreal/package.json"
       },
       {
-        "commits": 1,
-        "lines": 1023,
+        "commits": 15,
+        "lines": 1285,
         "path": "packages/export-unreal/src/__tests__/cli.test.ts"
       },
       {
@@ -3267,53 +2938,53 @@
         "path": "packages/export-unreal/src/__tests__/convert-districts.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 144,
+        "commits": 6,
+        "lines": 438,
         "path": "packages/export-unreal/src/__tests__/convert-hazards.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 99,
+        "commits": 4,
+        "lines": 223,
         "path": "packages/export-unreal/src/__tests__/convert-props.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 109,
+        "commits": 3,
+        "lines": 327,
         "path": "packages/export-unreal/src/__tests__/convert-strata.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 148,
+        "commits": 4,
+        "lines": 384,
         "path": "packages/export-unreal/src/__tests__/convert-tile-layers.test.ts"
       },
       {
         "commits": 1,
-        "lines": 258,
+        "lines": 129,
         "path": "packages/export-unreal/src/__tests__/coordinate-transform.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 1180,
+        "commits": 12,
+        "lines": 1304,
         "path": "packages/export-unreal/src/__tests__/export.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 72,
+        "commits": 4,
+        "lines": 212,
         "path": "packages/export-unreal/src/__tests__/f-36785d5f-browser-safe-graph.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 295,
+        "commits": 5,
+        "lines": 216,
         "path": "packages/export-unreal/src/__tests__/migrations.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 163,
+        "commits": 4,
+        "lines": 245,
         "path": "packages/export-unreal/src/__tests__/parity.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 323,
+        "commits": 9,
+        "lines": 583,
         "path": "packages/export-unreal/src/__tests__/signing.test.ts"
       },
       {
@@ -3322,53 +2993,48 @@
         "path": "packages/export-unreal/src/__tests__/stage-b-robustness.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 148,
+        "commits": 3,
+        "lines": 444,
         "path": "packages/export-unreal/src/__tests__/stage-c-health.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 635,
+        "commits": 14,
+        "lines": 824,
         "path": "packages/export-unreal/src/__tests__/summary-diff.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 372,
+        "commits": 2,
+        "lines": 424,
         "path": "packages/export-unreal/src/__tests__/watch.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 1330,
+        "commits": 15,
+        "lines": 2756,
         "path": "packages/export-unreal/src/cli.ts"
       },
       {
-        "commits": 1,
-        "lines": 75,
+        "commits": 3,
+        "lines": 12,
         "path": "packages/export-unreal/src/convert-connections.ts"
       },
       {
-        "commits": 1,
-        "lines": 61,
+        "commits": 2,
+        "lines": 12,
         "path": "packages/export-unreal/src/convert-districts.ts"
       },
       {
-        "commits": 1,
-        "lines": 204,
+        "commits": 4,
+        "lines": 55,
         "path": "packages/export-unreal/src/convert-entities.ts"
       },
       {
-        "commits": 1,
-        "lines": 222,
+        "commits": 6,
+        "lines": 762,
         "path": "packages/export-unreal/src/convert-hazards.ts"
       },
       {
-        "commits": 1,
-        "lines": 76,
-        "path": "packages/export-unreal/src/convert-parallax.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 189,
+        "commits": 4,
+        "lines": 439,
         "path": "packages/export-unreal/src/convert-props.ts"
       },
       {
@@ -3377,89 +3043,84 @@
         "path": "packages/export-unreal/src/convert-spawn-points.ts"
       },
       {
-        "commits": 1,
-        "lines": 201,
+        "commits": 6,
+        "lines": 609,
         "path": "packages/export-unreal/src/convert-strata.ts"
       },
       {
-        "commits": 1,
-        "lines": 323,
+        "commits": 4,
+        "lines": 873,
         "path": "packages/export-unreal/src/convert-tile-layers.ts"
       },
       {
-        "commits": 1,
-        "lines": 130,
+        "commits": 5,
+        "lines": 225,
         "path": "packages/export-unreal/src/convert-transitions.ts"
       },
       {
-        "commits": 1,
-        "lines": 104,
+        "commits": 6,
+        "lines": 114,
         "path": "packages/export-unreal/src/convert-world-partition.ts"
       },
       {
-        "commits": 1,
-        "lines": 313,
+        "commits": 3,
+        "lines": 216,
         "path": "packages/export-unreal/src/convert-zones.ts"
       },
       {
-        "commits": 1,
-        "lines": 173,
+        "commits": 2,
+        "lines": 53,
         "path": "packages/export-unreal/src/coordinate-transform.ts"
       },
       {
-        "commits": 1,
-        "lines": 885,
+        "commits": 9,
+        "lines": 1568,
         "path": "packages/export-unreal/src/diff.ts"
       },
       {
-        "commits": 1,
-        "lines": 341,
+        "commits": 8,
+        "lines": 263,
         "path": "packages/export-unreal/src/export.ts"
       },
       {
-        "commits": 1,
-        "lines": 118,
+        "commits": 4,
+        "lines": 42,
         "path": "packages/export-unreal/src/fidelity.ts"
       },
       {
-        "commits": 1,
-        "lines": 187,
+        "commits": 7,
+        "lines": 282,
         "path": "packages/export-unreal/src/field-coverage.ts"
       },
       {
-        "commits": 1,
-        "lines": 1124,
+        "commits": 10,
+        "lines": 2146,
         "path": "packages/export-unreal/src/import.ts"
       },
       {
-        "commits": 1,
-        "lines": 99,
+        "commits": 6,
+        "lines": 167,
         "path": "packages/export-unreal/src/index.ts"
       },
       {
-        "commits": 1,
-        "lines": 384,
+        "commits": 5,
+        "lines": 310,
         "path": "packages/export-unreal/src/migrations.ts"
       },
       {
-        "commits": 1,
-        "lines": 591,
+        "commits": 10,
+        "lines": 1059,
         "path": "packages/export-unreal/src/signing.ts"
       },
       {
-        "commits": 1,
-        "lines": 361,
+        "commits": 4,
+        "lines": 245,
         "path": "packages/export-unreal/src/summary.ts"
       },
       {
-        "commits": 1,
-        "lines": 245,
+        "commits": 2,
+        "lines": 247,
         "path": "packages/export-unreal/src/watch.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 11,
-        "path": "packages/export-unreal/tsconfig.json"
       },
       {
         "commits": 1,
@@ -3467,48 +3128,48 @@
         "path": "packages/mcp/LICENSE"
       },
       {
-        "commits": 1,
-        "lines": 100,
+        "commits": 4,
+        "lines": 162,
         "path": "packages/mcp/README.md"
       },
       {
-        "commits": 1,
-        "lines": 67,
+        "commits": 7,
+        "lines": 81,
         "path": "packages/mcp/package.json"
       },
       {
-        "commits": 1,
-        "lines": 426,
+        "commits": 9,
+        "lines": 762,
         "path": "packages/mcp/src/__tests__/compass.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 2751,
+        "commits": 17,
+        "lines": 5687,
         "path": "packages/mcp/src/__tests__/mcp-server.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 383,
+        "commits": 10,
+        "lines": 949,
         "path": "packages/mcp/src/cli.ts"
       },
       {
-        "commits": 1,
-        "lines": 634,
+        "commits": 9,
+        "lines": 896,
         "path": "packages/mcp/src/compass.ts"
       },
       {
-        "commits": 1,
-        "lines": 142,
+        "commits": 6,
+        "lines": 320,
         "path": "packages/mcp/src/index.ts"
       },
       {
-        "commits": 1,
-        "lines": 215,
+        "commits": 3,
+        "lines": 645,
         "path": "packages/mcp/src/output-schemas.ts"
       },
       {
-        "commits": 1,
-        "lines": 1917,
+        "commits": 14,
+        "lines": 6644,
         "path": "packages/mcp/src/server.ts"
       },
       {
@@ -3517,13 +3178,13 @@
         "path": "packages/mcp/src/starter-world.ts"
       },
       {
-        "commits": 1,
-        "lines": 497,
+        "commits": 3,
+        "lines": 1491,
         "path": "packages/mcp/src/workspace-store.ts"
       },
       {
-        "commits": 1,
-        "lines": 1057,
+        "commits": 4,
+        "lines": 3043,
         "path": "packages/mcp/src/workspace-tools.ts"
       },
       {
@@ -3532,14 +3193,44 @@
         "path": "packages/mcp/tsconfig.json"
       },
       {
-        "commits": 1,
-        "lines": 21,
-        "path": "packages/renderer-2d/LICENSE"
+        "commits": 4,
+        "lines": 40,
+        "path": "packages/renderer-2d/README.es.md"
       },
       {
-        "commits": 1,
-        "lines": 116,
+        "commits": 4,
+        "lines": 40,
+        "path": "packages/renderer-2d/README.fr.md"
+      },
+      {
+        "commits": 4,
+        "lines": 40,
+        "path": "packages/renderer-2d/README.hi.md"
+      },
+      {
+        "commits": 4,
+        "lines": 40,
+        "path": "packages/renderer-2d/README.it.md"
+      },
+      {
+        "commits": 4,
+        "lines": 40,
+        "path": "packages/renderer-2d/README.ja.md"
+      },
+      {
+        "commits": 6,
+        "lines": 110,
         "path": "packages/renderer-2d/README.md"
+      },
+      {
+        "commits": 4,
+        "lines": 40,
+        "path": "packages/renderer-2d/README.pt-BR.md"
+      },
+      {
+        "commits": 4,
+        "lines": 40,
+        "path": "packages/renderer-2d/README.zh.md"
       },
       {
         "commits": 1,
@@ -3547,38 +3238,38 @@
         "path": "packages/renderer-2d/logo.png"
       },
       {
-        "commits": 1,
-        "lines": 55,
+        "commits": 18,
+        "lines": 45,
         "path": "packages/renderer-2d/package.json"
       },
       {
-        "commits": 1,
-        "lines": 182,
+        "commits": 10,
+        "lines": 166,
         "path": "packages/renderer-2d/src/__tests__/connection-renderer.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 184,
+        "commits": 4,
+        "lines": 114,
         "path": "packages/renderer-2d/src/__tests__/diagnostics-overlay.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 171,
+        "commits": 8,
+        "lines": 143,
         "path": "packages/renderer-2d/src/__tests__/diagnostics.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 243,
+        "commits": 8,
+        "lines": 284,
         "path": "packages/renderer-2d/src/__tests__/entity-renderer.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 178,
+        "commits": 5,
+        "lines": 133,
         "path": "packages/renderer-2d/src/__tests__/minimap.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 203,
+        "commits": 5,
+        "lines": 511,
         "path": "packages/renderer-2d/src/__tests__/parallax-renderer.test.ts"
       },
       {
@@ -3587,94 +3278,119 @@
         "path": "packages/renderer-2d/src/__tests__/real-pixi-lifecycle.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 636,
+        "commits": 4,
+        "lines": 1018,
         "path": "packages/renderer-2d/src/__tests__/stage-d-visual-polish.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 331,
+        "commits": 9,
+        "lines": 301,
         "path": "packages/renderer-2d/src/__tests__/tile-renderer.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 488,
+        "commits": 10,
+        "lines": 503,
         "path": "packages/renderer-2d/src/__tests__/viewport.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 302,
+        "commits": 6,
+        "lines": 160,
         "path": "packages/renderer-2d/src/__tests__/zone-renderer.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 202,
+        "commits": 9,
+        "lines": 360,
         "path": "packages/renderer-2d/src/connection-renderer.ts"
       },
       {
-        "commits": 1,
-        "lines": 196,
+        "commits": 7,
+        "lines": 537,
         "path": "packages/renderer-2d/src/diagnostics-overlay.ts"
       },
       {
-        "commits": 1,
-        "lines": 13,
+        "commits": 5,
+        "lines": 10,
         "path": "packages/renderer-2d/src/diagnostics.ts"
       },
       {
-        "commits": 1,
-        "lines": 6,
+        "commits": 3,
+        "lines": 18,
         "path": "packages/renderer-2d/src/district-colors.ts"
       },
       {
-        "commits": 1,
-        "lines": 241,
+        "commits": 10,
+        "lines": 289,
         "path": "packages/renderer-2d/src/entity-renderer.ts"
       },
       {
-        "commits": 1,
-        "lines": 17,
+        "commits": 5,
+        "lines": 21,
         "path": "packages/renderer-2d/src/index.ts"
       },
       {
-        "commits": 1,
-        "lines": 144,
+        "commits": 8,
+        "lines": 249,
         "path": "packages/renderer-2d/src/minimap.ts"
       },
       {
-        "commits": 1,
-        "lines": 197,
+        "commits": 4,
+        "lines": 561,
         "path": "packages/renderer-2d/src/parallax-renderer.ts"
       },
       {
-        "commits": 1,
-        "lines": 208,
+        "commits": 12,
+        "lines": 335,
         "path": "packages/renderer-2d/src/tile-renderer.ts"
       },
       {
-        "commits": 1,
-        "lines": 413,
+        "commits": 14,
+        "lines": 597,
         "path": "packages/renderer-2d/src/viewport.ts"
       },
       {
-        "commits": 1,
-        "lines": 358,
+        "commits": 8,
+        "lines": 467,
         "path": "packages/renderer-2d/src/zone-renderer.ts"
       },
       {
-        "commits": 1,
-        "lines": 22,
-        "path": "packages/renderer-2d/tsconfig.json"
+        "commits": 4,
+        "lines": 62,
+        "path": "packages/schema/README.es.md"
       },
       {
-        "commits": 1,
-        "lines": 21,
-        "path": "packages/schema/LICENSE"
+        "commits": 4,
+        "lines": 62,
+        "path": "packages/schema/README.fr.md"
       },
       {
-        "commits": 1,
-        "lines": 90,
+        "commits": 4,
+        "lines": 62,
+        "path": "packages/schema/README.hi.md"
+      },
+      {
+        "commits": 4,
+        "lines": 62,
+        "path": "packages/schema/README.it.md"
+      },
+      {
+        "commits": 4,
+        "lines": 62,
+        "path": "packages/schema/README.ja.md"
+      },
+      {
+        "commits": 8,
+        "lines": 137,
         "path": "packages/schema/README.md"
+      },
+      {
+        "commits": 4,
+        "lines": 62,
+        "path": "packages/schema/README.pt-BR.md"
+      },
+      {
+        "commits": 4,
+        "lines": 62,
+        "path": "packages/schema/README.zh.md"
       },
       {
         "commits": 1,
@@ -3682,39 +3398,24 @@
         "path": "packages/schema/logo.png"
       },
       {
-        "commits": 1,
-        "lines": 51,
+        "commits": 16,
+        "lines": 36,
         "path": "packages/schema/package.json"
       },
       {
-        "commits": 1,
-        "lines": 411,
+        "commits": 6,
+        "lines": 293,
         "path": "packages/schema/src/__tests__/advisory.test.ts"
       },
       {
         "commits": 1,
-        "lines": 58,
+        "lines": 24,
         "path": "packages/schema/src/__tests__/authoring-mode.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 558,
+        "commits": 5,
+        "lines": 119,
         "path": "packages/schema/src/__tests__/dependencies.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 571,
-        "path": "packages/schema/src/__tests__/elevation-validation.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 71,
-        "path": "packages/schema/src/__tests__/entry-gate-validation.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 472,
-        "path": "packages/schema/src/__tests__/fixtures/chapel-authored.ts"
       },
       {
         "commits": 1,
@@ -3722,68 +3423,53 @@
         "path": "packages/schema/src/__tests__/fixtures/chapel-exportable.ts"
       },
       {
-        "commits": 1,
-        "lines": 85,
-        "path": "packages/schema/src/__tests__/fixtures/invalid-orphan.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 147,
-        "path": "packages/schema/src/__tests__/fixtures/minimal.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 49,
+        "commits": 4,
+        "lines": 57,
         "path": "packages/schema/src/__tests__/flavor.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 138,
+        "commits": 4,
+        "lines": 95,
         "path": "packages/schema/src/__tests__/hazards-validation.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 135,
+        "commits": 2,
+        "lines": 270,
         "path": "packages/schema/src/__tests__/kit-bundle.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 384,
+        "commits": 4,
+        "lines": 1009,
         "path": "packages/schema/src/__tests__/nested-array-guards.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 87,
+        "commits": 3,
+        "lines": 261,
         "path": "packages/schema/src/__tests__/optional-world-arrays-validation.test.ts"
       },
       {
-        "commits": 1,
+        "commits": 2,
         "lines": 335,
         "path": "packages/schema/src/__tests__/presentation.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 128,
+        "commits": 2,
+        "lines": 256,
         "path": "packages/schema/src/__tests__/project-bundle.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 173,
-        "path": "packages/schema/src/__tests__/project-metadata.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 274,
+        "commits": 5,
+        "lines": 708,
         "path": "packages/schema/src/__tests__/project-shape.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 480,
+        "commits": 11,
+        "lines": 219,
         "path": "packages/schema/src/__tests__/review.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 256,
+        "commits": 3,
+        "lines": 268,
         "path": "packages/schema/src/__tests__/schema-fuzz.test.ts"
       },
       {
@@ -3792,24 +3478,19 @@
         "path": "packages/schema/src/__tests__/shared-utils-and-zero-casts.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 301,
+        "commits": 10,
+        "lines": 547,
         "path": "packages/schema/src/__tests__/spawn-condition-codec.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 298,
+        "commits": 5,
+        "lines": 97,
         "path": "packages/schema/src/__tests__/stage-c-humanization-v44.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 286,
+        "commits": 4,
+        "lines": 8,
         "path": "packages/schema/src/__tests__/stage-c-humanization.test.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 97,
-        "path": "packages/schema/src/__tests__/strata-validation.test.ts"
       },
       {
         "commits": 1,
@@ -3817,28 +3498,28 @@
         "path": "packages/schema/src/__tests__/town-validation.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 80,
+        "commits": 3,
+        "lines": 240,
         "path": "packages/schema/src/__tests__/valid-sets.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 1072,
+        "commits": 12,
+        "lines": 339,
         "path": "packages/schema/src/__tests__/validate.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 45,
+        "commits": 3,
+        "lines": 21,
         "path": "packages/schema/src/__tests__/version.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 487,
+        "commits": 6,
+        "lines": 184,
         "path": "packages/schema/src/__tests__/wave1-schema.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 311,
+        "commits": 3,
+        "lines": 319,
         "path": "packages/schema/src/__tests__/wave12-stage-c-humanization.test.ts"
       },
       {
@@ -3852,58 +3533,58 @@
         "path": "packages/schema/src/__tests__/wave18-pack-and-proofs.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 188,
+        "commits": 4,
+        "lines": 560,
         "path": "packages/schema/src/__tests__/wave18-schema-humanization.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 408,
+        "commits": 4,
+        "lines": 1226,
         "path": "packages/schema/src/__tests__/wave2-schema-amends.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 352,
+        "commits": 4,
+        "lines": 1058,
         "path": "packages/schema/src/__tests__/wave9-schema-amends.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 530,
+        "commits": 3,
+        "lines": 536,
         "path": "packages/schema/src/__tests__/wave9-stage-b-robustness.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 195,
+        "commits": 3,
+        "lines": 343,
         "path": "packages/schema/src/__tests__/wire-envelope.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 248,
+        "commits": 4,
+        "lines": 294,
         "path": "packages/schema/src/__tests__/world-array-fields-validation.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 257,
+        "commits": 2,
+        "lines": 514,
         "path": "packages/schema/src/__tests__/world-operations.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 157,
+        "commits": 2,
+        "lines": 314,
         "path": "packages/schema/src/__tests__/world-revision.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 154,
+        "commits": 2,
+        "lines": 308,
         "path": "packages/schema/src/__tests__/world-slice.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 78,
+        "commits": 4,
+        "lines": 84,
         "path": "packages/schema/src/__tests__/zone-exits-validation.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 278,
+        "commits": 10,
+        "lines": 253,
         "path": "packages/schema/src/advisory.ts"
       },
       {
@@ -3912,43 +3593,23 @@
         "path": "packages/schema/src/ai-rpg-encounter-types.ts"
       },
       {
-        "commits": 1,
-        "lines": 44,
-        "path": "packages/schema/src/assets.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 28,
+        "commits": 3,
+        "lines": 33,
         "path": "packages/schema/src/authoring-mode.ts"
       },
       {
-        "commits": 1,
-        "lines": 111,
-        "path": "packages/schema/src/build-catalog.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 128,
+        "commits": 3,
+        "lines": 27,
         "path": "packages/schema/src/canon-adapter.ts"
       },
       {
-        "commits": 1,
-        "lines": 560,
+        "commits": 11,
+        "lines": 1009,
         "path": "packages/schema/src/dependencies.ts"
       },
       {
-        "commits": 1,
-        "lines": 45,
-        "path": "packages/schema/src/dialogue.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 49,
-        "path": "packages/schema/src/districts.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 160,
+        "commits": 3,
+        "lines": 33,
         "path": "packages/schema/src/entities.ts"
       },
       {
@@ -3957,63 +3618,53 @@
         "path": "packages/schema/src/fidelity.ts"
       },
       {
-        "commits": 1,
-        "lines": 47,
+        "commits": 5,
+        "lines": 57,
         "path": "packages/schema/src/flavor.ts"
       },
       {
-        "commits": 1,
-        "lines": 73,
-        "path": "packages/schema/src/hazard.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 310,
+        "commits": 14,
+        "lines": 425,
         "path": "packages/schema/src/index.ts"
       },
       {
-        "commits": 1,
-        "lines": 372,
+        "commits": 2,
+        "lines": 744,
         "path": "packages/schema/src/kit-bundle.ts"
       },
       {
-        "commits": 1,
-        "lines": 43,
+        "commits": 3,
+        "lines": 36,
         "path": "packages/schema/src/player-template.ts"
       },
       {
-        "commits": 1,
-        "lines": 195,
+        "commits": 5,
+        "lines": 257,
         "path": "packages/schema/src/presentation.ts"
       },
       {
-        "commits": 1,
-        "lines": 33,
-        "path": "packages/schema/src/progression-tree.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 323,
+        "commits": 2,
+        "lines": 646,
         "path": "packages/schema/src/project-bundle.ts"
       },
       {
-        "commits": 1,
-        "lines": 1496,
+        "commits": 7,
+        "lines": 3731,
         "path": "packages/schema/src/project-shape.ts"
       },
       {
-        "commits": 1,
-        "lines": 206,
+        "commits": 6,
+        "lines": 275,
         "path": "packages/schema/src/project.ts"
       },
       {
-        "commits": 1,
-        "lines": 573,
+        "commits": 16,
+        "lines": 720,
         "path": "packages/schema/src/review.ts"
       },
       {
-        "commits": 1,
-        "lines": 44,
+        "commits": 3,
+        "lines": 132,
         "path": "packages/schema/src/safe-display.ts"
       },
       {
@@ -4027,108 +3678,98 @@
         "path": "packages/schema/src/shared-utils.ts"
       },
       {
-        "commits": 1,
-        "lines": 185,
+        "commits": 5,
+        "lines": 45,
         "path": "packages/schema/src/spatial.ts"
       },
       {
-        "commits": 1,
-        "lines": 378,
+        "commits": 15,
+        "lines": 495,
         "path": "packages/schema/src/spawn-condition.ts"
       },
       {
-        "commits": 1,
-        "lines": 50,
-        "path": "packages/schema/src/stratum.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 65,
-        "path": "packages/schema/src/town.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 2642,
+        "commits": 34,
+        "lines": 7559,
         "path": "packages/schema/src/validate.ts"
       },
       {
         "commits": 1,
-        "lines": 91,
+        "lines": 2,
         "path": "packages/schema/src/visual.ts"
       },
       {
-        "commits": 1,
-        "lines": 519,
+        "commits": 4,
+        "lines": 1024,
         "path": "packages/schema/src/wire-envelope.ts"
       },
       {
-        "commits": 1,
-        "lines": 1165,
+        "commits": 3,
+        "lines": 2341,
         "path": "packages/schema/src/world-operations.ts"
       },
       {
-        "commits": 1,
-        "lines": 524,
+        "commits": 3,
+        "lines": 1057,
         "path": "packages/schema/src/world-revision.ts"
       },
       {
-        "commits": 1,
-        "lines": 432,
+        "commits": 3,
+        "lines": 875,
         "path": "packages/schema/src/world-slice.ts"
       },
       {
-        "commits": 1,
-        "lines": 8,
-        "path": "packages/schema/tsconfig.json"
-      },
-      {
-        "commits": 1,
-        "lines": 34,
+        "commits": 8,
+        "lines": 68,
         "path": "playwright.config.ts"
       },
       {
-        "commits": 1,
-        "lines": 429,
+        "commits": 7,
+        "lines": 815,
         "path": "scripts/check-pack.mjs"
       },
       {
-        "commits": 1,
-        "lines": 147,
+        "commits": 7,
+        "lines": 299,
         "path": "scripts/run-proofs.mjs"
       },
       {
         "commits": 1,
-        "lines": 616,
+        "lines": 295,
+        "path": "scripts/smoke-pack-install.mjs"
+      },
+      {
+        "commits": 14,
+        "lines": 1041,
         "path": "scripts/sync-version.mjs"
       },
       {
-        "commits": 1,
-        "lines": 22,
+        "commits": 7,
+        "lines": 46,
         "path": "server.json"
       },
       {
-        "commits": 1,
-        "lines": 72,
+        "commits": 8,
+        "lines": 104,
         "path": "site/astro.config.mjs"
       },
       {
-        "commits": 1,
-        "lines": 9038,
+        "commits": 14,
+        "lines": 10955,
         "path": "site/package-lock.json"
       },
       {
-        "commits": 1,
-        "lines": 33,
+        "commits": 8,
+        "lines": 39,
         "path": "site/package.json"
       },
       {
-        "commits": 1,
+        "commits": 4,
         "lines": 0,
         "path": "site/public/apple-touch-icon.png"
       },
       {
-        "commits": 1,
-        "lines": 8,
+        "commits": 3,
+        "lines": 24,
         "path": "site/public/favicon.svg"
       },
       {
@@ -4137,32 +3778,32 @@
         "path": "site/public/logo.png"
       },
       {
-        "commits": 1,
+        "commits": 3,
         "lines": 0,
         "path": "site/public/og-image.jpg"
       },
       {
-        "commits": 1,
+        "commits": 3,
         "lines": 0,
         "path": "site/public/screenshots/canvas-hero.jpg"
       },
       {
-        "commits": 1,
+        "commits": 4,
         "lines": 0,
         "path": "site/public/screenshots/editor-canvas.jpg"
       },
       {
-        "commits": 1,
-        "lines": 22,
+        "commits": 2,
+        "lines": 44,
         "path": "site/scripts/smoke-svgo.mjs"
       },
       {
-        "commits": 1,
-        "lines": 353,
+        "commits": 2,
+        "lines": 375,
         "path": "site/scripts/verify-site.mjs"
       },
       {
-        "commits": 1,
+        "commits": 4,
         "lines": 0,
         "path": "site/src/assets/logo.png"
       },
@@ -4172,88 +3813,88 @@
         "path": "site/src/components/DataTable.astro"
       },
       {
-        "commits": 1,
-        "lines": 1807,
+        "commits": 3,
+        "lines": 1852,
         "path": "site/src/components/WorldInspector.astro"
       },
       {
-        "commits": 1,
-        "lines": 10,
+        "commits": 3,
+        "lines": 30,
         "path": "site/src/components/starlight/ThemeProvider.astro"
       },
       {
-        "commits": 1,
-        "lines": 3,
+        "commits": 3,
+        "lines": 9,
         "path": "site/src/components/starlight/ThemeSelect.astro"
       },
       {
         "commits": 1,
-        "lines": 8,
+        "lines": 5,
         "path": "site/src/content.config.ts"
       },
       {
-        "commits": 1,
-        "lines": 29,
+        "commits": 2,
+        "lines": 39,
         "path": "site/src/content/docs/404.md"
       },
       {
-        "commits": 1,
-        "lines": 80,
+        "commits": 7,
+        "lines": 161,
         "path": "site/src/content/docs/handbook/accessibility.md"
       },
       {
-        "commits": 1,
-        "lines": 155,
+        "commits": 9,
+        "lines": 116,
         "path": "site/src/content/docs/handbook/architecture.md"
       },
       {
-        "commits": 1,
-        "lines": 257,
+        "commits": 10,
+        "lines": 142,
         "path": "site/src/content/docs/handbook/beginners.md"
       },
       {
-        "commits": 1,
-        "lines": 940,
+        "commits": 19,
+        "lines": 458,
         "path": "site/src/content/docs/handbook/editor-workflow.md"
       },
       {
-        "commits": 1,
-        "lines": 197,
+        "commits": 11,
+        "lines": 180,
         "path": "site/src/content/docs/handbook/export-godot.md"
       },
       {
-        "commits": 1,
-        "lines": 251,
+        "commits": 5,
+        "lines": 186,
         "path": "site/src/content/docs/handbook/export-unreal.md"
       },
       {
-        "commits": 1,
-        "lines": 349,
+        "commits": 13,
+        "lines": 303,
         "path": "site/src/content/docs/handbook/export.md"
       },
       {
-        "commits": 1,
-        "lines": 168,
+        "commits": 11,
+        "lines": 213,
         "path": "site/src/content/docs/handbook/getting-started.md"
       },
       {
-        "commits": 1,
-        "lines": 79,
+        "commits": 15,
+        "lines": 148,
         "path": "site/src/content/docs/handbook/index.md"
       },
       {
-        "commits": 1,
-        "lines": 77,
+        "commits": 2,
+        "lines": 127,
         "path": "site/src/content/docs/handbook/levers.md"
       },
       {
-        "commits": 1,
-        "lines": 481,
+        "commits": 10,
+        "lines": 323,
         "path": "site/src/content/docs/handbook/schema.md"
       },
       {
-        "commits": 1,
-        "lines": 43,
+        "commits": 7,
+        "lines": 21,
         "path": "site/src/content/docs/handbook/security.md"
       },
       {
@@ -4262,9 +3903,14 @@
         "path": "site/src/content/i18n/en.json"
       },
       {
-        "commits": 1,
-        "lines": 236,
+        "commits": 5,
+        "lines": 526,
         "path": "site/src/layouts/MarketingLayout.astro"
+      },
+      {
+        "commits": 1,
+        "lines": 101,
+        "path": "site/src/lib/__tests__/world-inspector-core.test.ts"
       },
       {
         "commits": 1,
@@ -4273,17 +3919,22 @@
       },
       {
         "commits": 1,
+        "lines": 8,
+        "path": "site/src/lib/tsconfig.json"
+      },
+      {
+        "commits": 1,
         "lines": 323,
         "path": "site/src/lib/world-inspector-core.ts"
       },
       {
-        "commits": 1,
-        "lines": 143,
+        "commits": 7,
+        "lines": 148,
         "path": "site/src/pages/index.astro"
       },
       {
-        "commits": 1,
-        "lines": 235,
+        "commits": 18,
+        "lines": 479,
         "path": "site/src/site-config.ts"
       },
       {
@@ -4298,53 +3949,48 @@
       },
       {
         "commits": 1,
-        "lines": 37,
+        "lines": 8,
+        "path": "site/src/stubs/tsconfig.json"
+      },
+      {
+        "commits": 2,
+        "lines": 34,
         "path": "site/src/styles/global.css"
       },
       {
-        "commits": 1,
-        "lines": 249,
+        "commits": 9,
+        "lines": 505,
         "path": "site/src/styles/starlight-custom.css"
       },
       {
-        "commits": 1,
-        "lines": 13,
+        "commits": 2,
+        "lines": 10,
         "path": "site/tsconfig.json"
       },
       {
-        "commits": 1,
-        "lines": 17,
-        "path": "tsconfig.base.json"
-      },
-      {
-        "commits": 1,
-        "lines": 40,
+        "commits": 5,
+        "lines": 236,
         "path": "tsconfig.dogfood.json"
       },
       {
         "commits": 1,
-        "lines": 12,
+        "lines": 1,
         "path": "tsconfig.json"
       },
       {
-        "commits": 1,
-        "lines": 80,
+        "commits": 4,
+        "lines": 149,
         "path": "vitest.config.ts"
-      },
-      {
-        "commits": 1,
-        "lines": 17,
-        "path": "vitest.setup.ts"
       }
     ]
   },
   "confidence": {
     "level": "low",
-    "reason": "fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions"
+    "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2027-01-02T08:50:35.449Z",
+  "generatedAt": "2027-01-02T13:03:45.395Z",
   "generatedFrom": {
-    "commit": "81522f0a80be780bb52d8a56dfbe0f8ec461f9db"
+    "commit": "90c11d709d8a9461a58f02738066952a98deb0b7"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -4354,7 +4000,988 @@
     "namesLeftOut": {},
     "namesLeftOutOmitted": 0
   },
-  "pairs": [],
+  "pairs": [
+    {
+      "a": "README.es.md",
+      "b": "README.fr.md",
+      "either": 11,
+      "shared": 11,
+      "strength": 1
+    },
+    {
+      "a": "README.es.md",
+      "b": "README.hi.md",
+      "either": 11,
+      "shared": 11,
+      "strength": 1
+    },
+    {
+      "a": "README.es.md",
+      "b": "README.it.md",
+      "either": 11,
+      "shared": 11,
+      "strength": 1
+    },
+    {
+      "a": "README.es.md",
+      "b": "README.ja.md",
+      "either": 11,
+      "shared": 11,
+      "strength": 1
+    },
+    {
+      "a": "README.es.md",
+      "b": "README.pt-BR.md",
+      "either": 11,
+      "shared": 11,
+      "strength": 1
+    },
+    {
+      "a": "README.es.md",
+      "b": "README.zh.md",
+      "either": 11,
+      "shared": 11,
+      "strength": 1
+    },
+    {
+      "a": "README.fr.md",
+      "b": "README.hi.md",
+      "either": 11,
+      "shared": 11,
+      "strength": 1
+    },
+    {
+      "a": "README.fr.md",
+      "b": "README.it.md",
+      "either": 11,
+      "shared": 11,
+      "strength": 1
+    },
+    {
+      "a": "README.fr.md",
+      "b": "README.ja.md",
+      "either": 11,
+      "shared": 11,
+      "strength": 1
+    },
+    {
+      "a": "README.fr.md",
+      "b": "README.pt-BR.md",
+      "either": 11,
+      "shared": 11,
+      "strength": 1
+    },
+    {
+      "a": "README.fr.md",
+      "b": "README.zh.md",
+      "either": 11,
+      "shared": 11,
+      "strength": 1
+    },
+    {
+      "a": "README.hi.md",
+      "b": "README.it.md",
+      "either": 11,
+      "shared": 11,
+      "strength": 1
+    },
+    {
+      "a": "README.hi.md",
+      "b": "README.ja.md",
+      "either": 11,
+      "shared": 11,
+      "strength": 1
+    },
+    {
+      "a": "README.hi.md",
+      "b": "README.pt-BR.md",
+      "either": 11,
+      "shared": 11,
+      "strength": 1
+    },
+    {
+      "a": "README.hi.md",
+      "b": "README.zh.md",
+      "either": 11,
+      "shared": 11,
+      "strength": 1
+    },
+    {
+      "a": "README.it.md",
+      "b": "README.ja.md",
+      "either": 11,
+      "shared": 11,
+      "strength": 1
+    },
+    {
+      "a": "README.it.md",
+      "b": "README.pt-BR.md",
+      "either": 11,
+      "shared": 11,
+      "strength": 1
+    },
+    {
+      "a": "README.it.md",
+      "b": "README.zh.md",
+      "either": 11,
+      "shared": 11,
+      "strength": 1
+    },
+    {
+      "a": "README.ja.md",
+      "b": "README.pt-BR.md",
+      "either": 11,
+      "shared": 11,
+      "strength": 1
+    },
+    {
+      "a": "README.ja.md",
+      "b": "README.zh.md",
+      "either": 11,
+      "shared": 11,
+      "strength": 1
+    },
+    {
+      "a": "README.pt-BR.md",
+      "b": "README.zh.md",
+      "either": 11,
+      "shared": 11,
+      "strength": 1
+    },
+    {
+      "a": "atlas/README.md",
+      "b": "atlas/page.json",
+      "either": 41,
+      "shared": 41,
+      "strength": 1
+    },
+    {
+      "a": "atlas/README.md",
+      "b": "atlas/statistics.json",
+      "either": 41,
+      "shared": 41,
+      "strength": 1
+    },
+    {
+      "a": "atlas/README.md",
+      "b": "atlas/structure.json",
+      "either": 41,
+      "shared": 41,
+      "strength": 1
+    },
+    {
+      "a": "atlas/page.json",
+      "b": "atlas/statistics.json",
+      "either": 41,
+      "shared": 41,
+      "strength": 1
+    },
+    {
+      "a": "atlas/page.json",
+      "b": "atlas/structure.json",
+      "either": 41,
+      "shared": 41,
+      "strength": 1
+    },
+    {
+      "a": "atlas/statistics.json",
+      "b": "atlas/structure.json",
+      "either": 41,
+      "shared": 41,
+      "strength": 1
+    },
+    {
+      "a": "docs/c0-alignment/export-table.json",
+      "b": "docs/c0-alignment/export-table.md",
+      "either": 22,
+      "shared": 20,
+      "strength": 0.909091
+    },
+    {
+      "a": "docs/c0-alignment/export-table.json",
+      "b": "docs/c0-alignment/fixture-pack.json",
+      "either": 22,
+      "shared": 18,
+      "strength": 0.818182
+    },
+    {
+      "a": "docs/c0-alignment/export-table.json",
+      "b": "packages/editor/package.json",
+      "either": 23,
+      "shared": 13,
+      "strength": 0.565217
+    },
+    {
+      "a": "docs/c0-alignment/export-table.json",
+      "b": "packages/export-ai-rpg/package.json",
+      "either": 25,
+      "shared": 13,
+      "strength": 0.52
+    },
+    {
+      "a": "docs/c0-alignment/export-table.json",
+      "b": "packages/renderer-2d/package.json",
+      "either": 24,
+      "shared": 12,
+      "strength": 0.5
+    },
+    {
+      "a": "docs/c0-alignment/export-table.json",
+      "b": "packages/schema/package.json",
+      "either": 23,
+      "shared": 12,
+      "strength": 0.521739
+    },
+    {
+      "a": "docs/c0-alignment/export-table.md",
+      "b": "docs/c0-alignment/fixture-pack.json",
+      "either": 21,
+      "shared": 17,
+      "strength": 0.809524
+    },
+    {
+      "a": "docs/c0-alignment/export-table.md",
+      "b": "package-lock.json",
+      "either": 27,
+      "shared": 14,
+      "strength": 0.518519
+    },
+    {
+      "a": "docs/c0-alignment/export-table.md",
+      "b": "package.json",
+      "either": 25,
+      "shared": 13,
+      "strength": 0.52
+    },
+    {
+      "a": "docs/c0-alignment/export-table.md",
+      "b": "packages/editor/package.json",
+      "either": 21,
+      "shared": 13,
+      "strength": 0.619048
+    },
+    {
+      "a": "docs/c0-alignment/export-table.md",
+      "b": "packages/export-ai-rpg/package.json",
+      "either": 23,
+      "shared": 13,
+      "strength": 0.565217
+    },
+    {
+      "a": "docs/c0-alignment/export-table.md",
+      "b": "packages/export-godot/package.json",
+      "either": 23,
+      "shared": 12,
+      "strength": 0.521739
+    },
+    {
+      "a": "docs/c0-alignment/export-table.md",
+      "b": "packages/export-unreal/package.json",
+      "either": 23,
+      "shared": 12,
+      "strength": 0.521739
+    },
+    {
+      "a": "docs/c0-alignment/export-table.md",
+      "b": "packages/renderer-2d/package.json",
+      "either": 22,
+      "shared": 12,
+      "strength": 0.545455
+    },
+    {
+      "a": "docs/c0-alignment/export-table.md",
+      "b": "packages/schema/package.json",
+      "either": 21,
+      "shared": 12,
+      "strength": 0.571429
+    },
+    {
+      "a": "docs/c0-alignment/fixture-manifest.json",
+      "b": "packages/export-ai-rpg/src/convert-pack.ts",
+      "either": 8,
+      "shared": 5,
+      "strength": 0.625
+    },
+    {
+      "a": "docs/c0-alignment/fixture-pack.json",
+      "b": "package-lock.json",
+      "either": 26,
+      "shared": 13,
+      "strength": 0.5
+    },
+    {
+      "a": "docs/c0-alignment/fixture-pack.json",
+      "b": "package.json",
+      "either": 23,
+      "shared": 13,
+      "strength": 0.565217
+    },
+    {
+      "a": "docs/c0-alignment/fixture-pack.json",
+      "b": "packages/editor/package.json",
+      "either": 20,
+      "shared": 12,
+      "strength": 0.6
+    },
+    {
+      "a": "docs/c0-alignment/fixture-pack.json",
+      "b": "packages/export-ai-rpg/package.json",
+      "either": 22,
+      "shared": 12,
+      "strength": 0.545455
+    },
+    {
+      "a": "docs/c0-alignment/fixture-pack.json",
+      "b": "packages/export-godot/package.json",
+      "either": 21,
+      "shared": 12,
+      "strength": 0.571429
+    },
+    {
+      "a": "docs/c0-alignment/fixture-pack.json",
+      "b": "packages/export-unreal/package.json",
+      "either": 21,
+      "shared": 12,
+      "strength": 0.571429
+    },
+    {
+      "a": "docs/c0-alignment/fixture-pack.json",
+      "b": "packages/renderer-2d/package.json",
+      "either": 20,
+      "shared": 12,
+      "strength": 0.6
+    },
+    {
+      "a": "docs/c0-alignment/fixture-pack.json",
+      "b": "packages/schema/package.json",
+      "either": 19,
+      "shared": 12,
+      "strength": 0.631579
+    },
+    {
+      "a": "dogfood/__tests__/sync-version.test.ts",
+      "b": "scripts/sync-version.mjs",
+      "either": 7,
+      "shared": 5,
+      "strength": 0.714286
+    },
+    {
+      "a": "e2e/speed-panel-multi-step.spec.ts",
+      "b": "packages/editor/src/speed-panel-ui.ts",
+      "either": 6,
+      "shared": 4,
+      "strength": 0.666667
+    },
+    {
+      "a": "package-lock.json",
+      "b": "package.json",
+      "either": 24,
+      "shared": 15,
+      "strength": 0.625
+    },
+    {
+      "a": "package-lock.json",
+      "b": "packages/editor/package.json",
+      "either": 21,
+      "shared": 14,
+      "strength": 0.666667
+    },
+    {
+      "a": "package-lock.json",
+      "b": "packages/export-ai-rpg/package.json",
+      "either": 22,
+      "shared": 15,
+      "strength": 0.681818
+    },
+    {
+      "a": "package-lock.json",
+      "b": "packages/export-godot/package.json",
+      "either": 23,
+      "shared": 13,
+      "strength": 0.565217
+    },
+    {
+      "a": "package-lock.json",
+      "b": "packages/export-unreal/package.json",
+      "either": 23,
+      "shared": 13,
+      "strength": 0.565217
+    },
+    {
+      "a": "package-lock.json",
+      "b": "packages/renderer-2d/package.json",
+      "either": 22,
+      "shared": 13,
+      "strength": 0.590909
+    },
+    {
+      "a": "package-lock.json",
+      "b": "packages/schema/package.json",
+      "either": 21,
+      "shared": 13,
+      "strength": 0.619048
+    },
+    {
+      "a": "package.json",
+      "b": "packages/editor/package.json",
+      "either": 19,
+      "shared": 13,
+      "strength": 0.684211
+    },
+    {
+      "a": "package.json",
+      "b": "packages/export-ai-rpg/package.json",
+      "either": 21,
+      "shared": 13,
+      "strength": 0.619048
+    },
+    {
+      "a": "package.json",
+      "b": "packages/export-godot/package.json",
+      "either": 20,
+      "shared": 13,
+      "strength": 0.65
+    },
+    {
+      "a": "package.json",
+      "b": "packages/export-unreal/package.json",
+      "either": 20,
+      "shared": 13,
+      "strength": 0.65
+    },
+    {
+      "a": "package.json",
+      "b": "packages/renderer-2d/package.json",
+      "either": 19,
+      "shared": 13,
+      "strength": 0.684211
+    },
+    {
+      "a": "package.json",
+      "b": "packages/schema/package.json",
+      "either": 18,
+      "shared": 13,
+      "strength": 0.722222
+    },
+    {
+      "a": "packages/editor/package.json",
+      "b": "packages/export-ai-rpg/package.json",
+      "either": 16,
+      "shared": 14,
+      "strength": 0.875
+    },
+    {
+      "a": "packages/editor/package.json",
+      "b": "packages/export-godot/package.json",
+      "either": 16,
+      "shared": 13,
+      "strength": 0.8125
+    },
+    {
+      "a": "packages/editor/package.json",
+      "b": "packages/export-unreal/package.json",
+      "either": 16,
+      "shared": 13,
+      "strength": 0.8125
+    },
+    {
+      "a": "packages/editor/package.json",
+      "b": "packages/renderer-2d/package.json",
+      "either": 15,
+      "shared": 13,
+      "strength": 0.866667
+    },
+    {
+      "a": "packages/editor/package.json",
+      "b": "packages/schema/package.json",
+      "either": 14,
+      "shared": 13,
+      "strength": 0.928571
+    },
+    {
+      "a": "packages/editor/package.json",
+      "b": "packages/schema/src/validate.ts",
+      "either": 24,
+      "shared": 13,
+      "strength": 0.541667
+    },
+    {
+      "a": "packages/editor/package.json",
+      "b": "site/src/site-config.ts",
+      "either": 18,
+      "shared": 9,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/editor/src/__tests__/hotkeys.test.ts",
+      "b": "packages/editor/src/hotkeys.ts",
+      "either": 9,
+      "shared": 5,
+      "strength": 0.555556
+    },
+    {
+      "a": "packages/editor/src/command-registry.ts",
+      "b": "packages/editor/src/panels/speed-panel-stores.ts",
+      "either": 12,
+      "shared": 6,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/editor/src/panels/BuildCatalogPanel.tsx",
+      "b": "packages/editor/src/panels/EntityProperties.tsx",
+      "either": 8,
+      "shared": 4,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/editor/src/panels/BuildCatalogPanel.tsx",
+      "b": "packages/editor/src/panels/TemplateManager.tsx",
+      "either": 10,
+      "shared": 5,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/editor/src/panels/BuildCatalogPanel.tsx",
+      "b": "packages/editor/src/panels/shared.tsx",
+      "either": 7,
+      "shared": 4,
+      "strength": 0.571429
+    },
+    {
+      "a": "packages/editor/src/panels/DialoguePanel.tsx",
+      "b": "packages/editor/src/panels/ObjectListPanel.tsx",
+      "either": 8,
+      "shared": 4,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/editor/src/panels/DialoguePanel.tsx",
+      "b": "packages/editor/src/panels/PresetBrowser.tsx",
+      "either": 8,
+      "shared": 4,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/editor/src/panels/EntityProperties.tsx",
+      "b": "packages/editor/src/panels/ItemProperties.tsx",
+      "either": 7,
+      "shared": 5,
+      "strength": 0.714286
+    },
+    {
+      "a": "packages/editor/src/panels/EntityProperties.tsx",
+      "b": "packages/editor/src/panels/ObjectListPanel.tsx",
+      "either": 8,
+      "shared": 5,
+      "strength": 0.625
+    },
+    {
+      "a": "packages/editor/src/panels/EntityProperties.tsx",
+      "b": "packages/editor/src/panels/PlayerTemplatePanel.tsx",
+      "either": 8,
+      "shared": 4,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/editor/src/panels/EntityProperties.tsx",
+      "b": "packages/editor/src/panels/ScenePreview.tsx",
+      "either": 7,
+      "shared": 5,
+      "strength": 0.714286
+    },
+    {
+      "a": "packages/editor/src/panels/EntityProperties.tsx",
+      "b": "packages/editor/src/panels/shared.tsx",
+      "either": 8,
+      "shared": 5,
+      "strength": 0.625
+    },
+    {
+      "a": "packages/editor/src/panels/ItemProperties.tsx",
+      "b": "packages/editor/src/panels/shared.tsx",
+      "either": 7,
+      "shared": 4,
+      "strength": 0.571429
+    },
+    {
+      "a": "packages/editor/src/panels/ObjectListPanel.tsx",
+      "b": "packages/editor/src/panels/PlayerTemplatePanel.tsx",
+      "either": 7,
+      "shared": 4,
+      "strength": 0.571429
+    },
+    {
+      "a": "packages/editor/src/panels/ObjectListPanel.tsx",
+      "b": "packages/editor/src/panels/PresetBrowser.tsx",
+      "either": 8,
+      "shared": 4,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/editor/src/panels/PlayerTemplatePanel.tsx",
+      "b": "packages/editor/src/panels/PresetBrowser.tsx",
+      "either": 7,
+      "shared": 4,
+      "strength": 0.571429
+    },
+    {
+      "a": "packages/editor/src/panels/PresetBrowser.tsx",
+      "b": "packages/editor/src/panels/ValidationPanel.tsx",
+      "either": 7,
+      "shared": 4,
+      "strength": 0.571429
+    },
+    {
+      "a": "packages/editor/src/panels/PresetBrowser.tsx",
+      "b": "packages/editor/src/panels/ZoneProperties.tsx",
+      "either": 10,
+      "shared": 5,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/editor/src/panels/PresetBrowser.tsx",
+      "b": "packages/editor/src/panels/shared.tsx",
+      "either": 8,
+      "shared": 4,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/editor/src/panels/PropPalette.tsx",
+      "b": "packages/editor/src/panels/TilePalette.tsx",
+      "either": 7,
+      "shared": 5,
+      "strength": 0.714286
+    },
+    {
+      "a": "packages/editor/src/panels/PropPalette.tsx",
+      "b": "packages/editor/src/panels/ZoneProperties.tsx",
+      "either": 10,
+      "shared": 5,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/editor/src/panels/ScenePreview.tsx",
+      "b": "packages/editor/src/panels/ToolPalette.tsx",
+      "either": 10,
+      "shared": 5,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/editor/src/panels/ScenePreview.tsx",
+      "b": "packages/editor/src/panels/shared.tsx",
+      "either": 7,
+      "shared": 4,
+      "strength": 0.571429
+    },
+    {
+      "a": "packages/editor/src/panels/SearchOverlay.tsx",
+      "b": "packages/editor/src/panels/TemplateManager.tsx",
+      "either": 12,
+      "shared": 6,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/editor/src/panels/SearchOverlay.tsx",
+      "b": "packages/editor/src/panels/ValidationPanel.tsx",
+      "either": 8,
+      "shared": 5,
+      "strength": 0.625
+    },
+    {
+      "a": "packages/editor/src/panels/TemplateManager.tsx",
+      "b": "packages/editor/src/panels/ValidationPanel.tsx",
+      "either": 10,
+      "shared": 5,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/editor/src/panels/ValidationPanel.tsx",
+      "b": "packages/editor/src/panels/shared.tsx",
+      "either": 7,
+      "shared": 4,
+      "strength": 0.571429
+    },
+    {
+      "a": "packages/editor/src/speed-panel-ui.ts",
+      "b": "packages/editor/src/store/speed-panel-store.ts",
+      "either": 8,
+      "shared": 4,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/export-ai-rpg/package.json",
+      "b": "packages/export-godot/package.json",
+      "either": 18,
+      "shared": 13,
+      "strength": 0.722222
+    },
+    {
+      "a": "packages/export-ai-rpg/package.json",
+      "b": "packages/export-unreal/package.json",
+      "either": 18,
+      "shared": 13,
+      "strength": 0.722222
+    },
+    {
+      "a": "packages/export-ai-rpg/package.json",
+      "b": "packages/renderer-2d/package.json",
+      "either": 17,
+      "shared": 13,
+      "strength": 0.764706
+    },
+    {
+      "a": "packages/export-ai-rpg/package.json",
+      "b": "packages/schema/package.json",
+      "either": 16,
+      "shared": 13,
+      "strength": 0.8125
+    },
+    {
+      "a": "packages/export-ai-rpg/package.json",
+      "b": "packages/schema/src/validate.ts",
+      "either": 26,
+      "shared": 13,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/export-ai-rpg/src/__tests__/cli.test.ts",
+      "b": "packages/export-ai-rpg/src/cli.ts",
+      "either": 12,
+      "shared": 9,
+      "strength": 0.75
+    },
+    {
+      "a": "packages/export-ai-rpg/src/__tests__/cli.test.ts",
+      "b": "packages/export-ai-rpg/src/watch.ts",
+      "either": 10,
+      "shared": 5,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/export-ai-rpg/src/cli.ts",
+      "b": "packages/export-ai-rpg/src/export.ts",
+      "either": 17,
+      "shared": 9,
+      "strength": 0.529412
+    },
+    {
+      "a": "packages/export-godot/README.md",
+      "b": "packages/export-godot/src/__tests__/export.test.ts",
+      "either": 10,
+      "shared": 5,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/export-godot/README.md",
+      "b": "packages/export-godot/src/index.ts",
+      "either": 8,
+      "shared": 5,
+      "strength": 0.625
+    },
+    {
+      "a": "packages/export-godot/package.json",
+      "b": "packages/export-unreal/package.json",
+      "either": 17,
+      "shared": 13,
+      "strength": 0.764706
+    },
+    {
+      "a": "packages/export-godot/package.json",
+      "b": "packages/renderer-2d/package.json",
+      "either": 16,
+      "shared": 13,
+      "strength": 0.8125
+    },
+    {
+      "a": "packages/export-godot/package.json",
+      "b": "packages/schema/package.json",
+      "either": 15,
+      "shared": 13,
+      "strength": 0.866667
+    },
+    {
+      "a": "packages/export-godot/package.json",
+      "b": "packages/schema/src/validate.ts",
+      "either": 25,
+      "shared": 13,
+      "strength": 0.52
+    },
+    {
+      "a": "packages/export-godot/src/__tests__/cli.test.ts",
+      "b": "packages/export-godot/src/cli.ts",
+      "either": 8,
+      "shared": 7,
+      "strength": 0.875
+    },
+    {
+      "a": "packages/export-godot/src/__tests__/export.test.ts",
+      "b": "packages/export-godot/src/export.ts",
+      "either": 10,
+      "shared": 6,
+      "strength": 0.6
+    },
+    {
+      "a": "packages/export-godot/src/__tests__/export.test.ts",
+      "b": "packages/export-godot/src/field-coverage.ts",
+      "either": 7,
+      "shared": 5,
+      "strength": 0.714286
+    },
+    {
+      "a": "packages/export-godot/src/__tests__/export.test.ts",
+      "b": "packages/export-godot/src/index.ts",
+      "either": 8,
+      "shared": 4,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/export-godot/src/__tests__/scene-builder.test.ts",
+      "b": "packages/export-godot/src/scene-builder.ts",
+      "either": 13,
+      "shared": 7,
+      "strength": 0.538462
+    },
+    {
+      "a": "packages/export-godot/src/__tests__/scene-parseable.test.ts",
+      "b": "packages/export-godot/src/scene-builder.ts",
+      "either": 12,
+      "shared": 6,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/export-godot/src/convert-tile-layers.ts",
+      "b": "packages/export-godot/src/export.ts",
+      "either": 10,
+      "shared": 5,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/export-godot/src/convert-tile-layers.ts",
+      "b": "packages/export-godot/src/index.ts",
+      "either": 7,
+      "shared": 4,
+      "strength": 0.571429
+    },
+    {
+      "a": "packages/export-unreal/package.json",
+      "b": "packages/renderer-2d/package.json",
+      "either": 16,
+      "shared": 13,
+      "strength": 0.8125
+    },
+    {
+      "a": "packages/export-unreal/package.json",
+      "b": "packages/schema/package.json",
+      "either": 15,
+      "shared": 13,
+      "strength": 0.866667
+    },
+    {
+      "a": "packages/export-unreal/package.json",
+      "b": "packages/schema/src/validate.ts",
+      "either": 25,
+      "shared": 13,
+      "strength": 0.52
+    },
+    {
+      "a": "packages/export-unreal/src/__tests__/cli.test.ts",
+      "b": "packages/export-unreal/src/cli.ts",
+      "either": 7,
+      "shared": 7,
+      "strength": 1
+    },
+    {
+      "a": "packages/mcp/package.json",
+      "b": "server.json",
+      "either": 6,
+      "shared": 6,
+      "strength": 1
+    },
+    {
+      "a": "packages/mcp/src/__tests__/compass.test.ts",
+      "b": "packages/mcp/src/cli.ts",
+      "either": 6,
+      "shared": 5,
+      "strength": 0.833333
+    },
+    {
+      "a": "packages/mcp/src/__tests__/compass.test.ts",
+      "b": "packages/mcp/src/compass.ts",
+      "either": 5,
+      "shared": 5,
+      "strength": 1
+    },
+    {
+      "a": "packages/mcp/src/__tests__/mcp-server.test.ts",
+      "b": "packages/mcp/src/server.ts",
+      "either": 10,
+      "shared": 8,
+      "strength": 0.8
+    },
+    {
+      "a": "packages/mcp/src/cli.ts",
+      "b": "packages/mcp/src/compass.ts",
+      "either": 6,
+      "shared": 5,
+      "strength": 0.833333
+    },
+    {
+      "a": "packages/mcp/src/cli.ts",
+      "b": "packages/mcp/src/server.ts",
+      "either": 9,
+      "shared": 5,
+      "strength": 0.555556
+    },
+    {
+      "a": "packages/renderer-2d/package.json",
+      "b": "packages/schema/package.json",
+      "either": 14,
+      "shared": 13,
+      "strength": 0.928571
+    },
+    {
+      "a": "packages/renderer-2d/package.json",
+      "b": "packages/schema/src/validate.ts",
+      "either": 24,
+      "shared": 13,
+      "strength": 0.541667
+    },
+    {
+      "a": "packages/renderer-2d/package.json",
+      "b": "site/src/site-config.ts",
+      "either": 18,
+      "shared": 9,
+      "strength": 0.5
+    },
+    {
+      "a": "packages/schema/package.json",
+      "b": "packages/schema/src/validate.ts",
+      "either": 23,
+      "shared": 13,
+      "strength": 0.565217
+    },
+    {
+      "a": "packages/schema/package.json",
+      "b": "site/src/site-config.ts",
+      "either": 17,
+      "shared": 9,
+      "strength": 0.529412
+    },
+    {
+      "a": "packages/schema/src/dependencies.ts",
+      "b": "packages/schema/src/review.ts",
+      "either": 8,
+      "shared": 4,
+      "strength": 0.5
+    },
+    {
+      "a": "site/package-lock.json",
+      "b": "site/package.json",
+      "either": 10,
+      "shared": 6,
+      "strength": 0.6
+    }
+  ],
   "parameters": {
     "appliedChangesetLimit": 50,
     "changeset": 50,
@@ -4364,17 +4991,17 @@
     "fallenShared": 3,
     "floor": "fallen",
     "floorHeld": false,
-    "floorTrigger": "both",
-    "headDate": "2027-01-01T22:38:22-05:00",
+    "floorTrigger": "revision-depth",
+    "headDate": "2027-01-02T07:17:58-05:00",
     "inScopeFiles": 812,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 0,
+    "qualifyingCommits": 205,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-07-06T03:38:22.000Z",
+    "since": "2026-07-06T12:17:58.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",
@@ -4390,7 +5017,7 @@
     ],
     "sourceFileReach": 20,
     "sourceFileRise": 25,
-    "sourceFilesReachingStrongFloor": 0,
+    "sourceFilesReachingStrongFloor": 16,
     "strength": 0.5,
     "windowDays": 180
   },

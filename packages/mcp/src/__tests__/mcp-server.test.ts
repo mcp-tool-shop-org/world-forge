@@ -327,7 +327,7 @@ describe('@world-forge/mcp live stdio JSON-RPC client-server round-trips', () =>
     expect(aiRpg.pack.schemaVersion).toBe(SCHEMA_VERSION);
     expect(aiRpg.pack._debug).toBeUndefined();
     expect(aiRpg.debug).toBeDefined();
-    expect(aiRpg.diagnostics.contentHash).toMatch(/^sha256:[a-f0-9]{64}$/);
+    expect(aiRpg.diagnostics.contentHash).toMatch(/^sha256-v2:[a-f0-9]{64}$/);
     expect(Object.keys(aiRpg.files).sort()).toEqual([
       'content-pack.json',
       'debug.json',

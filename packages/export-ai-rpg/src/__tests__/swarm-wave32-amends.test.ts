@@ -13,7 +13,7 @@ import { convertEntities } from '../convert-entities.js';
 import { convertDistricts, ENGINE_SUPPLY_CATEGORIES } from '../convert-districts.js';
 import { importFromContentPack, importFromExportResult } from '../import.js';
 import type { ImportResult, ImportError } from '../import.js';
-import { SIM_AFFECTING_KEYS } from '../content-hash.js';
+import { SIM_AFFECTING_KEYS, SIM_AFFECTING_KEYS_V2 } from '../content-hash.js';
 import { parseSpawnCondition } from '@world-forge/schema';
 import type { WorldProject } from '@world-forge/schema';
 import { engineMinimalProject as minimalProject } from './fixtures/engine-fixtures.js';
@@ -390,25 +390,35 @@ describe('F-3162133c: ExportResult still carries fidelity/assets for the CLI to 
   });
 });
 
-describe('H1: wave-32 world-forge-only channels leave contentHash unchanged; engine keys change it', () => {
-  it('SIM_AFFECTING_KEYS omits wave-32 world-forge-only channels and includes engine keys', () => {
+describe('H1: wave-32 non-sim channels leave v2 contentHash unchanged; engine keys (including connections) change it', () => {
+  it('SIM_AFFECTING_KEYS omits wave-32 channels; SIM_AFFECTING_KEYS_V2 covers connections/itemPlacements and omits non-sim channels', () => {
     for (const k of ['connections', 'itemPlacements', 'spawnPoints', 'buildings', 'hubs', 'strongholds', 'landmarks', 'strata', 'stratumLinks', 'transitions']) {
       expect(SIM_AFFECTING_KEYS).not.toContain(k);
     }
     expect(SIM_AFFECTING_KEYS).toContain('zones');
+    expect(SIM_AFFECTING_KEYS_V2).toContain('connections');
+    expect(SIM_AFFECTING_KEYS_V2).toContain('itemPlacements');
+    for (const k of ['spawnPoints', 'buildings', 'hubs', 'strongholds', 'landmarks', 'strata', 'stratumLinks', 'transitions']) {
+      expect(SIM_AFFECTING_KEYS_V2).not.toContain(k);
+    }
   });
 
-  it('editing connections leaves contentHash unchanged, while editing zones changes it', () => {
+  it('editing connections or zones changes v2 contentHash, while editing landmarks leaves it unchanged', () => {
     const base = requireExport(minimalProject);
     const withConn = requireExport({
       ...minimalProject,
       connections: [{ fromZoneId: 'zone-entrance', toZoneId: 'zone-cellar', kind: 'secret', bidirectional: false }],
     });
+    const withLandmark = requireExport({
+      ...minimalProject,
+      landmarks: [{ id: 'lm-extra', name: 'Marker', zoneId: 'zone-entrance', gridX: 1, gridY: 1, interactionType: 'inspect', tags: [] }],
+    });
     const editedZone = requireExport({
       ...minimalProject,
       zones: minimalProject.zones.map((z, i) => (i === 0 ? { ...z, name: `${z.name} (edited)` } : z)),
     });
-    expect(withConn.manifest.contentHash).toBe(base.manifest.contentHash);
+    expect(withConn.manifest.contentHash).not.toBe(base.manifest.contentHash);
+    expect(withLandmark.manifest.contentHash).toBe(base.manifest.contentHash);
     expect(editedZone.manifest.contentHash).not.toBe(base.manifest.contentHash);
   });
 });

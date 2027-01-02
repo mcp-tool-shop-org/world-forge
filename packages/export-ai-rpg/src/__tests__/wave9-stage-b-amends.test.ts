@@ -23,7 +23,7 @@ import {
   type ContentPack,
   type FidelityEntry,
 } from '../index.js';
-import { computeContentHash } from '../content-hash.js';
+import { computeContentHashV2 } from '../content-hash.js';
 import { importEntities } from '../import-entities.js';
 import { importItems } from '../import-items.js';
 import { engineMinimalProject as minimalProject, engineChapelProject as chapelProject } from './fixtures/engine-fixtures.js';
@@ -698,7 +698,7 @@ describe('F-9bcffb2c: byte-deterministic ContentPack JSON + deep-cloned ExportRe
 
     // Hash on in-memory contentPack must match hash after JSON round-trip
     const roundTrippedPack = JSON.parse(JSON.stringify(exported.contentPack)) as ContentPack;
-    expect(exported.manifest.contentHash).toBe(computeContentHash(roundTrippedPack));
+    expect(exported.manifest.contentHash).toBe(computeContentHashV2(roundTrippedPack));
 
     // Mutate every surface on ExportResult
     exported.contentPack.zones[0].tags!.push('MUTATED');

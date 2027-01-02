@@ -48,6 +48,7 @@ import type { ItemDefinition } from '@ai-rpg-engine/equipment';
 
 import { convertZones, type ExportedZone } from './convert-zones.js';
 import { convertDistricts, type ExportedDistrict } from './convert-districts.js';
+import { convertFactions, type ExportedFactionRecord } from './convert-factions.js';
 import { convertEntities } from './convert-entities.js';
 import { convertPlacements, type ExportedPlacement } from './convert-placements.js';
 import { convertItems } from './convert-items.js';
@@ -61,7 +62,7 @@ import { convertPlayerTemplate, type ExportedPlayerTemplate } from './convert-pl
 import { convertBuildCatalog, type ExportedBuildCatalog } from './convert-build-catalog.js';
 import { convertProgressionTrees } from './convert-progression-trees.js';
 import { convertManifest, convertPackMeta } from './convert-pack.js';
-import { computeContentHash } from './content-hash.js';
+import { computeContentHashV2 } from './content-hash.js';
 import { cloneAndSortJson } from './json-clone.js';
 import { buildFidelityReport, type FidelityEntry, type FidelityReport } from './fidelity.js';
 import {
@@ -184,6 +185,13 @@ export type ContentPack = {
   buildCatalog?: ExportedBuildCatalog;
   progressionTrees: ProgressionTreeDefinition[];
   encounterAnchors: EncounterAnchor[];
+  /**
+   * Engine-facing faction registry derived from `project.factionPresences`,
+   * hydrated into `WorldState.factions` by `applyContentPack` so district
+   * `controllingFaction` pointers and entity faction bindings resolve at runtime.
+   * Omitted when no faction presences are authored.
+   */
+  factions?: Record<string, ExportedFactionRecord>;
   factionPresences: FactionPresence[];
   pressureHotspots: PressureHotspot[];
   /**
@@ -603,6 +611,7 @@ export function exportToEngine(
   let zones: ReturnType<typeof convertZones>;
   let connections: ReturnType<typeof convertConnections>;
   let districts: ReturnType<typeof convertDistricts>;
+  let factions: ReturnType<typeof convertFactions>;
   let entities: ReturnType<typeof convertEntities>;
   let placements: ReturnType<typeof convertPlacements>;
   let items: ReturnType<typeof convertItems>;
@@ -628,6 +637,9 @@ export function exportToEngine(
 
     // 3. Convert districts (F-6cd32f2d: safety->surveillance; F-229409a8: economyProfile)
     districts = convertDistricts(project, warnings, fidelityEntries, resolvedPolicy);
+
+    // 3b. Convert faction registry from factionPresences for engine intake hydration
+    factions = convertFactions(project);
 
     // 4. Convert entities
     if (project.entityPlacements.length === 0) {
@@ -910,6 +922,7 @@ export function exportToEngine(
       buildCatalog: buildCatalog ? cloneAndSortJson(buildCatalog) : undefined,
       progressionTrees: cloneAndSortJson(progressionTrees),
       encounterAnchors: cloneAndSortJson(encounterAnchors),
+      factions: factions ? cloneAndSortJson(factions) : undefined,
       factionPresences: cloneAndSortJson(project.factionPresences),
       pressureHotspots: cloneAndSortJson(project.pressureHotspots),
       hazardDefinitions: cloneAndSortJson(exportedHazards),
@@ -952,6 +965,7 @@ export function exportToEngine(
     if (normalizedDomains.buildCatalog) finalPack.buildCatalog = normalizedDomains.buildCatalog;
     finalPack.progressionTrees = normalizedDomains.progressionTrees;
     finalPack.encounterAnchors = normalizedDomains.encounterAnchors;
+    if (normalizedDomains.factions) finalPack.factions = normalizedDomains.factions;
     finalPack.factionPresences = normalizedDomains.factionPresences;
     finalPack.pressureHotspots = normalizedDomains.pressureHotspots;
     finalPack.hazardDefinitions = normalizedDomains.hazardDefinitions;
@@ -977,7 +991,7 @@ export function exportToEngine(
         modules: [...manifest.modules],
         ...(manifest.optionalModules ? { optionalModules: [...manifest.optionalModules] } : {}),
         contentPacks: [...manifest.contentPacks],
-        contentHash: computeContentHash(finalPack),
+        contentHash: computeContentHashV2(finalPack),
       },
       packMeta,
       warnings,

@@ -145,7 +145,7 @@
           "path": "docs/c0-alignment/README.md"
         },
         {
-          "hash": "a167847b89ed4e96a885359eb9d67f215bc99ee814169e43fed14d1ec2f27ae1",
+          "hash": "fb359d2cd542ea6a15da8e69943e0fed30bb418b1e8268e3763c449871b57c8e",
           "path": "docs/c0-alignment/export-table.json"
         },
         {
@@ -153,11 +153,11 @@
           "path": "docs/c0-alignment/export-table.md"
         },
         {
-          "hash": "6eec76c4c9d7cf683c198e23db3af8047c6c9e77fd71c01332cb4269be2e08e7",
+          "hash": "d8e0af9637dbf2ac646b09f4d0a834cc1335c17abfc662888e39c1d264400def",
           "path": "docs/c0-alignment/fixture-manifest.json"
         },
         {
-          "hash": "61bd9fd3d06e57441e07f974e6746065951a66f7a649dce0ad39e95d192247a7",
+          "hash": "b77e739384c583682f24fef343697f654b991ae9d10bc797aa821135f4780d99",
           "path": "docs/c0-alignment/fixture-pack.json"
         },
         {
@@ -9498,7 +9498,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "4b859492f89f5c32e91a1f3186ec07915a14b2a1271f50359f9e891cc5994458",
+          "hash": "605f2cadbfa82f3af50b2f67c480f1f0cce1d14284fef6da6b5eed6e6ca1ba39",
           "importNames": [
             {
               "form": "import",
@@ -19969,7 +19969,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "80da4bddcc8ed48fc42e7ec5f283ab2524b3b89590795ebc5562e2c4353fdae2",
+          "hash": "a75b327b889e82d11bb2b4e2e9192cf124b4cd72ed1ca1aa1b69cf2be98dff3c",
           "importNames": [
             {
               "form": "import",
@@ -20241,7 +20241,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "947c27db64289c8b99223c9776533c4fcb7681ecdab82f4f64c55e39c1d9244f",
+          "hash": "635738683f51e9737c750450b8b3ac1d2f7f422fe430da66501e9a35c6904bcd",
           "importNames": [
             {
               "form": "import",
@@ -20278,6 +20278,9 @@
                   "name": "computeContentHash"
                 },
                 {
+                  "name": "computeContentHashV2"
+                },
+                {
                   "name": "ENCOUNTER_ANCHOR_TYPES"
                 },
                 {
@@ -20293,6 +20296,9 @@
                   "name": "SIM_AFFECTING_KEYS"
                 },
                 {
+                  "name": "SIM_AFFECTING_KEYS_V2"
+                },
+                {
                   "name": "ContentPack",
                   "type": true
                 }
@@ -20303,7 +20309,19 @@
             },
             {
               "form": "import",
-              "line": 33,
+              "line": 35,
+              "names": [
+                {
+                  "name": "BUILTIN_INTENT_PROFILES"
+                }
+              ],
+              "purl": "pkg:npm/%40ai-rpg-engine/modules",
+              "specifier": "@ai-rpg-engine/modules",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 36,
               "names": [
                 {
                   "name": "AI_RPG_ENCOUNTER_ANCHOR_TYPES"
@@ -20328,6 +20346,7 @@
             "packages/schema/src/index.ts",
             "packages/export-ai-rpg/src/convert-pack.ts",
             "packages/export-ai-rpg/src/content-hash.ts",
+            "packages/export-ai-rpg/src/convert-entities.ts",
             "packages/export-ai-rpg/src/encounter-types.ts",
             "packages/export-ai-rpg/src/export.ts",
             "packages/export-ai-rpg/src/semantic-policy.ts",
@@ -20336,6 +20355,7 @@
           "importsFiles": [
             "packages/export-ai-rpg/src/__tests__/fixtures/vocabulary-coverage.ts",
             "packages/export-ai-rpg/src/content-hash.ts",
+            "packages/export-ai-rpg/src/convert-entities.ts",
             "packages/export-ai-rpg/src/convert-pack.ts",
             "packages/export-ai-rpg/src/encounter-types.ts",
             "packages/export-ai-rpg/src/export.ts",
@@ -20351,6 +20371,10 @@
             {
               "manifest": "packages/export-ai-rpg/package.json",
               "purl": "pkg:npm/%40ai-rpg-engine/content-schema"
+            },
+            {
+              "manifest": "packages/export-ai-rpg/package.json",
+              "purl": "pkg:npm/%40ai-rpg-engine/modules"
             },
             {
               "manifest": "packages/export-ai-rpg/package.json",
@@ -20462,7 +20486,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "4d4b5bbf3dc3638c1d9a8cf638e7ce959253369e500a70306cf0e979c7e2750d",
+          "hash": "9dd126d3c8cdd1d1a3ea5e5b8e0081130ec162850d90d3112aeaec0afd2fec7c",
           "importNames": [
             {
               "form": "import",
@@ -20695,7 +20719,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "3b3dca81d464584119706001362a65e12cf52e3bf2994d4c4f666a6d35660391",
+          "hash": "771d909f7fc256b4038e97bf8530f4f3ca16506b2040009e3ef4eb815b949aac",
           "importNames": [
             {
               "form": "import",
@@ -20734,11 +20758,13 @@
           "importOrder": [
             "packages/schema/src/index.ts",
             "packages/export-ai-rpg/src/import.ts",
+            "packages/export-ai-rpg/src/index.ts",
             "packages/export-ai-rpg/src/import-world-forge-pack.ts"
           ],
           "importsFiles": [
             "packages/export-ai-rpg/src/import-world-forge-pack.ts",
             "packages/export-ai-rpg/src/import.ts",
+            "packages/export-ai-rpg/src/index.ts",
             "packages/schema/src/index.ts"
           ],
           "packages": [
@@ -21541,7 +21567,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "56345e7b63664095c002a2eb5e406d5ee651451f3fa7d1684c4227e57e2772e4",
+          "hash": "4c162813f3a758a241901dd810ee5b58fd35575180f1463fdd4af61008a5c9ef",
           "importNames": [
             {
               "form": "import",
@@ -21693,7 +21719,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "ae1b92730becff7f3f1ffe5189b50a6a29c180fd1fc99d293f2378941cfeb006",
+          "hash": "04eff8cce4283790b2228d9b8c2c96d4b163925bbae3ec77faa8c7bc24755718",
           "importNames": [
             {
               "form": "import",
@@ -22109,7 +22135,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "ff0d8aa08182600f33a8156bc575f40332873decbf265cbc9848f7baa7d7b434",
+          "hash": "dee55f2da82e67e0d37606f3957e0424594307f99c8a24e8a9091494fe721146",
           "importNames": [
             {
               "form": "import",
@@ -22393,7 +22419,7 @@
               "line": 1053
             }
           ],
-          "hash": "f1ea75d2cbc5359cd37b0c21082677334c05ba8fd76119269026539af6ae5fef",
+          "hash": "4ede5c4150254ddddc89e4af36e9d8dc77e075fbfc5f16a2f5e781221415ca4c",
           "importNames": [
             {
               "form": "import",
@@ -22515,7 +22541,7 @@
                 },
                 {
                   "line": 331,
-                  "name": "computeContentHash",
+                  "name": "computeExpectedContentHash",
                   "target": {
                     "file": "packages/export-ai-rpg/src/content-hash.ts"
                   }
@@ -22545,7 +22571,7 @@
                 },
                 {
                   "line": 331,
-                  "name": "computeContentHash",
+                  "name": "computeExpectedContentHash",
                   "target": {
                     "file": "packages/export-ai-rpg/src/content-hash.ts"
                   },
@@ -22819,7 +22845,7 @@
                 {
                   "branch": "hasImport || hasFromPack",
                   "line": 331,
-                  "name": "computeContentHash",
+                  "name": "computeExpectedContentHash",
                   "target": {
                     "file": "packages/export-ai-rpg/src/content-hash.ts"
                   },
@@ -22838,8 +22864,15 @@
                   "branch": "hasImport || hasFromPack",
                   "inner": [
                     {
-                      "line": 205,
+                      "line": 212,
                       "name": "computeContentHash",
+                      "target": {
+                        "file": "packages/export-ai-rpg/src/content-hash.ts"
+                      }
+                    },
+                    {
+                      "line": 213,
+                      "name": "computeContentHashV2",
                       "target": {
                         "file": "packages/export-ai-rpg/src/content-hash.ts"
                       }
@@ -22865,7 +22898,7 @@
                   "branch": "hasImport || hasFromPack",
                   "inner": [
                     {
-                      "line": 953,
+                      "line": 954,
                       "name": "importZones",
                       "target": {
                         "file": "packages/export-ai-rpg/src/import-zones.ts"
@@ -22873,7 +22906,7 @@
                       "via": "importFromContentPack"
                     },
                     {
-                      "line": 955,
+                      "line": 956,
                       "name": "importDistricts",
                       "target": {
                         "file": "packages/export-ai-rpg/src/import-districts.ts"
@@ -22881,7 +22914,7 @@
                       "via": "importFromContentPack"
                     },
                     {
-                      "line": 969,
+                      "line": 970,
                       "name": "importEntities",
                       "target": {
                         "file": "packages/export-ai-rpg/src/import-entities.ts"
@@ -22889,7 +22922,7 @@
                       "via": "importFromContentPack"
                     },
                     {
-                      "line": 978,
+                      "line": 979,
                       "name": "importItems",
                       "target": {
                         "file": "packages/export-ai-rpg/src/import-items.ts"
@@ -22897,7 +22930,7 @@
                       "via": "importFromContentPack"
                     },
                     {
-                      "line": 986,
+                      "line": 987,
                       "name": "importDialogues",
                       "target": {
                         "file": "packages/export-ai-rpg/src/import-dialogues.ts"
@@ -22905,7 +22938,7 @@
                       "via": "importFromContentPack"
                     },
                     {
-                      "line": 988,
+                      "line": 989,
                       "name": "importPlayerTemplate",
                       "target": {
                         "file": "packages/export-ai-rpg/src/import-player-template.ts"
@@ -22913,7 +22946,7 @@
                       "via": "importFromContentPack"
                     },
                     {
-                      "line": 990,
+                      "line": 991,
                       "name": "importBuildCatalog",
                       "target": {
                         "file": "packages/export-ai-rpg/src/import-build-catalog.ts"
@@ -22921,7 +22954,7 @@
                       "via": "importFromContentPack"
                     },
                     {
-                      "line": 992,
+                      "line": 993,
                       "name": "importProgressionTrees",
                       "target": {
                         "file": "packages/export-ai-rpg/src/import-progression-trees.ts"
@@ -22929,7 +22962,7 @@
                       "via": "importFromContentPack"
                     },
                     {
-                      "line": 1378,
+                      "line": 1379,
                       "name": "validateSpawnCondition",
                       "target": {
                         "file": "packages/schema/src/index.ts"
@@ -22937,7 +22970,7 @@
                       "via": "lootTablesFromPack"
                     },
                     {
-                      "line": 1392,
+                      "line": 1393,
                       "name": "formatConditionSpec",
                       "target": {
                         "file": "packages/schema/src/index.ts"
@@ -22945,7 +22978,7 @@
                       "via": "lootTablesFromPack"
                     },
                     {
-                      "line": 1439,
+                      "line": 1440,
                       "name": "has",
                       "target": {
                         "file": "packages/schema/src/index.ts"
@@ -22953,7 +22986,7 @@
                       "via": "lootTablesFromPack"
                     },
                     {
-                      "line": 1016,
+                      "line": 1017,
                       "name": "importConnections",
                       "target": {
                         "file": "packages/export-ai-rpg/src/import-connections.ts"
@@ -23046,7 +23079,7 @@
                     },
                     {
                       "branch": "format === 'export-result'",
-                      "line": 953,
+                      "line": 954,
                       "name": "importZones",
                       "target": {
                         "file": "packages/export-ai-rpg/src/import-zones.ts"
@@ -23055,7 +23088,7 @@
                     },
                     {
                       "branch": "format === 'export-result'",
-                      "line": 955,
+                      "line": 956,
                       "name": "importDistricts",
                       "target": {
                         "file": "packages/export-ai-rpg/src/import-districts.ts"
@@ -23064,7 +23097,7 @@
                     },
                     {
                       "branch": "format === 'export-result'",
-                      "line": 969,
+                      "line": 970,
                       "name": "importEntities",
                       "target": {
                         "file": "packages/export-ai-rpg/src/import-entities.ts"
@@ -23073,7 +23106,7 @@
                     },
                     {
                       "branch": "format === 'export-result'",
-                      "line": 978,
+                      "line": 979,
                       "name": "importItems",
                       "target": {
                         "file": "packages/export-ai-rpg/src/import-items.ts"
@@ -23082,7 +23115,7 @@
                     },
                     {
                       "branch": "format === 'export-result'",
-                      "line": 986,
+                      "line": 987,
                       "name": "importDialogues",
                       "target": {
                         "file": "packages/export-ai-rpg/src/import-dialogues.ts"
@@ -23091,7 +23124,7 @@
                     },
                     {
                       "branch": "format === 'export-result'",
-                      "line": 988,
+                      "line": 989,
                       "name": "importPlayerTemplate",
                       "target": {
                         "file": "packages/export-ai-rpg/src/import-player-template.ts"
@@ -23170,10 +23203,10 @@
             {
               "in": "resolveInstalledContentSchemaVersion",
               "kind": "throw",
-              "line": 125
+              "line": 129
             }
           ],
-          "hash": "48cd2f123a596ed400fcb4abf8b05353c9bede63b325c9e10e1e98b2adeb7c0a",
+          "hash": "4e721631bc27390da5b740b6fed6f1a9ad36e4cc0bb843acd313ac6117387a82",
           "importNames": [
             {
               "form": "import",
@@ -23199,6 +23232,9 @@
                 },
                 {
                   "name": "computeContentHash"
+                },
+                {
+                  "name": "computeContentHashV2"
                 },
                 {
                   "name": "loadContent"
@@ -23258,8 +23294,15 @@
             {
               "calls": [
                 {
-                  "line": 205,
+                  "line": 212,
                   "name": "computeContentHash",
+                  "target": {
+                    "file": "packages/export-ai-rpg/src/content-hash.ts"
+                  }
+                },
+                {
+                  "line": 213,
+                  "name": "computeContentHashV2",
                   "target": {
                     "file": "packages/export-ai-rpg/src/content-hash.ts"
                   }
@@ -23275,9 +23318,11 @@
         {
           "exports": [
             "canonicalize",
-            "computeContentHash"
+            "computeContentHash",
+            "computeContentHashV2",
+            "computeExpectedContentHash"
           ],
-          "hash": "d9714f2a8d8d99d7114bc80c41835987fe5ab6d8a279ee6347869fafc69b9b6f",
+          "hash": "290904d157bcb7ccd8a45143cc0c3bef4fad1d489a82b03e31c2fa8587e46e8c",
           "path": "packages/export-ai-rpg/src/content-hash.ts"
         },
         {
@@ -23508,10 +23553,10 @@
             {
               "in": "convertEntities",
               "kind": "catch",
-              "line": 187
+              "line": 235
             }
           ],
-          "hash": "a90b1969b47f692f890830665d3e3aff088b5f5f6dcd2f77d25fc274037f2db6",
+          "hash": "fe10f915860056a4947271f27e9d0f6a4d579eecee3c9dc6e2b5132076f4093f",
           "importNames": [
             {
               "form": "import",
@@ -24121,7 +24166,7 @@
             "listAiRpgEncounterAdjustments",
             "listAiRpgEncounterBlockers"
           ],
-          "hash": "6251ae0cf60a308e5cfe13343c427bad542614ec024063c17fd43a1fcd72ab06",
+          "hash": "0a644117684dab87cebb2b12c89e2f7e74922ae53c8b930c81090ff9025360b0",
           "importNames": [
             {
               "form": "import",
@@ -24178,10 +24223,10 @@
             {
               "in": "exportToEngine",
               "kind": "catch",
-              "line": 993
+              "line": 1007
             }
           ],
-          "hash": "c2e86392dd510c2da3e750bab0e75732e1aaa55fb5e5562d6abd34dd77a36cbb",
+          "hash": "721b8800668c1f0194932ca446f9efd0bf975095b6f81b2c8fd25d01d88f06e3",
           "importNames": [
             {
               "form": "import",
@@ -24882,7 +24927,7 @@
             "importFromWorldForgePack",
             "isWorldForgePackShape"
           ],
-          "hash": "3f656ef2aefaa0c1ff12b6ef73174fbc3892a0c47e58c9c53a5cdef46dc318f5",
+          "hash": "71a2afe78fb459e58847a52c72ea98003ede3524ca06394a344b14e17ab0f029",
           "importNames": [
             {
               "form": "import",
@@ -24906,6 +24951,10 @@
                 },
                 {
                   "name": "AuthoringMode",
+                  "type": true
+                },
+                {
+                  "name": "AiRpgEncounterAnchorType",
                   "type": true
                 },
                 {
@@ -24943,7 +24992,7 @@
             },
             {
               "form": "import",
-              "line": 23,
+              "line": 24,
               "names": [
                 {
                   "name": "validateProject"
@@ -25083,15 +25132,15 @@
             {
               "in": "importFromExportResult",
               "kind": "catch",
-              "line": 676
+              "line": 677
             },
             {
               "in": "importFromContentPack",
               "kind": "catch",
-              "line": 1244
+              "line": 1245
             }
           ],
-          "hash": "b5a40cc9a6bfc5bfc7951d2b9b504dd768d1f51013c34920a472fc5d2f301a30",
+          "hash": "2cc0b173922d069d9af1bae1d4a46d6263f7a62a58babae0ac0a012056d1ca1f",
           "importNames": [
             {
               "form": "import",
@@ -25408,7 +25457,7 @@
                 },
                 {
                   "branch": "format === 'export-result'",
-                  "line": 953,
+                  "line": 954,
                   "name": "importZones",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-zones.ts"
@@ -25417,7 +25466,7 @@
                 },
                 {
                   "branch": "format === 'export-result'",
-                  "line": 955,
+                  "line": 956,
                   "name": "importDistricts",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-districts.ts"
@@ -25426,7 +25475,7 @@
                 },
                 {
                   "branch": "format === 'export-result'",
-                  "line": 969,
+                  "line": 970,
                   "name": "importEntities",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-entities.ts"
@@ -25435,7 +25484,7 @@
                 },
                 {
                   "branch": "format === 'export-result'",
-                  "line": 978,
+                  "line": 979,
                   "name": "importItems",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-items.ts"
@@ -25444,7 +25493,7 @@
                 },
                 {
                   "branch": "format === 'export-result'",
-                  "line": 986,
+                  "line": 987,
                   "name": "importDialogues",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-dialogues.ts"
@@ -25453,7 +25502,7 @@
                 },
                 {
                   "branch": "format === 'export-result'",
-                  "line": 988,
+                  "line": 989,
                   "name": "importPlayerTemplate",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-player-template.ts"
@@ -25462,7 +25511,7 @@
                 },
                 {
                   "branch": "format === 'export-result'",
-                  "line": 990,
+                  "line": 991,
                   "name": "importBuildCatalog",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-build-catalog.ts"
@@ -25471,7 +25520,7 @@
                 },
                 {
                   "branch": "format === 'export-result'",
-                  "line": 992,
+                  "line": 993,
                   "name": "importProgressionTrees",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-progression-trees.ts"
@@ -25480,7 +25529,7 @@
                 },
                 {
                   "branch": "format === 'export-result'",
-                  "line": 1378,
+                  "line": 1379,
                   "name": "validateSpawnCondition",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -25489,7 +25538,7 @@
                 },
                 {
                   "branch": "format === 'export-result'",
-                  "line": 1392,
+                  "line": 1393,
                   "name": "formatConditionSpec",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -25498,7 +25547,7 @@
                 },
                 {
                   "branch": "format === 'export-result'",
-                  "line": 1439,
+                  "line": 1440,
                   "name": "has",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -25507,7 +25556,7 @@
                 },
                 {
                   "branch": "format === 'export-result'",
-                  "line": 1016,
+                  "line": 1017,
                   "name": "importConnections",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-connections.ts"
@@ -25516,7 +25565,7 @@
                 },
                 {
                   "branch": "format === 'export-result'",
-                  "line": 1059,
+                  "line": 1060,
                   "name": "importSpawnPoints",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-spawn-points.ts"
@@ -25525,7 +25574,7 @@
                 },
                 {
                   "branch": "format === 'export-result'",
-                  "line": 1095,
+                  "line": 1096,
                   "name": "safeLookup",
                   "target": {
                     "file": "packages/export-ai-rpg/src/safe-lookup.ts"
@@ -25534,7 +25583,7 @@
                 },
                 {
                   "branch": "format === 'export-result'",
-                  "line": 1299,
+                  "line": 1300,
                   "name": "AI_RPG_ENCOUNTER_TYPE_MAP",
                   "passed": true,
                   "target": {
@@ -25553,7 +25602,7 @@
                 },
                 {
                   "branch": "format === 'export-result'",
-                  "line": 780,
+                  "line": 781,
                   "name": "SCHEMA_VERSION",
                   "passed": true,
                   "target": {
@@ -25563,7 +25612,7 @@
                 },
                 {
                   "branch": "format === 'export-result'",
-                  "line": 805,
+                  "line": 806,
                   "name": "ENGINE_VERSION_RANGE",
                   "passed": true,
                   "target": {
@@ -25581,7 +25630,7 @@
             {
               "calls": [
                 {
-                  "line": 953,
+                  "line": 954,
                   "name": "importZones",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-zones.ts"
@@ -25589,7 +25638,7 @@
                   "via": "importFromContentPack"
                 },
                 {
-                  "line": 955,
+                  "line": 956,
                   "name": "importDistricts",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-districts.ts"
@@ -25597,7 +25646,7 @@
                   "via": "importFromContentPack"
                 },
                 {
-                  "line": 969,
+                  "line": 970,
                   "name": "importEntities",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-entities.ts"
@@ -25605,7 +25654,7 @@
                   "via": "importFromContentPack"
                 },
                 {
-                  "line": 978,
+                  "line": 979,
                   "name": "importItems",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-items.ts"
@@ -25613,7 +25662,7 @@
                   "via": "importFromContentPack"
                 },
                 {
-                  "line": 986,
+                  "line": 987,
                   "name": "importDialogues",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-dialogues.ts"
@@ -25621,7 +25670,7 @@
                   "via": "importFromContentPack"
                 },
                 {
-                  "line": 988,
+                  "line": 989,
                   "name": "importPlayerTemplate",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-player-template.ts"
@@ -25629,7 +25678,7 @@
                   "via": "importFromContentPack"
                 },
                 {
-                  "line": 990,
+                  "line": 991,
                   "name": "importBuildCatalog",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-build-catalog.ts"
@@ -25637,7 +25686,7 @@
                   "via": "importFromContentPack"
                 },
                 {
-                  "line": 992,
+                  "line": 993,
                   "name": "importProgressionTrees",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-progression-trees.ts"
@@ -25645,7 +25694,7 @@
                   "via": "importFromContentPack"
                 },
                 {
-                  "line": 1378,
+                  "line": 1379,
                   "name": "validateSpawnCondition",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -25653,7 +25702,7 @@
                   "via": "lootTablesFromPack"
                 },
                 {
-                  "line": 1392,
+                  "line": 1393,
                   "name": "formatConditionSpec",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -25661,7 +25710,7 @@
                   "via": "lootTablesFromPack"
                 },
                 {
-                  "line": 1439,
+                  "line": 1440,
                   "name": "has",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -25669,7 +25718,7 @@
                   "via": "lootTablesFromPack"
                 },
                 {
-                  "line": 1016,
+                  "line": 1017,
                   "name": "importConnections",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-connections.ts"
@@ -25677,7 +25726,7 @@
                   "via": "importFromContentPack"
                 },
                 {
-                  "line": 1059,
+                  "line": 1060,
                   "name": "importSpawnPoints",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-spawn-points.ts"
@@ -25685,7 +25734,7 @@
                   "via": "importFromContentPack"
                 },
                 {
-                  "line": 1095,
+                  "line": 1096,
                   "name": "safeLookup",
                   "target": {
                     "file": "packages/export-ai-rpg/src/safe-lookup.ts"
@@ -25693,7 +25742,7 @@
                   "via": "importFromContentPack"
                 },
                 {
-                  "line": 1299,
+                  "line": 1300,
                   "name": "AI_RPG_ENCOUNTER_TYPE_MAP",
                   "passed": true,
                   "target": {
@@ -25710,7 +25759,7 @@
                   "via": "inferMode"
                 },
                 {
-                  "line": 780,
+                  "line": 781,
                   "name": "SCHEMA_VERSION",
                   "passed": true,
                   "target": {
@@ -25719,7 +25768,7 @@
                   "via": "collectProvenanceNotes"
                 },
                 {
-                  "line": 805,
+                  "line": 806,
                   "name": "ENGINE_VERSION_RANGE",
                   "passed": true,
                   "target": {
@@ -25728,7 +25777,7 @@
                   "via": "collectProvenanceNotes"
                 },
                 {
-                  "line": 827,
+                  "line": 828,
                   "name": "RETIRED_PHANTOM_MODULES",
                   "passed": true,
                   "target": {
@@ -25737,7 +25786,7 @@
                   "via": "collectProvenanceNotes"
                 },
                 {
-                  "line": 1196,
+                  "line": 1197,
                   "name": "buildFidelityReport",
                   "target": {
                     "file": "packages/export-ai-rpg/src/fidelity.ts"
@@ -25745,7 +25794,7 @@
                   "via": "importFromContentPack"
                 },
                 {
-                  "line": 1224,
+                  "line": 1225,
                   "name": "normalizeProjectShape",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -25753,7 +25802,7 @@
                   "via": "importFromContentPack"
                 },
                 {
-                  "line": 1225,
+                  "line": 1226,
                   "name": "validateProject",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -25761,14 +25810,14 @@
                   "via": "importFromContentPack"
                 },
                 {
-                  "line": 570,
-                  "name": "computeContentHash",
+                  "line": 571,
+                  "name": "computeExpectedContentHash",
                   "target": {
                     "file": "packages/export-ai-rpg/src/content-hash.ts"
                   }
                 },
                 {
-                  "line": 595,
+                  "line": 596,
                   "name": "isValidMode",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -25784,7 +25833,7 @@
             {
               "calls": [
                 {
-                  "line": 685,
+                  "line": 686,
                   "name": "safeLookup",
                   "target": {
                     "file": "packages/export-ai-rpg/src/safe-lookup.ts"
@@ -25799,7 +25848,7 @@
             {
               "calls": [
                 {
-                  "line": 780,
+                  "line": 781,
                   "name": "SCHEMA_VERSION",
                   "passed": true,
                   "target": {
@@ -25807,7 +25856,7 @@
                   }
                 },
                 {
-                  "line": 805,
+                  "line": 806,
                   "name": "ENGINE_VERSION_RANGE",
                   "passed": true,
                   "target": {
@@ -25815,7 +25864,7 @@
                   }
                 },
                 {
-                  "line": 827,
+                  "line": 828,
                   "name": "RETIRED_PHANTOM_MODULES",
                   "passed": true,
                   "target": {
@@ -25831,63 +25880,63 @@
             {
               "calls": [
                 {
-                  "line": 953,
+                  "line": 954,
                   "name": "importZones",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-zones.ts"
                   }
                 },
                 {
-                  "line": 955,
+                  "line": 956,
                   "name": "importDistricts",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-districts.ts"
                   }
                 },
                 {
-                  "line": 969,
+                  "line": 970,
                   "name": "importEntities",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-entities.ts"
                   }
                 },
                 {
-                  "line": 978,
+                  "line": 979,
                   "name": "importItems",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-items.ts"
                   }
                 },
                 {
-                  "line": 986,
+                  "line": 987,
                   "name": "importDialogues",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-dialogues.ts"
                   }
                 },
                 {
-                  "line": 988,
+                  "line": 989,
                   "name": "importPlayerTemplate",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-player-template.ts"
                   }
                 },
                 {
-                  "line": 990,
+                  "line": 991,
                   "name": "importBuildCatalog",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-build-catalog.ts"
                   }
                 },
                 {
-                  "line": 992,
+                  "line": 993,
                   "name": "importProgressionTrees",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-progression-trees.ts"
                   }
                 },
                 {
-                  "line": 1378,
+                  "line": 1379,
                   "name": "validateSpawnCondition",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -25895,7 +25944,7 @@
                   "via": "lootTablesFromPack"
                 },
                 {
-                  "line": 1392,
+                  "line": 1393,
                   "name": "formatConditionSpec",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -25903,7 +25952,7 @@
                   "via": "lootTablesFromPack"
                 },
                 {
-                  "line": 1439,
+                  "line": 1440,
                   "name": "has",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -25911,28 +25960,28 @@
                   "via": "lootTablesFromPack"
                 },
                 {
-                  "line": 1016,
+                  "line": 1017,
                   "name": "importConnections",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-connections.ts"
                   }
                 },
                 {
-                  "line": 1059,
+                  "line": 1060,
                   "name": "importSpawnPoints",
                   "target": {
                     "file": "packages/export-ai-rpg/src/import-spawn-points.ts"
                   }
                 },
                 {
-                  "line": 1095,
+                  "line": 1096,
                   "name": "safeLookup",
                   "target": {
                     "file": "packages/export-ai-rpg/src/safe-lookup.ts"
                   }
                 },
                 {
-                  "line": 1299,
+                  "line": 1300,
                   "name": "AI_RPG_ENCOUNTER_TYPE_MAP",
                   "passed": true,
                   "target": {
@@ -25949,7 +25998,7 @@
                   "via": "inferMode"
                 },
                 {
-                  "line": 780,
+                  "line": 781,
                   "name": "SCHEMA_VERSION",
                   "passed": true,
                   "target": {
@@ -25958,7 +26007,7 @@
                   "via": "collectProvenanceNotes"
                 },
                 {
-                  "line": 805,
+                  "line": 806,
                   "name": "ENGINE_VERSION_RANGE",
                   "passed": true,
                   "target": {
@@ -25967,7 +26016,7 @@
                   "via": "collectProvenanceNotes"
                 },
                 {
-                  "line": 827,
+                  "line": 828,
                   "name": "RETIRED_PHANTOM_MODULES",
                   "passed": true,
                   "target": {
@@ -25976,21 +26025,21 @@
                   "via": "collectProvenanceNotes"
                 },
                 {
-                  "line": 1196,
+                  "line": 1197,
                   "name": "buildFidelityReport",
                   "target": {
                     "file": "packages/export-ai-rpg/src/fidelity.ts"
                   }
                 },
                 {
-                  "line": 1224,
+                  "line": 1225,
                   "name": "normalizeProjectShape",
                   "target": {
                     "file": "packages/schema/src/index.ts"
                   }
                 },
                 {
-                  "line": 1225,
+                  "line": 1226,
                   "name": "validateProject",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -26005,7 +26054,7 @@
             {
               "calls": [
                 {
-                  "line": 1299,
+                  "line": 1300,
                   "name": "AI_RPG_ENCOUNTER_TYPE_MAP",
                   "passed": true,
                   "target": {
@@ -26021,21 +26070,21 @@
             {
               "calls": [
                 {
-                  "line": 1378,
+                  "line": 1379,
                   "name": "validateSpawnCondition",
                   "target": {
                     "file": "packages/schema/src/index.ts"
                   }
                 },
                 {
-                  "line": 1392,
+                  "line": 1393,
                   "name": "formatConditionSpec",
                   "target": {
                     "file": "packages/schema/src/index.ts"
                   }
                 },
                 {
-                  "line": 1439,
+                  "line": 1440,
                   "name": "has",
                   "target": {
                     "file": "packages/schema/src/index.ts"
@@ -26050,7 +26099,7 @@
           ]
         },
         {
-          "hash": "b3bfaf5f4c7c7d7262b62674641f345eeb4a6add3f85ddf53315864284a26a53",
+          "hash": "22fd31b33154fe97fb948a44156327caf7afd9c0964b770fc23949a073c8df0e",
           "importOrder": [
             "packages/export-ai-rpg/src/convert-zones.ts",
             "packages/export-ai-rpg/src/convert-districts.ts",
@@ -26467,7 +26516,24 @@
         "vitest"
       ],
       "testedBy": 90,
-      "unresolvedSites": 0
+      "unresolvedNamed": [
+        {
+          "path": "packages/export-ai-rpg/src/export.ts",
+          "specifier": "./convert-factions.js",
+          "why": "missing"
+        },
+        {
+          "path": "packages/export-ai-rpg/src/index.ts",
+          "specifier": "./convert-factions.js",
+          "why": "missing"
+        },
+        {
+          "path": "packages/export-ai-rpg/src/index.ts",
+          "specifier": "./convert-factions.js",
+          "why": "missing"
+        }
+      ],
+      "unresolvedSites": 3
     },
     {
       "dynamicReads": 1,
@@ -34021,7 +34087,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "737ae9a23c196de722fd32c4133190004e8431fd2a5c35c9a82e148fb9ff7a3a",
+          "hash": "2de8983b7725c4197035422b4a165ccf7ae6df95de568d38a9edfbd761628771",
           "importNames": [
             {
               "form": "import",
@@ -36638,7 +36704,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "320360528946f052e0cf9f62b6561a768fa7e0d947200da172d447b3c7bf1a98",
+          "hash": "9ede0e66ba4418db12573045a6ccd3a005f5c0a667fafc055850e35cbf304b39",
           "path": "README.md"
         },
         {
@@ -44506,7 +44572,7 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "81522f0a80be780bb52d8a56dfbe0f8ec461f9db",
+    "commit": "90c11d709d8a9461a58f02738066952a98deb0b7",
     "tracked": 807
   },
   "landings": [

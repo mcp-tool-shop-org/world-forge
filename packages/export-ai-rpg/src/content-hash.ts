@@ -58,6 +58,25 @@ export const SIM_AFFECTING_KEYS = [
 ] as const;
 
 /**
+ * Versioned v2 sim-affecting key set (`sha256-v2:...`).
+ *
+ * Must stay identical to `SIM_AFFECTING_KEYS_V2` in `@ai-rpg-engine/content-schema`'s
+ * `gate.ts` (4.3.0+). Extends v1 {@link SIM_AFFECTING_KEYS} with `connections`,
+ * `items`, `itemPlacements`, `entityAi`, `ruleProfiles`, and `factions` so
+ * post-export tampering with doors, items, hidden placements, AI overlays,
+ * combat rule profiles, or faction definitions invalidates `manifest.contentHash`.
+ */
+export const SIM_AFFECTING_KEYS_V2 = [
+  ...SIM_AFFECTING_KEYS,
+  'connections',
+  'items',
+  'itemPlacements',
+  'entityAi',
+  'ruleProfiles',
+  'factions',
+] as const;
+
+/**
  * Deterministic JSON: object keys sorted at every depth, array order preserved.
  * Array order is content, not formatting — reordering zones can change which one
  * a fallback picks — so it is inside the hash on purpose.
@@ -78,16 +97,38 @@ export function canonicalize(value: unknown): string {
     .join(',')}}`;
 }
 
-/** SHA-256 over the pack's sim-affecting subset. Absent keys are omitted. */
-export function computeContentHash(pack: unknown): string {
+function hashSubset(pack: unknown, keys: readonly string[], prefix: string): string {
   const raw = (pack ?? {}) as Record<string, unknown>;
   const subset: Record<string, unknown> = {};
-  for (const key of SIM_AFFECTING_KEYS) {
-    if (raw[key] !== undefined) subset[key] = raw[key];
+  for (const key of keys) {
+    if (Object.hasOwn(raw, key) && raw[key] !== undefined) subset[key] = raw[key];
   }
   // UTF-8, matching Node `createHash('sha256').update(string)` default encoding
   // — TextEncoder is WHATWG (browsers + Node 11+), not a Node builtin.
-  return `sha256:${sha256Hex(new TextEncoder().encode(canonicalize(subset)))}`;
+  return `${prefix}:${sha256Hex(new TextEncoder().encode(canonicalize(subset)))}`;
+}
+
+/** SHA-256 over the pack's v1 sim-affecting subset (`sha256:<hex>`). Absent keys are omitted. */
+export function computeContentHash(pack: unknown): string {
+  return hashSubset(pack, SIM_AFFECTING_KEYS, 'sha256');
+}
+
+/** SHA-256 over the pack's v2 sim-affecting subset (`sha256-v2:<hex>`). Absent keys are omitted. */
+export function computeContentHashV2(pack: unknown): string {
+  return hashSubset(pack, SIM_AFFECTING_KEYS_V2, 'sha256-v2');
+}
+
+/**
+ * Compute the matching hash version for a declared manifest `contentHash`:
+ * legacy `sha256:...` manifests verify against v1 ({@link computeContentHash}),
+ * while `sha256-v2:...` (and malformed/unrecognized values) verify against v2
+ * ({@link computeContentHashV2}).
+ */
+export function computeExpectedContentHash(pack: unknown, declaredHash: unknown): string {
+  if (typeof declaredHash === 'string' && declaredHash.startsWith('sha256:')) {
+    return computeContentHash(pack);
+  }
+  return computeContentHashV2(pack);
 }
 
 // FIPS 180-4 SHA-256, sync, no Node / Web-Crypto dependency. `exportToEngine`
