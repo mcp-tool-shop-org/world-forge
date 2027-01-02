@@ -32,6 +32,8 @@ export default defineConfig({
       components: {
         ThemeProvider: './src/components/starlight/ThemeProvider.astro',
         ThemeSelect: './src/components/starlight/ThemeSelect.astro',
+        Search: './src/components/starlight/Search.astro',
+        MobileMenuToggle: './src/components/starlight/MobileMenuToggle.astro',
       },
       expressiveCode: {
         themes: ['houston', 'houston'],

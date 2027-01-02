@@ -3172,7 +3172,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "0630cea12829d8e7737960164f347ff6f303632a20d6c8dfdc34e2046326e063",
+          "hash": "54acb8ee46856e6543e5076544a3adb03e50290dee9d28a8ac179c157c02b0b1",
           "importNames": [
             {
               "form": "import",
@@ -37195,7 +37195,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "ecb6138ed0fe53b8d1c55f722fb66f32b89a1e78b20e409a166ec5acfe5d1d63",
+          "hash": "480a8bf19feb6098693ee52d891160b60d1dd2f259a249bbc592daa4e196da36",
           "path": "README.md"
         },
         {
@@ -39985,7 +39985,7 @@
       "externals": 0,
       "files": [
         {
-          "hash": "04dd5d9a31b8194e55460d1a553b6633e6e1e9bcf8e54700550d8d13f869e9fa",
+          "hash": "cb525bb8b5781093d597cfa53aff3cc702043cb040372b6fc8509e44011f18ec",
           "importNames": [
             {
               "form": "import",
@@ -40190,6 +40190,54 @@
           "path": "site/src/components/WorldInspector.astro"
         },
         {
+          "hash": "db8b27b81bc59639b3ccf7926c1aa95d28c218fb38f8d872c2a0fdbb6d47097b",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 2,
+              "names": [
+                {
+                  "name": "Icon"
+                }
+              ],
+              "purl": "pkg:npm/%40astrojs/starlight",
+              "specifier": "@astrojs/starlight/components",
+              "typeOnly": false
+            }
+          ],
+          "packages": [
+            {
+              "manifest": "site/package.json",
+              "purl": "pkg:npm/%40astrojs/starlight"
+            }
+          ],
+          "path": "site/src/components/starlight/MobileMenuToggle.astro"
+        },
+        {
+          "hash": "51434eec67a87f443a67fd27d6b22dbcae87cdf5d27989e66738942c9c0bac21",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 2,
+              "names": [
+                {
+                  "name": "Icon"
+                }
+              ],
+              "purl": "pkg:npm/%40astrojs/starlight",
+              "specifier": "@astrojs/starlight/components",
+              "typeOnly": false
+            }
+          ],
+          "packages": [
+            {
+              "manifest": "site/package.json",
+              "purl": "pkg:npm/%40astrojs/starlight"
+            }
+          ],
+          "path": "site/src/components/starlight/Search.astro"
+        },
+        {
           "hash": "ee617b59ef291d065d0940dcd58757db19d0a507b184acb19d01df00c8473899",
           "noStatements": true,
           "path": "site/src/components/starlight/ThemeProvider.astro"
@@ -40322,6 +40370,40 @@
             }
           ],
           "path": "site/src/layouts/MarketingLayout.astro"
+        },
+        {
+          "hash": "f059ccf0d4cfeb33243e425f3d12d982fe3694567eaa1c020fc7b26b7b0638d4",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 4,
+              "names": [
+                {
+                  "name": "describe"
+                },
+                {
+                  "name": "expect"
+                },
+                {
+                  "name": "it"
+                }
+              ],
+              "purl": "pkg:npm/vitest",
+              "specifier": "vitest",
+              "typeOnly": false
+            }
+          ],
+          "names": [
+            "site/astro.config.mjs"
+          ],
+          "packages": [
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/vitest"
+            }
+          ],
+          "path": "site/src/lib/__tests__/site-a11y.test.ts",
+          "testFramework": "vitest"
         },
         {
           "hash": "63f88ae760b95db8ba24d1e88d79d5858022ba0bb8e3f844c1142e4d4cf792ec",
@@ -40699,7 +40781,7 @@
           "path": "site/src/styles/global.css"
         },
         {
-          "hash": "881a243fe145ec0eff51f7dab8a3d443663ba4aa0ab90426e2de73718ffdf5b8",
+          "hash": "ddbfb294416f0d84498ec419b01dd7008d8eb5c7d7010e22032e046cc5656e02",
           "path": "site/src/styles/starlight-custom.css"
         },
         {
@@ -41111,7 +41193,7 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 18
+          "files": 21
         },
         {
           "boundary": "root",
@@ -42292,7 +42374,7 @@
         {
           "config": "vitest.config.ts",
           "coverage": true,
-          "files": 318,
+          "files": 319,
           "job": "build-and-test",
           "junit": true,
           "runner": "vitest",
@@ -42547,7 +42629,7 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 18
+          "files": 21
         },
         {
           "boundary": "dogfood",
@@ -43177,7 +43259,7 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 6
+          "files": 7
         },
         {
           "boundary": "root",
@@ -44235,7 +44317,7 @@
       "tests": [
         {
           "config": "vitest.config.ts",
-          "files": 318,
+          "files": 319,
           "job": "publish",
           "runner": "vitest",
           "step": "Test",
@@ -45090,8 +45172,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "55d3bd00b9f017e07f6d3cf77998a337158b1153",
-    "tracked": 812
+    "commit": "ca2dab5a64ececd4c8e73cd3ff946e2349f3bcd9",
+    "tracked": 815
   },
   "landings": [
     {
@@ -47551,6 +47633,18 @@
           "by": "site/scripts/verify-site.mjs",
           "call": "statSync",
           "confidence": "ast"
+        },
+        {
+          "by": "site/src/lib/__tests__/site-a11y.test.ts",
+          "call": "existsSync",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
+          "by": "site/src/lib/__tests__/site-a11y.test.ts",
+          "call": "readdirSync",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "site",
@@ -48348,7 +48442,7 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 329,
+  "testFiles": 330,
   "unassigned": [],
   "workspaces": [
     "packages/editor",
