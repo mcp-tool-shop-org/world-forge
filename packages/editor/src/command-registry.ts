@@ -154,6 +154,8 @@ export interface HotkeyContext {
   setRightCollapsed?: (collapsed: boolean) => void;
   setTool: (tool: EditorTool) => void;
   showSpeedPanel: boolean;
+  /** 7ab9ec8f: true while the canvas context menu is open. */
+  showContextMenu?: boolean;
   closeSpeedPanel: () => void;
   save?: () => void;
   applyPreset?: () => void;

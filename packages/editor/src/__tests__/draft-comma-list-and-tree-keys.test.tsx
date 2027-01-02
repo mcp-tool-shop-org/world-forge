@@ -240,6 +240,76 @@ describe('1d6077ef: Speed Panel keyboard isolation', () => {
   });
 });
 
+describe('7ab9ec8f: Canvas context menu keyboard isolation', () => {
+  beforeEach(() => {
+    useEditorStore.getState().setTool('select');
+  });
+
+  it('blocks Delete, Backspace, horizontal arrows, and tool shortcuts while the canvas context menu is open', () => {
+    useEditorStore.getState().selectZone('zone-alpha', false);
+    const { container } = render(<Canvas />);
+    const canvas = container.querySelector('canvas') as HTMLCanvasElement;
+    expect(canvas).toBeTruthy();
+
+    fireEvent.contextMenu(canvas);
+    const menu = screen.getByTestId('wf-context-menu');
+    const firstItem = screen.getAllByRole('menuitem')[0];
+    const original = useProjectStore.getState().project;
+
+    for (const target of [menu, firstItem, document.body]) {
+      if (target instanceof HTMLElement) target.focus();
+      fireEvent.keyDown(target, { key: 'Delete', code: 'Delete' });
+      fireEvent.keyDown(target, { key: 'Backspace', code: 'Backspace' });
+      fireEvent.keyDown(target, { key: 'ArrowLeft', code: 'ArrowLeft' });
+      fireEvent.keyDown(target, { key: 'ArrowRight', code: 'ArrowRight' });
+      fireEvent.keyDown(target, { key: 'z', code: 'KeyZ' });
+      fireEvent.keyDown(target, { key: 'c', code: 'KeyC' });
+      fireEvent.keyDown(target, { key: 'e', code: 'KeyE' });
+      fireEvent.keyDown(target, { key: 'v', code: 'KeyV' });
+      fireEvent.keyDown(target, { key: 'a', code: 'KeyA', ctrlKey: true });
+    }
+
+    expect(useProjectStore.getState().project).toBe(original);
+    expect(useEditorStore.getState().activeTool).toBe('select');
+    expect(useEditorStore.getState().selection.zones).toEqual(['zone-alpha']);
+    expect(screen.getByTestId('wf-context-menu')).toBeInTheDocument();
+  });
+
+  it('closes on Escape without clearing selection and resumes Delete after close', () => {
+    useEditorStore.getState().selectZone('zone-alpha', false);
+    const { container } = render(<Canvas />);
+    const canvas = container.querySelector('canvas') as HTMLCanvasElement;
+
+    fireEvent.contextMenu(canvas);
+    expect(screen.getByTestId('wf-context-menu')).toBeInTheDocument();
+
+    fireEvent.keyDown(document.body, { key: 'Escape', code: 'Escape' });
+    expect(screen.queryByTestId('wf-context-menu')).toBeNull();
+    expect(useEditorStore.getState().selection.zones).toEqual(['zone-alpha']);
+    expect(useProjectStore.getState().project.zones.map((z) => z.id)).toEqual(['zone-alpha', 'zone-beta']);
+
+    fireEvent.keyDown(document.body, { key: 'Delete', code: 'Delete' });
+    expect(useProjectStore.getState().project.zones.map((z) => z.id)).toEqual(['zone-beta']);
+  });
+
+  it('guards the live window listener immediately before Canvas re-renders when context menu opens', () => {
+    useEditorStore.getState().selectZone('zone-alpha', false);
+    const { container } = render(<Canvas />);
+    const canvas = container.querySelector('canvas') as HTMLCanvasElement;
+    const original = useProjectStore.getState().project;
+
+    act(() => {
+      fireEvent.contextMenu(canvas);
+      fireEvent.keyDown(document.body, { key: 'Delete', code: 'Delete' });
+      fireEvent.keyDown(document.body, { key: 'z', code: 'KeyZ' });
+    });
+
+    expect(useProjectStore.getState().project).toBe(original);
+    expect(useEditorStore.getState().activeTool).toBe('select');
+    expect(useEditorStore.getState().selection.zones).toEqual(['zone-alpha']);
+  });
+});
+
 describe('7c9a7a87: ObjectListPanel tree and PresetBrowser tablist stop key leakage to window', () => {
   it('prevents default on tree navigation and activation keys so window hotkey listener ignores them', () => {
     useEditorStore.getState().selectZone('zone-alpha', false);
