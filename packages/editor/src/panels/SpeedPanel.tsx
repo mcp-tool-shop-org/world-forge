@@ -453,6 +453,8 @@ export function SpeedPanel({
   };
 
   const handlePanelKeyDown = (e: React.KeyboardEvent) => {
+    // Unhandled keys belong to the dialog too. Leave native defaults intact.
+    e.stopPropagation();
     const handled = handleKeyDown(e);
     if (!handled && !e.defaultPrevented && e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
       const root = panelRef.current;

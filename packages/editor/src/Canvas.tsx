@@ -1655,6 +1655,11 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       const tag = targetEl?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || targetEl?.isContentEditable) return;
 
+      // Panel focus can lag behind opening. Block even Space-pan in that gap,
+      // but keep the registry's Escape fallback for keys outside the dialog.
+      const panelOpen = useEditorStore.getState().showSpeedPanel;
+      if (panelOpen && e.code !== 'Escape') return;
+
       if (spatialPickKeyRef.current(e)) {
         return;
       }
@@ -1694,7 +1699,7 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
       // handler reflects current selection/project without re-binding.
       const ctx = hotkeyCtxRef.current;
       if (!ctx) return;
-      const result = dispatchHotkey(e, ctx);
+      const result = dispatchHotkey(e, ctx.showSpeedPanel === panelOpen ? ctx : { ...ctx, showSpeedPanel: panelOpen });
       if (result.handled && result.action === 'escape') {
         // Also clear canvas-local drag state
         dragMove.current = null;

@@ -201,6 +201,28 @@ describe('dispatchHotkey — modal/overlay-aware guard (F-340b4aff)', () => {
 });
 
 describe('dispatchHotkey — actions', () => {
+  it.each([
+    { code: 'Delete' },
+    { code: 'Backspace' },
+    { code: 'ArrowRight' },
+    { code: 'KeyA', ctrlKey: true },
+    { code: 'KeyD', metaKey: true },
+    { code: 'KeyZ' },
+    { code: 'KeyZ', ctrlKey: true },
+  ])('leaves $code to the Speed Panel while it is open', (key) => {
+    const ctx = makeCtx({ showSpeedPanel: true, undo: vi.fn() });
+    const event = makeEvent(key);
+    expect(matchHotkey(event)).not.toBeNull();
+    expect(dispatchHotkey(event, ctx)).toEqual({ handled: false });
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(ctx.removeSelected).not.toHaveBeenCalled();
+    expect(ctx.moveSelected).not.toHaveBeenCalled();
+    expect(ctx.selectAll).not.toHaveBeenCalled();
+    expect(ctx.duplicateSelected).not.toHaveBeenCalled();
+    expect(ctx.setTool).not.toHaveBeenCalled();
+    expect(ctx.undo).not.toHaveBeenCalled();
+  });
+
   it('search opens search overlay', () => {
     const ctx = makeCtx();
     const e = makeEvent({ code: 'KeyK', ctrlKey: true });

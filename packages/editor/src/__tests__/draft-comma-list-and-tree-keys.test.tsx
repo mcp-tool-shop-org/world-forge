@@ -1,6 +1,8 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { Canvas } from '../Canvas.js';
+import { SpeedPanel } from '../panels/SpeedPanel.js';
 import { createEmptyProject, type WorldProject } from '@world-forge/schema';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore } from '../store/editor-store.js';
@@ -184,6 +186,57 @@ describe('0df563a0: DraftCommaListInput buffers delimiters and commits on blur o
     fireEvent.keyDown(hazardTags, { key: 'Enter', code: 'Enter' });
     expect(useProjectStore.getState().project.hazardDefinitions![0].tags).toEqual(['toxic', 'gas']);
     expect(useProjectStore.getState().getUndoCount()).toBe(undoBefore + 1);
+  });
+});
+
+describe('1d6077ef: Speed Panel keyboard isolation', () => {
+  afterEach(() => {
+    useEditorStore.getState().closeSpeedPanel();
+  });
+
+  it('keeps dialog and button keystrokes local without cancelling native input', () => {
+    const parentKeyDown = vi.fn();
+    useEditorStore.getState().openSpeedPanel(80, 90, { type: 'zone', id: 'zone-alpha' });
+    render(<div onKeyDown={parentKeyDown}><SpeedPanel /></div>);
+    const dialog = screen.getByRole('dialog', { name: 'Speed Panel' });
+    const button = screen.getAllByRole('button')[0];
+    for (const target of [dialog, button]) {
+      target.focus();
+      expect(fireEvent.keyDown(target, { key: 'Delete', code: 'Delete' })).toBe(true);
+      fireEvent.keyDown(target, { key: 'a', code: 'KeyA', ctrlKey: true });
+    }
+    expect(fireEvent.keyDown(button, { key: 'Tab', code: 'Tab' })).toBe(false);
+    fireEvent.keyDown(dialog, { key: 'Escape', code: 'Escape' });
+    expect(useEditorStore.getState().showSpeedPanel).toBe(false);
+    expect(parentKeyDown).not.toHaveBeenCalled();
+  });
+
+  it('closes on immediate Escape without clearing the underlying selection', () => {
+    useEditorStore.getState().selectZone('zone-alpha', false);
+    render(<Canvas />);
+    act(() => {
+      useEditorStore.getState().openSpeedPanel(80, 90, { type: 'zone', id: 'zone-alpha' });
+      fireEvent.keyDown(document.body, { key: 'Escape', code: 'Escape' });
+    });
+    expect(useEditorStore.getState().showSpeedPanel).toBe(false);
+    expect(useEditorStore.getState().selection.zones).toEqual(['zone-alpha']);
+  });
+
+  it('guards the live window listener before Canvas re-renders and resumes after close', () => {
+    useEditorStore.getState().selectZone('zone-alpha', false);
+    render(<Canvas />);
+    const original = useProjectStore.getState().project;
+    act(() => {
+      useEditorStore.getState().openSpeedPanel(80, 90, { type: 'zone', id: 'zone-alpha' });
+      fireEvent.keyDown(document.body, { key: 'Delete', code: 'Delete' });
+    });
+    expect(useProjectStore.getState().project).toBe(original);
+    expect(useEditorStore.getState().selection.zones).toEqual(['zone-alpha']);
+    fireEvent.keyDown(document.body, { key: 'Escape', code: 'Escape' });
+    expect(useEditorStore.getState().showSpeedPanel).toBe(false);
+    expect(useEditorStore.getState().selection.zones).toEqual(['zone-alpha']);
+    fireEvent.keyDown(document.body, { key: 'Delete', code: 'Delete' });
+    expect(useProjectStore.getState().project.zones.map(zone => zone.id)).toEqual(['zone-beta']);
   });
 });
 
