@@ -9,7 +9,7 @@ import type {
 } from '@world-forge/schema';
 import { DEFAULT_VIEWPORT, sanitizeViewport } from '../viewport.js';
 import type { ViewportState } from '../viewport.js';
-import type { HitResult } from '../hit-testing.js';
+import { encodeTileHitId, type HitResult } from '../hit-testing.js';
 import { collectZoneAttached } from '../zone-attached.js';
 import { getTabSessionId, safePersistLocalStorage } from '../storage-safety.js';
 
@@ -154,6 +154,63 @@ export function isSelected(sel: SelectionSet, type: SelectionKind, id: string): 
   return idsOf(sel, SELECTION_KIND_KEY[type]).includes(id);
 }
 
+/** Filter a SelectionSet down to IDs that still exist in `project`. */
+export function pruneSelectionForProject(
+  sel: SelectionSet,
+  project: WorldProject,
+): { selection: SelectionSet; changed: boolean } {
+  const zoneIds = new Set(project.zones.map((z) => z.id));
+  const entityIds = new Set(project.entityPlacements.map((e) => e.entityId));
+  const landmarkIds = new Set(project.landmarks.map((l) => l.id));
+  const spawnIds = new Set(project.spawnPoints.map((s) => s.id));
+  const encounterIds = new Set(project.encounterAnchors.map((e) => e.id));
+  const itemIds = new Set((project.itemPlacements ?? []).map((i) => i.itemId));
+  const marketIds = new Set((project.marketNodes ?? []).map((m) => m.id));
+  const stationIds = new Set((project.craftingStations ?? []).map((c) => c.id));
+  const buildingIds = new Set((project.buildings ?? []).map((b) => b.id));
+  const hubIds = new Set((project.hubs ?? []).map((h) => h.id));
+  const strongholdIds = new Set((project.strongholds ?? []).map((s) => s.id));
+  const propIds = new Set((project.propPlacements ?? []).map((p) => p.id));
+
+  let tileIds: Set<string> | null = null;
+  if (idsOf(sel, 'tiles').length > 0) {
+    tileIds = new Set<string>();
+    for (const layer of project.tileLayers ?? []) {
+      for (const t of layer.tiles ?? []) {
+        if (t.id) tileIds.add(t.id);
+        tileIds.add(encodeTileHitId(layer.id, t.gridX, t.gridY));
+      }
+    }
+  }
+
+  let changed = false;
+  const filterIds = (arr: string[] | undefined, valid: Set<string>): string[] => {
+    const src = arr ?? [];
+    if (src.length === 0) return src;
+    const next = src.filter((id) => valid.has(id));
+    if (next.length !== src.length) changed = true;
+    return next;
+  };
+
+  const next: SelectionSet = {
+    zones: filterIds(sel.zones, zoneIds),
+    entities: filterIds(sel.entities, entityIds),
+    landmarks: filterIds(sel.landmarks, landmarkIds),
+    spawns: filterIds(sel.spawns, spawnIds),
+    encounters: filterIds(sel.encounters, encounterIds),
+    items: filterIds(sel.items, itemIds),
+    markets: filterIds(sel.markets, marketIds),
+    stations: filterIds(sel.stations, stationIds),
+    buildings: filterIds(sel.buildings, buildingIds),
+    hubs: filterIds(sel.hubs, hubIds),
+    strongholds: filterIds(sel.strongholds, strongholdIds),
+    props: filterIds(sel.props, propIds),
+    tiles: tileIds ? filterIds(sel.tiles, tileIds) : (sel.tiles ?? []),
+  };
+
+  return changed ? { selection: next, changed: true } : { selection: sel, changed: false };
+}
+
 /** Returns the selected connection, or null if none */
 export function getSelectedConnection(state: { selectedConnection: { from: string; to: string } | null }): { from: string; to: string } | null {
   return state.selectedConnection;
@@ -212,6 +269,8 @@ interface EditorState {
   setFocusTarget: (target: FocusTarget | null) => void;
   setSelection: (sel: SelectionSet) => void;
   clearSelection: () => void;
+  /** Prune deleted object IDs from selection, selectedConnection, hover, and connectionStart after undo/redo. */
+  reconcileWithProject: (project: WorldProject) => void;
   selectZone: (id: string, additive: boolean) => void;
   selectEntity: (id: string, additive: boolean) => void;
   selectLandmark: (id: string, additive: boolean) => void;
@@ -469,6 +528,33 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   // Selection actions (all clear selectedConnection for mutual exclusion)
   setSelection: (sel) => set({ selection: sel, selectedConnection: null }),
   clearSelection: () => set({ selection: { ...EMPTY_SELECTION }, selectedConnection: null }),
+  reconcileWithProject: (project) => set((s) => {
+    const pruned = pruneSelectionForProject(s.selection, project);
+    const zoneIds = new Set(project.zones.map((z) => z.id));
+    const connStillExists = s.selectedConnection
+      ? project.connections.some(
+          (c) => c.fromZoneId === s.selectedConnection!.from && c.toZoneId === s.selectedConnection!.to,
+        )
+      : true;
+    const nextConnection = connStillExists ? s.selectedConnection : null;
+    const nextHovered = s.hoveredZoneId && !zoneIds.has(s.hoveredZoneId) ? null : s.hoveredZoneId;
+    const nextConnStart = s.connectionStart && !zoneIds.has(s.connectionStart) ? null : s.connectionStart;
+
+    if (
+      !pruned.changed &&
+      nextConnection === s.selectedConnection &&
+      nextHovered === s.hoveredZoneId &&
+      nextConnStart === s.connectionStart
+    ) {
+      return {};
+    }
+    return {
+      selection: pruned.selection,
+      selectedConnection: nextConnection,
+      hoveredZoneId: nextHovered,
+      connectionStart: nextConnStart,
+    };
+  }),
   selectZone: (id, additive) => set((s) => ({
     selectedConnection: null,
     selection: additive

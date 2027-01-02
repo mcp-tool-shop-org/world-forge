@@ -36,7 +36,7 @@ export function EconomyPanel() {
   })));
   const selection = useEditorStore((s) => s.selection);
   const zoneId = getSelectedZoneId(selection);
-  if (!zoneId) return null;
+  if (!zoneId || !project.zones.some((z) => z.id === zoneId)) return null;
 
   const markets = (project.marketNodes ?? []).filter((m) => m.zoneId === zoneId);
   const stations = (project.craftingStations ?? []).filter((c) => c.zoneId === zoneId);

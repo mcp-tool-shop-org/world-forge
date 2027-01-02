@@ -40,6 +40,11 @@ export interface ErrorNavigation {
   buildsSubTab?: BuildsSubTab;
   /** Zone id to select, when this error is scoped to a single zone. */
   selectZoneId?: string;
+  /** Specific map entity, spawn, landmark, or connection to select when the error targets one. */
+  selectEntityId?: string;
+  selectSpawnId?: string;
+  selectLandmarkId?: string;
+  selectConnection?: { from: string; to: string };
   /** True when the target is a project-level (not per-zone) panel — the
    *  caller must clear any currently-selected zone, otherwise ZoneProperties
    *  (which renders instead of the project-level panels whenever a zone is
@@ -53,6 +58,32 @@ export interface StructureLookup {
   strongholds?: Array<{ id: string; zoneId: string }>;
   transitions?: Array<{ id: string; zoneId: string }>;
   itemPlacements?: Array<{ itemId: string; zoneId: string }>;
+  entityPlacements?: Array<{ entityId: string; zoneId: string }>;
+  spawnPoints?: Array<{ id: string; zoneId: string }>;
+  landmarks?: Array<{ id: string; zoneId: string }>;
+  connections?: Array<{ fromZoneId: string; toZoneId: string }>;
+}
+
+export interface ErrorNavigationActions {
+  setSelectedZone: (id: string | null) => void;
+  selectEntity: (id: string, additive: boolean) => void;
+  selectSpawn: (id: string, additive: boolean) => void;
+  selectLandmark: (id: string, additive: boolean) => void;
+  selectConnection: (from: string, to: string) => void;
+  setRightTab: (tab: RightTab) => void;
+  setBuildsSubTab: (tab: BuildsSubTab) => void;
+}
+
+/** Apply an `ErrorNavigation` result consistently across ValidationPanel and ExportModal. */
+export function applyErrorNavigation(nav: ErrorNavigation, actions: ErrorNavigationActions): void {
+  if (nav.selectEntityId) actions.selectEntity(nav.selectEntityId, false);
+  else if (nav.selectSpawnId) actions.selectSpawn(nav.selectSpawnId, false);
+  else if (nav.selectLandmarkId) actions.selectLandmark(nav.selectLandmarkId, false);
+  else if (nav.selectConnection) actions.selectConnection(nav.selectConnection.from, nav.selectConnection.to);
+  else if (nav.selectZoneId) actions.setSelectedZone(nav.selectZoneId);
+  else if (nav.clearZone) actions.setSelectedZone(null);
+  actions.setRightTab(nav.tab);
+  if (nav.buildsSubTab) actions.setBuildsSubTab(nav.buildsSubTab);
 }
 
 function lookupZoneId(
@@ -82,11 +113,40 @@ export function navigationForError(err: ValidationError, project?: StructureLook
     return zoneId ? { tab: 'map', selectZoneId: zoneId } : { tab: 'map' };
   }
 
-  if (
-    p.startsWith('entityPlacements') ||
-    p.startsWith('spawnPoints') || p.startsWith('connections') || p.startsWith('landmarks')
-  ) {
-    return { tab: 'map' };
+  if (p.startsWith('entityPlacements')) {
+    const m = p.match(/^entityPlacements\.([^.]+)/);
+    if (m && (!project?.entityPlacements || project.entityPlacements.some((e) => e.entityId === m[1]))) {
+      return { tab: 'map', selectEntityId: m[1] };
+    }
+    return { tab: 'map', clearZone: true };
+  }
+  if (p.startsWith('spawnPoints')) {
+    const m = p.match(/^spawnPoints\.([^.]+)/);
+    if (m && (!project?.spawnPoints || project.spawnPoints.some((s) => s.id === m[1]))) {
+      return { tab: 'map', selectSpawnId: m[1] };
+    }
+    return { tab: 'map', clearZone: true };
+  }
+  if (p.startsWith('landmarks')) {
+    const m = p.match(/^landmarks\.([^.]+)/);
+    if (m && (!project?.landmarks || project.landmarks.some((l) => l.id === m[1]))) {
+      return { tab: 'map', selectLandmarkId: m[1] };
+    }
+    return { tab: 'map', clearZone: true };
+  }
+  if (p.startsWith('connections')) {
+    const idxMatch = p.match(/^connections\[(\d+)\]/);
+    if (idxMatch) {
+      const conn = project?.connections?.[Number(idxMatch[1])];
+      if (conn) {
+        return { tab: 'map', selectConnection: { from: conn.fromZoneId, to: conn.toZoneId } };
+      }
+    }
+    const pairMatch = p.match(/^connections\.([^.]+)::([^.]+)/);
+    if (pairMatch) {
+      return { tab: 'map', selectConnection: { from: pairMatch[1], to: pairMatch[2] } };
+    }
+    return { tab: 'map', clearZone: true };
   }
   if (p.startsWith('playerTemplate')) return { tab: 'player' };
   if (p.startsWith('buildCatalog')) return { tab: 'builds', buildsSubTab: buildsSubTabFor(p) };

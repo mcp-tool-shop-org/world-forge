@@ -7,6 +7,7 @@ import { useShallow } from '../store/use-shallow.js';
 import type { AlignAxis, DistributeAxis } from '../layout.js';
 import { buttonBase, buttonAccent, inputBase, selectBase } from '../ui/styles.js';
 import { deleteSelectedZonesOnly, batchDeleteConfirmMessage } from './batch-zone-delete.js';
+import { assignZonesToDistrictInProject } from '../zone-attached.js';
 
 export function SelectionActionsPanel() {
   const { project, updateProject, alignSelected, distributeSelected } = useProjectStore(useShallow((s) => ({
@@ -31,20 +32,10 @@ export function SelectionActionsPanel() {
   const zoneCount = selection.zones.length;
 
   const handleAssignDistrict = (districtId: string) => {
-    updateProject((p) => {
-      const zones = p.zones.map((z) =>
-        selection.zones.includes(z.id) ? { ...z, parentDistrictId: districtId } : z,
-      );
-      const districts = p.districts.map((d) => {
-        if (d.id === districtId) {
-          const merged = new Set([...d.zoneIds, ...selection.zones]);
-          return { ...d, zoneIds: [...merged] };
-        }
-        const filtered = d.zoneIds.filter((zid) => !selection.zones.includes(zid));
-        return filtered.length !== d.zoneIds.length ? { ...d, zoneIds: filtered } : d;
-      });
-      return { ...p, zones, districts };
-    }, 'Assign zones to district');
+    updateProject(
+      (p) => assignZonesToDistrictInProject(p, selection.zones, districtId),
+      'Assign zones to district',
+    );
   };
 
   const handleAddTag = () => {

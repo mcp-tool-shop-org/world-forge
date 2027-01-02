@@ -101,9 +101,9 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 1,
+      "added": 2,
       "assigned": 0,
-      "changed": 9,
+      "changed": 19,
       "moved": 0,
       "parts": 4,
       "removed": 0,
@@ -112,13 +112,13 @@
     "items": [
       {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2027-01-02; 1 file added and 9 changed content.",
+        "sentence": "Nothing structural changed since 2027-01-02; 2 files added and 19 changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "1e8532c2bcc3ecfe837123474c36466db4d325b3",
-      "generatedAt": "2027-01-02T13:57:01.475Z"
+      "commit": "963a79f5c5d4dcef1a4c4acec87e82e807d27f2c",
+      "generatedAt": "2027-01-02T14:19:44.135Z"
     },
     "unchanged": true
   },
@@ -205,9 +205,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 16 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 9,
-  "commit": "963a79f5c5d4dcef1a4c4acec87e82e807d27f2c",
+  "commit": "ea30774489624eb4ce58859c6877f3c54ae7b325",
   "defaultBranch": "main",
-  "derived": "17 parts, mostly TypeScript (661 files), JavaScript (9), Astro (6), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; CI and Release each reach 12 parts, and CI is followed because a pull request goes through it. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
+  "derived": "17 parts, mostly TypeScript (663 files), JavaScript (9), Astro (6), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; CI and Release each reach 12 parts, and CI is followed because a pull request goes through it. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
     {
       "checks": [
@@ -257,7 +257,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 311
+          "files": 312
         },
         {
           "boundary": "export-ai-rpg",
@@ -297,7 +297,7 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 17
+          "files": 18
         },
         {
           "boundary": "root",
@@ -426,7 +426,7 @@
         "site/src/"
       ],
       "runsCount": 118,
-      "runsMore": 485,
+      "runsMore": 487,
       "sends": [
         "uploads coverage to Codecov"
       ],
@@ -486,7 +486,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 311
+          "files": 312
         },
         {
           "boundary": "export-ai-rpg",
@@ -526,7 +526,7 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 5
+          "files": 6
         },
         {
           "boundary": "root",
@@ -651,7 +651,7 @@
         "site/src/lib/__tests__/"
       ],
       "runsCount": 114,
-      "runsMore": 475,
+      "runsMore": 476,
       "sends": [
         "publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm",
         "creates a GitHub release"
@@ -687,7 +687,7 @@
             "site/astro.config.mjs",
             "site/src/"
           ],
-          "runsMore": 9,
+          "runsMore": 10,
           "when": "on main"
         }
       ],
@@ -699,7 +699,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 311
+          "files": 312
         },
         {
           "boundary": "export-ai-rpg",
@@ -734,7 +734,7 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 17
+          "files": 18
         },
         {
           "boundary": "dogfood",
@@ -1365,7 +1365,7 @@
       ]
     }
   ],
-  "generatedAt": "2027-01-02T14:19:44.135Z",
+  "generatedAt": "2027-01-02T14:41:41.668Z",
   "limits": [
     "22 imports could not be resolved: `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/core`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/modules`, which is not declared; and 19 more.",
     "24 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 21 more), so what they import is not known.",
@@ -1425,17 +1425,17 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 328,
+  "testFiles": 329,
   "testedBy": {
     "dogfood": 5,
     "e2e": 9,
-    "editor": 126,
-    "export-ai-rpg": 92,
+    "editor": 127,
+    "export-ai-rpg": 94,
     "export-godot": 57,
     "export-unreal": 47,
     "mcp": 5,
     "renderer-2d": 12,
-    "schema": 254,
+    "schema": 255,
     "scripts": 7
   },
   "testedCodeParts": 10,

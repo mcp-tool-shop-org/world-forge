@@ -412,7 +412,7 @@ export function SearchOverlay() {
       setFocusTarget({ domain: 'dialogue', subPath: result.id, timestamp: Date.now() });
     } else if (result.type === 'tree') {
       setRightTab('trees');
-      setFocusTarget({ domain: 'trees', subPath: result.id, timestamp: Date.now() });
+      setFocusTarget({ domain: 'progression', subPath: result.id, timestamp: Date.now() });
     } else if (result.type === 'region-preset' || result.type === 'encounter-preset') {
       setRightTab('presets');
     } else if (result.type === 'starter-kit') {

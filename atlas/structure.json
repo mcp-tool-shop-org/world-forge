@@ -9191,7 +9191,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "eeef81dd5466341679d02f74c39f0706a503f3d6ad827b614c11598b2a0fd9c3",
+          "hash": "0ea7f5856fe43ff1fa15b96a00f040e668be0047b1b21136e34dfdd1a27c306c",
           "parseError": true,
           "path": "packages/editor/src/__tests__/wave15-stage-d-polish.test.ts"
         },
@@ -11443,9 +11443,10 @@
             "createDialogueFromTemplate",
             "createEmptyDialogue",
             "createStarterDialogue",
-            "parseSpeakersInput"
+            "parseSpeakersInput",
+            "resolveDialogueFocusTarget"
           ],
-          "hash": "264c1b9b73212788d063cdca312fbbd70b64b6735fbeebc28ec1da174427d6d8",
+          "hash": "5d8ca5f3cb09403e55ee4d21555d1511f61624da3546d092ee769daabc8479a1",
           "importNames": [
             {
               "form": "import",
@@ -11662,7 +11663,7 @@
           "exports": [
             "EconomyPanel"
           ],
-          "hash": "d7b1a790ae1ef80f948a73ef0711d13b9e1a12b8fa603bda511a70e54f67672e",
+          "hash": "6320429ffce5f89d29a1322f10b429f7d38eac0b1a1f09401c9c975a300a3f78",
           "importNames": [
             {
               "form": "import",
@@ -11944,25 +11945,25 @@
             {
               "in": "ExportModal",
               "kind": "catch",
-              "line": 257
+              "line": 255
             },
             {
               "in": "ExportModal",
               "kind": "catch",
-              "line": 265
+              "line": 263
             },
             {
               "in": "handleExportBundle",
               "kind": "catch",
-              "line": 348
+              "line": 346
             },
             {
               "in": "handleExportBundle",
               "kind": "catch",
-              "line": 355
+              "line": 353
             }
           ],
-          "hash": "fb9ea0ee9cfc7190374cd3956d054191c6fd623f3ea9477cfd43554f911e2262",
+          "hash": "9c5aa1b3c241fe6c8711294228868f8611cf5a830b8f3246cabc50e35c07f3f3",
           "importNames": [
             {
               "form": "import",
@@ -13150,9 +13151,10 @@
         },
         {
           "exports": [
-            "ProgressionPanel"
+            "ProgressionPanel",
+            "resolveProgressionFocusTarget"
           ],
-          "hash": "7966bc641244092e62d65aa6c819a8cbbfd45c79e38a9ee3ff1f9273eed1abcb",
+          "hash": "8ef069f3ab0cc2cc9cc6b05637923e197e4c83a46eb818acf317e44e5caa5446",
           "importNames": [
             {
               "form": "import",
@@ -13173,6 +13175,10 @@
               "form": "import",
               "line": 9,
               "names": [
+                {
+                  "name": "ProgressionTreeDefinition",
+                  "type": true
+                },
                 {
                   "name": "ProgressionNode",
                   "type": true
@@ -13649,7 +13655,7 @@
               "line": 181
             }
           ],
-          "hash": "3f6d31daa38482594a14b26db481d25a3731825473d6064be5ef9bbf44280769",
+          "hash": "74889150ea1cc8aac5305a434b3f637c8ae396f5ba87841cf31389dc47f1e78f",
           "importNames": [
             {
               "form": "import",
@@ -13748,7 +13754,7 @@
           "exports": [
             "SelectionActionsPanel"
           ],
-          "hash": "bd708880fac754a57f6f6ec2d3b7cbb4745e7d0251bc8a8f5b18a265c58d8598",
+          "hash": "42d428307e81a5baacc0d785ab9e141d21ffcdc5a52f3b478d84c8378b9f80b8",
           "importNames": [
             {
               "form": "import",
@@ -13769,7 +13775,8 @@
             "packages/editor/src/store/use-shallow.ts",
             "packages/editor/src/layout.ts",
             "packages/editor/src/ui/styles.ts",
-            "packages/editor/src/panels/batch-zone-delete.ts"
+            "packages/editor/src/panels/batch-zone-delete.ts",
+            "packages/editor/src/zone-attached.ts"
           ],
           "importsFiles": [
             "packages/editor/src/layout.ts",
@@ -13777,7 +13784,8 @@
             "packages/editor/src/store/editor-store.ts",
             "packages/editor/src/store/project-store.ts",
             "packages/editor/src/store/use-shallow.ts",
-            "packages/editor/src/ui/styles.ts"
+            "packages/editor/src/ui/styles.ts",
+            "packages/editor/src/zone-attached.ts"
           ],
           "packages": [
             {
@@ -14240,7 +14248,7 @@
           "exports": [
             "TownStructuresPanel"
           ],
-          "hash": "56b4dec4e0263ae820e9c50adbc3ca18d6af1403f5f689c01b434a65a3b38893",
+          "hash": "51dda0d9a43ff06438714b51bd87e711bf252aa1103010ae082e73d2360c2ac4",
           "importNames": [
             {
               "form": "import",
@@ -14348,7 +14356,7 @@
             "ValidationPanel",
             "useIssueCount"
           ],
-          "hash": "50976b3b5002813944d5051d78836ef71c7b98a65e62b416771f3b63335d9575",
+          "hash": "a1927686eaaf448b78f3b613c16ff6d1bea9fd178dc508f2ba332064bbe8939c",
           "importNames": [
             {
               "form": "import",
@@ -15280,7 +15288,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "efc3a49aee8b4fed1f64e10b7a4a9aa2d09b2b97e1ec738912fd6df840282416",
+          "hash": "dba316bc9e80bee3678e747a6ed747f05f21b1b186e143e277acf758b66e2530",
           "importNames": [
             {
               "form": "import",
@@ -15305,21 +15313,34 @@
               "line": 11,
               "names": [
                 {
+                  "name": "createEmptyProject"
+                },
+                {
                   "name": "ValidationError",
+                  "type": true
+                },
+                {
+                  "name": "WorldProject",
                   "type": true
                 }
               ],
               "purl": "pkg:npm/%40world-forge/schema",
               "specifier": "@world-forge/schema",
-              "typeOnly": true
+              "typeOnly": false
             }
           ],
           "importOrder": [
             "packages/schema/src/index.ts",
-            "packages/editor/src/panels/validation-helpers.ts"
+            "packages/editor/src/panels/validation-helpers.ts",
+            "packages/editor/src/panels/ProgressionPanel.tsx",
+            "packages/editor/src/panels/DialoguePanel.tsx",
+            "packages/editor/src/store/editor-store.ts"
           ],
           "importsFiles": [
+            "packages/editor/src/panels/DialoguePanel.tsx",
+            "packages/editor/src/panels/ProgressionPanel.tsx",
             "packages/editor/src/panels/validation-helpers.ts",
+            "packages/editor/src/store/editor-store.ts",
             "packages/schema/src/index.ts"
           ],
           "packages": [
@@ -15333,6 +15354,123 @@
             }
           ],
           "path": "packages/editor/src/panels/__tests__/validation-navigation.test.ts",
+          "testFramework": "vitest"
+        },
+        {
+          "hash": "7011251dff74f3a2fa34902049d0b0a072d6dd7a68191b03ab3eeb2b6f8dafb2",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 1,
+              "names": [],
+              "purl": "pkg:npm/%40testing-library/jest-dom",
+              "sideEffect": true,
+              "specifier": "@testing-library/jest-dom/vitest",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 2,
+              "names": [
+                {
+                  "name": "afterEach"
+                },
+                {
+                  "name": "beforeEach"
+                },
+                {
+                  "name": "describe"
+                },
+                {
+                  "name": "expect"
+                },
+                {
+                  "name": "it"
+                }
+              ],
+              "purl": "pkg:npm/vitest",
+              "specifier": "vitest",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 3,
+              "names": [
+                {
+                  "name": "cleanup"
+                },
+                {
+                  "name": "fireEvent"
+                },
+                {
+                  "name": "render"
+                },
+                {
+                  "name": "screen"
+                }
+              ],
+              "purl": "pkg:npm/%40testing-library/react",
+              "specifier": "@testing-library/react",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 4,
+              "names": [
+                {
+                  "name": "createEmptyProject"
+                },
+                {
+                  "name": "WorldProject",
+                  "type": true
+                }
+              ],
+              "purl": "pkg:npm/%40world-forge/schema",
+              "specifier": "@world-forge/schema",
+              "typeOnly": false
+            }
+          ],
+          "importOrder": [
+            "packages/schema/src/index.ts",
+            "packages/editor/src/store/project-store.ts",
+            "packages/editor/src/store/editor-store.ts",
+            "packages/editor/src/panels/ProgressionPanel.tsx",
+            "packages/editor/src/panels/DialoguePanel.tsx",
+            "packages/editor/src/panels/SearchOverlay.tsx",
+            "packages/editor/src/panels/EconomyPanel.tsx",
+            "packages/editor/src/panels/TownStructuresPanel.tsx",
+            "packages/editor/src/panels/SelectionActionsPanel.tsx"
+          ],
+          "importsFiles": [
+            "packages/editor/src/panels/DialoguePanel.tsx",
+            "packages/editor/src/panels/EconomyPanel.tsx",
+            "packages/editor/src/panels/ProgressionPanel.tsx",
+            "packages/editor/src/panels/SearchOverlay.tsx",
+            "packages/editor/src/panels/SelectionActionsPanel.tsx",
+            "packages/editor/src/panels/TownStructuresPanel.tsx",
+            "packages/editor/src/store/editor-store.ts",
+            "packages/editor/src/store/project-store.ts",
+            "packages/schema/src/index.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/%40testing-library/jest-dom"
+            },
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/%40testing-library/react"
+            },
+            {
+              "manifest": "packages/editor/package.json",
+              "purl": "pkg:npm/%40world-forge/schema"
+            },
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/vitest"
+            }
+          ],
+          "path": "packages/editor/src/panels/__tests__/wave-ay-navigation-and-undo.test.tsx",
           "testFramework": "vitest"
         },
         {
@@ -15886,7 +16024,7 @@
               "line": 232
             }
           ],
-          "hash": "87f29643e81d014b5b7004eaee85a633184e104c97646c8eb59ea4e8f472b934",
+          "hash": "727d7d5c0c8ab62ea5972ff6f7276106c3c72771ae84a4c83258cea34bd245d3",
           "importNames": [
             {
               "form": "import",
@@ -15984,13 +16122,14 @@
         },
         {
           "exports": [
+            "applyErrorNavigation",
             "buildsSubTabFor",
             "classifyDependencyDomain",
             "classifyError",
             "isRefError",
             "navigationForError"
           ],
-          "hash": "8c871c8e78a493046e0a548b8c7340e2d45322118725e62328c5efe3672e62a9",
+          "hash": "348852862ed393557b511db3c2c375bd6c7b21f678bc641f353c0a5cc9982671",
           "importNames": [
             {
               "form": "import",
@@ -17516,6 +17655,7 @@
             "isReplayableSessionAction",
             "isSelected",
             "parseStoredHiddenIds",
+            "pruneSelectionForProject",
             "reconcileRightTab"
           ],
           "failurePaths": [
@@ -17531,24 +17671,24 @@
             },
             {
               "kind": "catch",
-              "line": 442
+              "line": 501
             },
             {
               "kind": "catch",
-              "line": 632
+              "line": 718
             },
             {
               "in": "clearHiddenIds",
               "kind": "catch",
-              "line": 655
+              "line": 741
             },
             {
               "in": "resetWorkspaceForProjectSwitch",
               "kind": "catch",
-              "line": 688
+              "line": 774
             }
           ],
-          "hash": "fccc3f8a0faaf91e21a36c983fc1146e31b664e28eda706711c791ca03f613b4",
+          "hash": "ae7e3806d6cf068ffd3e13de69fc0c0157113142749bea9685f2511b935d1e82",
           "importNames": [
             {
               "form": "import",
@@ -17877,7 +18017,7 @@
               "line": 1193
             }
           ],
-          "hash": "b789fc10905bc2abe10dde2bef0eda9df4a5a9575d302f9be26eb168a4815be3",
+          "hash": "2d71c0d011a4c2ff7b5eb811d8e35714159f4be66902518290c38e548263a702",
           "importNames": [
             {
               "form": "import",
@@ -19441,7 +19581,7 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 126,
+      "testedBy": 127,
       "unresolvedSites": 0
     },
     {
@@ -26827,7 +26967,7 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 92,
+      "testedBy": 94,
       "unresolvedSites": 0
     },
     {
@@ -36304,7 +36444,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "1b8de35cd8249fd859f34649c9c450bf338f2e2fc2222f5059baa45f36a5886b",
+          "hash": "e581413b880f303b0008e14e0308f8599930fd37d22ca0283cab485290a546a6",
           "importNames": [
             {
               "form": "import",
@@ -36329,7 +36469,7 @@
             },
             {
               "form": "import",
-              "line": 30,
+              "line": 62,
               "names": [
                 {
                   "name": "TileLayer",
@@ -36776,7 +36916,7 @@
           "path": "packages/renderer-2d/src/parallax-renderer.ts"
         },
         {
-          "hash": "f73ecbdf0816bba14de0b1fe324d69f013872acedde419f0cfc0ad413f5cfd40",
+          "hash": "d45a552c007e80dbe54a6165cead83cc1f093623cadc57754bd84a6f8762b13b",
           "importNames": [
             {
               "form": "import",
@@ -37055,7 +37195,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "a44600b36f34b73bbc57a83628ecc3bac50fbd601be47bd7e59105296d6341e5",
+          "hash": "b480e4d2f2f854ef5f891c941c342c5f2e999556428b00a663487ad9a80e2acc",
           "path": "README.md"
         },
         {
@@ -39582,7 +39722,7 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 254,
+      "testedBy": 255,
       "unresolvedSites": 0
     },
     {
@@ -40043,7 +40183,7 @@
           "path": "site/src/components/DataTable.astro"
         },
         {
-          "hash": "4b12b8350f0556558847a728501cf2c70ec0c5ba5b2d66c7be801c0998351782",
+          "hash": "0dd24fe371d15c8f725bcde4bcc5ee5d04eada07f2bf64a9ddbd603a5279c0dd",
           "importsFiles": [
             "site/src/lib/world-inspector-core.ts"
           ],
@@ -40184,7 +40324,7 @@
           "path": "site/src/layouts/MarketingLayout.astro"
         },
         {
-          "hash": "644945ab8b69d8b945fe76f25c65150fa8543abf9dd3dcd466f6219d3a02b22d",
+          "hash": "63f88ae760b95db8ba24d1e88d79d5858022ba0bb8e3f844c1142e4d4cf792ec",
           "importNames": [
             {
               "form": "import",
@@ -40207,11 +40347,13 @@
           ],
           "importOrder": [
             "site/src/lib/world-inspector-core.ts",
+            "site/src/lib/world-inspector-focus.ts",
             "site/src/stubs/signing.ts",
             "site/src/stubs/crypto.ts"
           ],
           "importsFiles": [
             "site/src/lib/world-inspector-core.ts",
+            "site/src/lib/world-inspector-focus.ts",
             "site/src/stubs/crypto.ts",
             "site/src/stubs/signing.ts"
           ],
@@ -40391,6 +40533,17 @@
             }
           ],
           "path": "site/src/lib/world-inspector-core.ts"
+        },
+        {
+          "exports": [
+            "captureDialogueFocus",
+            "captureZoneChipFocus",
+            "restoreDialogueFocus",
+            "restoreFaultRepairFocus",
+            "restoreZoneChipFocus"
+          ],
+          "hash": "1d7627f538bac51de8418d788f63d14a59a2a87754dd462a54d0af8b819c4c22",
+          "path": "site/src/lib/world-inspector-focus.ts"
         },
         {
           "hash": "e374f92a2b1c685290833d4ecab6835210f9d033d0a7bad6ab53b2e81edb819b",
@@ -40918,7 +41071,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 311
+          "files": 312
         },
         {
           "boundary": "export-ai-rpg",
@@ -40958,7 +41111,7 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 17
+          "files": 18
         },
         {
           "boundary": "root",
@@ -42139,7 +42292,7 @@
         {
           "config": "vitest.config.ts",
           "coverage": true,
-          "files": 317,
+          "files": 318,
           "job": "build-and-test",
           "junit": true,
           "runner": "vitest",
@@ -42359,7 +42512,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 311
+          "files": 312
         },
         {
           "boundary": "export-ai-rpg",
@@ -42394,7 +42547,7 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 17
+          "files": 18
         },
         {
           "boundary": "dogfood",
@@ -42984,7 +43137,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 311
+          "files": 312
         },
         {
           "boundary": "export-ai-rpg",
@@ -43024,7 +43177,7 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 5
+          "files": 6
         },
         {
           "boundary": "root",
@@ -44082,7 +44235,7 @@
       "tests": [
         {
           "config": "vitest.config.ts",
-          "files": 317,
+          "files": 318,
           "job": "publish",
           "runner": "vitest",
           "step": "Test",
@@ -44937,8 +45090,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "963a79f5c5d4dcef1a4c4acec87e82e807d27f2c",
-    "tracked": 810
+    "commit": "ea30774489624eb4ce58859c6877f3c54ae7b325",
+    "tracked": 812
   },
   "landings": [
     {
@@ -48195,7 +48348,7 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 328,
+  "testFiles": 329,
   "unassigned": [],
   "workspaces": [
     "packages/editor",

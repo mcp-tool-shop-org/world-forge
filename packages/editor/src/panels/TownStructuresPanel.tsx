@@ -44,11 +44,11 @@ export function TownStructuresPanel() {
   const selection = useEditorStore((s) => s.selection);
   const zoneId = getSelectedZoneId(selection);
   const focusRef = useFocusHighlight('town');
-  if (!zoneId) return null;
+  const zone = zoneId ? project.zones.find((z) => z.id === zoneId) : undefined;
+  if (!zoneId || !zone) return null;
 
-  const zone = project.zones.find((z) => z.id === zoneId);
-  const ox = zone?.gridX ?? 0;
-  const oy = zone?.gridY ?? 0;
+  const ox = zone.gridX;
+  const oy = zone.gridY;
 
   const buildings = (project.buildings ?? []).filter((b) => b.zoneId === zoneId);
   const hubs = (project.hubs ?? []).filter((h) => h.zoneId === zoneId);
