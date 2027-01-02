@@ -101,24 +101,24 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 0,
+      "added": 1,
       "assigned": 0,
-      "changed": 20,
+      "changed": 9,
       "moved": 0,
-      "parts": 5,
+      "parts": 4,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2027-01-02; 20 files changed content.",
+        "sentence": "Nothing structural changed since 2027-01-02; 1 file added and 9 changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "dc946ebff3f3e175c6be267dc2d9efcd8ffcf8ed",
-      "generatedAt": "2027-01-02T13:15:31.282Z"
+      "commit": "1e8532c2bcc3ecfe837123474c36466db4d325b3",
+      "generatedAt": "2027-01-02T13:57:01.475Z"
     },
     "unchanged": true
   },
@@ -126,7 +126,7 @@
     {
       "a": "packages/mcp/src/__tests__/compass.test.ts",
       "b": "packages/mcp/src/cli.ts",
-      "either": 6,
+      "either": 7,
       "partLabels": [
         "mcp",
         "mcp"
@@ -136,12 +136,12 @@
         "mcp"
       ],
       "relation": "inside",
-      "shared": 5
+      "shared": 6
     },
     {
       "a": "packages/mcp/src/cli.ts",
       "b": "packages/mcp/src/compass.ts",
-      "either": 6,
+      "either": 7,
       "partLabels": [
         "mcp",
         "mcp"
@@ -151,12 +151,12 @@
         "mcp"
       ],
       "relation": "inside",
-      "shared": 5
+      "shared": 6
     },
     {
       "a": "packages/mcp/src/__tests__/mcp-server.test.ts",
       "b": "packages/mcp/src/server.ts",
-      "either": 11,
+      "either": 12,
       "partLabels": [
         "mcp",
         "mcp"
@@ -166,7 +166,7 @@
         "mcp"
       ],
       "relation": "inside",
-      "shared": 8
+      "shared": 9
     },
     {
       "a": "packages/editor/src/panels/EntityProperties.tsx",
@@ -200,14 +200,14 @@
     }
   ],
   "changesTogetherNote": [
-    "8 files changed together with their own tests, as expected.",
+    "9 files changed together with their own tests, as expected.",
     "Confidence is low: fewer than 25 source files reach 10 revisions in the window.",
     "Window: 180 days; a pair counts from 3 shared commits, since 16 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
-  "changesTogetherWithTests": 8,
-  "commit": "1e8532c2bcc3ecfe837123474c36466db4d325b3",
+  "changesTogetherWithTests": 9,
+  "commit": "963a79f5c5d4dcef1a4c4acec87e82e807d27f2c",
   "defaultBranch": "main",
-  "derived": "17 parts, mostly TypeScript (660 files), JavaScript (9), Astro (6), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; CI and Release each reach 12 parts, and CI is followed because a pull request goes through it. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
+  "derived": "17 parts, mostly TypeScript (661 files), JavaScript (9), Astro (6), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; CI and Release each reach 12 parts, and CI is followed because a pull request goes through it. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
     {
       "checks": [
@@ -257,7 +257,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 310
+          "files": 311
         },
         {
           "boundary": "export-ai-rpg",
@@ -426,7 +426,7 @@
         "site/src/"
       ],
       "runsCount": 118,
-      "runsMore": 484,
+      "runsMore": 485,
       "sends": [
         "uploads coverage to Codecov"
       ],
@@ -486,7 +486,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 310
+          "files": 311
         },
         {
           "boundary": "export-ai-rpg",
@@ -651,7 +651,7 @@
         "site/src/lib/__tests__/"
       ],
       "runsCount": 114,
-      "runsMore": 474,
+      "runsMore": 475,
       "sends": [
         "publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm",
         "creates a GitHub release"
@@ -699,7 +699,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 310
+          "files": 311
         },
         {
           "boundary": "export-ai-rpg",
@@ -1365,7 +1365,7 @@
       ]
     }
   ],
-  "generatedAt": "2027-01-02T13:57:01.475Z",
+  "generatedAt": "2027-01-02T14:19:44.135Z",
   "limits": [
     "22 imports could not be resolved: `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/core`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/modules`, which is not declared; and 19 more.",
     "24 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 21 more), so what they import is not known.",
@@ -1425,17 +1425,17 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 327,
+  "testFiles": 328,
   "testedBy": {
     "dogfood": 5,
     "e2e": 9,
-    "editor": 125,
-    "export-ai-rpg": 91,
+    "editor": 126,
+    "export-ai-rpg": 92,
     "export-godot": 57,
     "export-unreal": 47,
     "mcp": 5,
     "renderer-2d": 12,
-    "schema": 253,
+    "schema": 254,
     "scripts": 7
   },
   "testedCodeParts": 10,

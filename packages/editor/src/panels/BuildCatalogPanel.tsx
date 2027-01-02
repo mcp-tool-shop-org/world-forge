@@ -33,7 +33,7 @@ export function BuildCatalogPanel() {
     addBackground, updateBackground, removeBackground,
     addTrait, updateTrait, removeTrait,
     addDiscipline, updateDiscipline, removeDiscipline,
-    addCrossTitle, updateCrossTitle, removeCrossTitle, addEntanglement, updateEntanglement, removeEntanglement,
+    addCrossTitle, updateCrossTitleAt, removeCrossTitleAt, addEntanglement, updateEntanglement, removeEntanglement,
   } = useProjectStore(useShallow((s) => ({
     project: s.project,
     setBuildCatalog: s.setBuildCatalog,
@@ -51,8 +51,8 @@ export function BuildCatalogPanel() {
     updateDiscipline: s.updateDiscipline,
     removeDiscipline: s.removeDiscipline,
     addCrossTitle: s.addCrossTitle,
-    updateCrossTitle: s.updateCrossTitle,
-    removeCrossTitle: s.removeCrossTitle,
+    updateCrossTitleAt: s.updateCrossTitleAt,
+    removeCrossTitleAt: s.removeCrossTitleAt,
     addEntanglement: s.addEntanglement,
     updateEntanglement: s.updateEntanglement,
     removeEntanglement: s.removeEntanglement,
@@ -144,7 +144,7 @@ export function BuildCatalogPanel() {
         {buildsSubTab === 'disciplines' && <DisciplineSection cat={cat}
           onAdd={addDiscipline} onUpdate={updateDiscipline} onRemove={removeDiscipline} />}
         {buildsSubTab === 'combos' && <CombosSection cat={cat}
-          onAddCT={addCrossTitle} onUpdateCT={updateCrossTitle} onRemoveCT={removeCrossTitle}
+          onAddCT={addCrossTitle} onUpdateCT={updateCrossTitleAt} onRemoveCT={removeCrossTitleAt}
           onAddEnt={addEntanglement} onUpdateEnt={updateEntanglement} onRemoveEnt={removeEntanglement} />}
       </div>
     </div>
@@ -440,8 +440,8 @@ function DisciplineSection({ cat, onAdd, onUpdate, onRemove }: {
 function CombosSection({ cat, onAddCT, onUpdateCT, onRemoveCT, onAddEnt, onUpdateEnt, onRemoveEnt }: {
   cat: BuildCatalogDefinition;
   onAddCT: (ct: { archetypeId: string; disciplineId: string; title: string; tags: string[] }) => void;
-  onUpdateCT: (archetypeId: string, disciplineId: string, u: Partial<{ archetypeId: string; disciplineId: string; title: string; tags: string[] }>) => void;
-  onRemoveCT: (archetypeId: string, disciplineId: string) => void;
+  onUpdateCT: (index: number, u: Partial<{ archetypeId: string; disciplineId: string; title: string; tags: string[] }>) => void;
+  onRemoveCT: (index: number) => void;
   onAddEnt: (e: { id: string; archetypeId: string; disciplineId: string; description: string; effects: TraitEffect[] }) => void;
   onUpdateEnt: (id: string, u: Partial<{ archetypeId: string; disciplineId: string; description: string; effects: TraitEffect[] }>) => void;
   onRemoveEnt: (id: string) => void;
@@ -449,50 +449,58 @@ function CombosSection({ cat, onAddCT, onUpdateCT, onRemoveCT, onAddEnt, onUpdat
   const needsBoth = cat.archetypes.length === 0 || cat.disciplines.length === 0;
   const [editingTitle, setEditingTitle] = useState<string | null>(null);
   const [editingEnt, setEditingEnt] = useState<string | null>(null);
+  const nextRowKeyRef = useRef(0);
+  const rowKeysRef = useRef<string[]>([]);
+
+  while (rowKeysRef.current.length < cat.crossTitles.length) {
+    nextRowKeyRef.current += 1;
+    rowKeysRef.current.push(`ct-row-${nextRowKeyRef.current}`);
+  }
+  if (rowKeysRef.current.length > cat.crossTitles.length) {
+    rowKeysRef.current.length = cat.crossTitles.length;
+  }
 
   return (
     <div>
       <div style={sectionTitle}>Cross-Titles ({cat.crossTitles.length})</div>
       {needsBoth && <div style={hintStyle}>Requires at least one archetype and one discipline.</div>}
       {cat.crossTitles.map((ct, i) => {
-        const key = `${ct.archetypeId}::${ct.disciplineId}`;
-        const editing = editingTitle === key;
+        const rowKey = rowKeysRef.current[i];
+        const editing = editingTitle === rowKey;
         return (
-        <div key={i} style={itemStyle}>
+        <div key={rowKey} style={itemStyle}>
           {editing ? (
             <>
               <label style={labelStyle}>Title
                 <input style={inputStyle} data-testid="wf-cross-title" value={ct.title}
-                  onChange={(e) => onUpdateCT(ct.archetypeId, ct.disciplineId, { title: e.target.value })} />
+                  onChange={(e) => onUpdateCT(i, { title: e.target.value })} />
               </label>
               <label style={labelStyle}>Archetype
                 <select style={inputStyle} data-testid="wf-cross-archetype" value={ct.archetypeId}
-                  onChange={(e) => {
-                    onUpdateCT(ct.archetypeId, ct.disciplineId, { archetypeId: e.target.value });
-                    setEditingTitle(`${e.target.value}::${ct.disciplineId}`);
-                  }}>
+                  onChange={(e) => onUpdateCT(i, { archetypeId: e.target.value })}>
                   {cat.archetypes.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                 </select>
               </label>
               <label style={labelStyle}>Discipline
                 <select style={inputStyle} data-testid="wf-cross-discipline" value={ct.disciplineId}
-                  onChange={(e) => {
-                    onUpdateCT(ct.archetypeId, ct.disciplineId, { disciplineId: e.target.value });
-                    setEditingTitle(`${ct.archetypeId}::${e.target.value}`);
-                  }}>
+                  onChange={(e) => onUpdateCT(i, { disciplineId: e.target.value })}>
                   {cat.disciplines.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                 </select>
               </label>
-              <CsvField label="Tags" testId="wf-cross-tags" value={ct.tags} placeholder="e.g. hybrid"
-                onChange={(tags) => onUpdateCT(ct.archetypeId, ct.disciplineId, { tags })} />
+              <CsvField label="Tags" testId="wf-cross-tags" value={ct.tags} ownerKey={rowKey} placeholder="e.g. hybrid"
+                onChange={(tags) => onUpdateCT(i, { tags })} />
               <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
                 <button onClick={() => setEditingTitle(null)} style={smallBtnStyle}>Done</button>
-                <button onClick={() => { onRemoveCT(ct.archetypeId, ct.disciplineId); setEditingTitle(null); }}
+                <button onClick={() => {
+                  rowKeysRef.current.splice(i, 1);
+                  onRemoveCT(i);
+                  if (editingTitle === rowKey) setEditingTitle(null);
+                }}
                   style={{ ...smallBtnStyle, color: 'var(--wf-danger-text)' }}>Delete</button>
               </div>
             </>
           ) : (
-            <div role="button" tabIndex={0} aria-label={`Edit cross-title ${ct.title}`} onClick={() => setEditingTitle(key)} onKeyDown={onEnter(() => setEditingTitle(key))} style={{ cursor: 'pointer' }}>
+            <div role="button" tabIndex={0} aria-label={`Edit cross-title ${ct.title}`} onClick={() => setEditingTitle(rowKey)} onKeyDown={onEnter(() => setEditingTitle(rowKey))} style={{ cursor: 'pointer' }}>
               <div style={{ fontSize: 12, color: 'var(--wf-text-primary)' }}>{ct.title}</div>
               <div style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>{ct.archetypeId} + {ct.disciplineId}</div>
             </div>
@@ -502,8 +510,11 @@ function CombosSection({ cat, onAddCT, onUpdateCT, onRemoveCT, onAddEnt, onUpdat
       })}
       {!needsBoth && (
         <button onClick={() => {
+          nextRowKeyRef.current += 1;
+          const newKey = `ct-row-${nextRowKeyRef.current}`;
+          rowKeysRef.current.push(newKey);
           onAddCT({ archetypeId: cat.archetypes[0].id, disciplineId: cat.disciplines[0].id, title: 'New Title', tags: [] });
-          setEditingTitle(`${cat.archetypes[0].id}::${cat.disciplines[0].id}`);
+          setEditingTitle(newKey);
         }} style={addBtnStyle}>+ Add Cross-Title</button>
       )}
 

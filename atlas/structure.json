@@ -8629,6 +8629,144 @@
           "testFramework": "vitest"
         },
         {
+          "hash": "2e71fcfb7aa62c0da581197bff9fdeeec2d316ff98c156dbee1dba631be4a318",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 1,
+              "names": [],
+              "purl": "pkg:npm/%40testing-library/jest-dom",
+              "sideEffect": true,
+              "specifier": "@testing-library/jest-dom/vitest",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 2,
+              "names": [
+                {
+                  "name": "useState"
+                }
+              ],
+              "purl": "pkg:npm/react",
+              "specifier": "react",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 3,
+              "names": [
+                {
+                  "name": "afterEach"
+                },
+                {
+                  "name": "beforeEach"
+                },
+                {
+                  "name": "describe"
+                },
+                {
+                  "name": "expect"
+                },
+                {
+                  "name": "it"
+                },
+                {
+                  "name": "vi"
+                }
+              ],
+              "purl": "pkg:npm/vitest",
+              "specifier": "vitest",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 4,
+              "names": [
+                {
+                  "name": "cleanup"
+                },
+                {
+                  "name": "fireEvent"
+                },
+                {
+                  "name": "render"
+                },
+                {
+                  "name": "screen"
+                }
+              ],
+              "purl": "pkg:npm/%40testing-library/react",
+              "specifier": "@testing-library/react",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 5,
+              "names": [
+                {
+                  "name": "createEmptyProject"
+                },
+                {
+                  "name": "WorldProject",
+                  "type": true
+                }
+              ],
+              "purl": "pkg:npm/%40world-forge/schema",
+              "specifier": "@world-forge/schema",
+              "typeOnly": false
+            }
+          ],
+          "importOrder": [
+            "packages/schema/src/index.ts",
+            "packages/editor/src/store/project-store.ts",
+            "packages/editor/src/store/editor-store.ts",
+            "packages/editor/src/panels/BuildCatalogPanel.tsx",
+            "packages/editor/src/panels/GridPosition.tsx",
+            "packages/editor/src/LandmarkProperties.tsx",
+            "packages/editor/src/panels/EntityProperties.tsx",
+            "packages/editor/src/panels/ItemProperties.tsx",
+            "packages/editor/src/panels/ExtendedSelectionInspector.tsx",
+            "packages/editor/src/hit-testing.ts"
+          ],
+          "importsFiles": [
+            "packages/editor/src/LandmarkProperties.tsx",
+            "packages/editor/src/hit-testing.ts",
+            "packages/editor/src/panels/BuildCatalogPanel.tsx",
+            "packages/editor/src/panels/EntityProperties.tsx",
+            "packages/editor/src/panels/ExtendedSelectionInspector.tsx",
+            "packages/editor/src/panels/GridPosition.tsx",
+            "packages/editor/src/panels/ItemProperties.tsx",
+            "packages/editor/src/store/editor-store.ts",
+            "packages/editor/src/store/project-store.ts",
+            "packages/schema/src/index.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/%40testing-library/jest-dom"
+            },
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/%40testing-library/react"
+            },
+            {
+              "manifest": "packages/editor/package.json",
+              "purl": "pkg:npm/%40world-forge/schema"
+            },
+            {
+              "manifest": "packages/editor/package.json",
+              "purl": "pkg:npm/react"
+            },
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/vitest"
+            }
+          ],
+          "path": "packages/editor/src/__tests__/wave-aw-cross-titles-and-grid-position.test.tsx",
+          "testFramework": "vitest"
+        },
+        {
           "hash": "84a6e00e164e6e852717f687aab6b13619db7edf070bcbfaf4243f97e690b26a",
           "parseError": true,
           "path": "packages/editor/src/__tests__/wave-w11-editor-stage-d.test.ts"
@@ -10984,7 +11122,7 @@
             "getTraitEffectTargetValue",
             "parseRecordNumbers"
           ],
-          "hash": "2e2f9d58bfd984e19a7b52d92a7365e035e5c812c9fbbe75348b83af204bf011",
+          "hash": "0e69f1d2280e8b8471a14261aa129f6e61c26e45f06911ec9b74a223f2b10a3f",
           "importNames": [
             {
               "form": "import",
@@ -11931,7 +12069,7 @@
             "ExtendedSelectionInspector",
             "resolveExtendedSelectionTarget"
           ],
-          "hash": "0f070529a5a9de402447c286e1e0c9a28c6e2281705eed0fdd49fe8c8b943bff",
+          "hash": "9b0af23be402079aac6b3ed54fed034934a1b1035e04982e0c951d0561408c93",
           "importNames": [
             {
               "form": "import",
@@ -12040,9 +12178,29 @@
           "exports": [
             "GridPosition"
           ],
-          "hash": "2fdd88c48fa46f8a1738dd65e93b6f55ea71f73c9567da1e17a09d7b9362410d",
+          "hash": "97f98cd3839da0acbbde98924d1b662052d9707c39722d564ae4160e3eef3ca2",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 1,
+              "names": [
+                {
+                  "name": "useState"
+                }
+              ],
+              "purl": "pkg:npm/react",
+              "specifier": "react",
+              "typeOnly": false
+            }
+          ],
           "importsFiles": [
             "packages/editor/src/ui/styles.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "packages/editor/package.json",
+              "purl": "pkg:npm/react"
+            }
           ],
           "path": "packages/editor/src/panels/GridPosition.tsx"
         },
@@ -17586,140 +17744,140 @@
             {
               "in": "removeOwnTabAutoSave",
               "kind": "catch",
-              "line": 422
+              "line": 424
             },
             {
               "in": "listTabAutoSaveKeys",
               "kind": "catch",
-              "line": 435
+              "line": 437
             },
             {
               "in": "getTabAutoSaveBackups",
               "kind": "catch",
-              "line": 448
+              "line": 450
             },
             {
               "in": "recoverTabAutoSave",
               "kind": "catch",
-              "line": 479
+              "line": 481
             },
             {
               "in": "pruneStaleTabAutoSaves",
               "kind": "catch",
-              "line": 501
+              "line": 503
             },
             {
               "in": "pruneStaleTabAutoSaves",
               "kind": "catch",
-              "line": 510
+              "line": 512
             },
             {
               "in": "emitAutoSaveState",
               "kind": "catch",
-              "line": 545
+              "line": 547
             },
             {
               "in": "broadcastAutoSaveEvent",
               "kind": "catch",
-              "line": 601
+              "line": 603
             },
             {
               "in": "startCrossTabAutoSaveSync",
               "kind": "catch",
-              "line": 640
+              "line": 642
             },
             {
               "in": "stopCrossTabAutoSaveSync",
               "kind": "catch",
-              "line": 651
+              "line": 653
             },
             {
               "in": "parseAutoSaveEntry",
               "kind": "catch",
-              "line": 720
+              "line": 722
             },
             {
               "in": "readRawAutoSave",
               "kind": "catch",
-              "line": 728
+              "line": 730
             },
             {
               "in": "getAutoSaveHistory",
               "kind": "catch",
-              "line": 742
+              "line": 744
             },
             {
               "in": "getAutoSaveHistory",
               "kind": "catch",
-              "line": 772
+              "line": 774
             },
             {
               "in": "readOwnTabAutoSave",
               "kind": "catch",
-              "line": 797
+              "line": 799
             },
             {
               "in": "clearAutoSave",
               "kind": "catch",
-              "line": 853
+              "line": 855
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 925
+              "line": 927
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 956
+              "line": 958
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 973
+              "line": 975
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 980
+              "line": 982
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 996
+              "line": 998
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 1003
+              "line": 1005
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 1032
+              "line": 1034
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 1046
+              "line": 1048
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 1054
+              "line": 1056
             },
             {
               "in": "writeAutoSave",
               "kind": "catch",
-              "line": 1064
+              "line": 1066
             },
             {
               "in": "loadProject",
               "kind": "catch",
-              "line": 1191
+              "line": 1193
             }
           ],
-          "hash": "ca0c7621b5628d3c836ee377c28f82ac6897ed554fccfa4d6713c4d8c1c9f7fb",
+          "hash": "b789fc10905bc2abe10dde2bef0eda9df4a5a9575d302f9be26eb168a4815be3",
           "importNames": [
             {
               "form": "import",
@@ -19283,7 +19441,7 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 125,
+      "testedBy": 126,
       "unresolvedSites": 0
     },
     {
@@ -26669,7 +26827,7 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 91,
+      "testedBy": 92,
       "unresolvedSites": 0
     },
     {
@@ -26734,7 +26892,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "64a43a557e45572c22939fdb537e3ba537c5c75107606278abf133cdc1ce0c61",
+          "hash": "613c9091fea19fd42b41bab9694fab8f1c05d9d41c32f3d4ab77ea725156359d",
           "importNames": [
             {
               "form": "import",
@@ -28773,7 +28931,7 @@
               "line": 1108
             }
           ],
-          "hash": "a11e12b44c39b01d201a48c93e41f5c30590aedeea0a149a0488890ea3d081d2",
+          "hash": "0f20a30bac3c8cad75852f9b299913bbf057542b5fff5d53d09393b436a194ff",
           "importNames": [
             {
               "form": "import",
@@ -30664,7 +30822,7 @@
           "path": "packages/export-unreal/package.json"
         },
         {
-          "hash": "2c33a05c67899e21c35694ae60e873717522fa8fa600103decb4873ee15631a2",
+          "hash": "4fcfb625bb3bb54a9730ae3ff66644f401b8cd95fb03059e96b29ddfe146acfa",
           "importNames": [
             {
               "form": "import",
@@ -31781,7 +31939,7 @@
               "line": 1398
             }
           ],
-          "hash": "2edae38ca066f46c2f592d239f36273c2462712aa7aef9a0ef8a60acdfcf83ba",
+          "hash": "eaa48068d23faa937bdf98fde0ef3581a9569bf009068955e8ddc62462dbdc91",
           "importNames": [
             {
               "form": "import",
@@ -36897,7 +37055,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "d8992b314cff1cb4f6bcf2792e781ce2927c3e1fec0317423f91fdfe37cde39f",
+          "hash": "a44600b36f34b73bbc57a83628ecc3bac50fbd601be47bd7e59105296d6341e5",
           "path": "README.md"
         },
         {
@@ -39424,7 +39582,7 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 253,
+      "testedBy": 254,
       "unresolvedSites": 0
     },
     {
@@ -40760,7 +40918,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 310
+          "files": 311
         },
         {
           "boundary": "export-ai-rpg",
@@ -41981,7 +42139,7 @@
         {
           "config": "vitest.config.ts",
           "coverage": true,
-          "files": 316,
+          "files": 317,
           "job": "build-and-test",
           "junit": true,
           "runner": "vitest",
@@ -42201,7 +42359,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 310
+          "files": 311
         },
         {
           "boundary": "export-ai-rpg",
@@ -42826,7 +42984,7 @@
         {
           "boundary": "editor",
           "depth": 0,
-          "files": 310
+          "files": 311
         },
         {
           "boundary": "export-ai-rpg",
@@ -43924,7 +44082,7 @@
       "tests": [
         {
           "config": "vitest.config.ts",
-          "files": 316,
+          "files": 317,
           "job": "publish",
           "runner": "vitest",
           "step": "Test",
@@ -44779,8 +44937,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "1e8532c2bcc3ecfe837123474c36466db4d325b3",
-    "tracked": 809
+    "commit": "963a79f5c5d4dcef1a4c4acec87e82e807d27f2c",
+    "tracked": 810
   },
   "landings": [
     {
@@ -48037,7 +48195,7 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 327,
+  "testFiles": 328,
   "unassigned": [],
   "workspaces": [
     "packages/editor",
