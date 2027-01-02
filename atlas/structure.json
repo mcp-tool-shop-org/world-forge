@@ -2296,7 +2296,7 @@
               "line": 1029
             }
           ],
-          "hash": "0ed2bb227e9bffca47e9ff881a4f30294349938231d5b29b7c85f93402c44edc",
+          "hash": "164f97e63695abe5f4dc6ef2076283d1ac01376faa5b162697ec52a4019d5dba",
           "importNames": [
             {
               "form": "import",
@@ -3138,7 +3138,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "b7a32672423a9756d89e310f19d2687ce8de62e8f8765723d01de6c1fdbadb94",
+          "hash": "7d6bebf2fb858a01e230faadad1cbaab8e7a8f44d3361dfee750bf24f6f748ab",
           "importNames": [
             {
               "form": "import",
@@ -3181,6 +3181,9 @@
               "line": 3,
               "names": [
                 {
+                  "name": "act"
+                },
+                {
                   "name": "cleanup"
                 },
                 {
@@ -3199,7 +3202,7 @@
             },
             {
               "form": "import",
-              "line": 4,
+              "line": 6,
               "names": [
                 {
                   "name": "createEmptyProject"
@@ -3215,6 +3218,8 @@
             }
           ],
           "importOrder": [
+            "packages/editor/src/Canvas.tsx",
+            "packages/editor/src/panels/SpeedPanel.tsx",
             "packages/schema/src/index.ts",
             "packages/editor/src/store/project-store.ts",
             "packages/editor/src/store/editor-store.ts",
@@ -3226,10 +3231,12 @@
             "packages/editor/src/hotkeys.ts"
           ],
           "importsFiles": [
+            "packages/editor/src/Canvas.tsx",
             "packages/editor/src/hotkeys.ts",
             "packages/editor/src/panels/HazardLibraryPanel.tsx",
             "packages/editor/src/panels/ObjectListPanel.tsx",
             "packages/editor/src/panels/PresetBrowser.tsx",
+            "packages/editor/src/panels/SpeedPanel.tsx",
             "packages/editor/src/panels/ZoneProperties.tsx",
             "packages/editor/src/panels/shared.tsx",
             "packages/editor/src/store/editor-store.ts",
@@ -4547,7 +4554,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "0cd9e90c2225e7bc89b85ca5027cb3852241fad74778b3ccba62a7c144dd74fb",
+          "hash": "0a2e927142bda444aad4f11d08a1b656538557c01b880a3bcbfc9352824269a9",
           "importNames": [
             {
               "form": "import",
@@ -10017,7 +10024,7 @@
               "line": 144
             }
           ],
-          "hash": "17304cc81590e5b01b9ae4228d8978fd7f9d37864379c0c78806ed48620d0596",
+          "hash": "d1b8f50314c71c400cc88d116f86dd403f096413f79d69f10f8de762d1fff972",
           "importsFiles": [
             "packages/editor/src/command-registry.ts"
           ],
@@ -13471,7 +13478,7 @@
             "SpeedPanelStepView",
             "StepExportBadge"
           ],
-          "hash": "f46c4d1d6acca32718a11b4a613e0ed17fb6d568105951a0240cbb71ca74992b",
+          "hash": "4d7e69faee7ac130cdbd7a2e4de1a56630c327d1bde1908259f79fe0fd04db17",
           "importNames": [
             {
               "form": "import",
@@ -36420,7 +36427,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "ad945322d73bc02c29ac24b255b59330693858023a49a3da7284c141dbb1c264",
+          "hash": "320360528946f052e0cf9f62b6561a768fa7e0d947200da172d447b3c7bf1a98",
           "path": "README.md"
         },
         {
@@ -44135,7 +44142,7 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "a5195200def7489bc755f7cc120e564653e4106a",
+    "commit": "caab9a2b71b72cf2208e8b829bfb512912244e2f",
     "tracked": 800
   },
   "landings": [

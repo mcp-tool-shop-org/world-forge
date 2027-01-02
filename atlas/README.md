@@ -1,14 +1,14 @@
 # world-forge: how it works
 
-Mapped at 2027-01-02 from commit a519520 by Atlas 1.28.0.
+Mapped at 2027-01-02 from commit caab9a2 by Atlas 1.28.0.
 
 ## What this is
 
 17 parts, mostly TypeScript (654 files), JavaScript (8), Astro (6), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; the busiest is CI, which reaches 12 parts. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.
 
-## What changed since 2027-01-01 (3096c6f)
+## What changed since 2027-01-02 (876b7e0)
 
-Nothing structural changed since 2027-01-01; 1 file added and 46 changed content.
+Nothing structural changed since 2027-01-02; 1 file changed content.
 
 ## What comes in
 
@@ -89,7 +89,7 @@ Nothing structural changed since 2027-01-01; 1 file added and 46 changed content
 - **packages/editor/src/panels/EntityProperties.tsx** and **packages/editor/src/panels/ObjectListPanel.tsx** changed together in 5 of 7 commits, inside the editor part.
 - **packages/editor/src/panels/PropPalette.tsx** and **packages/editor/src/panels/TilePalette.tsx** changed together in 5 of 7 commits, inside the editor part.
 
-7 files changed together with their own tests, as expected.
+8 files changed together with their own tests, as expected.
 
 Confidence is low: fewer than 25 source files reach 10 revisions in the window.
 

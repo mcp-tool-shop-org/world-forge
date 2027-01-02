@@ -132,12 +132,12 @@
         "importsAndCoChanges": [],
         "importsOnly": []
       },
-      "cohesion": 0.959837,
+      "cohesion": 0.960137,
       "cohesionDropped": false,
       "confidence": "full",
       "highWater": null,
       "name": "editor",
-      "qualifyingSourceCommits": 51,
+      "qualifyingSourceCommits": 52,
       "rebaseline": null
     },
     {
@@ -423,8 +423,8 @@
         "path": "README.ja.md"
       },
       {
-        "commits": 58,
-        "lines": 478,
+        "commits": 60,
+        "lines": 482,
         "path": "README.md"
       },
       {
@@ -463,8 +463,8 @@
         "path": "assets/logo.png"
       },
       {
-        "commits": 48,
-        "lines": 1707,
+        "commits": 50,
+        "lines": 1735,
         "path": "atlas/README.md"
       },
       {
@@ -473,18 +473,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 48,
-        "lines": 8675,
+        "commits": 50,
+        "lines": 8773,
         "path": "atlas/page.json"
       },
       {
-        "commits": 48,
-        "lines": 32616,
+        "commits": 50,
+        "lines": 33134,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 48,
-        "lines": 109817,
+        "commits": 50,
+        "lines": 110124,
         "path": "atlas/structure.json"
       },
       {
@@ -973,8 +973,8 @@
         "path": "packages/editor/src/App.tsx"
       },
       {
-        "commits": 37,
-        "lines": 4415,
+        "commits": 38,
+        "lines": 4422,
         "path": "packages/editor/src/Canvas.tsx"
       },
       {
@@ -1023,8 +1023,8 @@
         "path": "packages/editor/src/__tests__/context-menu-wiring.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 260,
+        "commits": 2,
+        "lines": 315,
         "path": "packages/editor/src/__tests__/draft-comma-list-and-tree-keys.test.tsx"
       },
       {
@@ -1063,8 +1063,8 @@
         "path": "packages/editor/src/__tests__/hotkey-list.test.ts"
       },
       {
-        "commits": 10,
-        "lines": 517,
+        "commits": 11,
+        "lines": 539,
         "path": "packages/editor/src/__tests__/hotkeys.test.ts"
       },
       {
@@ -1373,8 +1373,8 @@
         "path": "packages/editor/src/hit-testing.ts"
       },
       {
-        "commits": 14,
-        "lines": 658,
+        "commits": 15,
+        "lines": 660,
         "path": "packages/editor/src/hotkeys.ts"
       },
       {
@@ -1628,8 +1628,8 @@
         "path": "packages/editor/src/panels/SpawnProperties.tsx"
       },
       {
-        "commits": 15,
-        "lines": 2958,
+        "commits": 16,
+        "lines": 2960,
         "path": "packages/editor/src/panels/SpeedPanel.tsx"
       },
       {
@@ -3953,9 +3953,9 @@
     "level": "low",
     "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2027-01-02T01:37:41.856Z",
+  "generatedAt": "2027-01-02T03:31:36.724Z",
   "generatedFrom": {
-    "commit": "a5195200def7489bc755f7cc120e564653e4106a"
+    "commit": "caab9a2b71b72cf2208e8b829bfb512912244e2f"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -4116,43 +4116,43 @@
     {
       "a": "atlas/README.md",
       "b": "atlas/page.json",
-      "either": 38,
-      "shared": 38,
+      "either": 40,
+      "shared": 40,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/statistics.json",
-      "either": 38,
-      "shared": 38,
+      "either": 40,
+      "shared": 40,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/structure.json",
-      "either": 38,
-      "shared": 38,
+      "either": 40,
+      "shared": 40,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/statistics.json",
-      "either": 38,
-      "shared": 38,
+      "either": 40,
+      "shared": 40,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/structure.json",
-      "either": 38,
-      "shared": 38,
+      "either": 40,
+      "shared": 40,
       "strength": 1
     },
     {
       "a": "atlas/statistics.json",
       "b": "atlas/structure.json",
-      "either": 38,
-      "shared": 38,
+      "either": 40,
+      "shared": 40,
       "strength": 1
     },
     {
@@ -4478,6 +4478,13 @@
       "strength": 0.5
     },
     {
+      "a": "packages/editor/src/__tests__/hotkeys.test.ts",
+      "b": "packages/editor/src/hotkeys.ts",
+      "either": 8,
+      "shared": 5,
+      "strength": 0.625
+    },
+    {
       "a": "packages/editor/src/command-registry.ts",
       "b": "packages/editor/src/panels/speed-panel-stores.ts",
       "either": 11,
@@ -4630,13 +4637,6 @@
       "either": 8,
       "shared": 5,
       "strength": 0.625
-    },
-    {
-      "a": "packages/editor/src/panels/SpeedPanel.tsx",
-      "b": "packages/editor/src/speed-panel-ui.ts",
-      "either": 10,
-      "shared": 5,
-      "strength": 0.5
     },
     {
       "a": "packages/editor/src/panels/TemplateManager.tsx",
@@ -4964,16 +4964,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "revision-depth",
-    "headDate": "2027-01-01T20:35:20-05:00",
+    "headDate": "2027-01-01T22:10:46-05:00",
     "inScopeFiles": 805,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 202,
+    "qualifyingCommits": 203,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-07-06T01:35:20.000Z",
+    "since": "2026-07-06T03:10:46.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

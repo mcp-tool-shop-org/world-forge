@@ -53,7 +53,7 @@ export function dispatchHotkey(e: KeyboardEvent, ctx: HotkeyContext): HotkeyResu
   // keydown handler already checks live store state before calling
   // dispatchHotkey at all; this second gate protects any future caller that
   // forgets to (and keeps this behavior directly unit-testable here).
-  if (ctx.activeModal != null || ctx.showSearch) {
+  if (ctx.activeModal != null || ctx.showSearch || (ctx.showSpeedPanel && e.code !== 'Escape')) {
     return { handled: false };
   }
 
