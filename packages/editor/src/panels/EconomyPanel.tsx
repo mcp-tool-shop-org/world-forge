@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
 import { useShallow } from '../store/use-shallow.js';
-import { PanelHeader, EmptyState } from './shared.js';
+import { DraftCommaListInput, PanelHeader, EmptyState } from './shared.js';
 import { buttonBase } from '../ui/styles.js';
 import { ItemProperties } from './ItemProperties.js';
 import { TransitionProperties } from './TransitionProperties.js';
@@ -14,7 +14,6 @@ const inp: CSSProperties = { width: '100%', boxSizing: 'border-box', fontSize: 1
 const addBtn: CSSProperties = { ...buttonBase, padding: '3px 8px', fontSize: 11, borderRadius: 3 };
 const delBtn: CSSProperties = { ...buttonBase, padding: '0 6px', fontSize: 12 };
 const section: CSSProperties = { fontSize: 11, color: 'var(--wf-text-muted)', margin: '10px 0 4px' };
-const csv = (s: string): string[] => s.split(',').map((x) => x.trim()).filter(Boolean);
 
 /**
  * EconomyPanel — edit the selected zone's market nodes + crafting stations
@@ -62,8 +61,8 @@ export function EconomyPanel() {
             <button type="button" title="Remove market" aria-label={`Remove market ${m.id}`} style={delBtn} onClick={() => removeMarketNode(m.id)}>×</button>
           </div>
           <label style={lbl}>Supply categories (comma-separated)
-            <input style={inp} value={m.supplyCategories.join(', ')}
-              onChange={(e) => updateMarketNode(m.id, { supplyCategories: csv(e.target.value) })} />
+            <DraftCommaListInput style={inp} value={m.supplyCategories} ownerKey={m.id}
+              onChange={(supplyCategories) => updateMarketNode(m.id, { supplyCategories })} />
           </label>
           <label style={lbl}>Price modifier
             <input style={inp} type="number" step="0.1" value={m.priceModifier}
@@ -98,8 +97,8 @@ export function EconomyPanel() {
               onChange={(e) => updateCraftingStation(c.id, { stationType: e.target.value })} />
           </label>
           <label style={lbl}>Recipes (comma-separated)
-            <input style={inp} value={c.availableRecipes.join(', ')}
-              onChange={(e) => updateCraftingStation(c.id, { availableRecipes: csv(e.target.value) })} />
+            <DraftCommaListInput style={inp} value={c.availableRecipes} ownerKey={c.id}
+              onChange={(availableRecipes) => updateCraftingStation(c.id, { availableRecipes })} />
           </label>
         </div>
       ))}

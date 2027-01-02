@@ -5,7 +5,7 @@ import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
 import { useShallow } from '../store/use-shallow.js';
 import { ScenePreview } from './ScenePreview.js';
 import { getModeProfile } from '../mode-profiles.js';
-import { MissingAssetNotice, PanelHeader, VisibilityToggle, prefersReducedMotion } from './shared.js';
+import { DraftCommaListInput, MissingAssetNotice, PanelHeader, VisibilityToggle, prefersReducedMotion } from './shared.js';
 import { labelText, inputCompact, buttonDangerFull as deleteBtnStyle } from '../ui/styles.js';
 import { toSafeCssImageUrl } from '../ui/safe-css-url.js';
 import type { ParallaxLayer, Zone } from '@world-forge/schema';
@@ -250,8 +250,8 @@ export function ZoneProperties() {
         )}
       </div>
       <label style={labelStyle}>Tags (comma-separated)
-        <input style={inputStyle} value={zone.tags.join(', ')}
-          onChange={(e) => updateZone(zone.id, { tags: e.target.value.split(',').map((t) => t.trim()).filter(Boolean) })} />
+        <DraftCommaListInput style={inputStyle} value={zone.tags} ownerKey={zone.id}
+          onChange={(tags) => updateZone(zone.id, { tags })} />
       </label>
       {unusedTags.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>

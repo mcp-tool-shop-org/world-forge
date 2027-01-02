@@ -3,11 +3,11 @@ import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, getSelectedZoneId } from '../store/editor-store.js';
 import { useShallow } from '../store/use-shallow.js';
 import type { EntityPlacement, EntityRole } from '@world-forge/schema';
-import { DraftRecordInput, MissingAssetNotice, PanelHeader, VisibilityToggle } from './shared.js';
+import { DraftCommaListInput, DraftRecordInput, MissingAssetNotice, PanelHeader, VisibilityToggle } from './shared.js';
 import { labelText, inputCompact, buttonDangerFull as deleteBtnStyle, buttonFullWidth } from '../ui/styles.js';
 import { pushToast } from '../ui/Toast.js';
 import {
-  ALL_ROLES, parseCsv, formatCsv, parseNamedNumbers, formatNamedNumbers,
+  ALL_ROLES, parseNamedNumbers, formatNamedNumbers,
   emptyToUndef, spawnConditionMessage,
 } from './entity-properties-helpers.js';
 
@@ -119,8 +119,8 @@ function EntityInspector({ entity, onDelete }: { entity: EntityPlacement; onDele
         />
       </label>
       <label style={labelStyle}>Tags (comma-separated)
-        <input style={inputStyle} value={formatCsv(entity.tags)}
-          onChange={(e) => patch({ tags: parseCsv(e.target.value) })} />
+        <DraftCommaListInput style={inputStyle} value={entity.tags} ownerKey={entity.entityId}
+          onChange={(tags) => patch({ tags })} />
       </label>
       <label style={labelStyle}>Portrait
         <select style={inputStyle} value={entity.portraitId ?? ''}

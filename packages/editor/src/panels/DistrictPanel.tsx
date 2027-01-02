@@ -6,7 +6,7 @@ import { useShallow } from '../store/use-shallow.js';
 import { frameBounds } from '../viewport.js';
 import { getCanvasSize } from '../frame-helpers.js';
 import { inputBase as sharedInputStyle } from '../ui/styles.js';
-import { ConfirmButton, DraftRecordTextarea, EmptyState, onEnter } from './shared.js';
+import { ConfirmButton, DraftCommaListInput, DraftRecordTextarea, EmptyState, onEnter } from './shared.js';
 import { inputCompact } from '../ui/styles.js';
 import { isDangerousObjectKey } from '../storage-safety.js';
 import type { DistrictMetrics } from '@world-forge/schema';
@@ -162,8 +162,8 @@ export function DistrictPanel() {
 
                 {/* Tags */}
                 <div style={sectionLabel}>Tags</div>
-                <input aria-label={`Tags for ${d.name}`} style={inputStyle} value={(d.tags ?? []).join(', ')} placeholder="comma-separated"
-                  onChange={(e) => updateDistrict(d.id, { tags: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
+                <DraftCommaListInput ariaLabel={`Tags for ${d.name}`} style={inputStyle} value={d.tags} ownerKey={d.id} placeholder="comma-separated"
+                  onChange={(tags) => updateDistrict(d.id, { tags })} />
 
                 {/* Controlling Faction */}
                 <div style={sectionLabel}>Controlling Faction</div>
@@ -172,8 +172,8 @@ export function DistrictPanel() {
 
                 {/* Economy Profile */}
                 <div style={sectionLabel}>Economy — Supply Categories</div>
-                <input aria-label={`Supply categories for ${d.name}`} style={inputStyle} value={economyProfile.supplyCategories.join(', ')} placeholder="e.g. weapons, potions"
-                  onChange={(e) => updateDistrict(d.id, { economyProfile: { ...economyProfile, supplyCategories: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) } })} />
+                <DraftCommaListInput ariaLabel={`Supply categories for ${d.name}`} style={inputStyle} value={economyProfile.supplyCategories} ownerKey={d.id} placeholder="e.g. weapons, potions"
+                  onChange={(supplyCategories) => updateDistrict(d.id, { economyProfile: { ...economyProfile, supplyCategories } })} />
                 <div style={sectionLabel}>Economy — Scarcity Defaults</div>
                 <DraftRecordTextarea
                   style={{ ...inputStyle, minHeight: 40, resize: 'vertical' }}
@@ -232,8 +232,8 @@ export function DistrictPanel() {
                     </label>
                     <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, marginTop: 1, minWidth: 0 }}>
                       <span style={{ color: 'var(--wf-text-muted)', width: 50, flexShrink: 0 }}>tags</span>
-                      <input aria-label={`Hotspot ${h.id} tags`} style={{ ...inputStyle, marginTop: 0, fontSize: 10, flex: 1, minWidth: 0 }} value={h.tags.join(', ')}
-                        onChange={(e) => updatePressureHotspot(h.id, { tags: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
+                      <DraftCommaListInput ariaLabel={`Hotspot ${h.id} tags`} style={{ ...inputStyle, marginTop: 0, fontSize: 10, flex: 1, minWidth: 0 }} value={h.tags} ownerKey={h.id}
+                        onChange={(tags) => updatePressureHotspot(h.id, { tags })} />
                     </label>
                     <button type="button" style={{ ...smallBtn, color: 'var(--wf-danger-text)' }}
                       onClick={() => removePressureHotspot(h.id)}>remove</button>

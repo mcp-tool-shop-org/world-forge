@@ -605,17 +605,17 @@ export function App() {
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown') {
                 e.preventDefault();
-                e.stopPropagation();
+                e.stopPropagation?.();
                 saveMenuFocusEdgeRef.current = 'first';
                 setSaveMenuOpen(true);
               } else if (e.key === 'ArrowUp') {
                 e.preventDefault();
-                e.stopPropagation();
+                e.stopPropagation?.();
                 saveMenuFocusEdgeRef.current = 'last';
                 setSaveMenuOpen(true);
               } else if (e.key === 'Escape' && saveMenuOpen) {
                 e.preventDefault();
-                e.stopPropagation();
+                e.stopPropagation?.();
                 setSaveMenuOpen(false);
               }
             }}
@@ -631,7 +631,7 @@ export function App() {
               aria-labelledby="wf-save-menu-toggle"
               data-testid="wf-save-menu"
               onKeyDown={(e) => {
-                e.stopPropagation();
+                e.stopPropagation?.();
                 const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
                 const idx = items.indexOf(document.activeElement as HTMLElement);
                 if (e.key === 'ArrowDown') {
@@ -1071,6 +1071,7 @@ export function App() {
                 onKeyDown={(e) => {
                   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
                   e.preventDefault();
+                  e.stopPropagation?.();
                   const ids = tabs.map((t) => t.id);
                   const idx = Math.max(0, ids.indexOf(rightTab));
                   let next = idx;

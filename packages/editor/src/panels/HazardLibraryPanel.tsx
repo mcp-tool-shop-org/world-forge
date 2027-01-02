@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useShallow } from '../store/use-shallow.js';
-import { PanelHeader, EmptyState, useFocusHighlight } from './shared.js';
+import { DraftCommaListInput, PanelHeader, EmptyState, useFocusHighlight } from './shared.js';
 import { buttonBase } from '../ui/styles.js';
 import type { HazardEffect } from '@world-forge/schema';
 import { LootTablePanel } from './LootTablePanel.js';
@@ -102,16 +102,16 @@ export function HazardLibraryPanel() {
             </label>
           </div>
           <label style={lbl}>Tags (comma-separated)
-            <input style={inp} data-testid="wf-hazard-tags" value={(h.tags ?? []).join(', ')}
-              onChange={(e) => updateHazardDefinition(h.id, { tags: e.target.value.split(',').map((t) => t.trim()).filter(Boolean) })} />
+            <DraftCommaListInput style={inp} testId="wf-hazard-tags" value={h.tags} ownerKey={h.id}
+              onChange={(tags) => updateHazardDefinition(h.id, { tags })} />
           </label>
           <label style={lbl}>Weather conditions
-            <input style={inp} value={(h.weatherConditions ?? []).join(', ')}
-              onChange={(e) => updateHazardDefinition(h.id, { weatherConditions: e.target.value.split(',').map((t) => t.trim()).filter(Boolean) })} />
+            <DraftCommaListInput style={inp} value={h.weatherConditions} ownerKey={h.id}
+              onChange={(weatherConditions) => updateHazardDefinition(h.id, { weatherConditions })} />
           </label>
           <label style={lbl}>Immune tags
-            <input style={inp} value={(h.immuneTags ?? []).join(', ')}
-              onChange={(e) => updateHazardDefinition(h.id, { immuneTags: e.target.value.split(',').map((t) => t.trim()).filter(Boolean) })} />
+            <DraftCommaListInput style={inp} value={h.immuneTags} ownerKey={h.id}
+              onChange={(immuneTags) => updateHazardDefinition(h.id, { immuneTags })} />
           </label>
 
           <div style={{ fontSize: 11, color: 'var(--wf-text-muted)', margin: '6px 0 3px' }}>Effects ({h.effects.length})</div>

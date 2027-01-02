@@ -22,7 +22,7 @@ import { useProjectStore } from '../store/project-store.js';
 import { useEditorStore, getSelectionCount, type SelectionSet } from '../store/editor-store.js';
 import { useShallow } from '../store/use-shallow.js';
 import { decodeTileHitId, tileHitId } from '../hit-testing.js';
-import { PanelHeader } from './shared.js';
+import { DraftCommaListInput, PanelHeader } from './shared.js';
 import { buttonBase, buttonDangerFull } from '../ui/styles.js';
 
 const card: CSSProperties = {
@@ -40,7 +40,6 @@ const inp: CSSProperties = {
 };
 const grid2: CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 6 };
 const actionBtn: CSSProperties = { ...buttonBase, fontSize: 11, padding: '4px 8px' };
-const csv = (s: string): string[] => s.split(',').map((x) => x.trim()).filter(Boolean);
 
 export type ExtendedInspectorTarget =
   | { kind: 'market'; id: string; market: MarketNode | null; zone: Zone | null }
@@ -202,8 +201,8 @@ export function ExtendedSelectionInspector() {
             ID: <code>{m.id}</code> {target.zone ? `\u00B7 Zone: ${target.zone.name}` : ''}
           </div>
           <label style={lbl}>Supply categories (comma-separated)
-            <input style={inp} value={m.supplyCategories.join(', ')}
-              onChange={(e) => updateMarketNode(m.id, { supplyCategories: csv(e.target.value) })} />
+            <DraftCommaListInput style={inp} value={m.supplyCategories} ownerKey={m.id}
+              onChange={(supplyCategories) => updateMarketNode(m.id, { supplyCategories })} />
           </label>
           <label style={lbl}>Price modifier
             <input style={inp} type="number" step="0.1" value={m.priceModifier}
@@ -257,8 +256,8 @@ export function ExtendedSelectionInspector() {
               onChange={(e) => updateCraftingStation(c.id, { stationType: e.target.value })} />
           </label>
           <label style={lbl}>Recipes (comma-separated)
-            <input style={inp} value={c.availableRecipes.join(', ')}
-              onChange={(e) => updateCraftingStation(c.id, { availableRecipes: csv(e.target.value) })} />
+            <DraftCommaListInput style={inp} value={c.availableRecipes} ownerKey={c.id}
+              onChange={(availableRecipes) => updateCraftingStation(c.id, { availableRecipes })} />
           </label>
           {target.zone && (
             <button type="button" style={{ ...actionBtn, marginTop: 6 }} onClick={() => jumpToZone(target.zone!.id)}>
@@ -314,8 +313,8 @@ export function ExtendedSelectionInspector() {
               onChange={(e) => updateBuilding(b.id, { interiorZoneId: e.target.value || undefined })} />
           </label>
           <label style={lbl}>Tags (comma-separated)
-            <input style={inp} value={(b.tags ?? []).join(', ')}
-              onChange={(e) => updateBuilding(b.id, { tags: csv(e.target.value) })} />
+            <DraftCommaListInput style={inp} value={b.tags} ownerKey={b.id}
+              onChange={(tags) => updateBuilding(b.id, { tags })} />
           </label>
           {target.zone && (
             <button type="button" style={{ ...actionBtn, marginTop: 6 }} onClick={() => jumpToZone(target.zone!.id, 'town')}>
@@ -353,16 +352,16 @@ export function ExtendedSelectionInspector() {
             <input style={inp} value={h.hubType} onChange={(e) => updateHub(h.id, { hubType: e.target.value })} />
           </label>
           <label style={lbl}>Service types (comma-separated)
-            <input style={inp} value={h.serviceTypes.join(', ')}
-              onChange={(e) => updateHub(h.id, { serviceTypes: csv(e.target.value) })} />
+            <DraftCommaListInput style={inp} value={h.serviceTypes} ownerKey={h.id}
+              onChange={(serviceTypes) => updateHub(h.id, { serviceTypes })} />
           </label>
           <label style={lbl}>Connected zone ids (comma-separated)
-            <input style={inp} value={h.connectedZoneIds.join(', ')}
-              onChange={(e) => updateHub(h.id, { connectedZoneIds: csv(e.target.value) })} />
+            <DraftCommaListInput style={inp} value={h.connectedZoneIds} ownerKey={h.id}
+              onChange={(connectedZoneIds) => updateHub(h.id, { connectedZoneIds })} />
           </label>
           <label style={lbl}>Tags (comma-separated)
-            <input style={inp} value={(h.tags ?? []).join(', ')}
-              onChange={(e) => updateHub(h.id, { tags: csv(e.target.value) })} />
+            <DraftCommaListInput style={inp} value={h.tags} ownerKey={h.id}
+              onChange={(tags) => updateHub(h.id, { tags })} />
           </label>
           {target.zone && (
             <button type="button" style={{ ...actionBtn, marginTop: 6 }} onClick={() => jumpToZone(target.zone!.id, 'town')}>
@@ -405,12 +404,12 @@ export function ExtendedSelectionInspector() {
               onChange={(e) => updateStronghold(s.id, { defenseLevel: Number(e.target.value) || 0 })} />
           </label>
           <label style={lbl}>Garrison entity ids (comma-separated)
-            <input style={inp} value={s.garrisonEntityIds.join(', ')}
-              onChange={(e) => updateStronghold(s.id, { garrisonEntityIds: csv(e.target.value) })} />
+            <DraftCommaListInput style={inp} value={s.garrisonEntityIds} ownerKey={s.id}
+              onChange={(garrisonEntityIds) => updateStronghold(s.id, { garrisonEntityIds })} />
           </label>
           <label style={lbl}>Tags (comma-separated)
-            <input style={inp} value={(s.tags ?? []).join(', ')}
-              onChange={(e) => updateStronghold(s.id, { tags: csv(e.target.value) })} />
+            <DraftCommaListInput style={inp} value={s.tags} ownerKey={s.id}
+              onChange={(tags) => updateStronghold(s.id, { tags })} />
           </label>
           {target.zone && (
             <button type="button" style={{ ...actionBtn, marginTop: 6 }} onClick={() => jumpToZone(target.zone!.id, 'town')}>

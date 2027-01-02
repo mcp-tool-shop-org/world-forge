@@ -372,20 +372,25 @@ export function ObjectListPanel() {
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
+      e.stopPropagation?.();
       const next = visibleTreeNodes[Math.min(idx + 1, visibleTreeNodes.length - 1)];
       if (next) focusTreeId(next.id);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
+      e.stopPropagation?.();
       const prev = visibleTreeNodes[Math.max(idx - 1, 0)];
       if (prev) focusTreeId(prev.id);
     } else if (e.key === 'Home') {
       e.preventDefault();
+      e.stopPropagation?.();
       focusTreeId(visibleTreeNodes[0].id);
     } else if (e.key === 'End') {
       e.preventDefault();
+      e.stopPropagation?.();
       focusTreeId(visibleTreeNodes[visibleTreeNodes.length - 1].id);
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
+      e.stopPropagation?.();
       if (currentNode.expandable) {
         if (!currentNode.expanded) {
           currentNode.onToggleExpand?.();
@@ -398,6 +403,7 @@ export function ObjectListPanel() {
       }
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault();
+      e.stopPropagation?.();
       if (currentNode.expandable && currentNode.expanded) {
         currentNode.onToggleExpand?.();
       } else if (currentNode.parentId) {
@@ -407,6 +413,7 @@ export function ObjectListPanel() {
       const isNestedActionButton = tag === 'BUTTON' && targetEl?.getAttribute?.('role') !== 'treeitem';
       if (!isNestedActionButton) {
         e.preventDefault();
+        e.stopPropagation?.();
         currentNode.onActivate();
       }
     }
@@ -526,7 +533,7 @@ export function ObjectListPanel() {
                         data-tree-id={zoneTreeId}
                         tabIndex={effectiveActiveTreeId === zoneTreeId ? 0 : -1}
                         onFocus={(e) => {
-                          e.stopPropagation();
+                          e.stopPropagation?.();
                           setActiveTreeId(zoneTreeId);
                         }}
                         style={{ marginLeft: 12 }}
@@ -591,7 +598,7 @@ export function ObjectListPanel() {
                                   data-tree-id={treeId}
                                   tabIndex={effectiveActiveTreeId === treeId ? 0 : -1}
                                   onFocus={(e) => {
-                                    e.stopPropagation();
+                                    e.stopPropagation?.();
                                     setActiveTreeId(treeId);
                                   }}
                                   style={{
@@ -630,7 +637,7 @@ export function ObjectListPanel() {
                                   data-tree-id={treeId}
                                   tabIndex={effectiveActiveTreeId === treeId ? 0 : -1}
                                   onFocus={(e) => {
-                                    e.stopPropagation();
+                                    e.stopPropagation?.();
                                     setActiveTreeId(treeId);
                                   }}
                                   style={{
@@ -668,7 +675,7 @@ export function ObjectListPanel() {
                                   data-tree-id={treeId}
                                   tabIndex={effectiveActiveTreeId === treeId ? 0 : -1}
                                   onFocus={(e) => {
-                                    e.stopPropagation();
+                                    e.stopPropagation?.();
                                     setActiveTreeId(treeId);
                                   }}
                                   style={{
@@ -709,7 +716,7 @@ export function ObjectListPanel() {
                                   data-testid={`wf-object-item-${it.itemId}`}
                                   tabIndex={effectiveActiveTreeId === treeId ? 0 : -1}
                                   onFocus={(e) => {
-                                    e.stopPropagation();
+                                    e.stopPropagation?.();
                                     setActiveTreeId(treeId);
                                   }}
                                   onClick={() => handleSelectItem(it.itemId, it.zoneId)}
@@ -738,7 +745,7 @@ export function ObjectListPanel() {
                                   data-tree-id={treeId}
                                   tabIndex={effectiveActiveTreeId === treeId ? 0 : -1}
                                   onFocus={(e) => {
-                                    e.stopPropagation();
+                                    e.stopPropagation?.();
                                     setActiveTreeId(treeId);
                                   }}
                                   style={{

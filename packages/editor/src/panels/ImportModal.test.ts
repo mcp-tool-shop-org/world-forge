@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { detectImportFormat, importProject } from '@world-forge/export-ai-rpg';
 import { FORMAT_LABELS, FORMAT_COLORS } from './ImportModal.js';
 import { detectUnsupportedImportEnvelope, canConfirmImport } from './import-modal-helpers.js';
+import { classifyUploadedJsonEnvelope, getLoadEnvelopeGuidanceError } from '../file-load.js';
 
 const sampleWorldForgePack = {
   format: 'world-forge-pack',
@@ -47,5 +48,14 @@ describe('ImportModal world-forge-pack support (7e9f9c84)', () => {
     expect(res.format).toBe('world-forge-pack');
     expect(res.isValid).toBe(true);
     expect(canConfirmImport({ result: res, bundleResult: null })).toBe(true);
+  });
+
+  it('refuses world-forge-pack on top-bar Load with Import guidance without accepting it as a raw project (ce7a0bf6)', () => {
+    const kind = classifyUploadedJsonEnvelope(sampleWorldForgePack, 'chapel-pack.json');
+    expect(kind).toBe('world-forge-pack');
+    const guidance = getLoadEnvelopeGuidanceError(kind);
+    expect(guidance).toBeTruthy();
+    expect(guidance).toContain('world-forge-pack');
+    expect(guidance).toContain('Click Import');
   });
 });

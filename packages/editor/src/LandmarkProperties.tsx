@@ -5,7 +5,7 @@ import type { CSSProperties } from 'react';
 import { useProjectStore } from './store/project-store.js';
 import { useEditorStore } from './store/editor-store.js';
 import { useShallow } from './store/use-shallow.js';
-import { MissingAssetNotice, PanelHeader, VisibilityToggle } from './panels/shared.js';
+import { DraftCommaListInput, MissingAssetNotice, PanelHeader, VisibilityToggle } from './panels/shared.js';
 import { labelText, inputCompact, buttonDangerFull as deleteBtnStyle } from './ui/styles.js';
 
 const INTERACTION_TYPES = ['inspect', 'use', 'enter', 'talk', 'none'] as const;
@@ -49,8 +49,8 @@ export function LandmarkProperties() {
           onChange={(e) => updateLandmark(lm.id, { description: e.target.value || undefined })} />
       </label>
       <label style={labelStyle}>Tags (comma-separated)
-        <input style={inputStyle} value={lm.tags.join(', ')}
-          onChange={(e) => updateLandmark(lm.id, { tags: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
+        <DraftCommaListInput style={inputStyle} value={lm.tags} ownerKey={lm.id}
+          onChange={(tags) => updateLandmark(lm.id, { tags })} />
       </label>
       <label style={labelStyle}>Interaction Type
         <select style={inputStyle} data-testid="wf-landmark-interaction"

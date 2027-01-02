@@ -430,3 +430,114 @@ export function DraftRecordTextarea<T extends Record<string, number | undefined>
     />
   );
 }
+
+// ── Draft-backed comma-separated list input (0df563a0) ───────
+
+export function parseCommaList(raw: string): string[] {
+  return raw.split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+export function formatCommaList(values?: readonly string[]): string {
+  return (values ?? []).join(', ');
+}
+
+export function commaListsEqual(a?: readonly string[], b?: readonly string[]): boolean {
+  const left = a ?? [];
+  const right = b ?? [];
+  if (left.length !== right.length) return false;
+  for (let i = 0; i < left.length; i++) {
+    if (left[i] !== right[i]) return false;
+  }
+  return true;
+}
+
+export interface DraftCommaListInputProps {
+  value?: readonly string[];
+  ownerKey?: string;
+  onChange: (next: string[]) => void;
+  style?: CSSProperties;
+  placeholder?: string;
+  ariaLabel?: string;
+  testId?: string;
+  id?: string;
+  list?: string;
+  title?: string;
+  disabled?: boolean;
+}
+
+/**
+ * Single-line comma-separated list input that buffers raw text while the user
+ * types (preserving commas and spaces) and commits the parsed, trimmed array
+ * on blur or Enter only when the normalized list actually changed.
+ */
+export function DraftCommaListInput({
+  value,
+  ownerKey,
+  onChange,
+  style,
+  placeholder,
+  ariaLabel,
+  testId,
+  id,
+  list,
+  title,
+  disabled,
+}: DraftCommaListInputProps) {
+  const canonical = formatCommaList(value);
+  const draftRef = useRef(canonical);
+  const [state, setState] = useState(() => ({
+    draft: canonical,
+    lastCanonical: canonical,
+    ownerKey,
+  }));
+
+  if (state.ownerKey !== ownerKey || state.lastCanonical !== canonical) {
+    draftRef.current = canonical;
+    setState({ draft: canonical, lastCanonical: canonical, ownerKey });
+  }
+
+  const displayed =
+    state.ownerKey === ownerKey && state.lastCanonical === canonical
+      ? state.draft
+      : canonical;
+
+  const commit = (raw: string) => {
+    const parsed = parseCommaList(raw);
+    const nextCanonical = formatCommaList(parsed);
+    const changed = !commaListsEqual(value, parsed);
+    draftRef.current = nextCanonical;
+    setState({ draft: nextCanonical, lastCanonical: canonical, ownerKey });
+    if (changed) {
+      onChange(parsed);
+    }
+  };
+
+  return (
+    <input
+      style={style}
+      {...(id ? { id } : {})}
+      {...(list ? { list } : {})}
+      {...(ariaLabel ? { 'aria-label': ariaLabel } : {})}
+      {...(testId ? { 'data-testid': testId } : {})}
+      {...(title ? { title } : {})}
+      {...(disabled !== undefined ? { disabled } : {})}
+      value={displayed}
+      placeholder={placeholder}
+      onChange={(e) => {
+        const raw = e.target.value;
+        draftRef.current = raw;
+        setState((prev) => ({ ...prev, draft: raw, ownerKey }));
+      }}
+      onBlur={(e) => {
+        commit(e?.target?.value ?? draftRef.current);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          e.stopPropagation();
+          commit((e.target as HTMLInputElement | null)?.value ?? draftRef.current);
+        }
+      }}
+    />
+  );
+}

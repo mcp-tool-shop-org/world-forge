@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useProjectStore } from '../store/project-store.js';
 import { useShallow } from '../store/use-shallow.js';
-import { EmptyState, useFocusHighlight } from './shared.js';
+import { DraftCommaListInput, EmptyState, useFocusHighlight } from './shared.js';
 import { sectionHeader as sectionTitle, labelText as labelStyle, inputBase as inputStyle, buttonFullWidth as addBtnStyle, buttonRemove as xBtnStyle, hintText as hintStyle } from '../ui/styles.js';
 import {
   createDefaultPlayerTemplate,
@@ -70,10 +70,8 @@ export function PlayerTemplatePanel() {
         )}
       </label>
       <label style={labelStyle}>Tags
-        <input style={inputStyle} value={pt.tags.join(', ')} placeholder="e.g. newcomer, mortal"
-          onChange={(e) => updatePlayerTemplate({
-            tags: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
-          })} />
+        <DraftCommaListInput style={inputStyle} value={pt.tags} ownerKey={project.id} placeholder="e.g. newcomer, mortal"
+          onChange={(tags) => updatePlayerTemplate({ tags })} />
         <div style={hintStyle}>Comma-separated. Used by conditions and effects.</div>
       </label>
 

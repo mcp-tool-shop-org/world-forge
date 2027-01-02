@@ -8,7 +8,7 @@ import { buildReviewSnapshot, AUTHORING_MODES, VALID_GENRES, VALID_TONES, VALID_
 import { reviewSnapshotToMarkdown, reviewSnapshotToJSON, summaryFilename } from '../review/export-summary.js';
 import { buttonBase } from '../ui/styles.js';
 import { useKitStore } from '../kits/index.js';
-import { HEALTH_TOKEN } from './shared.js';
+import { DraftCommaListInput, HEALTH_TOKEN } from './shared.js';
 
 // ── Enriched snapshot (adds editor-only context) ────────────
 
@@ -407,13 +407,14 @@ function ProjectIdentityFields() {
       </label>
       <label style={{ display: 'block', marginBottom: 4 }}>
         <span style={{ fontSize: 10, color: 'var(--wf-text-muted)' }}>Tones (comma-separated)</span>
-        <input
-          data-testid="wf-project-tones"
-          value={(project.tones ?? []).join(', ')}
+        <DraftCommaListInput
+          testId="wf-project-tones"
+          value={project.tones}
+          ownerKey={project.id}
           list="wf-tone-list"
-          onChange={(e) => updateProject((p) => ({
+          onChange={(tones) => updateProject((p) => ({
             ...p,
-            tones: e.target.value.split(',').map((t) => t.trim()).filter(Boolean),
+            tones,
           }), 'Set tones')}
           style={identityInputStyle}
         />

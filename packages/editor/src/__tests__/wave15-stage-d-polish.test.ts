@@ -643,6 +643,7 @@ describe('F-4f13b423: Responsive overflow, wrapping, and inspector grid fixes', 
     const exportHtml = renderToStaticMarkup(createElement(ExportModal, { onClose: () => {} }));
     expect(exportHtml).toContain('flex-wrap:wrap');
 
+    resetHooks();
     const zp = renderRoot(ZoneProperties, {});
     const parallaxRow = findByTestId(zp, 'parallax-row-0')!;
     expect((parallaxRow.props.style as Record<string, unknown>).flexDirection).toBe('column');

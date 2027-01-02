@@ -285,6 +285,7 @@ export function TemplateManager({ onClose, initialTab }: Props) {
                   else if (e.key === 'End') nextIdx = arr.length - 1;
                   if (nextIdx !== null) {
                     e.preventDefault();
+                    e.stopPropagation?.();
                     const nextTab = arr[nextIdx];
                     setTab(nextTab);
                     setStep(1);

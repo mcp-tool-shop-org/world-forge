@@ -1647,6 +1647,9 @@ export function Canvas({ onSave }: { onSave?: () => void } = {}) {
     const onKeyDown = (e: KeyboardEvent) => {
       suppressNextCanvasContextMenu.current = false;
 
+      // 7c9a7a87: ignore events already handled and prevented by focused widgets (trees, tablists, etc.)
+      if (e.defaultPrevented) return;
+
       // Input/textarea/select/contentEditable fields always keep keystrokes (Tab, Enter, Space)
       const targetEl = e.target as HTMLElement | null;
       const tag = targetEl?.tagName;
