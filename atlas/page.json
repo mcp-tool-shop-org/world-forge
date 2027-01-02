@@ -101,26 +101,34 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 0,
+      "added": 3,
       "assigned": 0,
-      "changed": 9,
+      "changed": 4,
       "moved": 0,
-      "parts": 4,
+      "parts": 3,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
+        "kind": "landing",
+        "sentence": "site/ is now also read by site/src/lib/__tests__/site-a11y.test.ts.",
+        "subjects": [
+          "site/",
+          "site/src/lib/__tests__/site-a11y.test.ts"
+        ]
+      },
+      {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2027-01-02; 9 files changed content.",
+        "sentence": "3 files added and 4 changed content, across 3 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "ea30774489624eb4ce58859c6877f3c54ae7b325",
-      "generatedAt": "2027-01-02T14:41:41.668Z"
+      "commit": "55d3bd00b9f017e07f6d3cf77998a337158b1153",
+      "generatedAt": "2027-01-02T14:59:41.876Z"
     },
-    "unchanged": true
+    "unchanged": false
   },
   "changesTogether": [
     {
@@ -202,12 +210,12 @@
   "changesTogetherNote": [
     "9 files changed together with their own tests, as expected.",
     "Confidence is low: fewer than 25 source files reach 10 revisions in the window.",
-    "Window: 180 days; a pair counts from 3 shared commits, since 17 source files reach 10 revisions; the floor rises to 10 when 25 do."
+    "Window: 180 days; a pair counts from 3 shared commits, since 19 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 9,
-  "commit": "55d3bd00b9f017e07f6d3cf77998a337158b1153",
+  "commit": "ca2dab5a64ececd4c8e73cd3ff946e2349f3bcd9",
   "defaultBranch": "main",
-  "derived": "17 parts, mostly TypeScript (663 files), JavaScript (9), Astro (6), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; CI and Release each reach 12 parts, and CI is followed because a pull request goes through it. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
+  "derived": "17 parts, mostly TypeScript (664 files), JavaScript (9), Astro (8), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; CI and Release each reach 12 parts, and CI is followed because a pull request goes through it. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.",
   "doors": [
     {
       "checks": [
@@ -297,7 +305,7 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 18
+          "files": 21
         },
         {
           "boundary": "root",
@@ -426,7 +434,7 @@
         "site/src/"
       ],
       "runsCount": 118,
-      "runsMore": 487,
+      "runsMore": 488,
       "sends": [
         "uploads coverage to Codecov"
       ],
@@ -526,7 +534,7 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 6
+          "files": 7
         },
         {
           "boundary": "root",
@@ -651,7 +659,7 @@
         "site/src/lib/__tests__/"
       ],
       "runsCount": 114,
-      "runsMore": 476,
+      "runsMore": 477,
       "sends": [
         "publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm",
         "creates a GitHub release"
@@ -687,7 +695,7 @@
             "site/astro.config.mjs",
             "site/src/"
           ],
-          "runsMore": 10,
+          "runsMore": 11,
           "when": "on main"
         }
       ],
@@ -734,7 +742,7 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 18
+          "files": 21
         },
         {
           "boundary": "dogfood",
@@ -1365,7 +1373,7 @@
       ]
     }
   ],
-  "generatedAt": "2027-01-02T14:59:41.876Z",
+  "generatedAt": "2027-01-02T15:42:06.553Z",
   "limits": [
     "22 imports could not be resolved: `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/content-schema`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/core`, which is not declared; `dogfood/__tests__/ai-rpg-semantic-conformance.test.ts` imports `@ai-rpg-engine/modules`, which is not declared; and 19 more.",
     "24 files in editor use syntax the parser cannot read (packages/editor/src/__tests__/speed-panel-c1-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-compat.test.ts, packages/editor/src/__tests__/speed-panel-c2-triggers.test.ts and 21 more), so what they import is not known.",
@@ -1425,7 +1433,7 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 329,
+  "testFiles": 330,
   "testedBy": {
     "dogfood": 5,
     "e2e": 9,

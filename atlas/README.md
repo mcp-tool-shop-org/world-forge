@@ -1,20 +1,21 @@
 # world-forge: how it works
 
-Mapped at 2027-01-02 from commit 55d3bd0 by Atlas 1.28.0.
+Mapped at 2027-01-02 from commit ca2dab5 by Atlas 1.28.0.
 
 ## What this is
 
-17 parts, mostly TypeScript (663 files), JavaScript (9), Astro (6), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; CI and Release each reach 12 parts, and CI is followed because a pull request goes through it. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.
+17 parts, mostly TypeScript (664 files), JavaScript (9), Astro (8), CSS (3), GDScript (1) and HTML (1). Work enters through 15 doors; CI and Release each reach 12 parts, and CI is followed because a pull request goes through it. It publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm. It deploys a site to GitHub Pages. People run world-forge-editor, world-forge-export, world-forge-export-godot, world-forge-export-unreal and world-forge-mcp. People import @world-forge/export-ai-rpg, @world-forge/export-godot, @world-forge/export-unreal, @world-forge/mcp, @world-forge/renderer-2d and @world-forge/schema.
 
-## What changed since 2027-01-02 (ea30774)
+## What changed since 2027-01-02 (55d3bd0)
 
-Nothing structural changed since 2027-01-02; 9 files changed content.
+- site/ is now also read by site/src/lib/__tests__/site-a11y.test.ts.
+- 3 files added and 4 changed content, across 3 parts.
 
 ## What comes in
 
-1. **CI.** On a pull request; on a push to main except when only **/*.md, LICENSE or docs/** change; on a schedule (`0 12 * * 1`), Monday at 12:00 UTC; or by hand. Runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/smoke-pack-install.mjs and 487 more; checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 317 more.
-2. **Release.** When a tag matching `v*` is pushed; or by hand. Runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/sync-version.mjs and 476 more; checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 317 more.
-3. **Deploy site to GitHub Pages.** On a push to main touching 10 paths; or by hand. On main, it runs site/scripts/smoke-svgo.mjs, site/scripts/verify-site.mjs, packages/editor/src/ and 10 more; checks packages/export-ai-rpg/src/, packages/export-godot/src/, packages/export-unreal/src/ and 110 more.
+1. **CI.** On a pull request; on a push to main except when only **/*.md, LICENSE or docs/** change; on a schedule (`0 12 * * 1`), Monday at 12:00 UTC; or by hand. Runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/smoke-pack-install.mjs and 488 more; checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 317 more.
+2. **Release.** When a tag matching `v*` is pushed; or by hand. Runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/sync-version.mjs and 477 more; checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 317 more.
+3. **Deploy site to GitHub Pages.** On a push to main touching 10 paths; or by hand. On main, it runs site/scripts/smoke-svgo.mjs, site/scripts/verify-site.mjs, packages/editor/src/ and 11 more; checks packages/export-ai-rpg/src/, packages/export-godot/src/, packages/export-unreal/src/ and 110 more.
 4. **OpenSSF Scorecard.** On a `branch_protection_rule` event; on a schedule (`41 4 * * 3`), Wednesday at 04:41 UTC; or by hand. Runs no file this map can see.
 5. **@world-forge/mcp** (the package people import). Loads packages/mcp/src/index.ts.
 6. **world-forge-mcp** (a command people run). Runs packages/mcp/src/cli.ts.
@@ -30,7 +31,7 @@ Nothing structural changed since 2027-01-02; 9 files changed content.
 
 ## What happens through CI
 
-1. The workflow runs 4 files in scripts, 11 files in site, 20 files in dogfood, 9 files in e2e, packages/editor/src/ and packages/editor/vite.config.ts in editor, and 136 files in 6 more parts; it checks 35 files in dogfood, e2e/ in e2e, packages/export-ai-rpg/src/ in export-ai-rpg, packages/export-godot/src/ in export-godot, packages/export-unreal/src/ in export-unreal, and 110 files in 3 more parts.
+1. The workflow runs 4 files in scripts, 12 files in site, 20 files in dogfood, 9 files in e2e, packages/editor/src/ and packages/editor/vite.config.ts in editor, and 136 files in 6 more parts; it checks 35 files in dogfood, e2e/ in e2e, packages/export-ai-rpg/src/ in export-ai-rpg, packages/export-godot/src/ in export-godot, packages/export-unreal/src/ in export-unreal, and 110 files in 3 more parts.
 2. That reaches the repository root (1 file).
 3. It writes to README.md, docs/c0-alignment/export-table.json, docs/c0-alignment/export-table.md, docs/c0-alignment/fixture-manifest.json and docs/c0-alignment/fixture-pack.json.
 4. It uploads coverage to Codecov.
@@ -42,9 +43,9 @@ Nothing structural changed since 2027-01-02; 9 files changed content.
 
 ## The other doors
 
-**Release** runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/sync-version.mjs and 476 more, checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 317 more, reaches the repository root, writes to README.md, docs/c0-alignment/export-table.json, docs/c0-alignment/export-table.md, docs/c0-alignment/fixture-manifest.json and docs/c0-alignment/fixture-pack.json, publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm, and creates a GitHub release.
+**Release** runs scripts/check-pack.mjs, scripts/run-proofs.mjs, scripts/sync-version.mjs and 477 more, checks dogfood/__tests__/, dogfood/chapel-threshold-unreal.ts, dogfood/chapel-threshold.ts and 317 more, reaches the repository root, writes to README.md, docs/c0-alignment/export-table.json, docs/c0-alignment/export-table.md, docs/c0-alignment/fixture-manifest.json and docs/c0-alignment/fixture-pack.json, publishes @world-forge/editor (packages/editor), @world-forge/export-ai-rpg (packages/export-ai-rpg), @world-forge/export-godot (packages/export-godot), @world-forge/export-unreal (packages/export-unreal), @world-forge/mcp (packages/mcp), @world-forge/renderer-2d (packages/renderer-2d) and @world-forge/schema (packages/schema) to npm, and creates a GitHub release.
 
-**Deploy site to GitHub Pages** runs site/scripts/smoke-svgo.mjs, site/scripts/verify-site.mjs, packages/editor/src/ and 10 more and checks packages/export-ai-rpg/src/, packages/export-godot/src/, packages/export-unreal/src/ and 110 more on main, reaches dogfood, and deploys the site on main.
+**Deploy site to GitHub Pages** runs site/scripts/smoke-svgo.mjs, site/scripts/verify-site.mjs, packages/editor/src/ and 11 more and checks packages/export-ai-rpg/src/, packages/export-godot/src/, packages/export-unreal/src/ and 110 more on main, reaches dogfood, and deploys the site on main.
 
 **OpenSSF Scorecard** runs no file this map can see and uploads a SARIF report to code scanning.
 
@@ -93,7 +94,7 @@ Nothing structural changed since 2027-01-02; 9 files changed content.
 
 Confidence is low: fewer than 25 source files reach 10 revisions in the window.
 
-Window: 180 days; a pair counts from 3 shared commits, since 17 source files reach 10 revisions; the floor rises to 10 when 25 do.
+Window: 180 days; a pair counts from 3 shared commits, since 19 source files reach 10 revisions; the floor rises to 10 when 25 do.
 
 ## What no test touches
 

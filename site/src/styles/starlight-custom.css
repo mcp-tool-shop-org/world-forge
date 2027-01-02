@@ -14,7 +14,9 @@ html[data-theme='dark'],
 /* Accent: #34d399 (emerald) — world-forge brand */
 /* Merged :root + :root[data-theme='light'] keeps handbook dark-locked without duplicate blocks. */
 :root,
-:root[data-theme='light'] {
+:root[data-theme='light'],
+:root ::backdrop,
+:root[data-theme='light'] ::backdrop {
   --sl-color-accent-low: #022c22;
   --sl-color-accent: #34d399;
   --sl-color-accent-high: #6ee7b7;
@@ -22,12 +24,13 @@ html[data-theme='dark'],
   --sl-color-bg-sidebar: #09090b;
   --sl-color-bg: #09090b;
   --sl-color-black: #09090b;
-  --sl-color-hairline-light: #27272a;
-  --sl-color-hairline: #27272a;
-  --sl-color-gray-1: hsl(224, 20%, 94%);
-  --sl-color-gray-2: hsl(224, 6%, 77%);
-  --sl-color-gray-3: hsl(224, 8%, 64%);
-  --sl-color-gray-4: hsl(224, 8%, 50%);
+  --sl-color-hairline-light: #71717a;
+  --sl-color-hairline: #71717a;
+  --sl-color-hairline-shade: #71717a;
+  --sl-color-gray-1: #f4f4f5;
+  --sl-color-gray-2: #d4d4d8;
+  --sl-color-gray-3: #a1a1aa;
+  --sl-color-gray-4: #52525b;
   --sl-color-gray-5: #27272a;
   --sl-color-gray-6: #18181b;
   --sl-color-gray-7: #09090b;
@@ -57,13 +60,14 @@ html[data-theme='dark'],
   --sl-color-red: hsl(var(--sl-hue-red), 88%, 73%);
   --sl-color-red-high: hsl(var(--sl-hue-red), 82%, 87%);
 
-  /* Expressive Code — @mcptoolshop/site-theme@2.4.0 Carbon Raised parity */
+  /* Expressive Code — @mcptoolshop/site-theme@2.4.0 Carbon Raised parity (>= 3.0:1 border & focus) */
   --ec-codeBg: #18181b;
   --ec-frm-edBg: #18181b;
   --ec-frm-trmBg: #18181b;
   --ec-frm-trmTtbBg: #111114;
   --ec-frm-edTabBarBg: #111114;
-  --ec-brdCol: #27272a;
+  --ec-brdCol: #71717a;
+  --ec-focusBrd: #6ee7b7;
   --ec-brdRad: 12px;
   --ec-frm-frameBoxShdCssVal: none;
 }
@@ -73,10 +77,33 @@ html[data-theme='dark'],
   overflow: hidden;
 }
 
-/* WCAG 1.4.11 (>= 3.0:1) interactive borders on Starlight Search and Expressive Code Copy controls */
+/* WCAG 2.2 SC 1.4.10 reflow */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.sl-markdown-content :not(pre) > code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* WCAG 2.2 SC 1.4.3 / 1.4.11 (>= 3.0:1 interactive borders & >= 4.5:1 search placeholder) */
 site-search button[data-open-modal],
+#starlight__search .pagefind-ui__search-input,
+.pagination-links a,
 .expressive-code .copy button {
-  border-color: #71717a;
+  border-color: var(--sl-color-hairline);
+}
+
+#starlight__search .pagefind-ui__search-input {
+  border: 1px solid var(--sl-color-hairline);
+}
+
+#starlight__search .pagefind-ui__search-input::placeholder {
+  color: var(--sl-color-gray-3);
+  opacity: 1;
 }
 
 /* Handbook Index dual CTA bar */
@@ -168,7 +195,7 @@ site-search button[data-open-modal],
   flex-direction: column;
   justify-content: space-between;
   gap: 0.75rem;
-  border: 1px solid #27272a;
+  border: 1px solid var(--sl-color-hairline);
   border-radius: 1rem;
   background-color: #18181b;
   padding: 1.125rem;
@@ -228,9 +255,21 @@ site-search button[data-open-modal],
   color: #d4d4d8;
 }
 
-:where(a, button, summary, input, select, textarea, [tabindex]):not([tabindex="-1"]):focus-visible {
-  outline: 2px solid var(--sl-color-accent);
+:where(a, button, summary, input, select, textarea, pre, [tabindex]):not([tabindex="-1"]):focus-visible,
+pre:focus-visible,
+.expressive-code pre:focus-visible {
+  outline: 2px solid var(--sl-color-accent-high);
   outline-offset: 2px;
+}
+
+/* WCAG 2.2 SC 2.5.8 minimum 24x24px interactive targets in chrome */
+header a,
+header button,
+nav a,
+footer a,
+.pagination-links a {
+  min-height: 24px;
+  min-width: 24px;
 }
 
 @media (prefers-reduced-motion: reduce) {
