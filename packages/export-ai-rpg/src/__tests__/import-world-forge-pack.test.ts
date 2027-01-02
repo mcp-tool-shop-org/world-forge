@@ -397,8 +397,17 @@ describe('world-forge-pack v1.1.0 importer (7e9f9c84)', () => {
     const crypt = project.zones.find((z) => z.id === 'zone-flooded-crypt-vault')!;
     expect(crypt.entryGate?.mode).toBe('hard');
     expect(crypt.entryGate?.conditions).toEqual(
-      expect.arrayContaining(['item:item-iron-seal', 'flag:chapel_entered', 'flag:warden_persuaded']),
+      expect.arrayContaining(['item:item-iron-seal', 'flag:chapel_entered']),
     );
+    expect(crypt.entryGate?.conditions).not.toContain('flag:warden_persuaded');
+    expect(
+      res.fidelityReport.entries.some(
+        (e) =>
+          e.level === 'dropped' &&
+          e.reason === 'world-forge-pack-self-loop-gate-skipped' &&
+          e.entityId === 'gate-parley-enc-boss-enc-1',
+      ),
+    ).toBe(true);
     expect(project.stratumLinks).toHaveLength(2);
     expect(project.stratumLinks![0]).toMatchObject({
       fromStratumId: 'stratum-upper-1',
@@ -572,5 +581,95 @@ describe('world-forge-pack v1.1.0 importer (7e9f9c84)', () => {
         dropped,
       ).toBe(true);
     }
+  });
+
+  it('skips self-loop beat gates so intra-zone transitions do not lock imported spawn zones (a4db3c52)', () => {
+    const pack: WorldForgePackV1_1 = {
+      ...makeProjectPack(),
+      zones: [
+        {
+          zoneId: 'zone-dockside',
+          label: 'Dockside',
+          mode: 'district',
+          sourceFrameIds: ['b1', 'b2'],
+          gridBounds: { x: 0, y: 0, width: 16, height: 12 },
+          spatial25D: { stratumZIndex: 0, elevationMeters: 0, parallaxFactor: 1.0 },
+          entityPlacements: [],
+        },
+        {
+          zoneId: 'zone-warehouse',
+          label: 'Bonded Warehouse',
+          mode: 'interior',
+          sourceFrameIds: ['b3', 'b4'],
+          gridBounds: { x: 20, y: 0, width: 16, height: 12 },
+          spatial25D: { stratumZIndex: 0, elevationMeters: 0, parallaxFactor: 1.0 },
+          entityPlacements: [],
+        },
+      ],
+      gates: [
+        {
+          gateId: 'gate-spawn-intra-beat',
+          fromZoneId: 'zone-dockside',
+          toZoneId: 'zone-dockside',
+          gateKind: 'flag_lock',
+          guardExpr: 'flag:harbor_briefing_done',
+          requiredFlags: ['harbor_briefing_done'],
+          requiredItemIds: ['dock-pass'],
+          unlockHint: 'Finish harbor briefing',
+          bidirectional: false,
+        },
+        {
+          gateId: 'gate-dockside-to-warehouse',
+          fromZoneId: 'zone-dockside',
+          toZoneId: 'zone-warehouse',
+          gateKind: 'key_item',
+          requiredFlags: ['harbor_briefing_done'],
+          requiredItemIds: ['warehouse-key'],
+          unlockHint: 'Unlock warehouse',
+          bidirectional: true,
+        },
+        {
+          gateId: 'gate-warehouse-intra-beat',
+          fromZoneId: 'zone-warehouse',
+          toZoneId: 'zone-warehouse',
+          gateKind: 'flag_lock',
+          requiredFlags: ['manifest_inspected'],
+          requiredItemIds: [],
+          unlockHint: 'Inspect manifest',
+          bidirectional: false,
+        },
+      ],
+      playerStart: {
+        zoneId: 'zone-dockside',
+        templateId: 'tpl-dockhand',
+      },
+    };
+
+    const res = importProject(pack);
+    expect(res.success).toBe(true);
+    if (!res.success) return;
+
+    expect(validateProject(res.project).valid).toBe(true);
+
+    const spawnZone = res.project.zones.find((z) => z.id === 'zone-dockside')!;
+    expect(spawnZone.entryGate).toBeUndefined();
+
+    const warehouseZone = res.project.zones.find((z) => z.id === 'zone-warehouse')!;
+    expect(warehouseZone.entryGate).toEqual({
+      conditions: ['item:warehouse-key', 'flag:harbor_briefing_done'],
+      mode: 'hard',
+      reason: 'Unlock warehouse',
+    });
+
+    expect(res.project.connections).toHaveLength(1);
+    expect(res.project.connections[0]).toMatchObject({
+      fromZoneId: 'zone-dockside',
+      toZoneId: 'zone-warehouse',
+    });
+
+    const skippedSelfLoops = res.fidelityReport.entries
+      .filter((e) => e.level === 'dropped' && e.reason === 'world-forge-pack-self-loop-gate-skipped')
+      .map((e) => e.entityId);
+    expect(skippedSelfLoops).toEqual(['gate-spawn-intra-beat', 'gate-warehouse-intra-beat']);
   });
 });
